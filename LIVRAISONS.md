@@ -140,6 +140,11 @@ et domaine concerné).
   (échauguettes, créneaux, maisonnettes, tuyaux) et **BAT-021** hélices et encombrement (hélices de poupe,
   rotors, linge, tonneaux, ancres, lanternes), sans revue Evis-critique. L'escalier BAT-019 n'est plus
   utilisé par le navire volant.
+- **Maison à colombages BAT-022** (28-29/11/2026, commitée seule) : auberge de village d'après une planche
+  quatre vues fournie (`reference.png`) ; `src/models/batiments/maison-colombages/`, type de lieu
+  `maison_colombages` ; budget propre 7 000 / 2 500 accordé par l'utilisateur (6 986 détaillée, 2 252
+  allégée `v: 1`) ; physique en enceinte de cercles (91 %, débord 0,39 m) ; statut brouillon, non posée
+  sur une île. Vérifier : catalogue `/catalogue.html#BAT-022`, `node scripts/modeles/mesure.mjs BAT-022`.
 
 ### Personnage (tête, cheveux, visage)
 
@@ -417,6 +422,19 @@ et domaine concerné).
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
 ## État courant (24/11/2026)
+
+- **Maison à colombages BAT-022** (29/11, commitée seule, sans le travail en cours des fichiers partagés ; demande : « peut tu créer cette maison dans le
+  catalogue, détaille bien tout », planche quatre vues). Nouveaux fichiers : dossier
+  `src/models/batiments/maison-colombages/` (`index.js`, `physique.js`, `FICHE.md`, `reference.png`).
+  Retouches : `src/models/lieux.js` (import et entrée `maison_colombages`), `tests/models.test.js` (un type
+  de lieu de plus), index et relevés régénérés (`index.gen.js`, `physique.gen.js`, `releves.gen.js` :
+  taille de BAT-022 seulement ; les deux lignes d'usage cactus et souche, que le relevé réécrivait d'après
+  le travail en cours sur le monde, remises comme dans le dépôt), empreinte de BAT-022 seule ajoutée à
+  `tests/fixtures/empreintes.json` (empreinte identique pour les 215 modèles), note BAT-022 dans
+  `catalogue/notes.json`. Mesures toutes OK (triangles, gabarit, couleurs, physique). `npm test` : 435
+  verts, 1 échec connu (trou MON-012/013 du registre). Captures (non versionnées) : `captures/maison-colombages-v3-*.png`,
+  `captures/maison-colombages-v4-allegee-6vues.png`. Pas de revue Evis-critique, pas de vue en jeu (non
+  posée). Graphe du code actualisé mais hors du commit (fichiers déjà modifiés par d'autres travaux).
 
 - **APK Android 0.2.0-prototype, couleurs fidèles** (24/11) : coque en thème clair, assombrissement forcé
   interdit (`forceDarkAllowed`, `setAlgorithmicDarkeningAllowed(false)` / `FORCE_DARK_OFF`), fenêtre sRGB

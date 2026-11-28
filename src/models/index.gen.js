@@ -30,6 +30,7 @@ import batiments_cabane_ermite from './batiments/cabane-ermite/index.js';
 import batiments_chaumiere from './batiments/chaumiere/index.js';
 import batiments_echoppe from './batiments/echoppe/index.js';
 import batiments_etal_marche from './batiments/etal-marche/index.js';
+import batiments_maison_colombages from './batiments/maison-colombages/index.js';
 import batiments_maison_village from './batiments/maison-village/index.js';
 import batiments_moulin from './batiments/moulin/index.js';
 import batiments_moulin_eau from './batiments/moulin-eau/index.js';
@@ -152,6 +153,7 @@ export const FICHES = [
   ...avec(batiments_chaumiere, 'src/models/batiments/chaumiere/index.js', 'src/models/batiments/chaumiere/physique.js'),
   ...avec(batiments_echoppe, 'src/models/batiments/echoppe/index.js', 'src/models/batiments/echoppe/physique.js'),
   ...avec(batiments_etal_marche, 'src/models/batiments/etal-marche/index.js', 'src/models/batiments/etal-marche/physique.js'),
+  ...avec(batiments_maison_colombages, 'src/models/batiments/maison-colombages/index.js', 'src/models/batiments/maison-colombages/physique.js'),
   ...avec(batiments_maison_village, 'src/models/batiments/maison-village/index.js', 'src/models/batiments/maison-village/physique.js'),
   ...avec(batiments_moulin, 'src/models/batiments/moulin/index.js', 'src/models/batiments/moulin/physique.js'),
   ...avec(batiments_moulin_eau, 'src/models/batiments/moulin-eau/index.js', 'src/models/batiments/moulin-eau/physique.js'),

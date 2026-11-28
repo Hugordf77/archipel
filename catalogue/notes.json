@@ -208,6 +208,11 @@
       "status": "brouillon",
       "note": "Seuls les galets du bassin : l'eau vient du système des rivières. Prévoir un aperçu avec la chute.",
       "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "BAT-022": {
+      "status": "brouillon",
+      "note": "Créé le 28/11/2026 d'après la planche quatre vues fournie (reference.png) : auberge à colombages sur soubassement de pierre, toit de tuiles rouges à 45° coupé d'un grand pignon sur rue en encorbellement, porte cintrée ferrée sous auvent, perron, lanternes, enseigne en écu, cheminée de pierre au pignon est, porche et bûcher en appentis, tonneaux, caisses, clôtures. 6 986 triangles (budget 7 000 accordé), version allégée 2 252 (au loin). Physique : enceinte de cercles, 91 % de l'emprise, débord 0,39 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée).",
+      "updatedAt": "2026-11-29T00:30:00.000Z"
     }
   }
 }
