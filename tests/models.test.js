@@ -223,7 +223,8 @@ describe('usage des modèles', () => {
     // BAT-023, 29/11/2026)
     // 74 depuis le lampadaire (lampadaire, STR-028, 29/11/2026)
     // 75 depuis la fontaine de la place (fontaine_place, STR-029, 29/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(75);
+    // 76 depuis l'étal du primeur (etal_primeur, BAT-026, 29/11/2026)
+    expect(TYPES_DE_LIEUX).toHaveLength(76);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });

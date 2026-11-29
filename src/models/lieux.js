@@ -22,6 +22,7 @@ import { navireEscalier } from './batiments/navire-escalier/index.js';
 import { navireFort } from './batiments/navire-fort/index.js';
 import { navireMachinerie } from './batiments/navire-machinerie/index.js';
 import { etal } from './batiments/etal-marche/index.js';
+import { etalPrimeur } from './batiments/etal-primeur/index.js';
 import { tourGuet } from './batiments/tour-guet/index.js';
 import { observatoire } from './batiments/observatoire/index.js';
 import { phare } from './batiments/phare/index.js';
@@ -63,7 +64,7 @@ import { arbreGeant } from './arbres/arbre-geant/index.js';
 // type de lieu (champ t du plan d'île) → constructeur (p, hasard)
 const LIEUX = {
   // bâtiments
-  maison, maison_colombages: maisonColombages, maison_balcon: maisonBalcon, moulin, moulin_eau: moulinEau, moulin_tour: moulinTour, navire_coque: navireCoque, navire_maison: navireMaison, navire_tourelle: navireTourelle, navire_moulin: navireMoulin, navire_mat: navireMat, navire_escalier: navireEscalier, navire_fort: navireFort, navire_machinerie: navireMachinerie, etal, tour_guet: tourGuet, observatoire, phare, temple, cabane,
+  maison, maison_colombages: maisonColombages, maison_balcon: maisonBalcon, moulin, moulin_eau: moulinEau, moulin_tour: moulinTour, navire_coque: navireCoque, navire_maison: navireMaison, navire_tourelle: navireTourelle, navire_moulin: navireMoulin, navire_mat: navireMat, navire_escalier: navireEscalier, navire_fort: navireFort, navire_machinerie: navireMachinerie, etal, etal_primeur: etalPrimeur, tour_guet: tourGuet, observatoire, phare, temple, cabane,
   // ouvrages et aménagements
   jetee, pont, pont_corde: pontCorde, escalier, panneau, puits, cloture_champ: clotureChamp, potager, epouvantail,
   arche_fleurie: archeFleurie, bassin_chaud: bassinChaud, arche, linge, lanterne, lanterne_pierre: lanternePierre, banc,

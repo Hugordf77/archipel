@@ -152,6 +152,21 @@ et domaine concerné).
   budget propre 7 000 / 2 500 accordé par l'utilisateur (6 996 détaillée, 2 482 allégée `v: 1`) ;
   physique en enceinte de cercles (89 %, débord 0,39 m) ; statut brouillon, non posée sur une île.
   Vérifier : catalogue `/catalogue.html#BAT-023`, `node scripts/modeles/mesure.mjs BAT-023`.
+- **Lampadaire STR-028, fontaine STR-029, étal du primeur BAT-026** (29/11/2026, un commit par modèle), éléments de
+  lieu (`part:`) posables en mode Création avec leurs obstacles, sans planche de référence :
+  **lampadaire du village** (`src/models/ouvrages/lampadaire/`, type `lampadaire`) : socle de pierre
+  octogonal, fût de fonte vert sauge, lanterne hexagonale à verre lumineux la nuit (`structGlow`) et halo
+  chaud ajouté par la fiche (`glowMaterial`, intensité réglée sur `U.uNight` à chaque image), suspension
+  fleurie ; 2 874 triangles (budget 3 000). **Fontaine de la place** (`src/models/ouvrages/fontaine-place/`,
+  type `fontaine_place`) : bassin octogonal à panneaux et rosettes, pied à quatre mascarons et becs, grande
+  vasque et petite coupe festonnées qui débordent en filets ; eau animée par la fiche (écume qui descend les
+  seize filets, rides qui s'élargissent et se fondent sur les trois plans d'eau, jet qui pulse, gouttes en
+  parabole) ; 3 790 triangles (budget porté à 4 000 avec l'accord de l'utilisateur, pas de version
+  allégée). **Étal du primeur** (`src/models/batiments/etal-primeur/`, type `etal_primeur`,
+  variantes d'auvent corail, menthe, lilas) : comptoir à enseigne, cagettes de fruits, gradin, balance,
+  auvent rayé à festons, lanterne, abords ; 3 944 triangles (budget 4 000, pas de version allégée). Statut
+  brouillon. Vérifier : catalogue `/catalogue.html#STR-028` (lumière Nuit), `#STR-029`, `#BAT-026` ;
+  `node scripts/modeles/mesure.mjs STR-028` (idem STR-029, BAT-026).
 
 ### Personnage (tête, cheveux, visage)
 
@@ -429,6 +444,28 @@ et domaine concerné).
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
 ## État courant (29/11/2026)
+
+- **Lampadaire STR-028, fontaine STR-029, étal du primeur BAT-026** (29/11, commités un par un, sans le travail
+  en cours des fichiers partagés ; demande : « créer
+  un asset 3d de lampadaire avec l'effet de lumière et un asset fontaine très travaillé et stand market »).
+  Voir le domaine « Modèles 3D ». Nouveaux dossiers (`index.js`, `physique.js`, `FICHE.md`) :
+  `src/models/ouvrages/lampadaire/`, `src/models/ouvrages/fontaine-place/`, `src/models/batiments/etal-primeur/`.
+  Retouches : `src/models/lieux.js` (trois imports, entrées `lampadaire`, `fontaine_place`, `etal_primeur`),
+  `tests/models.test.js` (un type de lieu de plus par modèle : 76 dans le dépôt, 79 dans la copie de travail), index régénéré (`index.gen.js` : les trois dossiers),
+  `releves.gen.js` (trois tailles ; lignes d'usage cactus et souche remises comme avant), empreintes
+  des trois seuls modèles ajoutées à `tests/fixtures/empreintes.json`, notes « brouillon » dans
+  `catalogue/notes.json`. Mesures toutes OK (`mesure.mjs`). `npm test` : 496 verts, 2 échecs connus et
+  étrangers (empreintes : BAT-024 en cours absent de la référence ; trou MON-012/013 du registre). Captures
+  (non versionnées) : `captures/str-028-jour-6vues.png`, `captures/str-028-nuit-6vues.png`,
+  `captures/str-029-jour-6vues.png`, `captures/bat-026-jour-6vues.png`, `captures/bat-026-nuit-6vues.png`.
+  Pas de revue Evis-critique, pas de vue en jeu (non posés). Le halo du lampadaire n'existe que construit par
+  sa fiche (catalogue, poses) : posé par la génération des îles, seul le verre s'allume.
+  Puis (demande : « juste la fontaine fait une vraie animation avec l'eau ») : eau de la fontaine animée
+  (écume qui coule le long des filets, rides, jet qui pulse, gouttes), budget STR-029 porté à 4 000 avec
+  l'accord de l'utilisateur (3 790 triangles), becs de laiton tournés vers le dehors ; empreinte de STR-029
+  réécrite seule. `npm test` : échecs connus seulement (BAT-024, MON-012/013 ; herbe chronométrée et un
+  dépassement de temps de `world.test.js` sous charge, qui passe seul). Capture :
+  `captures/str-029-eau-animee.png` (trois instants). Sur une île générée, l'eau ne coule pas.
 
 - **Maison au balcon BAT-023** (29/11, commitée seule, sans le travail en cours des fichiers partagés ; demande : « peut tu me créer cette maison médievale
   dans le catalogue en prenant en compte tout les détails comme sur la photo y compris les reliefs 3d »,
