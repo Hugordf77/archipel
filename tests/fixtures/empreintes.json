@@ -2740,6 +2740,26 @@
    "usedIn": [],
    "variants": []
   },
+  "STR-028": {
+   "category": "ouvrages",
+   "defaults": {},
+   "name": "Lampadaire du village",
+   "params": {},
+   "ref": "part:lampadaire",
+   "size": [
+    1.18,
+    3.89,
+    0.74
+   ],
+   "slug": "lampadaire",
+   "status": "valide",
+   "tags": [
+    "village",
+    "lumineux"
+   ],
+   "usedIn": [],
+   "variants": []
+  },
   "MON-001": {
    "category": "monuments",
    "defaults": {},
@@ -8201,6 +8221,23 @@
     "pos": "309373dbd559d7ca",
     "attr": "a726fe36843b291a",
     "mat": "3e3855df496215fc"
+   }
+  ],
+  "STR-028": [
+   {
+    "tris": 2874,
+    "verts": 8620,
+    "box": [
+     -0.3696,
+     0,
+     -0.3696,
+     0.8099,
+     3.895,
+     0.3696
+    ],
+    "pos": "918042b2982b9be6",
+    "attr": "77eac5d486735fdf",
+    "mat": "d51724b76d81c3af"
    }
   ],
   "MON-001": [
@@ -21602,6 +21639,23 @@
    {
     "obstacles": [],
     "rotY": 1.270796
+   }
+  ],
+  "STR-028": [
+   {
+    "lumiere": [
+     0,
+     3.22,
+     0
+    ],
+    "obstacles": [
+     [
+      0,
+      0,
+      0.42
+     ]
+    ],
+    "rotY": 0.3
    }
   ],
   "MON-001": [

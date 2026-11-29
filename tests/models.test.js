@@ -221,7 +221,8 @@ describe('usage des modèles', () => {
     // 71 depuis le château du Sommet (chateau_fondations, MON-015, 24/11/2026) ; 72 depuis la maison à
     // colombages (maison_colombages, BAT-022, 28/11/2026) ; 73 depuis la maison au balcon (maison_balcon,
     // BAT-023, 29/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(73);
+    // 74 depuis le lampadaire (lampadaire, STR-028, 29/11/2026)
+    expect(TYPES_DE_LIEUX).toHaveLength(74);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });
