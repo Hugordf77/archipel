@@ -213,6 +213,11 @@
       "status": "brouillon",
       "note": "Créé le 28/11/2026 d'après la planche quatre vues fournie (reference.png) : auberge à colombages sur soubassement de pierre, toit de tuiles rouges à 45° coupé d'un grand pignon sur rue en encorbellement, porte cintrée ferrée sous auvent, perron, lanternes, enseigne en écu, cheminée de pierre au pignon est, porche et bûcher en appentis, tonneaux, caisses, clôtures. 6 986 triangles (budget 7 000 accordé), version allégée 2 252 (au loin). Physique : enceinte de cercles, 91 % de l'emprise, débord 0,39 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée).",
       "updatedAt": "2026-11-29T00:30:00.000Z"
+    },
+    "BAT-023": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 d'après la planche quatre vues fournie (reference.png) : maison à colombages au toit de tuiles creusé (bouts du faîtage relevés), lucarne au-dessus de la porte, porche en appentis coupé d'un petit pignon à ferme apparente, porte cintrée dans un encadrement de pierre (piédroits harpés, claveaux, clé), perron de trois marches entre deux joues, fenêtres à volets, lanternes, grande cheminée de pierre et balcon à balustres au pignon est, rez en moellons à l'arrière, appentis à l'ouest, décharges courbes aux pignons, tonneaux et seau. 6 996 triangles (budget 7 000 accordé), version allégée 2 482 (au loin). Physique : enceinte de cercles, 89 % de l'emprise, débord 0,39 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée).",
+      "updatedAt": "2026-11-29T12:10:00.000Z"
     }
   }
 }

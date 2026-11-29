@@ -9,6 +9,7 @@ import { mulberry32 } from '../core/random.js';
 import { TABLES } from './kit/tables.js';
 import { maison } from './batiments/maison-village/index.js';
 import { maisonColombages } from './batiments/maison-colombages/index.js';
+import { maisonBalcon } from './batiments/maison-balcon/index.js';
 import { moulin } from './batiments/moulin/index.js';
 import { moulinEau } from './batiments/moulin-eau/index.js';
 import { moulinTour } from './batiments/moulin-tour/index.js';
@@ -60,7 +61,7 @@ import { arbreGeant } from './arbres/arbre-geant/index.js';
 // type de lieu (champ t du plan d'île) → constructeur (p, hasard)
 const LIEUX = {
   // bâtiments
-  maison, maison_colombages: maisonColombages, moulin, moulin_eau: moulinEau, moulin_tour: moulinTour, navire_coque: navireCoque, navire_maison: navireMaison, navire_tourelle: navireTourelle, navire_moulin: navireMoulin, navire_mat: navireMat, navire_escalier: navireEscalier, navire_fort: navireFort, navire_machinerie: navireMachinerie, etal, tour_guet: tourGuet, observatoire, phare, temple, cabane,
+  maison, maison_colombages: maisonColombages, maison_balcon: maisonBalcon, moulin, moulin_eau: moulinEau, moulin_tour: moulinTour, navire_coque: navireCoque, navire_maison: navireMaison, navire_tourelle: navireTourelle, navire_moulin: navireMoulin, navire_mat: navireMat, navire_escalier: navireEscalier, navire_fort: navireFort, navire_machinerie: navireMachinerie, etal, tour_guet: tourGuet, observatoire, phare, temple, cabane,
   // ouvrages et aménagements
   jetee, pont, pont_corde: pontCorde, escalier, panneau, puits, cloture_champ: clotureChamp, potager, epouvantail,
   arche_fleurie: archeFleurie, bassin_chaud: bassinChaud, arche, linge, lanterne, lanterne_pierre: lanternePierre, banc,

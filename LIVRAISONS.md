@@ -145,6 +145,13 @@ et domaine concerné).
   `maison_colombages` ; budget propre 7 000 / 2 500 accordé par l'utilisateur (6 986 détaillée, 2 252
   allégée `v: 1`) ; physique en enceinte de cercles (91 %, débord 0,39 m) ; statut brouillon, non posée
   sur une île. Vérifier : catalogue `/catalogue.html#BAT-022`, `node scripts/modeles/mesure.mjs BAT-022`.
+- **Maison au balcon BAT-023** (29/11/2026, commitée seule) : maison de village d'après une planche quatre
+  vues fournie (`reference.png`) : toit de tuiles creusé, lucarne, porche à petit pignon, porte cintrée
+  dans un encadrement de pierre, perron, cheminée et balcon à balustres au pignon est, rez en moellons à
+  l'arrière, appentis à l'ouest ; `src/models/batiments/maison-balcon/`, type de lieu `maison_balcon` ;
+  budget propre 7 000 / 2 500 accordé par l'utilisateur (6 996 détaillée, 2 482 allégée `v: 1`) ;
+  physique en enceinte de cercles (89 %, débord 0,39 m) ; statut brouillon, non posée sur une île.
+  Vérifier : catalogue `/catalogue.html#BAT-023`, `node scripts/modeles/mesure.mjs BAT-023`.
 
 ### Personnage (tête, cheveux, visage)
 
@@ -421,7 +428,20 @@ et domaine concerné).
   await S.ciel(__ile, 'apres')` puis `python3 scripts/rendu/planche.py --ciel avant apres`. Plan et mesures :
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
-## État courant (24/11/2026)
+## État courant (29/11/2026)
+
+- **Maison au balcon BAT-023** (29/11, commitée seule, sans le travail en cours des fichiers partagés ; demande : « peut tu me créer cette maison médievale
+  dans le catalogue en prenant en compte tout les détails comme sur la photo y compris les reliefs 3d »,
+  planche quatre vues). Nouveaux fichiers : dossier `src/models/batiments/maison-balcon/` (`index.js`,
+  `physique.js`, `FICHE.md`, `reference.png`). Retouches : `src/models/lieux.js` (import et entrée
+  `maison_balcon`), `tests/models.test.js` (73 types de lieux, 74 avec le banc de falaise en cours), index et relevés régénérés (`index.gen.js`,
+  `physique.gen.js`, `releves.gen.js` : taille de BAT-023 ; les lignes d'usage cactus et souche, que le
+  relevé réécrit d'après le travail en cours sur le monde, remises comme dans le dépôt), empreinte de
+  BAT-023 seule ajoutée à `tests/fixtures/empreintes.json` (empreinte identique pour les 216 modèles),
+  note BAT-023 dans `catalogue/notes.json`. Mesures toutes OK. `npm test` : 435 verts, 1 échec connu
+  (trou MON-012/013 du registre). Captures (non versionnées) : `captures/bat-023-v1-*.png`,
+  `captures/bat-023-v2-gros.png`, `captures/bat-023-v3-lucarne.png`. Pas de revue Evis-critique, pas de vue
+  en jeu (non posée).
 
 - **Maison à colombages BAT-022** (29/11, commitée seule, sans le travail en cours des fichiers partagés ; demande : « peut tu créer cette maison dans le
   catalogue, détaille bien tout », planche quatre vues). Nouveaux fichiers : dossier

@@ -219,8 +219,9 @@ describe('usage des modèles', () => {
   it('couvre chaque élément de lieu que sait construire le jeu', async () => {
     const { TYPES_DE_LIEUX } = await import('../src/models/lieux.js');
     // 71 depuis le château du Sommet (chateau_fondations, MON-015, 24/11/2026) ; 72 depuis la maison à
-    // colombages (maison_colombages, BAT-022, 28/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(72);
+    // colombages (maison_colombages, BAT-022, 28/11/2026) ; 73 depuis la maison au balcon (maison_balcon,
+    // BAT-023, 29/11/2026)
+    expect(TYPES_DE_LIEUX).toHaveLength(73);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });
