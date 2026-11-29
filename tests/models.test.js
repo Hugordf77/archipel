@@ -222,7 +222,8 @@ describe('usage des modèles', () => {
     // colombages (maison_colombages, BAT-022, 28/11/2026) ; 73 depuis la maison au balcon (maison_balcon,
     // BAT-023, 29/11/2026)
     // 74 depuis le lampadaire (lampadaire, STR-028, 29/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(74);
+    // 75 depuis la fontaine de la place (fontaine_place, STR-029, 29/11/2026)
+    expect(TYPES_DE_LIEUX).toHaveLength(75);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });

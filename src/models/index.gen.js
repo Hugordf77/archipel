@@ -53,6 +53,7 @@ import ouvrages_bassin_chaud from './ouvrages/bassin-chaud/index.js';
 import ouvrages_cascade from './ouvrages/cascade/index.js';
 import ouvrages_champs from './ouvrages/champs/index.js';
 import ouvrages_chemins from './ouvrages/chemins/index.js';
+import ouvrages_fontaine_place from './ouvrages/fontaine-place/index.js';
 import ouvrages_jetee from './ouvrages/jetee/index.js';
 import ouvrages_lampadaire from './ouvrages/lampadaire/index.js';
 import ouvrages_mobilier from './ouvrages/mobilier/index.js';
@@ -178,6 +179,7 @@ export const FICHES = [
   ...avec(ouvrages_cascade, 'src/models/ouvrages/cascade/index.js', 'src/models/ouvrages/cascade/physique.js'),
   ...avec(ouvrages_champs, 'src/models/ouvrages/champs/index.js', 'src/models/ouvrages/champs/physique.js'),
   ...avec(ouvrages_chemins, 'src/models/ouvrages/chemins/index.js', 'src/models/ouvrages/chemins/physique.js'),
+  ...avec(ouvrages_fontaine_place, 'src/models/ouvrages/fontaine-place/index.js', 'src/models/ouvrages/fontaine-place/physique.js'),
   ...avec(ouvrages_jetee, 'src/models/ouvrages/jetee/index.js', 'src/models/ouvrages/jetee/physique.js'),
   ...avec(ouvrages_lampadaire, 'src/models/ouvrages/lampadaire/index.js', 'src/models/ouvrages/lampadaire/physique.js'),
   ...avec(ouvrages_mobilier, 'src/models/ouvrages/mobilier/index.js', 'src/models/ouvrages/mobilier/physique.js'),

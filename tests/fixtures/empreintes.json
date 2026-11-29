@@ -2760,6 +2760,26 @@
    "usedIn": [],
    "variants": []
   },
+  "STR-029": {
+   "category": "ouvrages",
+   "defaults": {},
+   "name": "Fontaine de la place",
+   "params": {},
+   "ref": "part:fontaine_place",
+   "size": [
+    3.33,
+    2.92,
+    3.33
+   ],
+   "slug": "fontaine-place",
+   "status": "valide",
+   "tags": [
+    "village",
+    "animé"
+   ],
+   "usedIn": [],
+   "variants": []
+  },
   "MON-001": {
    "category": "monuments",
    "defaults": {},
@@ -8238,6 +8258,24 @@
     "pos": "918042b2982b9be6",
     "attr": "77eac5d486735fdf",
     "mat": "d51724b76d81c3af"
+   }
+  ],
+  "STR-029": [
+   {
+    "tris": 3790,
+    "verts": 7589,
+    "box": [
+     -1.663,
+     0,
+     -1.663,
+     1.663,
+     2.9239,
+     1.663
+    ],
+    "pos": "085211cde7bca94e",
+    "attr": "a6a4fdb0442f5847",
+    "mat": "a7a7a299280d7358",
+    "anim": "28e1bea00393a65f"
    }
   ],
   "MON-001": [
@@ -21654,6 +21692,29 @@
       0,
       0.42
      ]
+    ],
+    "rotY": 0.3
+   }
+  ],
+  "STR-029": [
+   {
+    "obstacles": [
+     [
+      0,
+      0,
+      1.52
+     ]
+    ],
+    "pivots": [
+     {
+      "axis": "y",
+      "pivot": [
+       0,
+       2.78,
+       0
+      ],
+      "speed": 0.8
+     }
     ],
     "rotY": 0.3
    }

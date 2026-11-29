@@ -223,6 +223,11 @@
       "status": "brouillon",
       "note": "Créé le 29/11/2026 (demande : lampadaire avec effet de lumière) : socle de pierre octogonal à quatre panneaux, pied de fonte tourné vert sauge à bagues de laiton, colonne, chapiteau et quatre volutes, lanterne hexagonale évasée (verre lumineux la nuit, toit à six pans, épi de laiton), bras en crosse et suspension de fleurs. Lumière : verre dans le maillage lumineux (structGlow, s'allume à la nuit tombée) et halo chaud de 1,9 m (glowMaterial) réglé à chaque image sur la nuit du jeu, ajouté par la fiche (catalogue et poses du mode Création ; pas sur les îles générées). 2 874 triangles (budget 3 000). Physique : un cercle de 0,42 m au socle, débord 0,16 m. Reste à faire : validation par l'utilisateur ; pose dans le monde (mode Création).",
       "updatedAt": "2026-11-29T21:00:00.000Z"
+    },
+    "STR-029": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 (demande : fontaine très travaillée) : marche et bassin octogonal de pierre à margelle moulurée, huit panneaux de pierre rose à rosette, pommes de pin à quatre angles ; pied central à quatre mascarons et becs de laiton ; grande vasque et petite coupe festonnées qui débordent en six filets chacune ; épi en bouton et jet. Le 29/11 (demande : « une vraie animation avec l'eau ») : écume qui descend les seize filets, rides qui s'élargissent et se fondent sur les trois plans d'eau, jet qui pulse, huit gouttes en parabole ; budget porté à 4 000 avec l'accord de l'utilisateur : 3 790 triangles, pas de version allégée. Physique : un cercle de 1,52 m sur le bassin (93 % de l'emprise, débord 0,12 m). Reste à faire : validation par l'utilisateur ; pose dans le monde (mode Création) ; sur une île générée, l'eau ne coule pas.",
+      "updatedAt": "2026-11-29T22:30:00.000Z"
     }
   }
 }
