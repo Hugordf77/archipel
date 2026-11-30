@@ -415,6 +415,19 @@ et domaine concerné).
   Un panneau peut lire lui-même la manette : `sheet.padScreen(pad, dt)` (utilisé par l'inventaire V2).
 - Sons doux de l'inventaire : `AudioEngine.menu(kind)` (ouverture, fermeture, curseur, onglet, refus).
 - Audio procédural : `src/audio/AudioEngine.js`.
+- **Interface épurée et jauge de cœurs** (30/11) : en jeu, l'écran ne montre que le monde et la vie en cœurs.
+  `UI.setHud('epure' | 'complet')` (`#ui[data-hud]`) masque tout ce qui porte `.hud` (coquillages, heure, boussole,
+  boutons ronds, jauges du bateau, mini-carte, non redessinée, aide des touches, barre rapide) et les noms des
+  PNJ ; restent à la demande : panneaux par leurs touches (I, M, J, P, N), invites d'interaction, toasts, nom de
+  zone, pêche, bulles. Réglage `settings.hud` (Réglages › Déplacements › Interface en jeu ; « Complète » rend
+  l'ancien HUD, cœurs en bas à gauche). Jauge `src/ui/coeurs.js` : cœurs SVG originaux (corail bombé, reflet
+  crème, contour prune `#5b4a63`, vide en crème rosée), demi-cœurs, perte (tressaille, blanchit, éclat, secousse),
+  gain (palpite, lueur), dernier cœur qui bat à 1,5 cœur ou moins ; masquée en mode Création. Vie
+  `src/gameplay/Vie.js` (`state.vie = { coeurs: 5, pv: 10 }`, demi-cœurs) : seules les chutes blessent, à la
+  hauteur réelle (sommet suivi sur `player.motor.y` ; le moteur plafonne la vitesse dès 7,4 m) : rien sous 5 m,
+  puis un demi-cœur par 2,5 m ; rien en Création, à dos d'aigle, à bord ni dans l'eau ; regain d'un demi-cœur
+  toutes les 15 s après 6 s sans coup ; à zéro, fondu, retour au dernier sol sûr (relevé chaque seconde),
+  vie pleine (`Game.reposer`). Tests `tests/vie.test.js`.
 - Tableau de bord de production : `dashboard.html`, `dashboard/` (`management.json` : relations entre
   agents).
 
@@ -475,6 +488,19 @@ et domaine concerné).
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
 ## État courant (30/11/2026)
+
+- **Interface épurée, jauge de cœurs** (30/11, commité seul, sans les retouches des autres sessions dans les mêmes fichiers ; demande : « enlève tout de l'interface lors du jeu,
+  mets des cœurs style Kingdom Hearts »). Voir « Manette, audio, interface ». Nouveaux fichiers :
+  `src/ui/coeurs.js`, `src/gameplay/Vie.js`, `tests/vie.test.js`. Retouches (ajouts seuls, fichiers déjà modifiés
+  par d'autres sessions) : `src/ui/UI.js` (`coeurs`, `setHud`), `src/ui/style.css` (section finale),
+  `src/app/Game.js` (`vie`, `reposer`, `setHud` dans `applySettings`, mini-carte non redessinée),
+  `src/core/state.js` (`settings.hud`, `vie`), `src/ui/settingsPanel.js` (Interface en jeu). Vérifié en jeu (5174,
+  sauvegarde verrouillée) : écran nu sauf les cœurs ; chute simulée de 23 m (−4 cœurs, éclats) ; vie à zéro
+  (retour au sol sûr, toast) ; I, M, J, P ouvrent leurs panneaux ; mode Complète ; cœurs masqués en Création.
+  Captures (non versionnées) : `captures/coeurs-hud-epure.jpg`, `coeurs-jauge.png`, `coeurs-perte.png`,
+  `coeurs-hud-complet.jpg`, `coeurs-inventaire.jpg`. Limites : les chutes sont la seule source de dégâts (pas
+  d'ennemis) ; seuil de 5 m non éprouvé en jeu sur de vraies falaises ; l'aide des touches n'est plus visible en
+  mode épuré (Réglages › Déplacements › Commandes la rappelle).
 
 - **Maisons visitables** (30/11, commité sans les fichiers hors dépôt ; demande : « fais en sorte qu'on puisse entrer
   dans les bâtiments… on peut ouvrir les portes et entrer »). Voir « Modèles 3D » et « Physique ». Restent dans la

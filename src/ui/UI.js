@@ -1,6 +1,7 @@
 import { h, replay } from './dom.js';
 import { ICON } from './icons.js';
 import { MiniMap } from './minimap.js';
+import { Coeurs } from './coeurs.js';
 
 // Interface « objets physiques » : panneaux de bois, feuilles de papier, tampons.
 export class UI {
@@ -42,6 +43,8 @@ export class UI {
     this.buildCompass();
     this.sailHud = h('div', { class: 'hud sail-hud paper-tag hidden' });
     this.minimap = new MiniMap(game);
+    // jauge de vie en cœurs : seul élément permanent de l'interface épurée (voir setHud)
+    this.coeurs = new Coeurs();
 
     this.toasts = h('div', { class: 'toasts' });
     // bandeau d'entrée de zone (nom de la région et sa devise)
@@ -53,7 +56,7 @@ export class UI {
       if (e.target === this.panelHost && this.panel?.dismissable !== false) this.closePanel();
     });
     root.append(this.bubbleLayer, this.floatLayer, this.prompt, this.topLeft, this.topRight, this.compass, this.sailHud, this.minimap.canvas, this.bottom,
-      this.bottomRight, this.toasts, this.zoneTitle, this.panelHost);
+      this.bottomRight, this.coeurs.el, this.toasts, this.zoneTitle, this.panelHost);
   }
 
   // ---------------------------------------------------------------------------
@@ -139,9 +142,16 @@ export class UI {
   }
 
   // ---------------------------------------------------------------------------
+  // Interface en jeu : 'epure' (le monde et les cœurs seulement ; panneaux, invites et messages à la
+  // demande) ou 'complet' (l'ancien HUD : coquillages, heure, boussole, boutons, mini-carte, barre rapide)
+  setHud(mode) {
+    this.epure = mode !== 'complet';
+    this.root.dataset.hud = this.epure ? 'epure' : 'complet';
+  }
+
   setShells(n, delta = 0) {
     this.shellCount.textContent = String(n);
-    if (delta) {
+    if (delta && !this.epure) {
       replay(this.shellSign, 'squish');
       const f = h('div', { class: `float-delta ${delta > 0 ? 'plus' : 'minus'}` }, `${delta > 0 ? '+' : ''}${delta}`);
       const r = this.shellSign.getBoundingClientRect();

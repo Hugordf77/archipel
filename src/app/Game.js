@@ -33,6 +33,7 @@ import { setObstacles, setBridge, pickGround, projectCurved, groundAt, addObstac
 import { loadSave, writeSave } from '../core/db.js';
 import { migrate, todayKey, legacyHours, relinkDiscoveries } from '../core/state.js';
 import { Decor, CATALOG, nearbyStations } from '../gameplay/decor.js';
+import { Vie } from '../gameplay/Vie.js';
 import { UI } from '../ui/UI.js';
 import { h } from '../ui/dom.js';
 import { openShopPanel } from '../ui/shopPanel.js';
@@ -165,6 +166,10 @@ export class Game {
     // --- interface ---
     this.ui = new UI(this.uiRoot, this);
     this.ui.setShells(this.state.shells);
+    // vie du joueur (demi-cœurs) et sa jauge, seul élément permanent de l'interface épurée
+    this.vie = new Vie(this);
+    this.ui.setHud(this.state.settings.hud);
+    this.ui.coeurs.regler(this.vie.pv, this.vie.max);
     // La récolte et l'inventaire étaient présents dans le projet mais n'étaient
     // pas encore connectés à la boucle principale.
     this.inv = new Inventory(this.state.bag);
@@ -424,6 +429,7 @@ export class Game {
     this.gather?.update(dt);
     this.islands.fauna?.update(dt, this.player);
     if (this.player.swimming) this.swimCurrent(dt);
+    this.vie?.update(dt);
 
     // caméra
     if (this.rig.mode === 'follow') {
@@ -480,7 +486,8 @@ export class Game {
     this.updatePrompt();
     this.updateOwlBubble();
     this.updateNavHud(dt);
-    this.ui.minimap.update(dt);
+    // interface épurée : mini-carte masquée, pas redessinée
+    if (!this.ui.epure) this.ui.minimap.update(dt);
 
     // HUD
     this.hudTimer = (this.hudTimer || 0) - dt;
@@ -816,7 +823,10 @@ export class Game {
   consumeLocoEvents() {
     const ev = this.player.events;
     if (!ev.length) return;
-    for (const e of ev) this.onLocoEvent?.(e);
+    for (const e of ev) {
+      this.onLocoEvent?.(e);
+      this.vie?.evenement(e);
+    }
     ev.length = 0;
   }
 
@@ -1407,8 +1417,17 @@ export class Game {
   // ---------------------------------------------------------------------------
   // Réglages
   // ---------------------------------------------------------------------------
+  // Repose le joueur à pied en (x, z), au sol le plus proche sous y (coordonnées absolues)
+  reposer(x, y, z, facing) {
+    setGroundRef(y + 1);
+    this.player.place(x, z, facing);
+    this.rig.target.copy(this.player.pos);
+    this.rig.focus.copy(this.player.pos);
+  }
+
   applySettings() {
     const s = this.state.settings;
+    this.ui?.setHud(s.hud);
     // profil de locomotion : élan réaliste ou réactif
     this.player?.setProfile(s.motion?.profile === 'reactif' ? 'reactif' : 'realiste');
     this.pipeline.setQuality(s.quality);

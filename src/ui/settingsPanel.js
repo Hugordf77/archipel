@@ -203,6 +203,13 @@ export function openSettingsPanel(game, tab = 'image') {
   const renderMotion = () => {
     s.motion = { profile: 'realiste', shake: true, ...(s.motion || {}) };
     return [
+      h('div', { class: 'section-label' }, 'Interface en jeu'),
+      choice([['epure', 'Épurée (cœurs seuls)'], ['complet', 'Complète']], s.hud === 'complet' ? 'complet' : 'epure', (v) => {
+        s.hud = v;
+        game.applySettings();
+        save();
+      }),
+      h('p', { class: 'muted' }, 'Épurée : rien à l\'écran que le monde et tes cœurs ; inventaire (I), carte (M), journal (J), réglages (P) et son (N) s\'ouvrent par leurs touches. Complète : coquillages, heure, boussole, boutons, mini-carte, barre rapide et aide des touches.'),
       h('div', { class: 'section-label' }, 'Sensation'),
       choice([['realiste', 'Élan réaliste'], ['reactif', 'Réactif']], s.motion.profile, (v) => {
         s.motion.profile = v;

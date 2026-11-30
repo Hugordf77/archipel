@@ -56,7 +56,11 @@ export function createDefaultState() {
       volumes: { master: 0.8, ambience: 0.7, nature: 0.6, weather: 0.6, sfx: 0.8, music: 0.25 },
       pad: { rumble: true, stepRumble: true, invertY: false, sensitivity: 1 },
       motion: { profile: 'realiste', shake: true },
+      // interface en jeu : 'epure' (le monde et les cœurs) ou 'complet' (ancien HUD) ; ui/UI.js setHud
+      hud: 'epure',
     },
+    // vie du joueur en demi-cœurs (gameplay/Vie.js)
+    vie: { coeurs: 5, pv: 10 },
     inventory: {}, // décorations achetées, pas encore posées
     bag: [], // barre rapide + sac de ressources
     decor: [],
