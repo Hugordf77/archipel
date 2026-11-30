@@ -40,6 +40,7 @@ import { cascade } from './ouvrages/cascade/index.js';
 import { lampadaire } from './ouvrages/lampadaire/index.js';
 import { fontainePlace } from './ouvrages/fontaine-place/index.js';
 import { murPan, murAngle, murBout, murFenetre, murPorte, muret, murChaperon, pilier } from './ouvrages/murs/index.js';
+import { rempartCourtine, rempartTour, rempartPorte } from './ouvrages/remparts/index.js';
 import { ruines } from './monuments/ruines/index.js';
 import { grotte } from './monuments/grotte/index.js';
 import { cerclePierres } from './monuments/cercle-pierres/index.js';
@@ -72,6 +73,8 @@ const LIEUX = {
   banc_vue: banc, casiers, cascade, lampadaire, fontaine_place: fontainePlace,
   // kit de murs modulaires (mode Création, grille de 1 m)
   mur_pan: murPan, mur_angle: murAngle, mur_bout: murBout, mur_fenetre: murFenetre, mur_porte: murPorte, muret, mur_chaperon: murChaperon, pilier,
+  // remparts de ville (mode Création, grille de 1 m)
+  rempart_courtine: rempartCourtine, rempart_tour: rempartTour, rempart_porte: rempartPorte,
   // ruines et monuments
   ruines, grotte, cercle_pierres: cerclePierres, statue, totem, autel, cairn,
   menhir, muret_effondre: muretEffondre, arche_basse: archeBasse, ruines_alternative: ruinesAlternative, chateau_fondations: chateauFondations,

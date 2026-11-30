@@ -62,6 +62,7 @@ import ouvrages_mobilier_depart from './ouvrages/mobilier-depart/index.js';
 import ouvrages_murs from './ouvrages/murs/index.js';
 import ouvrages_ponton from './ouvrages/ponton/index.js';
 import ouvrages_puits from './ouvrages/puits/index.js';
+import ouvrages_remparts from './ouvrages/remparts/index.js';
 import monuments_arche_basse from './monuments/arche-basse/index.js';
 import monuments_cercle_pierres from './monuments/cercle-pierres/index.js';
 import monuments_chateau_sommet from './monuments/chateau-sommet/index.js';
@@ -190,6 +191,7 @@ export const FICHES = [
   ...avec(ouvrages_murs, 'src/models/ouvrages/murs/index.js', 'src/models/ouvrages/murs/physique.js'),
   ...avec(ouvrages_ponton, 'src/models/ouvrages/ponton/index.js', 'src/models/ouvrages/ponton/physique.js'),
   ...avec(ouvrages_puits, 'src/models/ouvrages/puits/index.js', 'src/models/ouvrages/puits/physique.js'),
+  ...avec(ouvrages_remparts, 'src/models/ouvrages/remparts/index.js', 'src/models/ouvrages/remparts/physique.js'),
   ...avec(monuments_arche_basse, 'src/models/monuments/arche-basse/index.js', 'src/models/monuments/arche-basse/physique.js'),
   ...avec(monuments_cercle_pierres, 'src/models/monuments/cercle-pierres/index.js', 'src/models/monuments/cercle-pierres/physique.js'),
   ...avec(monuments_chateau_sommet, 'src/models/monuments/chateau-sommet/index.js', 'src/models/monuments/chateau-sommet/physique.js'),

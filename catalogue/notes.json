@@ -273,6 +273,21 @@
       "status": "brouillon",
       "note": "Créé le 30/11/2026 : pilier de 50 cm, 1 à 3 m de haut, chapeau et boule ; 1 294 triangles (pire 1 840) ; physique : quatre cercles (100 %, débord 0,2 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
       "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-038": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 (demande : « un moteur pour construire des murs de château, rempart pour les villes, régler la taille et la hauteur ») : courtine de 1 ou 2 m, hauteur 4 à 12 m, épaisseur 1,2 à 2,4 m, sommet en parapet plein, créneaux ou créneaux sur mâchicoulis ; 1 760 triangles au plus (240 combinaisons) ; physique : petits cercles le long des faces et des bouts (100 %, débord 0,37 m). Remparts de ville (src/models/ouvrages/remparts/) : grand appareil en vraie géométrie (pierre de taille en blocs de 1 m × 50 cm, ou moellons), chemin de ronde, parapet crénelé (merlons tous les mètres), mâchicoulis, cordon ; couleurs cb, cj, cc ; version allégée au-delà de 40 m ; grille de 1 m et outil « Ligne de rempart » du mode Création (tours aux coins, aux bouts et tous les N m). Reste à faire : validation par l'utilisateur ; chemin de ronde décoratif (pas encore marchable) ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T15:00:00.000Z"
+    },
+    "STR-039": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : tour ronde (dix pans) ou carrée, diamètre 3 à 6 m, hauteur 6 à 12 m, assises de 80 cm décalées, archères, terrasse crénelée (mâchicoulis au choix) ou toit en poivrière avec épi ; 2 824 triangles au plus (384 combinaisons) ; physique : un cercle (ronde, 100 %, débord 0,25 m) ou des cercles le long des faces (carrée). Remparts de ville (src/models/ouvrages/remparts/) : grand appareil en vraie géométrie (pierre de taille en blocs de 1 m × 50 cm, ou moellons), chemin de ronde, parapet crénelé (merlons tous les mètres), mâchicoulis, cordon ; couleurs cb, cj, cc ; version allégée au-delà de 40 m ; grille de 1 m et outil « Ligne de rempart » du mode Création (tours aux coins, aux bouts et tous les N m). Reste à faire : validation par l'utilisateur ; chemin de ronde décoratif (pas encore marchable) ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T15:00:00.000Z"
+    },
+    "STR-040": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : porte de rempart de 4 m, passage voûté en plein cintre de 2,4 m (claveaux en éventail, intrados, seuil pavé, vantaux ouverts), hauteur 6 à 10 m ; 2 842 triangles au plus (72 combinaisons) ; physique : de part et d'autre du passage (100 %, débord 0,37 m). Remparts de ville (src/models/ouvrages/remparts/) : grand appareil en vraie géométrie (pierre de taille en blocs de 1 m × 50 cm, ou moellons), chemin de ronde, parapet crénelé (merlons tous les mètres), mâchicoulis, cordon ; couleurs cb, cj, cc ; version allégée au-delà de 40 m ; grille de 1 m et outil « Ligne de rempart » du mode Création (tours aux coins, aux bouts et tous les N m). Reste à faire : validation par l'utilisateur ; chemin de ronde décoratif (pas encore marchable) ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T15:00:00.000Z"
     }
   }
 }

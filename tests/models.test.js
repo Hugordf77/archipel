@@ -225,8 +225,9 @@ describe('usage des modèles', () => {
     // 75 depuis la fontaine de la place (fontaine_place, STR-029, 29/11/2026)
     // 76 depuis l'étal du primeur (etal_primeur, BAT-026, 29/11/2026)
     // 84 depuis le kit de murs (mur_pan, mur_angle, mur_bout, mur_fenetre, mur_porte, muret, mur_chaperon, pilier :
-    // STR-030 à STR-037, 30/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(84);
+    // STR-030 à STR-037, 30/11/2026) ; 87 depuis les remparts (rempart_courtine, rempart_tour, rempart_porte :
+    // STR-038 à STR-040, 30/11/2026)
+    expect(TYPES_DE_LIEUX).toHaveLength(87);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });
