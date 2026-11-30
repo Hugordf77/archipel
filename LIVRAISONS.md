@@ -418,7 +418,9 @@ et domaine concerné).
 - **Interface épurée et jauge de cœurs** (30/11) : en jeu, l'écran ne montre que le monde et la vie en cœurs.
   `UI.setHud('epure' | 'complet')` (`#ui[data-hud]`) masque tout ce qui porte `.hud` (coquillages, heure, boussole,
   boutons ronds, jauges du bateau, mini-carte, non redessinée, aide des touches, barre rapide) et les noms des
-  PNJ ; restent à la demande : panneaux par leurs touches (I, M, J, P, N), invites d'interaction, toasts, nom de
+  PNJ ; restent à la demande : panneaux par leurs touches (I, M, J, P, N) ; Échap (bouton Retour du téléphone),
+  rien d'ouvert, ouvre le menu à onglets (`inventoryScreen.js`, onglets Carnet, Carte, nouveau, Inventaire, Atelier,
+  Réglages) ; invites d'interaction, toasts, nom de
   zone, pêche, bulles. Réglage `settings.hud` (Réglages › Déplacements › Interface en jeu ; « Complète » rend
   l'ancien HUD, cœurs en bas à gauche). Jauge `src/ui/coeurs.js` : cœurs SVG originaux (corail bombé, reflet
   crème, contour prune `#5b4a63`, vide en crème rosée), demi-cœurs, perte (tressaille, blanchit, éclat, secousse),
@@ -469,6 +471,9 @@ et domaine concerné).
   branche par défaut `v3-archipel`), APK de 1,8 Mo construit par le workflow. **Reste** : essai sur un vrai
   téléphone ; actions du workflow à mettre à jour (Node 20 déprécié, `setup-java@v5`) ; APK signé en débogage (clé de
   signature à mettre dans les secrets pour des mises à jour sans désinstaller) ; commandes tactiles réduites.
+- **0.3.0-prototype** (30/11/2026, étiquette `v0.3.0-prototype`, notes `android/NOTES-VERSION.md`) :
+  interface épurée et cœurs ; au téléphone, Retour ouvre le menu à onglets (dont la carte), seul accès tactile
+  aux panneaux maintenant que les boutons ronds sont cachés. Sans le travail non commité des autres sessions.
 
 ### Ciel nocturne (branche `claude/ciel`)
 

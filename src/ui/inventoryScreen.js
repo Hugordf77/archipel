@@ -46,7 +46,7 @@ const EMPTY_TIP = {
 };
 const KEYS = { confirm: 'Entrée', back: 'Échap', sort: 'T', catPrev: '⇧ Tab', catNext: 'Tab', rotate: 'Glisser' };
 const PADS = { confirm: '✕', back: '◯', sort: '□', catPrev: 'L2', catNext: 'R2', tabPrev: 'L1', tabNext: 'R1', rotate: 'R' };
-const TAB_KEYS = { carnet: 'J', inventaire: 'I', atelier: 'C', reglages: 'P' };
+const TAB_KEYS = { carnet: 'J', carte: 'M', inventaire: 'I', atelier: 'C', reglages: 'P' };
 
 let lastSort = 'categorie';
 
@@ -329,10 +329,11 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
 
   function goTab(id) {
     if (id === st.tab) return;
-    if (id === 'carnet' || id === 'reglages') {
+    if (id === 'carnet' || id === 'carte' || id === 'reglages') {
       // les panneaux existants prennent la place de l'écran
       finish();
       if (id === 'carnet') game.openJournal();
+      else if (id === 'carte') game.openMap();
       else game.openSettings();
       return;
     }
@@ -539,6 +540,7 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
       if (i < (st.tab === 'atelier' ? STATIONS.length : GROUPS.length)) setCat(i);
     } else if (c === 'KeyT') cycleSort();
     else if (c === 'KeyJ') goTab('carnet');
+    else if (c === 'KeyM') goTab('carte');
     else if (c === 'KeyC') goTab(st.tab === 'atelier' ? 'inventaire' : 'atelier');
     else if (c === 'KeyP') goTab('reglages');
     else if (c === 'PageUp') turnPage(-1);

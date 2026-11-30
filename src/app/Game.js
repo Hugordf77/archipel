@@ -644,6 +644,11 @@ export class Game {
         this.decor.cancelPlacement();
         return true;
       }
+      // interface épurée : rien d'ouvert, Échap (le bouton Retour du téléphone) ouvre le menu à onglets
+      if (!this.titre?.actif) {
+        this.openInventory();
+        return true;
+      }
       return false;
     }
     if (this.ui.panelOpen) return false;

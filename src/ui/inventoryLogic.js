@@ -179,6 +179,8 @@ export function itemSheet(id, items, recipes = [], stationNames = {}, total = 0)
 // Onglets du haut (L1 / R1) : Carnet et Réglages ouvrent les panneaux existants
 export const TABS = [
   { id: 'carnet', label: 'Carnet' },
+  // carte : seul accès tactile à la carte quand l'interface épurée cache ses boutons (APK)
+  { id: 'carte', label: 'Carte' },
   { id: 'inventaire', label: 'Inventaire' },
   { id: 'atelier', label: 'Atelier' },
   { id: 'reglages', label: 'Réglages' },
