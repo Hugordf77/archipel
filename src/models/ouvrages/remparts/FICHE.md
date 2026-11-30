@@ -13,7 +13,7 @@ murs de château, rempart pour les villes, tu peux régler la taille et hauteur 
 
 Communs : `v` 1 pierre de taille, 2 moellons ; `c` sommet (0 parapet plein, 1 créneaux, 2 créneaux sur
 mâchicoulis) ; couleurs `cb` pierres, `cj` joints, `cc` toit de la tour ; `lod` 1 version allégée (62 à 402
-triangles), montrée par le mode Création au-delà de 40 m. Budget des ouvrages (3 000) tenu par toutes les
+triangles), montrée par le mode Création au-delà de 120 m. Budget des ouvrages (3 000) tenu par toutes les
 combinaisons.
 
 ## DA retenue

@@ -125,8 +125,8 @@ describe('portes de qualité', () => {
 });
 
 describe('banc de captures', () => {
-  it('a les sept cadrages nommés, complets et posés', () => {
-    expect(Object.keys(CADRAGES)).toEqual(['gameplay', 'face-soleil', 'contre-jour', 'foret', 'montagnes', 'nuit', 'personnage']);
+  it('a les neuf cadrages nommés, complets et posés', () => {
+    expect(Object.keys(CADRAGES)).toEqual(['gameplay', 'face-soleil', 'contre-jour', 'foret', 'montagnes', 'nuit', 'personnage', 'mer', 'coucher', 'paroi', 'avion']);
     for (const [nom, c] of Object.entries(CADRAGES)) {
       expect(c.titre, nom).toBeTruthy();
       expect(c.heure, nom).toBeGreaterThanOrEqual(0);

@@ -7,6 +7,8 @@ import { buildCielMesh, placeCiel, ruisseauDe, STRIDE } from './relief.js';
 import { KINDS, KIND_RADIUS, TREES } from '../islands/gen/kinds.js';
 import { kindModel, ROCKY } from '../../models/vegetation.js';
 import { toonMaterial } from '../../render/shaders/materials.js';
+import { ecorceTexture } from '../../render/textures.js';
+import { MAT } from '../../models/kit/materials.js';
 import { buildRivers } from '../env/rivers.js';
 import { addObstacles } from '../navigation.js';
 import { LAYER_SHADOW } from '../../core/globals.js';
@@ -45,6 +47,8 @@ export class IlesCelestes {
     root.add(this.group);
     this.terrainMat = toonMaterial({ vertexColors: true, rim: 0.5, outline: 0.7 });
     this.terrainMat.side = THREE.DoubleSide;
+    // feuillus (version forêt, sans version proche ici) : écorce peinte et relief en plaques, comme au sol
+    this.ecorceMat = toonMaterial({ ...MAT.solid, ecorce: ecorceTexture() });
     this.falls = [];
     this.obstacles = [];
     for (const c of ARCHIPEL.ciel) this.build(c);
@@ -68,45 +72,7 @@ export class IlesCelestes {
     mesh.layers.enable(LAYER_SHADOW);
     g.add(mesh);
     // arbres et décor, regroupés par espèce
-    const { items } = placeCiel(c);
-    const byKind = new Map();
-    for (let k = 0; k < items.length; k += STRIDE) {
-      const ki = items[k];
-      if (!byKind.has(ki)) byKind.set(ki, []);
-      byKind.get(ki).push(k);
-    }
-    for (const [ki, list] of byKind) {
-      const kind = KINDS[ki];
-      const model = kindModel(kind);
-      const parts = [];
-      if (model.solid) parts.push(['solid', new THREE.InstancedMesh(model.solid, model.glow ? this.mats.glow : this.mats.solid, list.length)]);
-      if (model.clumpGeo) parts.push(['leaves', new THREE.InstancedMesh(model.clumpGeo, this.mats.foliage, list.length)]);
-      if (model.flowerGeo) parts.push(['flower', new THREE.InstancedMesh(model.flowerGeo, this.mats.flower, list.length)]);
-      list.forEach((k, i) => {
-        const sc = items[k + 5];
-        _p.set(items[k + 1], items[k + 2] - 0.04, items[k + 3]);
-        _q.setFromAxisAngle(_up, items[k + 4]);
-        _m.compose(_p, _q, _s.set(sc, sc, sc));
-        const b = 0.9 + items[k + 6] * 0.18;
-        for (const [role, im] of parts) {
-          im.setMatrixAt(i, _m);
-          if (role === 'solid') im.setColorAt(i, ROCKY.has(kind) ? _c.setRGB(0.85 * b, 0.8 * b, 0.82 * b) : _c.setRGB(b, b, b));
-          else if (role === 'leaves') im.setColorAt(i, _c.setRGB(b, b * 1.01, b * 0.98));
-          else im.setColorAt(i, _c.setRGB(1, 0.8, 0.86));
-        }
-        const r = KIND_RADIUS[kind];
-        // obstacle pour qui marche sur l'île seulement (pas pour le bateau qui passe dessous)
-        if (r > 0) this.obstacles.push({ x: c.x + items[k + 1], z: c.z + items[k + 3], r: r * sc, ymin: c.alt - 12, low: !TREES.has(kind) });
-      });
-      for (const [role, im] of parts) {
-        im.name = kind;
-        if (role === 'solid' && TREES.has(kind)) im.layers.enable(LAYER_SHADOW);
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        im.computeBoundingSphere();
-        g.add(im);
-      }
-    }
+    this.planter(g, c, placeCiel(c).items, this.obstacles);
     // ruisseau et cascade
     const r = ruisseauDe(c);
     if (r) {
@@ -131,6 +97,49 @@ export class IlesCelestes {
       this.falls.push(tex);
     }
     this.group.add(g);
+  }
+
+  // arbres et décor (items de placeCiel) instanciés par espèce dans g ; obstacles (pour qui marche sur
+  // l'île seulement, ymin ; ymax : pas pour qui marche sur une île plus haute) ajoutés à obstacles
+  planter(g, c, items, obstacles) {
+    const byKind = new Map();
+    for (let k = 0; k < items.length; k += STRIDE) {
+      const ki = items[k];
+      if (!byKind.has(ki)) byKind.set(ki, []);
+      byKind.get(ki).push(k);
+    }
+    for (const [ki, list] of byKind) {
+      const kind = KINDS[ki];
+      const model = kindModel(kind);
+      const parts = [];
+      if (model.solid) parts.push(['solid', new THREE.InstancedMesh(model.solid, model.glow ? this.mats.glow : typeof model.detail === 'function' ? this.ecorceMat : this.mats.solid, list.length)]);
+      if (model.clumpGeo) parts.push(['leaves', new THREE.InstancedMesh(model.clumpGeo, this.mats.foliage, list.length)]);
+      if (model.flowerGeo) parts.push(['flower', new THREE.InstancedMesh(model.flowerGeo, this.mats.flower, list.length)]);
+      list.forEach((k, i) => {
+        const sc = items[k + 5];
+        _p.set(items[k + 1], items[k + 2] - 0.04, items[k + 3]);
+        _q.setFromAxisAngle(_up, items[k + 4]);
+        _m.compose(_p, _q, _s.set(sc, sc, sc));
+        const b = 0.9 + items[k + 6] * 0.18;
+        for (const [role, im] of parts) {
+          im.setMatrixAt(i, _m);
+          if (role === 'solid') im.setColorAt(i, ROCKY.has(kind) ? _c.setRGB(0.85 * b, 0.8 * b, 0.82 * b) : _c.setRGB(b, b, b));
+          else if (role === 'leaves') im.setColorAt(i, _c.setRGB(b, b * 1.01, b * 0.98));
+          else im.setColorAt(i, _c.setRGB(1, 0.8, 0.86));
+        }
+        const r = KIND_RADIUS[kind];
+        // obstacle pour qui marche sur l'île seulement (pas pour le bateau qui passe dessous)
+        if (r > 0) obstacles.push({ x: c.x + items[k + 1], z: c.z + items[k + 3], r: r * sc, ymin: c.alt - 12, ...(c.posee ? { ymax: c.alt + 40 } : {}), low: !TREES.has(kind) });
+      });
+      for (const [role, im] of parts) {
+        im.name = kind;
+        if (role === 'solid' && TREES.has(kind)) im.layers.enable(LAYER_SHADOW);
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.computeBoundingSphere();
+        g.add(im);
+      }
+    }
   }
 
   update(dt) {

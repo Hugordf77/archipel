@@ -72,6 +72,13 @@ export function openSettingsPanel(game, tab = 'image') {
         save();
       }),
       h('p', { class: 'muted' }, 'Prés denses : des milliers de brins autour de toi, qui ondulent au vent, se couchent sur ton passage et se fauchent à l’épée ; leur densité suit la qualité et baisse d’elle-même si le jeu ralentit.'),
+      h('div', { class: 'section-label' }, 'Style'),
+      choice([['peint', 'Peint'], ['realiste', 'Réaliste (essai)']], s.style === 'realiste' ? 'realiste' : 'peint', (v) => {
+        s.style = v;
+        game.applySettings();
+        save();
+      }),
+      h('p', { class: 'muted' }, 'Peint : peinture, contours encrés et papier. Réaliste : lumière physique, reflets, tonemapping, sans peinture ni encre (en cours : ombres douces, occlusion et post-traitement viendront ensuite). Les réglages du rendu peint ci-dessous ne comptent qu’en style peint.'),
       h('div', { class: 'section-label' }, 'Rendu peint'),
       slider('Effet peinture', s.paint, { min: 0, max: 1.6, onInput: (v) => { s.paint = v; game.applySettings(); save(); }, fmt: (v) => (v === 0 ? 'désactivé' : `${Math.round(v * 100)} %`) }),
       slider('Contours encrés', s.outline, { min: 0, max: 1.5, onInput: (v) => { s.outline = v; game.applySettings(); save(); } }),
@@ -202,7 +209,19 @@ export function openSettingsPanel(game, tab = 'image') {
   // déplacements : profil de locomotion, secousses de caméra, rappel des commandes
   const renderMotion = () => {
     s.motion = { profile: 'realiste', shake: true, ...(s.motion || {}) };
+    // mode Création (dev) : édition du monde, sauvegarde de l'aventure verrouillée (gameplay/creation/)
+    const mode = import.meta.env.DEV && game.creation ? [
+      h('div', { class: 'section-label' }, 'Mode de jeu'),
+      choice([['aventure', 'Aventure'], ['creation', 'Création (édition du monde)']], game.creation.actif ? 'creation' : 'aventure', (v) => {
+        if ((v === 'creation') !== game.creation.actif) {
+          game.ui.closePanel();
+          game.creation.basculer();
+        }
+      }),
+      h('p', { class: 'muted' }, 'Création : vol libre, sélection et suppression, pose du catalogue, chemins au sol. Ta partie n\'est pas sauvegardée pendant ce temps ; tu reviens là où tu étais. Touche K.'),
+    ] : [];
     return [
+      ...mode,
       h('div', { class: 'section-label' }, 'Interface en jeu'),
       choice([['epure', 'Épurée (cœurs seuls)'], ['complet', 'Complète']], s.hud === 'complet' ? 'complet' : 'epure', (v) => {
         s.hud = v;

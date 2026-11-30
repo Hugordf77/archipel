@@ -79,11 +79,11 @@ void main() {
   vec3 albedo = mix(vec3(0.05, 0.045, 0.06), vec3(0.2, 0.18, 0.23), smoothstep(0.45, 0.85, n));
   vec3 col = toonShade(albedo, N, V, 1.0, 0.6) * 0.75;
   // liseré à contre-jour : silhouette lisible sur le ciel
-  col += vec3(0.35, 0.3, 0.36) * pow(1.0 - abs(dot(N, V)), 3.0) * 0.25 * (1.0 - uNight);
+  col += lumiereStyle(vec3(0.35, 0.3, 0.36) * pow(1.0 - abs(dot(N, V)), 3.0) * 0.25 * (1.0 - uNight));
   // veines rouges dans la nuée pendant les éclairs
   float veine = smoothstep(0.035, 0.0, abs(fbm(q * 1.7 + vec2(t * 3.0, 0.0)) - 0.5));
-  col += vec3(1.0, 0.12, 0.08) * veine * uEclair * 2.2 * (0.4 + 0.6 * vV);
-  col += vec3(0.6, 0.05, 0.04) * uEclair * 0.35;
+  col += lumiereStyle(vec3(1.0, 0.12, 0.08) * veine * uEclair * 2.2 * (0.4 + 0.6 * vV));
+  col += lumiereStyle(vec3(0.6, 0.05, 0.04) * uEclair * 0.35);
   // dans l'air, mais moins voilée que le reste : on doit la voir de loin
   col = mix(col, applyFog(col, vViewDist * 0.3, vWorldPos), 0.7);
   writeGBuffer(col, N, uId, 0.5);

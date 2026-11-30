@@ -12,7 +12,7 @@ import { nextId } from '../../../core/globals.js';
 import { lire } from '../../kit/lieux.js';
 import { fiche, part } from '../../kit/fiches.js';
 import { hash, decaler, decouper } from '../murs/polygones.js';
-import physique, { HAUTEURS, PARAPET, MACHICOULIS, PORTE, FONDATION } from './physique.js';
+import physique, { HAUTEURS, PARAPET, MACHICOULIS, PORTE, FONDATION, longueur } from './physique.js';
 import { Maille, face, bloc, boite, rect, plan, teinte, matPerso, moyenne, adoucir, nuances, MATERIAUX, PIED } from '../murs/appareils.js';
 
 const DALLE = '#ddd2c2';
@@ -333,7 +333,7 @@ function tourGeo(p) {
 // Constructeurs des lieux (lieux.js) : (p) → { solid, obstacles }
 
 export function rempartCourtine(p) {
-  return { solid: courtineGeo(p, { L: +p.l === 1 ? 1 : 2 }), obstacles: lire(physique.courtine.obstacles, p) };
+  return { solid: courtineGeo(p, { L: longueur(p) }), obstacles: lire(physique.courtine.obstacles, p) };
 }
 export function rempartPorte(p) {
   return { solid: courtineGeo(p, { L: PORTE.l, porte: true }), obstacles: lire(physique.porte.obstacles, p) };

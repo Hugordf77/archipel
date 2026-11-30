@@ -33,6 +33,8 @@ export class Surface {
     // différences de terrassement (objet vivant de la sauvegarde) ; compteur pour éviter tout coût sans elles
     this.terra = terra || null;
     this.terraCount = terra ? Object.keys(terra).length : 0;
+    // terrain aplani sous les chemins du mode Création (world/chemins/aplat.js), mêmes points ; null sinon
+    this.aplat = null;
     // lacs : niveau par cellule
     this.lakeLevel = new Float32Array(this.n * this.n).fill(NaN);
     for (const L of d.lakes || []) for (const c of L.cells) this.lakeLevel[c] = L.level;
@@ -87,6 +89,23 @@ export class Surface {
 
   // hauteur du sol (m) en coordonnées locales à l'île
   height(lx, lz) {
+    // sous un chemin aplani : interpolation des points entiers du maillage (comme la tuile au mètre rendue),
+    // sans le bruit fin entre deux points
+    if (this.aplat) {
+      const i = Math.floor(lx);
+      const j = Math.floor(lz);
+      const a = this.aplat;
+      if (`${i},${j}` in a || `${i + 1},${j}` in a || `${i},${j + 1}` in a || `${i + 1},${j + 1}` in a) {
+        const u = lx - i;
+        const v = lz - j;
+        const n = (x, z) => this.hauteurBrute(x, z);
+        return (n(i, j) * (1 - u) + n(i + 1, j) * u) * (1 - v) + (n(i, j + 1) * (1 - u) + n(i + 1, j + 1) * u) * v;
+      }
+    }
+    return this.hauteurBrute(lx, lz);
+  }
+
+  hauteurBrute(lx, lz) {
     const fi = (lx + this.ext) / this.s;
     const fj = (lz + this.ext) / this.s;
     let h = bicubic(this.H, this.n, fi, fj);
@@ -102,7 +121,7 @@ export class Surface {
       const bed = rv.level - depth + Math.pow(Math.min(1.5, rv.d / rv.half), 2) * depth * 1.05;
       if (bed < h) h = bed;
     }
-    if (this.terraCount) h += this.terraAt(lx, lz);
+    if (this.terraCount || this.aplat) h += this.terraAt(lx, lz);
     return h;
   }
 
@@ -112,8 +131,9 @@ export class Surface {
     const j = Math.floor(lz);
     const u = lx - i;
     const v = lz - j;
-    const t = this.terra;
-    const g = (a, b) => t[`${a},${b}`] || 0;
+    const t = this.terra || {};
+    const p = this.aplat || {};
+    const g = (a, b) => (t[`${a},${b}`] || 0) + (p[`${a},${b}`] || 0);
     return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
   }
 

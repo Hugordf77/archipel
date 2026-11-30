@@ -413,6 +413,12 @@ export class GamepadInput {
       g.rig.rotate(-this.look.x * 2.4 * s.sensitivity * dt, this.look.y * 1.5 * s.sensitivity * dt);
       if (g.sailing) g.sailing.lastDrag = performance.now();
     }
+    // mode Création : ses propres commandes (Creation.manette) ; Options ouvre les réglages (retour à l'aventure)
+    if (g.creation?.actif) {
+      g.creation.manette(this);
+      if (this.pressed(BTN.OPTIONS) || this.pressed(BTN.PS)) g.openSettings();
+      return;
+    }
     if (flying) {
       const isFreefall = g.airRide?.flightPhase === 'freefall';
       if (!isFreefall) {

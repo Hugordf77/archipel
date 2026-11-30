@@ -22,10 +22,13 @@ import { partModel, rotY, recolorPart } from '../../models/lieux.js';
 import { NavireVolant } from '../plateau/NavireVolant.js';
 import { Dirigeables } from '../ciel/Dirigeables.js';
 import { MAT } from '../../models/kit/materials.js';
+import { trierParCellule, decouper, majCellule, decouperMaillage } from './cellules.js';
 import { buildRivers, buildLake, buildFallFoam } from '../env/rivers.js';
 import { setGroundProvider, addObstacles, removeObstacles } from '../navigation.js';
 
 export const LOD_DIST = [220, 600]; // au-delà : silhouette (LOD2)
+// clé stable d'un lieu généré (type et place au décimètre) : retraits du mode Création (poses.json)
+export const cleLieu = (p) => `${p.t}@${Math.round(p.x * 10) / 10},${Math.round(p.z * 10) / 10}`;
 const HYST = 30;
 const DEPTH_SIZE = 1536;
 const DEPTH_RES = 512;
@@ -182,10 +185,15 @@ class GeoAcc {
 }
 
 export class IslandManager {
-  constructor({ root, leafTex, onDiscover = null, hiddenItems = null, terraDiffs = null, onNear = null, onPoi = null }) {
+  constructor({ root, leafTex, onDiscover = null, hiddenItems = null, lieuxRetires = null, terraDiffs = null, onNear = null, onPoi = null }) {
+    // terrain aplani sous les chemins (mode Création) : aplatDe(e) → { "i,j": décalage } ou null (Chemins.js)
+    this.aplatDe = null;
     this.root = root;
     this.onDiscover = onDiscover;
     this.hiddenItems = hiddenItems;
+    // lieux générés retirés en mode Création (src/world/poses.json) : Set des clés cleLieu() d'une île,
+  // assemblés puis effacés (setLieuVisible), planchers écartés
+    this.lieuxRetires = lieuxRetires;
     this.terraDiffs = terraDiffs;
     this.onNear = onNear;
     this.onPoi = onPoi;
@@ -240,7 +248,8 @@ export class IslandManager {
     // herbe en tapis des tuiles au mètre (brins procéduraux, render/herbe/)
     this.herbe = new HerbeSystem({ id: this.terrainId });
     this._focus = new THREE.Vector3();
-    this.proxyGeo = new THREE.IcosahedronGeometry(1, 1);
+    // silhouettes d'ombre des couronnes : 20 triangles (80 en détail 1), 30 000 par île proche dans les ombres
+    this.proxyGeo = new THREE.IcosahedronGeometry(1, 0);
     this.anims = []; // ailes de moulin, roues à aubes
     // le Navire-forteresse qui vole autour du Plateau venté (décor)
     this.navire = new NavireVolant({ root, material: this.mats.struct });
@@ -401,7 +410,7 @@ export class IslandManager {
     if (tile && (!best || tile.d < best.score + 50)) {
       tile.e.tilePending.add(tile.key);
       this.inflight++;
-      this.worker.postMessage({ type: 'tile', desc: tile.e.desc, tx: tile.tx, tz: tile.tz, terra: this.terraDiffs?.(tile.e.desc.id) || null, req: ++this.req });
+      this.worker.postMessage({ type: 'tile', desc: tile.e.desc, tx: tile.tx, tz: tile.tz, terra: this.terraTuile(tile.e), req: ++this.req });
       return;
     }
     if (!best) return;
@@ -507,14 +516,26 @@ export class IslandManager {
       if (!this.entries.has(e.desc.id)) return;
       e.plan = plan;
       e.surf = new Surface(plan, this.terraDiffs?.(e.desc.id) || null);
+      e.surf.aplat = e.aplat = this.aplatDe?.(e) || null;
       e.decks = this.collectDecks(e, plan);
       const mat = toonMaterial({ vertexColors: true, terrain: true, paths: false, id: this.terrainId, rim: 0.6, hole: true });
-      L.terrain = new THREE.Mesh(meshGeometry(m.mesh), mat);
-      L.terrain.name = 'relief-4m';
+      // relief et végétation lointaine découpés en morceaux de 160 m (cellules.js, decouperMaillage) : trois
+      // n'en dessine que ce qui est dans le champ ; material porté par le groupe (applyHole)
+      const morceaux = (geo, mt, nom) => {
+        const G = new THREE.Group();
+        G.name = nom;
+        G.material = mt;
+        for (const gm of decouperMaillage(geo)) {
+          const me = new THREE.Mesh(gm, mt);
+          me.name = nom;
+          G.add(me);
+        }
+        return G;
+      };
+      L.terrain = morceaux(meshGeometry(m.mesh), mat, 'relief-4m');
       group.add(L.terrain);
       if (m.far && m.far.index.length) {
-        L.far = new THREE.Mesh(meshGeometry(m.far), this.mats.far);
-        L.far.name = 'vegetation-lointaine';
+        L.far = morceaux(meshGeometry(m.far), this.mats.far, 'vegetation-lointaine');
         group.add(L.far);
       }
     });
@@ -530,7 +551,7 @@ export class IslandManager {
       if (f) group.add(f);
     });
     // lieux : un travail par lieu, puis fusion par matériau
-    const acc = { solid: new GeoAcc(), glow: new GeoAcc(), anim: [], obstacles: [] };
+    const acc = { solid: new GeoAcc(), glow: new GeoAcc(), anim: [], obstacles: [], lieux: [] };
     const all = [...plan.pois.map((p) => ({ parts: p.parts })), { parts: plan.pathParts }, { parts: plan.micro.map((q) => ({ ...q, t: q.t })) }];
     const queue = all.flatMap((c) => c.parts);
     let cursor = 0;
@@ -543,18 +564,24 @@ export class IslandManager {
     this.jobs.push(collect);
     this.job('lod1-assemblage', () => {
       if (!this.entries.has(e.desc.id)) return;
+      e.lieux = acc.lieux;
+      e.lieuxMesh = e.lieuxGlow = null;
       if (acc.solid.n) {
         const mesh = new THREE.Mesh(acc.solid.build(), this.mats.struct);
         mesh.name = 'lieux';
         mesh.layers.enable(LAYER_SHADOW);
         group.add(mesh);
+        e.lieuxMesh = mesh;
       }
-      if (acc.glow.n) group.add(new THREE.Mesh(acc.glow.build(), this.mats.structGlow));
+      if (acc.glow.n) group.add((e.lieuxGlow = new THREE.Mesh(acc.glow.build(), this.mats.structGlow)));
       for (const a of acc.anim) {
         group.add(a.holder);
         this.anims.push(a);
       }
       e.poiObstacles = acc.obstacles;
+      // lieux retirés en mode Création : assemblés puis effacés (on peut les remettre sans tout refaire)
+      const retires = this.lieuxRetires?.(e.desc.id);
+      if (retires) for (const rec of e.lieux) if (retires.has(rec.cle)) this.setLieuVisible(e, rec, false);
       e.pending[1] = false;
       // jamais deux groupes « ile-4m » : l'ancien, que plus rien ne cacherait, s'en va
       if (e.lod1) this.dropLod1(e);
@@ -577,8 +604,11 @@ export class IslandManager {
     for (; k < parts.length; k++) {
       if (k > start && performance.now() - t0 > 3) break;
       const p = parts[k];
+      const cle = cleLieu(p);
       const c = partGeometries(p);
       if (!c) continue;
+      // plages du lieu dans les tampons fusionnés : sélection et retrait en mode Création
+      const rec = { cle, p, solid: [acc.solid.n, 0], glow: [acc.glow.n, 0], anim: [acc.anim.length], obs: [], box: null };
       const ry = rotY(p.t, p.rot || 0);
       // posé sur le relief au mètre (sauf ce qui a sa propre hauteur : plates-formes, ponts, jetées…)
       const y = p.t === 'jetee' || p.t === 'barque_amarree' || p.t === 'casiers' ? 0 : p.y && p.y !== 0 ? p.y : surf.height(p.x, p.z);
@@ -605,7 +635,27 @@ export class IslandManager {
       }
       const cs = Math.cos(ry);
       const sn = Math.sin(ry);
-      for (const [ox, oz, r] of c.obstacles) acc.obstacles.push({ x: e.desc.x + p.x + ox * cs + oz * sn, z: e.desc.z + p.z - ox * sn + oz * cs, r });
+      for (const [ox, oz, r] of c.obstacles) {
+        const o = { x: e.desc.x + p.x + ox * cs + oz * sn, z: e.desc.z + p.z - ox * sn + oz * cs, r };
+        acc.obstacles.push(o);
+        rec.obs.push(o);
+      }
+      rec.solid[1] = acc.solid.n;
+      rec.glow[1] = acc.glow.n;
+      rec.holders = acc.anim.slice(rec.anim[0]).map((a) => a.holder);
+      // boîte englobante en coordonnées absolues (survol et clic du mode Création)
+      const g = c.solid || c.glow;
+      if (g) {
+        if (!g.boundingBox) g.computeBoundingBox();
+        rec.box = g.boundingBox.clone().applyMatrix4(_m);
+        rec.box.min.x += e.desc.x;
+        rec.box.max.x += e.desc.x;
+        rec.box.min.z += e.desc.z;
+        rec.box.max.z += e.desc.z;
+      }
+      rec.y = y;
+      rec.ry = ry;
+      acc.lieux.push(rec);
     }
     return k;
   }
@@ -614,13 +664,18 @@ export class IslandManager {
   collectDecks(e, plan) {
     const decks = [];
     const parts = [...plan.pois.flatMap((p) => p.parts), ...plan.pathParts];
+    const retires = this.lieuxRetires?.(e.desc.id);
+    const caches = new Set((e.lieux || []).filter((r) => r.cache).map((r) => r.cle));
     for (const p of parts) {
+      const cle = cleLieu(p);
+      if (retires?.has(cle) || caches.has(cle)) continue;
       const c = partGeometries(p);
       if (!c?.decks.length) continue;
       const ry = rotY(p.t, p.rot || 0);
       const cs = Math.cos(ry);
       const sn = Math.sin(ry);
-      const base = p.t === 'jetee' ? 0 : p.y;
+      // même hauteur de pose que collectParts (un lieu sans hauteur propre est posé sur le relief)
+      const base = p.t === 'jetee' ? 0 : p.y ?? e.surf.height(p.x, p.z);
       for (const d of c.decks) {
         decks.push({
           x0: p.x + d.x0 * cs + d.z0 * sn, z0: p.z - d.x0 * sn + d.z0 * cs,
@@ -647,6 +702,8 @@ export class IslandManager {
       if (!l) byKind.set(kind, (l = []));
       l.push(k);
     }
+    // rangés par cellule de 96 m : une cellule occupe des rangs contigus (découpage, cellules.js)
+    for (const l of byKind.values()) trierParCellule(l, items);
     const ctx = { kinds: new Map(), slotOf: new Map(), crowns: [], proxyOf: new Map(), obstacles: [], idx: new Map() };
     for (let k = 0; k < ids.length; k++) ctx.idx.set(ids[k], k);
     for (const [ki, list] of byKind) {
@@ -674,6 +731,8 @@ export class IslandManager {
         px.layers.set(LAYER_SHADOW);
         px.computeBoundingSphere();
         near.add(px);
+        // cellules : la carte d'ombre fine (± 34 m) n'en dessine plus que quelques-unes
+        decouper(px, near);
         ctx.proxy = px;
       }
       e.items = ctx;
@@ -777,6 +836,8 @@ export class IslandManager {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
+      // dessiné par cellules : ce qui sort du champ (caméra, ombres) n'est plus envoyé à la carte graphique
+      decouper(im, near);
     }
     return false;
   }
@@ -936,6 +997,7 @@ export class IslandManager {
     this.herbe.addTile(e, t, tile);
     const hidden = this.hiddenItems?.(e.desc.id);
     if (hidden && hidden.length) for (const id of hidden) if (t.idIndex.has(Number(id))) this.setTileItemVisible(t, t.idIndex.get(Number(id)), false);
+    this.masquerPetits(e, t);
     this.tryActivate(e);
   }
 
@@ -983,6 +1045,7 @@ export class IslandManager {
     for (const im of rec.meshes) {
       im.setMatrixAt(i, _m);
       im.instanceMatrix.needsUpdate = true;
+      majCellule(im, i);
     }
     const o = ctx.idxObs?.get(idx);
     if (o) (vis ? addObstacles : removeObstacles)([o]);
@@ -994,6 +1057,7 @@ export class IslandManager {
         if (vis) _m.compose(_p.set(cr[c], cr[c + 1], cr[c + 2]), _q.identity(), _s.set(cr[c + 3] * 0.9, cr[c + 3] * 0.9 * cr[c + 4], cr[c + 3] * 0.9));
         else _m.makeScale(0, 0, 0);
         ctx.proxy.setMatrixAt(p, _m);
+        majCellule(ctx.proxy, p);
       }
       ctx.proxy.instanceMatrix.needsUpdate = true;
     }
@@ -1014,6 +1078,162 @@ export class IslandManager {
     if (vis) t.hidden.delete(idx);
     else t.hidden.add(idx);
     return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Mode Création : lieux générés (maisons, puits, clôtures…) retirés ou remis à la main. Le lieu est
+  // effacé du maillage fusionné (sommets ramenés en un point, copie gardée pour le remettre), ses pièces
+  // animées cachées, ses obstacles et ses planchers retirés. Aux assemblages suivants de l'île, les lieux
+  // de lieuxRetires() sont effacés dès l'assemblage.
+  setLieuVisible(e, rec, vis) {
+    if (!rec || !!rec.cache === !vis) return false;
+    for (const [mesh, [a, b], cle] of [[e.lieuxMesh, rec.solid, 'sauveSolid'], [e.lieuxGlow, rec.glow, 'sauveGlow']]) {
+      if (!mesh || b <= a) continue;
+      const P = mesh.geometry.attributes.position;
+      if (vis) {
+        if (rec[cle]) P.array.set(rec[cle], a * 3);
+        rec[cle] = null;
+      } else {
+        rec[cle] = P.array.slice(a * 3, b * 3);
+        const x = P.array[a * 3];
+        const y = P.array[a * 3 + 1];
+        const z = P.array[a * 3 + 2];
+        for (let i = a; i < b; i++) P.array.set([x, y, z], i * 3);
+      }
+      P.needsUpdate = true;
+    }
+    for (const h of rec.holders || []) h.visible = vis;
+    if (vis) {
+      addObstacles(rec.obs);
+      e.poiObstacles?.push(...rec.obs);
+      if (e.near) e.obstacles.push(...rec.obs);
+    } else {
+      removeObstacles(rec.obs);
+      const sans = (l) => l.filter((o) => !rec.obs.includes(o));
+      if (e.poiObstacles) e.poiObstacles = sans(e.poiObstacles);
+      if (e.obstacles) e.obstacles = sans(e.obstacles);
+    }
+    rec.cache = !vis;
+    if (e.plan) e.decks = this.collectDecks(e, e.plan);
+    return true;
+  }
+
+  // lieu d'une île par sa clé (cleLieu)
+  lieuParCle(e, cle) {
+    return e.lieux?.find((r) => r.cle === cle) || null;
+  }
+
+  // lieux visibles dont la boîte approche (x, z) à moins de r (coordonnées absolues)
+  lieuxProches(x, z, r) {
+    const out = [];
+    for (const e of this.entries.values()) {
+      if (!e.lieux) continue;
+      if (Math.abs(x - e.desc.x) > (e.plan?.ext || 0) + r || Math.abs(z - e.desc.z) > (e.plan?.ext || 0) + r) continue;
+      for (const rec of e.lieux) {
+        if (rec.cache || !rec.box) continue;
+        const b = rec.box;
+        if (x < b.min.x - r || x > b.max.x + r || z < b.min.z - r || z > b.max.z + r) continue;
+        out.push({ e, rec });
+      }
+    }
+    return out;
+  }
+
+  // Chemins posés (mode Création) : petits éléments des tuiles (fleurs, touffes) masqués sous les dalles,
+  // remis si le chemin s'en va (jamais une récolte : seuls ceux que le chemin a cachés reviennent)
+  masquerPetits(e, t) {
+    const m = this.herbe.masque;
+    const avant = t.sousChemin;
+    if (!m && !avant) return;
+    const it = t.data.items;
+    const now = new Set();
+    if (m) {
+      for (let k = 0; k < it.length; k += STRIDE) {
+        const idx = k / STRIDE;
+        if (t.hidden.has(idx) && !avant?.has(idx)) continue;
+        if (m(e.desc.x + it[k + 1], e.desc.z + it[k + 3])) now.add(idx);
+      }
+    }
+    if (avant) for (const idx of avant) if (!now.has(idx)) this.setTileItemVisible(t, idx, true);
+    for (const idx of now) this.setTileItemVisible(t, idx, false);
+    t.sousChemin = now.size ? now : null;
+  }
+
+  // différences de relief envoyées au Worker pour une tuile : terrassements de la sauvegarde + aplat des chemins
+  terraTuile(e) {
+    const t = this.terraDiffs?.(e.desc.id) || null;
+    if (!e.aplat) return t;
+    const out = { ...e.aplat };
+    if (t) for (const [k, v] of Object.entries(t)) out[k] = (out[k] || 0) + v;
+    return out;
+  }
+
+  // chemins changés : aplat recalculé pour les îles chargées qui touchent la zone, sommets des tuiles relevés
+  majAplat(x0, z0, x1, z1) {
+    const changes = [];
+    for (const e of this.entries.values()) {
+      if (!e.surf || !e.plan) continue;
+      const ext = e.plan.ext;
+      if (x1 < e.desc.x - ext - 4 || x0 > e.desc.x + ext + 4 || z1 < e.desc.z - ext - 4 || z0 > e.desc.z + ext + 4) continue;
+      const avant = e.aplat || {};
+      e.surf.aplat = null;
+      const apres = this.aplatDe?.(e) || null;
+      e.surf.aplat = e.aplat = apres;
+      const pts = new Set(Object.keys(avant));
+      for (const [k, v] of Object.entries(apres || {})) if (avant[k] !== v) pts.add(k);
+      for (const k of Object.keys(avant)) if (apres?.[k] === avant[k]) pts.delete(k);
+      if (pts.size) {
+        this.releverSommets(e, [...pts].map((k) => k.split(',').map(Number)));
+        changes.push(e.desc.id);
+      }
+    }
+    return changes;
+  }
+
+  // sommets des tuiles au mètre (et leurs voisins, pour les normales) recalculés d'après e.surf
+  releverSommets(e, points) {
+    const S = e.surf;
+    const touche = new Set();
+    for (const [pi, pj] of points) {
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) touche.add(`${pi + di},${pj + dj}`);
+    }
+    for (const t of e.tiles.values()) {
+      const pos = t.mesh.geometry.attributes.position;
+      const nor = t.mesh.geometry.attributes.normal;
+      let fait = false;
+      for (const k of touche) {
+        const [x, z] = k.split(',').map(Number);
+        const vi = x - t.x0;
+        const vj = z - t.z0;
+        if (vi < 0 || vj < 0 || vi > TILE || vj > TILE) continue;
+        const n = vj * (TILE + 1) + vi;
+        pos.setY(n, S.height(x, z));
+        const nx = (S.height(x - 1, z) - S.height(x + 1, z)) / 2;
+        const nz = (S.height(x, z - 1) - S.height(x, z + 1)) / 2;
+        const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+        nor.setXYZ(n, nx * inv, inv, nz * inv);
+        fait = true;
+      }
+      if (fait) {
+        pos.needsUpdate = true;
+        nor.needsUpdate = true;
+        t.mesh.geometry.computeBoundingSphere();
+        if (t.herbe) this.herbe.readGround(t);
+      }
+    }
+  }
+
+  // zone (absolue) dont les chemins ont changé : herbe et petits éléments des tuiles chargées
+  remasquerSol(x0, z0, x1, z1) {
+    this.herbe.remasquer(x0, z0, x1, z1);
+    for (const e of this.entries.values()) {
+      for (const t of e.tiles.values()) {
+        const ax = e.desc.x + t.x0;
+        const az = e.desc.z + t.z0;
+        if (ax > x1 + 1 || ax + TILE < x0 - 1 || az > z1 + 1 || az + TILE < z0 - 1) continue;
+        this.masquerPetits(e, t);
+      }
+    }
   }
 
   // éléments récoltables à portée d'un point (coordonnées absolues)

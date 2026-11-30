@@ -4,9 +4,11 @@ import { Pipeline } from '../render/Pipeline.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { IslandManager } from '../world/islands/IslandManager.js';
 import { IslandFauna } from '../entities/fauna/islandFauna.js';
+import { Habitants } from '../world/pnj/Habitants.js';
 import { ILES, ILE_BY_ID, zoneAt } from '../world/islands/regions.js';
 import { couleurRebond } from '../world/islands/biomes.js';
 import { IlesCelestes } from '../world/ciel/IlesCelestes.js';
+import { IlesPosees } from '../world/ciel/IlesPosees.js';
 import { POI_LABELS } from '../world/islands/gen/pois.js';
 import { mulberry32 } from '../core/random.js';
 import { MarineManager } from '../world/marine.js';
@@ -33,7 +35,10 @@ import { setObstacles, setBridge, pickGround, projectCurved, groundAt, addObstac
 import { loadSave, writeSave } from '../core/db.js';
 import { migrate, todayKey, legacyHours, relinkDiscoveries } from '../core/state.js';
 import { Decor, CATALOG, nearbyStations } from '../gameplay/decor.js';
+import { Poses } from '../gameplay/poses.js';
 import { Vie } from '../gameplay/Vie.js';
+import { Creation, TOUCHE_MODE } from '../gameplay/creation/Creation.js';
+import { Chemins } from '../world/chemins/Chemins.js';
 import { UI } from '../ui/UI.js';
 import { h } from '../ui/dom.js';
 import { openShopPanel } from '../ui/shopPanel.js';
@@ -49,6 +54,7 @@ import { Particules } from '../world/env/particules.js';
 import { Tornade } from '../world/env/tornade.js';
 import { Chateau } from '../world/env/chateau.js';
 import { Lointain } from '../world/env/lointain.js';
+import { Falaises } from '../world/relief/falaises.js';
 import { Titre, titreAPasser } from './Titre.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -85,7 +91,8 @@ export class Game {
     this.defaultCam = { dist: 14, pitch: 0.56 };
     this.rig.distance = this.rig.cur.distance = this.defaultCam.dist;
     this.rig.pitch = this.rig.cur.pitch = this.defaultCam.pitch;
-    this.rig.groundFn = (x, z) => groundAt(x, z).y;
+    // plancher de la caméra : relief, plus la saillie des corniches de falaise (décor seulement)
+    this.rig.groundFn = (x, z) => groundAt(x, z).y + (this.falaises?.surelevation(x, z) || 0);
 
     // --- sauvegarde ---
     const brut = await loadSave();
@@ -100,7 +107,9 @@ export class Game {
       leafTex: this.world.leafTex,
       onDiscover: (desc) => this.discoverIsland(desc),
       // différences de sauvegarde : récoltes (identifiants stables) et terrassements
-      hiddenItems: (id) => Object.keys(this.state.harvest?.[id] || {}),
+      hiddenItems: (id) => [...Object.keys(this.state.harvest?.[id] || {}), ...(this.poses?.retiresDe(id) || [])],
+      // lieux générés retirés en mode Création (données du monde : src/world/poses.json)
+      lieuxRetires: (id) => this.poses?.lieuxRetiresDe(id) || null,
       terraDiffs: (id) => this.state.terra?.[id] || null,
       onNear: (e, on) => this.onIslandNear(e, on),
       onPoi: (e, p) => this.discoverPoi(e, p),
@@ -124,6 +133,8 @@ export class Game {
     setObstacles(this.world.obstacles);
     // îles célestes : îles flottantes du nord, marchables (sol : navigation.js, cielSous)
     this.ciel = new IlesCelestes({ root: this.world.root, mats: this.islands.mats });
+    // îles du ciel posées en mode Création (src/world/ciel.json), lues avant la mise en place du joueur
+    this.cielPose = new IlesPosees({ root: this.world.root, ciel: this.ciel });
     setBridge(this.world.spots.bridge);
 
     // --- personnages ---
@@ -183,12 +194,24 @@ export class Game {
     this.gather = new Gather(this);
     // faune des îles générées
     this.islands.fauna = new IslandFauna(this);
+    // habitants (PNJ) : déambulent autour de leurs bourgs, regardent le joueur quand ils le voient
+    this.habitants = new Habitants(this);
+    // périmètres réglés en mode Création (src/world/bourgs.json, relu sur le disque en dev)
+    this.habitants.charger().catch((e) => console.warn('[bourgs]', e));
     this.fade = h('div', { class: 'paper-fade' });
     document.body.append(this.fade);
 
     // --- décorations, météo ---
     this.decor = new Decor(this);
     this.decor.sync();
+    // modifications du monde (données versionnées, hors sauvegarde) : modèles du catalogue posés à la main
+    // et éléments générés retirés (src/world/poses.json), chemins au sol (src/world/chemins.json)
+    this.poses = new Poses(this);
+    this.poses.charger().catch((e) => console.warn('[poses]', e));
+    this.chemins = new Chemins(this);
+    this.chemins.charger().catch((e) => console.warn('[chemins]', e));
+    // mode Création (dev, touche K) : vol libre et outils d'édition du monde, sauvegarde verrouillée
+    this.creation = new Creation(this);
     this.weather = new Weather(this.overlayScene);
     // poussière dorée et lucioles (par-dessus la peinture, cachées par le décor)
     this.particules = new Particules(this.overlayScene);
@@ -198,6 +221,8 @@ export class Game {
     this.chateau = new Chateau(this.world.scene);
     // paysages lointains factices : trois anneaux de reliefs peints à 3,8 – 4,4 km, centrés sur la caméra
     this.lointain = new Lointain(this.world.scene);
+    // parois des montagnes en roche stratifiée : matière et corniches (décor seulement ; world/relief/falaises.js)
+    this.falaises = new Falaises(this.world.scene, this.islands, this.pipeline.settings);
     this.weather.setMode(this.state.settings.weather);
     this.refreshDay();
     this.updateProgressVisuals(false);
@@ -211,7 +236,7 @@ export class Game {
     this.locoFx = new LocoFeedback(this);
     this.onLocoEvent = (e) => this.locoFx.handle(e);
     this.input.onDrag = (dx, dy) => {
-      if (this.titre?.actif) return;
+      if (this.titre?.actif || this.creation?.captureGlisser) return;
       // devant le miroir, on fait pivoter le personnage plutôt que la caméra
       if (this.mirror) this.player.facing += dx * 0.012;
       else {
@@ -414,7 +439,9 @@ export class Game {
     this.pad.poll(dt);
     this.sailing.update(dt, this.input);
     const intent = this.buildIntent();
-    if (this.airRide.riding) this.airRide.update(dt, this.input);
+    // mode Création : vol libre à la place de la locomotion (ni gravité, ni dégâts, ni endurance)
+    if (this.creation?.actif) this.creation.voler(dt);
+    else if (this.airRide.riding) this.airRide.update(dt, this.input);
     else this.player.update(dt, intent);
     this.consumeLocoEvents();
     this.locoFx?.update(dt);
@@ -426,9 +453,10 @@ export class Game {
     const L = this.player.loco;
     const onTrunk = !this.airRide.riding && (L.state === 'CLIMB' || L.state === 'CLIMB_TOP');
     this.rig.climbFollow(onTrunk, L.climbTheta, L.state === 'CLIMB_TOP');
-    this.gather?.update(dt);
+    if (!this.creation?.actif) this.gather?.update(dt);
     this.islands.fauna?.update(dt, this.player);
-    if (this.player.swimming) this.swimCurrent(dt);
+    this.habitants?.update(dt, this.player);
+    if (this.player.swimming && !this.creation?.actif) this.swimCurrent(dt);
     this.vie?.update(dt);
 
     // caméra
@@ -455,6 +483,7 @@ export class Game {
     const home = Math.hypot(f.x, f.z) < 40 ? 0.6 : 1;
     this.pipeline.shadowCenter.set(f.x * home - ORIGIN.x, lf.y, f.z * home - ORIGIN.z);
     this.ciel.update(dt);
+    this.cielPose.update(dt);
 
     // archipel
     this.islands.update(dt, P.x, P.z);
@@ -477,14 +506,19 @@ export class Game {
     this.updateAudio(dt);
     this.owl.update(dt, this.player.pos);
     this.fauna.update(dt, this.player.pos);
-    this.collectibles.update(dt);
+    if (!this.creation?.actif) this.collectibles.update(dt);
     this.decor.update(dt, this.input.pointer, this.camera);
+    this.poses?.update(dt);
+    this.chemins?.update(dt, this.player.pos);
+    this.creation?.update(dt);
     this.updateClickMarker(dt);
     this.updateHooks?.forEach((fn) => fn(dt));
 
     // invite d'interaction et étiquettes du monde
     this.updatePrompt();
     this.updateOwlBubble();
+    // noms des habitants au-dessus de leur tête, bulle de la conversation
+    this.habitants?.etiquettes(this.camera, this.ui, { masquer: this.ui.panelOpen || !!this.titre?.actif });
     this.updateNavHud(dt);
     // interface épurée : mini-carte masquée, pas redessinée
     if (!this.ui.epure) this.ui.minimap.update(dt);
@@ -502,6 +536,7 @@ export class Game {
     this.tornade?.update(dt, this.camera);
     this.chateau?.update(this.islands);
     this.lointain?.update(this.camera, this.pipeline.settings.lointain);
+    this.falaises?.update(this.camera, this.pipeline.settings.falaises);
     this.pipeline.render(this.world.scene, this.camera, this.overlayScene);
 
     // sauvegarde différée
@@ -516,6 +551,7 @@ export class Game {
   }
 
   updatePrompt() {
+    this.nearPnj = null;
     if (this.airRide?.riding) {
       this.nearItem = null;
       this.nearAnimal = null;
@@ -562,6 +598,20 @@ export class Game {
     const it = this.interactions.nearest(this.player.pos, this.player.facing);
     this.nearItem = it;
     this.nearAnimal = null;
+    // un habitant tout près : on peut lui parler (E), puis passer à la réplique suivante
+    this.nearPnj = !it && !this.creation?.actif ? this.habitants?.proche(this.player.pos, this.player.facing) : null;
+    if (this.nearPnj) {
+      const h = this.nearPnj;
+      const r = this.habitants.replique();
+      const label = r?.h === h ? (r.derniere ? 'Au revoir' : 'Suite') : `Parler à ${h.nom}`;
+      // pendant la conversation, l'invite passe sous le PNJ (la bulle est au-dessus de son nom)
+      const y = r?.h === h ? h.y + 0.2 : h.y + h.pnj.prop.hauteur + 0.95;
+      const p = projectCurved(this._v2.set(h.x, y, h.z), this.camera, window.innerWidth, window.innerHeight, this._v);
+      if (p.visible) {
+        this.ui.showPrompt(label, p.x, r?.h === h ? p.y + 40 : p.y - 8);
+        return;
+      }
+    }
     if (!it && this.gather?.target) {
       const p0 = this.gather.promptPos();
       const p = p0 && projectCurved(this._v2.set(p0.x, p0.y, p0.z), this.camera, window.innerWidth, window.innerHeight, this._v);
@@ -644,6 +694,7 @@ export class Game {
         this.decor.cancelPlacement();
         return true;
       }
+      if (this.creation?.actif) return this.creation.echap();
       // interface épurée : rien d'ouvert, Échap (le bouton Retour du téléphone) ouvre le menu à onglets
       if (!this.titre?.actif) {
         this.openInventory();
@@ -653,6 +704,15 @@ export class Game {
     }
     if (this.ui.panelOpen) return false;
     if (e.repeat) return false;
+    // mode Création (dev) : K bascule entre Aventure et Création ; en Création, ses touches passent d'abord
+    if (import.meta.env.DEV && code === TOUCHE_MODE && !e.repeat && !e.ctrlKey && !e.metaKey) {
+      this.creation.basculer();
+      return true;
+    }
+    if (this.creation?.actif) {
+      const r = this.creation.touche(code, e);
+      if (r !== undefined) return r;
+    }
     if (code === 'KeyG') {
       this.airRide.summon();
       return true;
@@ -730,6 +790,12 @@ export class Game {
     if (this.gather?.fishing) return this.gather.strike();
     if (this.sailing.aboard) {
       this.sailing.disembark();
+      return true;
+    }
+    // parler à un habitant (avant l'outil : un arbre derrière lui ne vole pas la conversation)
+    if (this.nearPnj && !this.nearItem) {
+      this.habitants.parler(this.nearPnj);
+      this.audio?.pop?.(1.25);
       return true;
     }
     if (allowTool && this.gather?.target && !this.nearItem) {
@@ -840,6 +906,10 @@ export class Game {
     this.audio?.resume();
     if (this.decor.placing) {
       this.decor.place();
+      return;
+    }
+    if (this.creation?.actif) {
+      this.creation.clic(x, y);
       return;
     }
     const it = this.interactions.pick(x, y, this.camera, window.innerWidth, window.innerHeight);
@@ -1446,6 +1516,7 @@ export class Game {
     this.pipeline.settings.paintStrength = Math.max(0.4, s.paint || 1);
     this.pipeline.settings.outline = s.outline;
     this.pipeline.settings.paper = s.paper;
+    this.pipeline.settings.style = s.style === 'realiste' ? 'realiste' : 'peint';
     U.uCurvature.value = 0.000002 * s.curvature;
     const season = seasonOf(new Date(), s.season);
     // feuillus des îles : familles chaudes à l'automne, quelques arbres dorés le reste de l'année

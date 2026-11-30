@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { U, nextId } from '../../core/globals.js';
-import { NOISE, PAINT, HERBE, FAMILLE, CURVE, WIND, SHADOW, TOON, MRT_OUT } from './chunks.js';
+import { NOISE, PAINT, HERBE, FAMILLE, CURVE, WIND, SHADOW, TOON, MRT_OUT, STYLE } from './chunks.js';
+import { ROCHE_FALAISE } from './roche.js';
+import { CHEVEUX_VERT, CHEVEUX_FRAG } from './cheveux.js';
 
 // ---------------------------------------------------------------------------
 // Matériau toon générique (décors, terrain, personnages)
@@ -64,6 +66,8 @@ varying float vCheveu;  // ≥ 1 : sommet des cheveux (aSway posé par la coupe,
 varying vec3 vBrinL;    // sens des brins, repère de liaison (pour tracer les brins sur la mèche)
 varying vec3 vNorB;     // normale, repère de liaison
 varying vec3 vPosB;     // position, repère de liaison
+// mèches guides : place sur la mèche, vraie tangente, bascule du détail (shaders/cheveux.js)
+${CHEVEUX_VERT}
 #endif
 #ifdef PLIS
 // plis des vêtements du joueur (22/11/2026) : aux jointures qui plient le tissu (taille, épaules, coudes,
@@ -87,6 +91,17 @@ attribute float aTint;
 #endif
 #if defined(USE_SWAY) || defined(CHEVEUX) || defined(PLIS)
 attribute float aSway;
+#endif
+#ifdef VITRES
+#if !defined(USE_TINT) && !defined(CHEVEUX)
+attribute float aTint;
+#endif
+// vitres des bâtiments (aTint −1, posé par kit/interieur.js marquerVitres) : pièce simulée derrière le verre,
+// dans le repère du modèle (position, normale, œil)
+varying float vVitre;
+varying vec3 vPosO;
+varying vec3 vNorO;
+varying vec3 vCamO;
 #endif
 #ifdef FACE
 varying vec2 vUv;
@@ -149,9 +164,15 @@ void main() {
   #ifdef CHEVEUX
   vCapL = (posLiaison - uCapC) / uCapR;
   vCheveu = aSway;
-  // sens des brins : l'axe de la mèche (aSway : tangage, aTint : lacet), ou depuis la calotte
+  // sens des brins : la tangente de la mèche guide (aSway ≥ 3 : index et place, coupes/index.js MECHE_CODE ;
+  // shaders/cheveux.js), l'axe d'une mèche de la coupe du chibi (aSway : tangage, aTint : lacet), ou depuis la
+  // calotte
   vec3 brinL = normalize(posLiaison - uCapC);
-  if (aSway > 1.001) {
+  vMeche = vec4(0.0, 0.0, -1.0, 0.0);
+  vDetail = 0.0;
+  if (aSway > 2.5) {
+    brinL = brinMeche(aSway, aTint, vMeche, vDetail);
+  } else if (aSway > 1.001) {
     float lacet = (aTint - 0.5) * 6.2831853;
     float tangage = (aSway - 1.5) * 3.1415927;
     brinL = vec3(cos(tangage) * cos(lacet), sin(tangage), cos(tangage) * sin(lacet));
@@ -197,6 +218,12 @@ void main() {
   vSc = length(m[0].xyz);
   #endif
   vNormalW = normalize(transpose(inverse(mat3(m))) * objectNormal);
+  #ifdef VITRES
+  vVitre = aTint;
+  vPosO = transformed;
+  vNorO = objectNormal;
+  vCamO = aTint < -0.5 ? (inverse(m) * vec4(cameraPosition, 1.0)).xyz : vec3(0.0);
+  #endif
   vColor = vec3(1.0);
   #ifdef USE_COLOR
   vColor = color;
@@ -218,6 +245,81 @@ void main() {
 }
 `;
 
+// VITRES (30/11/2026) : « interior mapping » ; le rayon de l'œil, prolongé derrière la vitre, traverse une
+// pièce d'une grille de cellules du repère du modèle (3,2 m le long du mur, 2,6 m de haut à partir de 0,5 m,
+// 3 m de profondeur derrière le verre) : mur du fond, murs de côté, sol de planches et tapis, plafond, un
+// buffet et un cadre au fond ; couleurs tirées par pièce. Jour : lumière de la fenêtre, plus sombre au fond ;
+// nuit : lampe chaude (trois pièces sur quatre), les autres dans le noir bleuté. Le verre reflète le ciel.
+const VITRES_GLSL = /* glsl */ `
+float hashV(vec3 p) {
+  return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+vec3 vitre(vec3 P, vec3 No, vec3 C, vec3 Nw, vec3 Vw, float nuit) {
+  const float W = 3.2;
+  const float H = 2.6;
+  const float D = 3.0;
+  const float Y0 = 0.5;
+  vec3 n = normalize(vec3(No.x, 0.0, No.z) + vec3(1e-5, 0.0, 0.0));
+  vec3 t = vec3(-n.z, 0.0, n.x);
+  vec3 dir = normalize(P - C);
+  // repère de la vitre : u le long du mur, v hauteur, w profondeur (vers l'intérieur)
+  vec3 o = vec3(dot(P, t), P.y, -dot(P, n));
+  vec3 d = vec3(dot(dir, t), dir.y, -dot(dir, n));
+  d.z = max(d.z, 0.02);
+  float u0 = floor(o.x / W) * W;
+  float v0 = Y0 + floor((o.y - Y0) / H) * H;
+  float tx = ((d.x > 0.0 ? u0 + W : u0) - o.x) / (abs(d.x) > 1e-4 ? d.x : 1e-4);
+  float ty = ((d.y > 0.0 ? v0 + H : v0) - o.y) / (abs(d.y) > 1e-4 ? d.y : 1e-4);
+  float tz = D / d.z;
+  float tt = min(tx, min(ty, tz));
+  vec3 h = o + d * tt;
+  vec3 cle = vec3(u0, v0, floor(o.z * 4.0) + dot(n, vec3(3.7, 0.0, 9.1)));
+  float r = hashV(cle);
+  float r2 = hashV(cle + 1.7);
+  // murs : enduits pastel, un sur quatre en papier peint à rayures
+  vec3 mur = r2 < 0.25 ? vec3(0.96, 0.8, 0.58) : r2 < 0.5 ? vec3(0.72, 0.84, 0.66) : r2 < 0.75 ? vec3(0.96, 0.72, 0.64) : vec3(0.68, 0.78, 0.92);
+  float hu = (h.x - u0) / W;
+  float hv = h.y - v0;
+  float prof = clamp((h.z - o.z) / D, 0.0, 1.0);
+  vec3 c;
+  if (tt == tz) {
+    // mur du fond : rayures éventuelles, buffet bas, cadre au-dessus
+    c = mur * mix(1.0, 0.93 + 0.07 * step(0.5, fract(hu * 14.0)), step(0.6, r));
+    float xb = 0.25 + 0.5 * r;
+    if (hv < 0.85 && abs(hu - xb) < 0.17) c = vec3(0.55, 0.37, 0.25) * (hv > 0.78 ? 1.15 : 1.0);
+    float xc = fract(xb + 0.45);
+    if (hv > 1.35 && hv < 1.9 && abs(hu - xc) < 0.09) {
+      bool bord = abs(hu - xc) > 0.07 || hv < 1.39 || hv > 1.86;
+      c = bord ? vec3(0.62, 0.43, 0.27) : mix(vec3(0.55, 0.7, 0.8), vec3(0.85, 0.7, 0.45), r2);
+    }
+    c *= 0.88;
+  } else if (tt == ty && d.y < 0.0) {
+    // sol : planches dans la profondeur, tapis au milieu
+    c = mix(vec3(0.6, 0.42, 0.28), vec3(0.68, 0.48, 0.32), step(0.5, fract(hu * 11.0)));
+    if (abs(hu - 0.5) < 0.22 && prof > 0.25 && prof < 0.8) c = mix(vec3(0.72, 0.36, 0.32), vec3(0.4, 0.5, 0.62), r);
+  } else if (tt == ty) {
+    // plafond et sa poutre
+    c = vec3(0.92, 0.87, 0.77) * (abs(prof - 0.5) < 0.05 ? 0.7 : 1.0);
+  } else {
+    // murs de côté (un peu dans l'ombre), plinthe
+    c = mur * 0.82 * (hv < 0.1 ? 0.7 : 1.0);
+  }
+  // jour : lumière de la fenêtre, qui baisse vers le fond ; nuit : lampe au plafond, ou le noir
+  float lampe = step(0.25, hashV(cle + 3.1));
+  vec3 jour = vec3(1.0, 0.96, 0.9) * mix(1.0, 0.5, prof);
+  // lampe au plafond, au milieu de la pièce : la lumière baisse avec la distance (dégradés sur les murs)
+  vec3 Lp = vec3(u0 + W * 0.5, v0 + H - 0.35, o.z + D * 0.55);
+  float dl = length(h - Lp);
+  vec3 soir = mix(vec3(0.05, 0.06, 0.12), vec3(1.0, 0.72, 0.45) * (1.1 / (1.0 + 0.7 * dl * dl)) + vec3(0.05, 0.035, 0.03), lampe);
+  vec3 piece = c * mix(jour, soir, nuit);
+  // verre : reflet du ciel, plus fort en incidence rasante, et un reflet en biais
+  float fres = pow(1.0 - clamp(dot(Nw, Vw), 0.0, 1.0), 3.0);
+  vec3 ciel = mix(uSkyHorizon, uSkyTop, 0.45) * mix(1.0, 0.2, nuit);
+  float lustre = smoothstep(0.92, 0.97, fract((o.x + o.y) * 0.9)) * 0.08 * (1.0 - nuit);
+  return mix(piece, ciel, 0.04 + 0.45 * fres) + lustre;
+}
+`;
+
 const toonFrag = /* glsl */ `
 ${NOISE}
 ${PAINT}
@@ -230,9 +332,18 @@ uniform float uOutline;
 uniform float uRim;
 uniform vec3 uEmissive;
 uniform float uEmissiveNight;
+// rendu réaliste : métal (0 à 1) ; la rugosité, uRough, est déclarée par TOON
+uniform float uMetal;
 uniform float uPigment;
 #ifdef EMISSIVE_VCOLOR
 uniform float uEmissiveVC;
+#endif
+#ifdef VITRES
+varying float vVitre;
+varying vec3 vPosO;
+varying vec3 vNorO;
+varying vec3 vCamO;
+${VITRES_GLSL}
 #endif
 #ifdef FACE
 uniform sampler2D uFaceTex;
@@ -247,6 +358,7 @@ uniform float uTime;
 uniform vec2 uWindDir;
 uniform float uWindStrength;
 ${HERBE}
+${ROCHE_FALAISE}
 #endif
 #ifdef TERRAIN_HOLE
 // rectangle (local) où les tuiles au mètre remplacent ce relief simplifié
@@ -257,7 +369,7 @@ uniform vec3 uWorldOffset;
 varying float vId;
 #endif
 #ifdef CHARACTER
-uniform vec3 uSkyTop;
+// uSkyTop : déclaré par TOON
 uniform float uJoueur;
 varying vec3 vPosP;
 varying vec3 vNorP;
@@ -270,6 +382,8 @@ varying float vCheveu;
 varying vec3 vBrinL;
 varying vec3 vNorB;
 varying vec3 vPosB;
+// mèches guides : brins, occlusion, lumière réaliste (shaders/cheveux.js)
+${CHEVEUX_FRAG}
 #endif
 #ifdef PLIS
 uniform float uPlis;
@@ -298,6 +412,50 @@ uniform sampler2D uEcorceTex;
 varying vec3 vPosL;
 varying vec3 vNorL;
 varying float vEcorce;
+// RELIEF D'ÉCORCE (28/11/2026), adapté du tronc procédural de l'utilisateur (Worley, fissures, fibres,
+// relief d'ombrage par dérivées) et allégé pour le jeu : bruits 2D sur les plans verticaux du modèle au lieu
+// de bruits 3D à cinq octaves, une seule déformation du domaine, Worley 3 × 3, et rien au-delà de 40 m.
+// Direction : écorce peinte et lisible de remake stylisé (grandes plaques, sillons francs, pas de pores).
+// Cellules de Worley : x = distance au bord de la plaque (F2 − F1), y = distance au centre (F1)
+vec2 ecorceCellules(vec2 p) {
+  vec2 c = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j));
+      vec2 r = o + 0.1 + 0.8 * vec2(hash12(c + o), hash12(c + o + 17.31)) - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+  }
+  return vec2(sqrt(d2) - sqrt(d1), sqrt(d1));
+}
+// hauteur de l'écorce (0 : fond du sillon, ~1 : dessus de plaque) en un point (horizontal, vertical) en m ;
+// sillon : 1 dans les creux (sillons et fissures) ; bouleau : écorce lisse à lenticelles horizontales
+float ecorceRelief(vec2 p, float bouleau, out float sillon) {
+  vec2 w = p + (vec2(vnoise(p * vec2(1.7, 0.6)), vnoise(p * vec2(1.3, 0.5) + 7.7)) - 0.5) * vec2(0.16, 0.45);
+  // crevasses : longues lignes verticales qui serpentent (≈ 12 cm d'écart, 1,5 m de long), le dessin
+  // principal ; une seconde famille plus fine entre elles
+  float c1 = 1.0 - abs(vnoise(vec2(w.x * 8.0, w.y * 0.55)) * 2.0 - 1.0);
+  float c2 = 1.0 - abs(vnoise(vec2(w.x * 15.0 + 3.1, w.y * 0.9)) * 2.0 - 1.0);
+  float crev = max(smoothstep(0.8, 0.96, c1), smoothstep(0.88, 0.98, c2) * 0.6);
+  // plaques : les bandes entre crevasses se cassent en plaques longues (≈ 16 cm × 75 cm), bord fin,
+  // légèrement bombées
+  vec2 pl = ecorceCellules(w * vec2(6.0, 1.3));
+  float bord = smoothstep(0.0, 0.1, pl.x);
+  float dome = 1.0 - smoothstep(0.1, 0.8, pl.y);
+  // fibres verticales fines
+  float fib = vnoise(vec2(w.x * 46.0, w.y * 3.0));
+  float h = (1.0 - crev) * (0.78 + 0.22 * dome) - (1.0 - bord) * 0.3 + (fib - 0.5) * 0.12;
+  sillon = max(crev, (1.0 - bord) * 0.5);
+  // bouleau : lenticelles (tirets horizontaux sombres) et relief à peine marqué
+  float len = smoothstep(0.74, 0.86, vnoise(vec2(w.x * 3.2, w.y * 26.0))) * smoothstep(0.35, 0.6, vnoise(w * vec2(9.0, 1.2)));
+  h = mix(h, 0.7 - len * 0.5 + (fib - 0.5) * 0.05, bouleau);
+  sillon = mix(sillon, len, bouleau);
+  return h;
+}
 #endif
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
@@ -327,7 +485,20 @@ void main() {
   #ifdef CHEVEUX
   float rl = length(vCapL);
   cheveu = step(0.5, vCheveu) * uCheveux;
-  if (cheveu > 0.0) {
+  // mèches guides qui reçoivent le détail (bascule pipeline.settings.cheveux ; shaders/cheveux.js) : brins
+  // tracés le long de la mèche (u, t), occlusion au pied et entre les touffes, relief d'ombrage en travers
+  float cheveuDetail = cheveu * step(0.5, vDetail);
+  if (cheveuDetail > 0.0) {
+    float occl;
+    float pente;
+    brins = brinsMeche(vMeche, occl, pente);
+    vec3 Tw = normalize(vBrinT);
+    vec3 Bw = normalize(cross(Tw, N) + vec3(1e-5));
+    N = normalize(N + Bw * pente * 0.32);
+    // en peint, un peu moins marqué (la lecture « mèches peintes » reste)
+    float kP = mix(0.75, 1.0, uStyle);
+    albedo *= mix(1.0, (0.84 + 0.32 * brins) * occl * mix(0.96, 1.07, smoothstep(0.65, 1.0, vMeche.y)), kP);
+  } else if (cheveu > 0.0) {
     // repère de la mèche : le long des brins (v), en travers (u), dans le plan de sa surface
     vec3 Tb = normalize(vBrinL);
     vec3 Bx = normalize(cross(Tb, normalize(vNorB)) + vec3(1e-5));
@@ -356,6 +527,38 @@ void main() {
   ec = mix(ec, texture(uEcorceTex, vPosL.xz * 2.2).r, smoothstep(0.6, 0.9, an.y));
   vec3 brosse = albedo * (0.62 + 0.76 * ec);
   brosse = mix(brosse, brosse * vec3(0.86, 0.86, 1.07), smoothstep(0.45, 0.2, ec) * 0.6);
+  // relief en plaques, de près seulement (fondu de 14 à 40 m : au-delà, la brosse seule ; ni crénelage ni
+  // coût sur les forêts lointaines) ; pas sur les faces au ciel (branches couchées)
+  float ecPres = (1.0 - smoothstep(14.0, 40.0, vViewDist)) * (1.0 - smoothstep(0.6, 0.9, an.y)) * vEcorce;
+  if (ecPres > 0.0) {
+    const vec3 LE = vec3(0.299, 0.587, 0.114);
+    float bouleau = smoothstep(0.62, 0.75, dot(uColor * vColor, LE));
+    float sa;
+    float sb;
+    float ha = ecorceRelief(vec2(vPosL.x, vPosL.y), bouleau, sa);
+    float hb = ecorceRelief(vec2(vPosL.z, vPosL.y) + 31.7, bouleau, sb);
+    float wb = smoothstep(0.3, 0.7, an.x / max(an.x + an.z, 1e-3));
+    float hE = mix(ha, hb, wb);
+    float sE = mix(sa, sb, wb);
+    // relief d'ombrage (comme les rochers) : 1,4 cm de plaques sur le bois, 0,4 cm sur le bouleau
+    float hm = hE * mix(0.014, 0.004, bouleau);
+    vec3 dpx = dFdx(vWorldPos);
+    vec3 dpy = dFdy(vWorldPos);
+    vec3 r1 = cross(dpy, N);
+    vec3 r2 = cross(N, dpx);
+    float det = dot(dpx, r1);
+    vec3 grad = (dFdx(hm) * r1 + dFdy(hm) * r2) / (abs(det) + 1e-12) * sign(det);
+    N = normalize(N - grad * ecPres);
+    // couleur peinte : dessus des plaques chaud et clair, sillons sombres et froids (jamais gris), mousse
+    // dans les sillons du pied (premier mètre) ; la brosse reste dessous, plus discrète
+    vec3 plaque = albedo * mix(0.86, 1.12, smoothstep(0.35, 0.95, hE)) * vec3(1.03, 1.0, 0.95);
+    vec3 creux = albedo * vec3(0.56, 0.52, 0.62);
+    vec3 peint = mix(plaque, creux, sE * mix(0.8, 0.55, bouleau));
+    peint *= 0.88 + 0.24 * ec;
+    float mousse = sE * (1.0 - smoothstep(0.05, 0.55, vPosL.y + (vnoise(vPosL.xz * 4.0) - 0.5) * 0.3)) * (1.0 - bouleau);
+    peint = mix(peint, vec3(0.4, 0.5, 0.3) * (0.85 + 0.3 * ec), mousse * 0.5);
+    brosse = mix(brosse, peint, ecPres);
+  }
   albedo = mix(albedo, brosse, vEcorce);
   #endif
   #ifdef ROCHE
@@ -447,6 +650,8 @@ void main() {
   albedo = mix(albedo, herbeVarie(albedo, herbePlaque(wA.xz)), herbeuse);
   albedo *= 1.0 + 0.1 * herbeOnde(wA.xz) * herbeuse;
   albedo = mix(albedo, herbePastel(albedo * herbePinceau(wA.xz), 0.2), herbeuse);
+  // couleur avant les retouches de falaise (roche stratifiée, shaders/roche.js)
+  vec3 albedoFal = albedo;
   float cliff = 1.0 - smoothstep(0.55, 0.8, N.y);
   float strata = sin(vWorldPos.y * 5.5 + vnoise(wA.xz * 0.5) * 3.0);
   albedo = mix(albedo, albedo * (0.93 + 0.08 * strata), cliff);
@@ -487,6 +692,9 @@ void main() {
   // 3. en altitude : poudre claire sur les replats au-dessus de 170 m (pas sur les parois)
   float poudre = smoothstep(170.0, 230.0, altM) * smoothstep(0.62, 0.86, N.y) * smoothstep(0.38, 0.62, vnoise(wA.xz / 14.0));
   albedo = mix(albedo, vec3(0.93, 0.93, 0.97), poudre * 0.6 * (1.0 - neige));
+  // FALAISES (28/11/2026) : sur les parois raides, la roche stratifiée remplace les retouches ci-dessus
+  // (bascule pipeline.settings.falaises ; shaders/roche.js)
+  falaiseRoche(albedo, N, albedoFal, wA, V, vViewDist, neige);
   #endif
   #ifdef PLIS
   // PLIS DES VÊTEMENTS (le tissu marqué : pull, manches, salopette, jupe ; pas la peau, sa couleur ; ni le
@@ -551,13 +759,34 @@ void main() {
   }
   #endif
   float sh = sampleShadow(vWorldPos, N);
+  // rendu réaliste : rugosité et métal du matériau (uRough, uMetal), puis par matière
+  matMetal = uMetal;
+  #ifdef TERRAIN
+  matRough = mix(0.92, 0.84, falW);
+  #endif
+  #ifdef ROCHE
+  matRough = 0.78;
+  #endif
+  #ifdef ECORCE
+  matRough = mix(uRough, 0.9, vEcorce);
+  #endif
+  #ifdef CHARACTER
+  matRough = 0.7;
+  #endif
+  #ifdef CHEVEUX
+  // mèches guides détaillées : le reflet isotrope s'efface devant celui des brins (cheveuxReel)
+  if (cheveuDetail > 0.0) {
+    matRough = 0.85;
+    matSpec = 0.3;
+  }
+  #endif
   vec3 col = toonShade(albedo, N, V, sh, uRim);
   col += lanternLight(albedo, vWorldPos, N);
   col += eclairRouge(albedo, vWorldPos, N);
   #ifdef CHARACTER
   // liseré de lune : le joueur reste lisible la nuit
   float fresC = 1.0 - max(dot(N, V), 0.0);
-  col += vec3(0.62, 0.66, 0.95) * smoothstep(0.5, 0.9, fresC) * 0.34 * uNight;
+  col += vec3(0.62, 0.66, 0.95) * smoothstep(0.5, 0.9, fresC) * 0.34 * uNight * (1.0 - uStyle);
   // LUMIÈRE DÉTAILLÉE DU JOUEUR : il doit appartenir à la scène, pas flotter dessus. Toutes ces lumières
   // suivent l'astre et passent sous les ombres portées (sous un arbre, le joueur s'éteint avec le sol).
   float jourC = 1.0 - uNight;
@@ -595,12 +824,22 @@ void main() {
   col += albedo * vec3(1.0, 0.42, 0.28) * diff * 0.24 * jourC * mix(0.35, 1.0, sh);
   // 5. reflet du ciel en incidence rasante (Fresnel), surtout sur les faces tournées vers le haut
   col += mix(uSkyHorizon, uSkyTop, 0.5) * pow(fresC, 4.0) * clamp(N.y + 0.35, 0.0, 1.0) * 0.14 * jourC;
-  col = mix(avantJoueur, col, uJoueur);
+  // rendu réaliste : ces lumières peintes ne comptent pas (eclaire porte reflet et ciel)
+  col = mix(avantJoueur, col, uJoueur * (1.0 - uStyle));
+  #ifdef CHEVEUX
+  // rendu réaliste : reflets R et TRT le long des brins, transmission en contre-jour (shaders/cheveux.js)
+  if (cheveuDetail > 0.0 && uStyle > 0.5) col += cheveuxReel(albedo, N, V, normalize(vBrinT), brins, vMeche.y, sh);
   #endif
-  col += uEmissive * mix(1.0, uNight, uEmissiveNight);
+  #endif
+  col += lumiereStyle(uEmissive * mix(1.0, uNight, uEmissiveNight));
   #ifdef EMISSIVE_VCOLOR
   // lueur propre à chaque sommet (maillages fusionnés de plusieurs couleurs)
-  col += vColor * uEmissiveVC * mix(1.0, uNight, uEmissiveNight);
+  col += lumiereStyle(vColor * uEmissiveVC * mix(1.0, uNight, uEmissiveNight));
+  #endif
+  #ifdef VITRES
+  // vitre : la pièce derrière le verre (sa lumière de jour, ses lampes la nuit), un reflet du ciel qui
+  // monte en incidence rasante
+  if (vVitre < -0.5) col = vitre(vPosO, vNorO, vCamO, N, V, uNight);
   #endif
   col = applyFog(col, vViewDist, vWorldPos);
   float id = uId;
@@ -643,6 +882,11 @@ export function toonMaterial(opts = {}) {
     // rochers : relief ciselé, teinte par rocher, strates, lichen, mousse, pied (ROCHE) ; 'mousse' : rocher
     // moussu (MOUSSU)
     roche = false,
+    // rendu réaliste (eclaire, chunks.js) : rugosité (null = valeur commune U.uRough) et métal
+    rough = null,
+    metal = 0,
+    // vitres des bâtiments (sommets marqués aTint −1, kit/interieur.js marquerVitres) : pièce simulée
+    vitres = false,
   } = opts;
   const defines = {};
   if (wind > 0) defines.USE_WIND = '';
@@ -662,6 +906,7 @@ export function toonMaterial(opts = {}) {
   if (plis) defines.PLIS = '';
   if (roche) defines.ROCHE = '';
   if (roche === 'mousse') defines.MOUSSU = '';
+  if (vitres) defines.VITRES = '';
   return new THREE.ShaderMaterial({
     name: 'toon',
     glslVersion: THREE.GLSL3,
@@ -678,6 +923,8 @@ export function toonMaterial(opts = {}) {
       uEmissiveNight: { value: emissiveNight ? 1 : 0 },
       uPigment: { value: pigment },
       uEmissiveVC: { value: emissiveVColor },
+      uMetal: { value: metal },
+      ...(rough !== null && { uRough: { value: rough } }),
       uFaceTex: { value: face },
       uEyeCell: { value: new THREE.Vector4(0, 0.8, 0.25, 0.2) },
       uMouthCell: { value: new THREE.Vector4(0, 0.4, 0.25, 0.2) },
@@ -827,15 +1074,22 @@ void main() {
   #else
   float sh = sampleShadow(vWorldPos, N);
   #endif
+  // rendu réaliste : feuillage cireux, reflet discret (normales de touffe arrondies : pas de tache)
+  matRough = 0.62;
+  matSpec = 0.45;
   vec3 col = toonShade(albedo, N, V, sh, 1.0);
   #ifdef VITRAIL
   // translucidité vers le soleil (voir feuilleFrag) : le bord des touffes s'allume en contre-jour
   vec3 axe = normalize(-uSunDir + N * 0.32);
   float sss = pow(max(dot(V, axe), 0.0), 2.4) * mix(0.22, 1.0, sh) * (1.0 - uNight) * mix(0.4, 1.0, vShade);
-  col += mix(albedo * 1.15, uSunColor * vec3(1.0, 0.97, 0.8), 0.45) * sss * uVitrail * 0.6;
-  // épaule : la lumière qui traverse ne pousse jamais le feuillage au jaune fluo (valeur plafonnée en
-  // douceur à 0,86, teinte gardée)
-  {
+  if (gLineaire > 0.5) {
+    // réaliste : la lumière du soleil traverse la feuille et prend sa couleur (linéaire, sans épaule :
+    // le tonemapping tient les hautes lumières)
+    col += versLin(albedo) * versLin(uSunColor) * uSunI * sss * uVitrail * 0.55;
+  } else {
+    col += mix(albedo * 1.15, uSunColor * vec3(1.0, 0.97, 0.8), 0.45) * sss * uVitrail * 0.6;
+    // épaule : la lumière qui traverse ne pousse jamais le feuillage au jaune fluo (valeur plafonnée en
+    // douceur à 0,86, teinte gardée)
     float lF = dot(col, vec3(0.299, 0.587, 0.114));
     col *= lF > 0.7 ? (0.7 + 0.16 * (1.0 - exp(-(lF - 0.7) / 0.16))) / lF : 1.0;
   }
@@ -1031,15 +1285,21 @@ void main() {
   albedo = mix(albedo, albedo * vec3(1.08, 1.04, 0.86), smoothstep(0.7, 0.92, val));
   // ombre lue un peu en avant de la couronne (voir foliageFrag) : pas d'ombre de son propre volume
   float sh = sampleShadow(vWorldPos + normalize(vNorC) * 0.6, Nl);
+  // rendu réaliste : feuille cireuse, un peu brillante
+  matRough = 0.55;
+  matSpec = 0.7;
   vec3 col = toonShade(albedo, Nl, V, sh, uRim);
   // translucidité : l'œil regarde le soleil à travers la feuille (N * 0,32 : les feuilles ne s'allument
   // pas toutes en même temps) ; une feuille à l'ombre transmet peu
   vec3 axe = normalize(-uSunDir + N * 0.32);
   float sss = pow(max(dot(V, axe), 0.0), 2.4) * mix(0.22, 1.0, sh) * (1.0 - uNight);
-  col += mix(albedo * 1.2, uSunColor * vec3(1.0, 0.97, 0.8), 0.45) * sss * uVitrail * (0.4 + 0.6 * val) * 0.65;
-  // épaule : la lumière qui traverse ne pousse jamais le feuillage au jaune fluo (valeur plafonnée en
-  // douceur à 0,86, teinte gardée)
-  {
+  if (gLineaire > 0.5) {
+    // réaliste : transmission linéaire, à la couleur de la feuille (le tonemapping tient les hautes lumières)
+    col += versLin(albedo) * versLin(uSunColor) * uSunI * sss * uVitrail * (0.4 + 0.6 * val) * 0.6;
+  } else {
+    col += mix(albedo * 1.2, uSunColor * vec3(1.0, 0.97, 0.8), 0.45) * sss * uVitrail * (0.4 + 0.6 * val) * 0.65;
+    // épaule : la lumière qui traverse ne pousse jamais le feuillage au jaune fluo (valeur plafonnée en
+    // douceur à 0,86, teinte gardée)
     float lF = dot(col, vec3(0.299, 0.587, 0.114));
     col *= lF > 0.7 ? (0.7 + 0.16 * (1.0 - exp(-(lF - 0.7) / 0.16))) / lF : 1.0;
   }
@@ -1160,6 +1420,8 @@ void main() {
   vec3 albedo = mix(vColor * 0.86, mix(vColor, uTipColor, 0.55) * 1.08, smoothstep(0.0, 1.0, vH));
   #endif
   float sh = sampleShadow(vWorldPos, N);
+  matRough = 0.85;
+  matSpec = 0.4;
   vec3 col = toonShade(albedo, N, V, sh, 0.4);
   col += lanternLight(albedo, vWorldPos, N);
   col = applyFog(col, vViewDist, vWorldPos);
@@ -1216,6 +1478,7 @@ void main() {
 }
 `;
 const glowFrag = /* glsl */ `
+${STYLE}
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 uniform vec3 uGlowColor;
@@ -1225,7 +1488,8 @@ void main() {
   float d = length(vUv - 0.5) * 2.0;
   float a = smoothstep(1.0, 0.0, d);
   a = a * a;
-  outColor = vec4(uGlowColor * uIntensity, a * uIntensity);
+  // rendu réaliste : couleur passée en HDR (STYLE, chunks.js)
+  outColor = vec4(sortieStyle(uGlowColor * uIntensity), a * uIntensity);
   outNormal = vec4(0.0);
 }
 `;

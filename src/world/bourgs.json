@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "bourgs": [
+    { "id": "depart", "x": 2, "z": 6, "rayon": 18 },
+    { "id": "cote", "x": -100, "z": -400, "rayon": 40 },
+    { "id": "plateau", "x": 15.4, "z": -759.2, "rayon": 25 },
+    { "id": "sommet", "x": -320, "z": -1960, "rayon": 40 },
+    { "id": "englouti", "x": -1660, "z": 120, "rayon": 35 }
+  ]
+}

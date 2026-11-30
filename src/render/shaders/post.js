@@ -418,3 +418,132 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }
 `;
+
+// ---------------------------------------------------------------------------------------------------
+// COMPOSITION RÉALISTE (Pipeline.settings.style = 'realiste', étape 1 du rendu réaliste, 28/11/2026)
+// ---------------------------------------------------------------------------------------------------
+// La scène arrive en lumière linéaire HDR (cible RGBA16F) : lumière de l'astre (rayons occultés, voile)
+// ajoutée en HDR, exposition, tonemapping (uTonemap : 0 = AgX, 1 = ACES, 2 = neutre Khronos), encodage
+// sRGB, vignette légère et tramage d'un demi-niveau (pas de bandes dans le ciel). Ni peinture, ni encre,
+// ni papier. Les constantes d'AgX et d'ACES sont celles du cœur de three r170
+// (ShaderChunk.tonemapping_pars_fragment) ; AgX y gagne un « look » réglable (uPunch : puissance et
+// saturation, comme le look « Punchy » de Blender), appliqué dans l'espace logarithmique d'AgX.
+export const COMPOSITE_REEL_FRAG = /* glsl */ `
+${NOISE}
+uniform sampler2D tScene;
+uniform sampler2D tAstre;
+uniform vec2 uSoleil;
+uniform vec3 uAstreCol;
+uniform vec2 uAstre;
+uniform float uAspect;
+uniform float uExposure;
+uniform float uTonemap;
+uniform float uPunch;
+uniform float uVignette;
+uniform float uFocusDim;
+// look de base (avant le tonemapping, en lumière) : contraste autour du gris moyen (0,18, en espace
+// logarithmique) et saturation à luminance constante ; l'étalonnage complet vient à l'étape 3
+uniform float uContraste;
+uniform float uSaturation;
+varying vec2 vUv;
+
+const mat3 REC2020_VERS_SRGB = mat3(
+  vec3(1.6605, -0.1246, -0.0182),
+  vec3(-0.5876, 1.1329, -0.1006),
+  vec3(-0.0728, -0.0083, 1.1187)
+);
+const mat3 SRGB_VERS_REC2020 = mat3(
+  vec3(0.6274, 0.0691, 0.0164),
+  vec3(0.3293, 0.9195, 0.0880),
+  vec3(0.0433, 0.0113, 0.8956)
+);
+vec3 agxContraste(vec3 x) {
+  vec3 x2 = x * x;
+  vec3 x4 = x2 * x2;
+  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+vec3 agx(vec3 c) {
+  const mat3 entree = mat3(
+    vec3(0.856627153315983, 0.137318972929847, 0.11189821299995),
+    vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903),
+    vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859)
+  );
+  const mat3 sortie = mat3(
+    vec3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826),
+    vec3(-0.11060664309660323, 1.157823702216272, -0.11060664309660294),
+    vec3(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405)
+  );
+  const float minEv = -12.47393;
+  const float maxEv = 4.026069;
+  c = entree * (SRGB_VERS_REC2020 * c);
+  c = clamp((log2(max(c, vec3(1e-10))) - minEv) / (maxEv - minEv), 0.0, 1.0);
+  c = agxContraste(c);
+  // look : puissance (contraste) et saturation, dans l'espace d'AgX
+  vec3 p = pow(max(c, vec3(0.0)), vec3(1.0 + 0.35 * uPunch));
+  float l = dot(p, vec3(0.2126, 0.7152, 0.0722));
+  c = l + (1.0 + 0.4 * uPunch) * (p - l);
+  c = sortie * c;
+  c = pow(max(c, vec3(0.0)), vec3(2.2));
+  return clamp(REC2020_VERS_SRGB * c, 0.0, 1.0);
+}
+vec3 rrtOdt(vec3 v) {
+  vec3 a = v * (v + 0.0245786) - 0.000090537;
+  vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+  return a / b;
+}
+vec3 aces(vec3 c) {
+  const mat3 entree = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+  const mat3 sortie = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+  return clamp(sortie * rrtOdt(entree * (c / 0.6)), 0.0, 1.0);
+}
+// neutre (Khronos PBR Neutral) : couleurs de base rendues fidèlement jusqu'à 0,76, puis épaule
+vec3 neutre(vec3 c) {
+  const float debut = 0.8 - 0.04;
+  const float desat = 0.15;
+  float x = min(c.r, min(c.g, c.b));
+  float off = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  c -= off;
+  float pic = max(c.r, max(c.g, c.b));
+  if (pic < debut) return c;
+  float d = 1.0 - debut;
+  float np = 1.0 - d * d / (pic + d - debut);
+  c *= np / pic;
+  float g = 1.0 - 1.0 / (desat * (pic - np) + 1.0);
+  return mix(c, vec3(np), g);
+}
+vec3 versSRGB(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+void main() {
+  vec3 col = texture2D(tScene, vUv).rgb;
+  // lumière de l'astre : rayons (occultés par le décor) et voile, ajoutés en lumière ; discrets sur le
+  // ciel (il a ses halos), francs sur ce qui se dresse devant l'astre
+  if (uAstre.x + uAstre.y > 0.0) {
+    vec3 a = texture2D(tAstre, vUv).rgb;
+    float vis = texture2D(tAstre, clamp(uSoleil, 0.0, 1.0)).g;
+    float r = length((vUv - uSoleil) * vec2(uAspect, 1.0));
+    float voile = (exp(-r * 4.0) * 0.6 + exp(-r * 14.0) * 0.4) * vis;
+    col += uAstreCol * (a.r * uAstre.x + voile * uAstre.y) * mix(1.0, 0.3, a.b);
+  }
+  col = max(col * uExposure, vec3(0.0));
+  col = 0.18 * pow(col / 0.18 + 1e-6, vec3(uContraste));
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = max(lum + (col - lum) * uSaturation, vec3(0.0));
+  col = uTonemap < 0.5 ? agx(col) : uTonemap < 1.5 ? aces(col) : neutre(col);
+  // vignette légère (en lumière, avant l'encodage)
+  float vig = smoothstep(0.5, 1.15, length((vUv - 0.5) * vec2(1.2, 1.0)));
+  col *= 1.0 - 0.28 * vig * uVignette;
+  col = versSRGB(col);
+  // pas de couleur « pure » : au-delà de 0,78, la saturation affichée (TSV) est comprimée en douceur vers
+  // 0,84 (porte « saturation max » du banc, 0,85), teinte et canal le plus fort gardés
+  {
+    float mx = max(col.r, max(col.g, col.b));
+    float sv = mx > 1e-4 ? (mx - min(col.r, min(col.g, col.b))) / mx : 0.0;
+    if (sv > 0.78) col = mx - (mx - col) * ((0.78 + 0.06 * (1.0 - exp(-(sv - 0.78) / 0.06))) / sv);
+  }
+  col = mix(col, col * 0.75 + vec3(0.04, 0.03, 0.06), uFocusDim);
+  col += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;

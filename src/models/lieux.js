@@ -10,6 +10,8 @@ import { TABLES } from './kit/tables.js';
 import { maison } from './batiments/maison-village/index.js';
 import { maisonColombages } from './batiments/maison-colombages/index.js';
 import { maisonBalcon } from './batiments/maison-balcon/index.js';
+import { manoirTourelles } from './batiments/manoir-tourelles/index.js';
+import { manoirBeffroi } from './batiments/manoir-beffroi/index.js';
 import { moulin } from './batiments/moulin/index.js';
 import { moulinEau } from './batiments/moulin-eau/index.js';
 import { moulinTour } from './batiments/moulin-tour/index.js';
@@ -60,13 +62,14 @@ import { feuCamp, tente } from './objets/campement/index.js';
 import { ruche } from './objets/ruche/index.js';
 import { recif } from './objets/lagon/index.js';
 import { boisPile, rondin } from './rochers/bois/index.js';
+import { bancFalaise } from './rochers/falaises/index.js';
 import { fleurGeante } from './plantes/fleur-geante/index.js';
 import { arbreGeant } from './arbres/arbre-geant/index.js';
 
 // type de lieu (champ t du plan d'île) → constructeur (p, hasard)
 const LIEUX = {
   // bâtiments
-  maison, maison_colombages: maisonColombages, maison_balcon: maisonBalcon, moulin, moulin_eau: moulinEau, moulin_tour: moulinTour, navire_coque: navireCoque, navire_maison: navireMaison, navire_tourelle: navireTourelle, navire_moulin: navireMoulin, navire_mat: navireMat, navire_escalier: navireEscalier, navire_fort: navireFort, navire_machinerie: navireMachinerie, etal, etal_primeur: etalPrimeur, tour_guet: tourGuet, observatoire, phare, temple, cabane,
+  maison, maison_colombages: maisonColombages, maison_balcon: maisonBalcon, manoir_tourelles: manoirTourelles, manoir_beffroi: manoirBeffroi, moulin, moulin_eau: moulinEau, moulin_tour: moulinTour, navire_coque: navireCoque, navire_maison: navireMaison, navire_tourelle: navireTourelle, navire_moulin: navireMoulin, navire_mat: navireMat, navire_escalier: navireEscalier, navire_fort: navireFort, navire_machinerie: navireMachinerie, etal, etal_primeur: etalPrimeur, tour_guet: tourGuet, observatoire, phare, temple, cabane,
   // ouvrages et aménagements
   jetee, pont, pont_corde: pontCorde, escalier, panneau, puits, cloture_champ: clotureChamp, potager, epouvantail,
   arche_fleurie: archeFleurie, bassin_chaud: bassinChaud, arche, linge, lanterne, lanterne_pierre: lanternePierre, banc,
@@ -84,6 +87,8 @@ const LIEUX = {
   // objets, bois, plantes et arbres
   coffre, coffre_cache: coffre, tonneaux, charrette, nid, cercle_champi: cercleChampi, nichoir, feu_camp: feuCamp, tente,
   ruche, recif, bois_pile: boisPile, rondin, fleur_geante: fleurGeante, arbre_geant: arbreGeant,
+  // parois des montagnes (posé par world/relief/falaises.js, pas par la génération des îles)
+  banc_falaise: bancFalaise,
   // ciel
   dirigeable,
 };

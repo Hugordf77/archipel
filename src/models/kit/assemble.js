@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Builder } from '../../render/builder.js';
 import { toonMaterial, foliageMaterial, grassMaterial } from '../../render/shaders/materials.js';
 import { buildClumpGeometry } from '../../render/foliage.js';
-import { leafAtlas } from '../../render/textures.js';
+import { leafAtlas, ecorceTexture } from '../../render/textures.js';
 import { LAYER_SHADOW } from '../../core/globals.js';
 import { MAT } from './materials.js';
 import { table } from './tables.js';
@@ -18,6 +18,8 @@ export function materiaux() {
     for (const k of Object.keys(MAT)) if (k !== 'foliage') mats[k] = toonMaterial({ ...MAT[k] });
     mats.foliage = foliageMaterial({ leafTex: leafAtlas(), ...MAT.foliage });
     mats.grass = grassMaterial({ tipColor: 0xe4f0bc });
+    // feuillus (version proche, detail) : écorce peinte et relief en plaques, comme dans le jeu
+    mats.solidArbre = toonMaterial({ ...MAT.solid, ecorce: ecorceTexture() });
   }
   return mats;
 }
@@ -47,7 +49,8 @@ export function assembleKind(kind, { roche = '#d6cbbd', v = 0, fleur = '#f7b6c8'
     if (ROCKY.has(kind)) c.set(roche).multiplyScalar(b);
     else if (kind === 'champi_geant' || kind === 'champi_petit') c.copy(CAP_COLORS[v % CAP_COLORS.length]);
     else c.setRGB(b, b, b);
-    g.add(single(md.solid, md.glow ? M.glow : M.solid, c.clone()));
+    const arbre = typeof md.detail === 'function';
+    g.add(single(md.solid, md.glow ? M.glow : arbre ? M.solidArbre : M.solid, c.clone()));
   }
   if (md.clumpGeo) g.add(single(md.clumpGeo, M.foliage, new THREE.Color(b, b * 1.01, b * 0.98)));
   if (md.grassGeo) g.add(single(md.grassGeo, M.grass, new THREE.Color(0.8 * b, 0.9 * b, 0.65 * b)));

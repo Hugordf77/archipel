@@ -1,0 +1,115 @@
+// Physique : manoir au beffroi (BAT-025).
+// Données pures (le seul import, kit/salle.js, est pur lui aussi) : obstacles [[x, z, r]] en mètres,
+// dans le repère du modèle (pied à l'origine, façade vers +Z). Le constructeur lit ici les cotes du corps
+// de logis, du beffroi, des tourelles, des pignons, de la galerie, de la cheminée, du perron et de la
+// salle, pour que la forme et ses obstacles ne divergent pas. Salle visitable : la grande salle est du
+// rez, derrière la porte d'entrée (le pied du beffroi, l'ouest du rez, l'étage et la galerie ne sont pas
+// accessibles).
+import { obstaclesSalle, planchersSalle } from '../../kit/salle.js';
+
+// corps de logis : longueur (X), profondeur (Z), dessus du soubassement, plancher de l'étage, sablière
+// haute (égout), pente du toit en degrés
+export const CORPS = { L: 11, P: 6, Y0: 0.55, YE: 3.1, YS: 5.7, PENTE: 45 };
+// faîtage (au milieu : le toit est retroussé, ses bouts se relèvent)
+export const YF = CORPS.YS + (CORPS.P / 2) * Math.tan((CORPS.PENTE * Math.PI) / 180);
+
+// beffroi carré au milieu de la façade : centre x, côté c, face avant en z1 (saillie sur la façade),
+// dos en z0, niveaux (étage du haut, haut des murs sous le pavillon), pente du pavillon, débord
+export const TOUR = { x: 0, c: 3.5, z1: CORPS.P / 2 + 0.5, z0: 0, Y3: 8.0, YT: 10.2, PENTE: 58, deb: 0.45 };
+export const zTour = (TOUR.z0 + TOUR.z1) / 2;
+
+// tourelles rondes posées en diagonale sur deux angles du corps (avant droit, arrière gauche) : rayon du
+// fût, rayon du pied de pierre (à fruit, jusqu'à y0), haut du fût sous la poivrière, rayon (égout) et
+// hauteur de la poivrière
+export const TOURELLE = { r: 1.35, rp: 1.52, y0: 1.15, ye: 6.5, rc: 1.78, hc: 4.2 };
+export const TOURELLES = [[CORPS.L / 2, CORPS.P / 2], [-CORPS.L / 2, -CORPS.P / 2]];
+
+// pignons sur rue (face +1 : façade, −1 : arrière) : centre x, demi-largeur, pente
+export const PIGNONS = [
+  { face: 1, x: -3.25, w: 1.25, pente: 55 },
+  { face: 1, x: 3.0, w: 1.15, pente: 55 },
+  { face: -1, x: -2.4, w: 1.4, pente: 55 },
+];
+
+// galerie de l'étage, en équerre : le long de la façade (de x0 à x1) et du pignon ouest (de z0 à z1),
+// saillie ext sur le mur
+export const GALERIE = { ext: 1.25, x0: -CORPS.L / 2, x1: CORPS.L / 2 - TOURELLE.r - 0.05, z0: -CORPS.P / 2 + TOURELLE.r + 0.05, z1: CORPS.P / 2 };
+
+// porte d'entrée sous le pignon droit, perron de quatre marches entre deux murets
+export const PERRON = { x: 3.0, marches: 4, giron: 0.36, larg: 1.5 };
+// cheminée de pierre sur le pan arrière : centre, section, haut
+export const CHEMINEE = { x: 2.3, z: -1.25, w: 0.95, d: 0.8, h: YF + 1.45 };
+
+// salle du rez (kit/salle.js) : de la cloison contre le pied du beffroi (x0) au pignon est, sur toute la
+// profondeur ; murs de 0,2 m, plafond sous le plancher de l'étage ; la tourelle d'angle avant entre dans
+// le coin (renflement rond). Baies vues du dedans : vitres des fenêtres moins 2 cm de chaque côté, vitre
+// claire du dedans (le verre lumineux du dehors est un simple plan) ; porte cintrée de l'entrée, gond à
+// l'ouest, ouverte à 105°
+const EP = 0.2;
+const LUMIERE = '#fbe3b0';
+const fen = (cote, u) => ({ cote, u, w: 0.57, v0: 1.415, v1: 2.185, vitre: LUMIERE });
+export const SALLE = {
+  x0: TOUR.c / 2 + 0.1, x1: CORPS.L / 2 - EP, z0: -CORPS.P / 2 + EP, z1: CORPS.P / 2 - EP, y0: CORPS.Y0, y1: CORPS.YE - 0.1,
+  ext: { S: CORPS.P / 2, N: -CORPS.P / 2, E: CORPS.L / 2, O: TOUR.c / 2 },
+  baies: [
+    { cote: 'S', u: PERRON.x, w: 1.0, v0: CORPS.Y0, v1: CORPS.Y0 + 1.5, arc: true, porte: true },
+    fen('E', 0.4), fen('E', -2.0), fen('N', 4.3), fen('N', 2.25),
+  ],
+  porte: { cote: 'S', u: PERRON.x, w: 1.0, gond: -1, plan: CORPS.P / 2 + 0.03, angle: (105 * Math.PI) / 180 },
+};
+// rayon des cercles de l'enceinte et de la porte fermée
+export const RMUR = 0.3;
+
+const r2 = (v) => Math.round(v * 100) / 100;
+// chaîne de cercles de rayon r de (x0, z0) à (x1, z1), espacés de pas au plus (sans trou si pas < r √2)
+function chaine(x0, z0, x1, z1, r, pas) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / pas));
+  return Array.from({ length: n + 1 }, (_, i) => [r2(x0 + ((x1 - x0) * i) / n), r2(z0 + ((z1 - z0) * i) / n), r]);
+}
+
+// murs : une enceinte de cercles de 0,3 m tous les 0,4 m, centrés dans l'épaisseur des moellons du
+// soubassement, coupée au droit de la porte d'entrée (les cercles de la porte fermée et du vantail ouvert
+// sont ajoutés par le jeu) ; la façade contourne la saillie du beffroi, les tourelles ont leur propre
+// cercle ; la cloison ouest de la salle (contre le pied du beffroi) a sa chaîne (kit/salle.js)
+function murs() {
+  const [x, z] = [CORPS.L / 2 + 0.06, CORPS.P / 2 + 0.06];
+  const rt = TOURELLE.r;
+  const xt = TOUR.c / 2 + 0.06;
+  const zt = TOUR.z1 + 0.06;
+  return [
+    ...chaine(-x, z, -xt, z, 0.3, 0.4), ...chaine(-xt, zt, xt, zt, 0.3, 0.4),
+    // façade est du beffroi : coupée au droit de la porte d'entrée (le bord du cercle au bord de la baie)
+    ...chaine(xt, z, PERRON.x - 0.5 - RMUR, z, RMUR, 0.4), ...chaine(PERRON.x + 0.5 + RMUR, z, x - rt, z, RMUR, 0.4),
+    ...chaine(-xt, z + 0.2, -xt, zt - 0.2, 0.3, 0.4), ...chaine(xt, z + 0.2, xt, zt - 0.2, 0.3, 0.4),
+    ...chaine(-x + rt, -z, x, -z, 0.3, 0.4),
+    ...chaine(-x, -z + rt, -x, z - 0.4, 0.3, 0.4), ...chaine(x, -z + 0.4, x, z - rt, 0.3, 0.4),
+  ];
+}
+
+export default {
+  salle: SALLE,
+  // planchers : salle et passage de la porte (kit/salle.js) ; perron : ses quatre marches de 14 cm, qui se
+  // chevauchent de quelques centimètres (aucun trou entre deux marches)
+  decks: () => [
+    ...planchersSalle(SALLE),
+    ...[[1.5, 4.03, 4.44], [1.42, 3.67, 4.1], [1.34, 3.31, 3.74], [1.26, 2.95, 3.38]].map(([w, za, zb], k) => ({
+      x0: PERRON.x, z0: zb, x1: PERRON.x, z1: za, w, y0: (CORPS.Y0 / 4) * (k + 1), y1: (CORPS.Y0 / 4) * (k + 1),
+    })),
+  ],
+  obstacles: () => {
+    const zP = CORPS.P / 2;
+    const { x: xp, marches, giron, larg } = PERRON;
+    const dP = marches * giron;
+    return [
+      ...murs(),
+      ...obstaclesSalle(SALLE, { r: 0.2, cotes: ['O'] }),
+      // tourelles : pied de pierre à fruit et ses moellons en saillie
+      ...TOURELLES.map(([x, z]) => [x, z, TOURELLE.rp + 0.1]),
+      // murets du perron (ses quatre marches de 14 cm se montent)
+      [xp - larg / 2 - 0.12, zP + 0.3, 0.16], [xp - larg / 2 - 0.12, zP + dP - 0.25, 0.16],
+      [xp + larg / 2 + 0.12, zP + 0.3, 0.16], [xp + larg / 2 + 0.12, zP + dP - 0.25, 0.16],
+      // abords : tonneaux, caisses, bûcher
+      [-4.6, zP + 0.55, 0.33], [-3.95, zP + 0.5, 0.33], [1.15, -zP - 0.5, 0.42], [-6.0, -1.15, 0.36], [-6.0, -0.8, 0.36], [-5.85, 1.05, 0.33],
+    ];
+  },
+};

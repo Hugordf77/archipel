@@ -84,7 +84,7 @@ describe('dossiers de modèle', () => {
       '../src/entities/Sailing.js', '../src/entities/character/Character.js', '../src/gameplay/Gather.js',
       '../src/world/islands/IslandManager.js', '../src/world/home/props.js',
       // l'API de chaque catégorie, et le premier dossier de chacune
-      ...['arbres', 'plantes', 'rochers', 'batiments', 'ouvrages', 'monuments', 'bateaux', 'decor', 'objets', 'animaux', 'personnage']
+      ...['arbres', 'plantes', 'rochers', 'batiments', 'ouvrages', 'monuments', 'bateaux', 'decor', 'objets', 'animaux', 'personnage', 'pnj']
         .flatMap((c) => [`../src/models/${c}/index.js`, ...dossiers().filter((d) => d.startsWith(`${c}/`)).slice(0, 1).map((d) => `../src/models/${d}/index.js`)])
         .filter((f) => fs.existsSync(new URL(f, import.meta.url))),
     ];
@@ -219,15 +219,15 @@ describe('usage des modèles', () => {
   it('couvre chaque élément de lieu que sait construire le jeu', async () => {
     const { TYPES_DE_LIEUX } = await import('../src/models/lieux.js');
     // 71 depuis le château du Sommet (chateau_fondations, MON-015, 24/11/2026) ; 72 depuis la maison à
-    // colombages (maison_colombages, BAT-022, 28/11/2026) ; 73 depuis la maison au balcon (maison_balcon,
-    // BAT-023, 29/11/2026)
-    // 74 depuis le lampadaire (lampadaire, STR-028, 29/11/2026)
-    // 75 depuis la fontaine de la place (fontaine_place, STR-029, 29/11/2026)
-    // 76 depuis l'étal du primeur (etal_primeur, BAT-026, 29/11/2026)
-    // 84 depuis le kit de murs (mur_pan, mur_angle, mur_bout, mur_fenetre, mur_porte, muret, mur_chaperon, pilier :
-    // STR-030 à STR-037, 30/11/2026) ; 87 depuis les remparts (rempart_courtine, rempart_tour, rempart_porte :
+    // colombages (maison_colombages, BAT-022, 28/11/2026) ; 73 depuis le banc de falaise (banc_falaise,
+    // ROC-011, 28/11/2026) ; 74 depuis la maison au balcon (maison_balcon, BAT-023, 29/11/2026) ; 75 depuis
+    // le manoir aux tourelles (manoir_tourelles, BAT-024, en cours) ; 76 depuis le manoir au beffroi
+    // (manoir_beffroi, BAT-025, 29/11/2026) ; 79 depuis le lampadaire, la fontaine de la place et l'étal du
+    // primeur (lampadaire, fontaine_place, etal_primeur : STR-028, STR-029, BAT-026, 29/11/2026) ; 87 depuis
+    // le kit de murs (mur_pan, mur_angle, mur_bout, mur_fenetre, mur_porte, muret, mur_chaperon, pilier :
+    // STR-030 à STR-037, 30/11/2026) ; 90 depuis les remparts (rempart_courtine, rempart_tour, rempart_porte :
     // STR-038 à STR-040, 30/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(87);
+    expect(TYPES_DE_LIEUX).toHaveLength(90);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });

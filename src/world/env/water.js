@@ -132,8 +132,7 @@ uniform float uFoamAmt;
 uniform vec3 uWaterShallow;
 uniform vec3 uWaterDeep;
 uniform vec3 uSandColor;
-// uSkyHorizon : déclaré par TOON
-uniform vec3 uSkyTop;
+// uSkyHorizon et uSkyTop : déclarés par TOON
 uniform vec3 uMoonDir;
 uniform float uRain;
 uniform vec3 uWorldOffset;

@@ -37,7 +37,9 @@ export function massif(x0, x1, e) {
   return [...out.values()];
 }
 
-export const courtine = { obstacles: (p) => massif(0, +p.l === 1 ? 1 : 2, ep(p)) };
+// longueur d'une courtine : 1 ou 2 m sur la grille ; quelconque (0,5 à 4 m) le long d'une ligne en biais
+export const longueur = (p) => (Number.isFinite(+p.l) && +p.l > 0 ? Math.min(4, Math.max(0.5, +p.l)) : 2);
+export const courtine = { obstacles: (p) => massif(0, longueur(p), ep(p)) };
 export const porte = { obstacles: (p) => [...massif(0, PORTE.x0, ep(p)), ...massif(PORTE.x1, PORTE.l, ep(p))] };
 // tour ronde : un cercle jusqu'aux angles du polygone à dix pans ; carrée : un massif
 export const tour = {

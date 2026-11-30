@@ -41,7 +41,8 @@ export class IslandFauna {
     const def = SPECIES[sp];
     if (!def) return null;
     const parts = def.parts();
-    const capacity = 64;
+    // 128 bêtes par espèce à l'écran (64 avant le doublement de la faune, 25/11/2026)
+    const capacity = 128;
     k = { def, parts, capacity, meshes: [], count: 0 };
     // robes : couleur du pelage par animal (sommets teintés seulement)
     if (def.coats) k.coats = def.coats.map(([, c]) => new THREE.Color(c));

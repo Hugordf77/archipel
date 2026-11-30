@@ -14,7 +14,7 @@ const MODELES = path.join(RACINE, 'src/models');
 export const INDEX = path.join(MODELES, 'index.gen.js');
 export const PHYSIQUE = path.join(MODELES, 'physique.gen.js');
 // dossiers de catégorie, dans l'ordre du registre
-export const CATEGORIES = ['arbres', 'plantes', 'rochers', 'batiments', 'ouvrages', 'monuments', 'bateaux', 'decor', 'objets', 'animaux', 'personnage'];
+export const CATEGORIES = ['arbres', 'plantes', 'rochers', 'batiments', 'ouvrages', 'monuments', 'bateaux', 'decor', 'objets', 'animaux', 'personnage', 'pnj'];
 
 // dossiers de modèle « catégorie/dossier » (ceux qui ont un index.js), triés
 export function dossiers() {
@@ -98,7 +98,7 @@ export async function physiqueGeneree(list = dossiers()) {
   );
   return lignes.join('\n');
 }
-const PREF = { ARB: 'arbres', PLA: 'plantes', ROC: 'rochers', BAT: 'batiments', STR: 'ouvrages', MON: 'monuments', NAV: 'bateaux', DEC: 'decor', OBJ: 'objets', ANI: 'animaux', PER: 'personnage' };
+const PREF = { ARB: 'arbres', PLA: 'plantes', ROC: 'rochers', BAT: 'batiments', STR: 'ouvrages', MON: 'monuments', NAV: 'bateaux', DEC: 'decor', OBJ: 'objets', ANI: 'animaux', PER: 'personnage', PNJ: 'pnj' };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const fichiers = [[INDEX, indexGenere()], [PHYSIQUE, await physiqueGeneree()]];

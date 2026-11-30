@@ -2,7 +2,7 @@
 // cascades là où il chute), lacs (shader d'eau au niveau du lac), écume au pied des chutes.
 import * as THREE from 'three';
 import { U } from '../../core/globals.js';
-import { NOISE, CURVE, TOON, MRT_OUT } from '../../render/shaders/chunks.js';
+import { NOISE, CURVE, TOON, MRT_OUT, STYLE } from '../../render/shaders/chunks.js';
 import { waterMaterial } from './water.js';
 
 const riverVert = /* glsl */ `
@@ -169,6 +169,7 @@ void main() {
 }
 `;
 const FOAM_FRAG = /* glsl */ `
+${STYLE}
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 uniform float uTime;
@@ -181,7 +182,8 @@ void main() {
   float d = length(q) * 2.0;
   float n = h21(floor((vUv + vec2(uTime * 0.05, vSeed)) * 10.0)) * 0.3;
   float a = smoothstep(1.0, 0.45, d + n);
-  outColor = vec4(vec3(1.0, 0.99, 0.96) * mix(1.0, 0.7, uNight), a * 0.8);
+  // rendu réaliste : couleur passée en HDR (STYLE, chunks.js)
+  outColor = vec4(sortieStyle(vec3(1.0, 0.99, 0.96) * mix(1.0, 0.7, uNight)), a * 0.8);
   outNormal = vec4(0.0);
 }
 `;

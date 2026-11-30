@@ -7,7 +7,7 @@ import { groundAt, waterDepth, canStand, blockedByObstacle } from '../world/navi
 import { U, ORIGIN } from '../core/globals.js';
 import { LAYOUT } from '../world/home/terrain.js';
 import { setSeaConditions, waveHeightAt } from '../world/env/water.js';
-import { CURVE } from '../render/shaders/chunks.js';
+import { CURVE, STYLE } from '../render/shaders/chunks.js';
 import { ARCHIPEL, worldLimit } from '../world/archipel.js';
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -61,6 +61,7 @@ void main() {
 }
 `;
 const WAKE_FRAG = /* glsl */ `
+${STYLE}
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 uniform vec3 uSunColor;
@@ -74,7 +75,8 @@ void main() {
   float n = h21(floor(vUv * 9.0)) * 0.25;
   float a = smoothstep(1.0, 0.55, d + n) * vFade;
   vec3 col = mix(vec3(1.0, 0.99, 0.95), uSunColor, 0.2) * mix(1.0, 0.65, uNight);
-  outColor = vec4(col, a * 0.85);
+  // rendu réaliste : couleur passée en HDR (STYLE, chunks.js)
+  outColor = vec4(sortieStyle(col), a * 0.85);
   outNormal = vec4(0.0);
 }
 `;

@@ -1,0 +1,106 @@
+// Les 20 PNJ nommés de l'archipel (chantier PNJ, préparation de l'étape E4) : pour chacun, les choix imposés
+// par sa description ; le reste (taille, sourcils, bouche, joues, démarche, options) est tiré sur la graine de
+// son nom (entities/pnj/genome.js, composerGenome). Corpulences et carnations réparties pour une foule
+// variée : 8 carnations (0 à 7, 2 ou 3 PNJ chacune), 4 corpulences (4 à 6 PNJ chacune : 6 fines, 4 moyennes,
+// 6 rondes, 4 trapues).
+// Pas encore de foule ni de placement : E4 assemblera la planche des 20 au catalogue, E7 leurs horaires.
+import { composerGenome } from '../../entities/pnj/genome.js';
+
+// pièce : clé, couleur, couleur2, options
+const p = (cle, couleur, couleur2 = couleur, options = {}) => ({ cle, couleur, couleur2, options });
+const yeux = (forme, iris, taille = 1) => ({ forme, iris, taille, ecart: 0 });
+// couleurs (entities/pnj/catalogue.js, TISSUS)
+const C = {
+  corail: '#e8705f', beurre: '#f6d78a', menthe: '#7cc8b0', marine: '#5b7fc4', creme: '#f6ead2', sable: '#ead6b0', ciel: '#9cc8ec',
+  rose: '#ef9bb5', sauge: '#6aa898', moutarde: '#e0a93b', brique: '#d4574a', ocre: '#c98f5f', lin: '#e6d4bd', olive: '#9aa86a',
+  cuirClair: '#c9a27a', bleuCiel: '#9cc8ec', lilas: '#c7b2e6', ardoise: '#4d4766', neige: '#f4f1ea', rosePoudre: '#e9b7b9',
+  bleuNuit: '#5b6fa8', ecaille: '#6ec3a8', nacre: '#efe6dc', lagon: '#5aa6c8', cuir: '#9c6644', cuirMiel: '#b98a5a', laine: '#efe3cf',
+  blanc: '#fff8ee', prune: '#8a5a8f', laiton: '#f2c14e',
+};
+
+export const PNJ_NOMMES = [
+  { nom: 'Maëlle', age: 'enfant', ile: 'cote', metier: 'ecolier', corpulence: 'moyenne', carnation: 1, yeux: yeux('ronds', 'noisette'),
+    cheveux: { coupe: 'queue', couleur: 'roux' }, peau: { taches: 2 },
+    tenue: { haut: p('tshirt', C.creme, C.beurre), bas: p('salopette', C.corail, C.creme), chaussures: p('espadrilles', C.marine, C.sable), main: p('cerf_volant', C.beurre, C.corail), couvreChef: null, visage: null },
+    signature: { couche: 'main', couleur: C.corail } },
+  { nom: 'Tibo', age: 'enfant', ile: 'cote', metier: 'pecheur', corpulence: 'ronde', carnation: 4, yeux: yeux('rieurs', "vert d'eau"),
+    cheveux: { coupe: 'court', couleur: 'brun' },
+    tenue: { haut: p('mariniere', C.marine, C.creme), bas: p('short', C.sable, C.marine), chaussures: p('sandales', C.cuirMiel, C.corail), couvreChef: p('bob', C.menthe, C.creme), main: p('seau', C.ciel, C.creme), visage: null },
+    signature: { couche: 'couvreChef', couleur: C.menthe } },
+  { nom: 'Noa', age: 'ado', ile: 'plateau', metier: 'messager', corpulence: 'fine', carnation: 6, yeux: yeux('amande', 'ambre'),
+    cheveux: { coupe: 'court', couleur: 'brun nuit' },
+    tenue: { haut: p('blouson', C.cuirClair, C.cuirMiel), bas: p('pantalon', C.olive, C.cuir), chaussures: p('bottines', C.cuir, C.creme), visage: p('visage', C.cuir, C.laiton, { forme: 'aviateur' }), couvreChef: null, main: null },
+    signature: { couche: 'visage', couleur: C.cuirClair } },
+  { nom: 'Lise', age: 'ado', ile: 'plateau', metier: 'herboriste', corpulence: 'fine', carnation: 0, yeux: yeux('miclos', 'lilas'),
+    cheveux: { coupe: 'longs', couleur: 'blond paille' }, peau: { taches: 1 },
+    tenue: { robe: p('robe', C.sauge, C.creme), chaussures: p('souliers', C.ocre, C.creme), main: p('panier', C.ocre, C.creme, { contenu: 'fleurs' }), couvreChef: null, visage: null },
+    signature: { couche: 'main', couleur: C.sauge } },
+  { nom: 'Ambroise', age: 'adulte', ile: 'cote', metier: 'boulanger', corpulence: 'ronde', carnation: 2, yeux: yeux('ronds', 'brun chaud'),
+    cheveux: { coupe: 'court', couleur: 'châtain' }, pilosite: { barbe: 'moustache' },
+    tenue: { haut: p('tablier', C.creme, C.ciel), bas: p('pantalon', C.sable, C.cuir), chaussures: p('souliers', C.cuir, C.creme), couvreChef: p('toque', C.blanc, C.beurre), main: p('panier', C.ocre, C.creme, { contenu: 'pains' }), visage: null },
+    signature: { couche: 'couvreChef', couleur: C.creme } },
+  { nom: 'Sora', age: 'adulte', ile: 'cote', metier: 'marin', corpulence: 'moyenne', carnation: 5, yeux: yeux('amande', 'gris-bleu'),
+    cheveux: { coupe: 'queue', couleur: 'brun nuit' },
+    tenue: { haut: p('cire', C.beurre, C.corail), bas: p('pantalon_roule', C.marine, C.creme), chaussures: p('bottes', C.marine, C.creme), couvreChef: p('bonnet', C.marine, C.creme, { motif: 'raye' }), main: null, visage: null },
+    signature: { couche: 'couvreChef', couleur: C.beurre } },
+  { nom: 'Hector', age: 'adulte', ile: 'plateau', metier: 'forgeron', corpulence: 'trapue', carnation: 3, yeux: yeux('tombants', 'brun'),
+    cheveux: { coupe: 'court', couleur: 'roux' }, pilosite: { barbe: 'pleine' },
+    tenue: { haut: p('tablier', C.cuir, C.lin, { matiere: 'cuir' }), bas: p('pantalon', C.ardoise, C.cuir), chaussures: p('bottines', C.cuir, C.ocre), couvreChef: null, main: null, visage: null },
+    signature: { couche: 'haut', couleur: C.cuir } },
+  { nom: 'Camille', age: 'adulte', ile: 'cote', metier: 'couturier', corpulence: 'moyenne', carnation: 7, yeux: yeux('rieurs', 'prune'),
+    cheveux: { coupe: 'chignon', couleur: 'châtain' },
+    tenue: { haut: p('gilet', C.prune, C.creme, { garniture: 'couturiere' }), bas: p('jupe_longue', C.rose, C.creme), chaussures: p('souliers', C.prune, C.creme), couvreChef: null, main: null, visage: null },
+    signature: { couche: 'haut', couleur: C.prune } },
+  { nom: 'Inès', age: 'adulte', ile: 'sommet', metier: 'garde', corpulence: 'moyenne', carnation: 1, yeux: yeux('amande', 'acier doux'),
+    cheveux: { coupe: 'carre', couleur: 'brun' },
+    tenue: { haut: p('manteau', C.bleuCiel, C.bleuNuit, { cape: true }), bas: p('pantalon', C.ardoise, C.neige), chaussures: p('bottes', C.bleuNuit, C.neige), couvreChef: null, main: null, visage: null },
+    signature: { couche: 'haut', couleur: C.bleuCiel } },
+  { nom: 'Baptiste', age: 'adulte', ile: 'plateau', metier: 'berger', corpulence: 'fine', carnation: 4, yeux: yeux('ronds', 'noisette'),
+    cheveux: { coupe: 'boucles', couleur: 'châtain' }, pilosite: { barbe: 'courte' },
+    tenue: { haut: p('chemise', C.lin, C.ocre), bas: p('pantalon', C.olive, C.cuir), chaussures: p('sabots', C.ocre, C.brique), couvreChef: p('chapeau', C.beurre, C.brique), main: p('baton', C.cuirMiel, C.cuir, { forme: 'berger' }), visage: null },
+    signature: { couche: 'main', couleur: C.beurre } },
+  { nom: 'Yuna', age: 'adulte', ile: 'englouti', metier: 'plongeur', corpulence: 'fine', carnation: 6, yeux: yeux('ronds', 'turquoise', 1.14),
+    cheveux: { coupe: 'longs', couleur: 'brun nuit' },
+    tenue: { robe: p('combinaison', C.ecaille, C.nacre, { ecailles: true }), chaussures: p('sandales', C.lagon, C.nacre), main: p('panier', C.sable, C.nacre, { contenu: 'coquillages' }), couvreChef: null, visage: null },
+    signature: { couche: 'main', couleur: C.ecaille } },
+  { nom: 'Oscar', age: 'adulte', ile: 'cote', metier: 'aubergiste', corpulence: 'ronde', carnation: 2, yeux: yeux('tombants', 'miel'),
+    cheveux: { coupe: 'court', couleur: 'châtain' }, pilosite: { barbe: 'moustache' },
+    tenue: { haut: p('chemise', C.creme, C.corail, { manches: 'roulees', torchon: true }), bas: p('pantalon', C.marine, C.cuir), chaussures: p('souliers', C.cuir, C.creme), couvreChef: null, main: null, visage: null },
+    signature: { couche: 'haut', couleur: C.corail } },
+  { nom: 'Rosalie', age: 'aine', ile: 'sommet', metier: 'conteur', corpulence: 'ronde', carnation: 0, yeux: yeux('rieurs', 'gris'),
+    cheveux: { coupe: 'chignon', couleur: 'blanc' }, peau: { rides: 2 },
+    tenue: { haut: p('gilet', C.rosePoudre, C.creme, { garniture: 'chale' }), bas: p('jupe_longue', C.lilas, C.creme), chaussures: p('souliers', C.bleuNuit, C.creme), visage: p('visage', C.cuir, C.laiton, { forme: 'lunettes' }), couvreChef: null, main: null },
+    signature: { couche: 'visage', couleur: C.rosePoudre } },
+  { nom: 'Gaspard', age: 'aine', ile: 'plateau', metier: 'meunier', corpulence: 'trapue', carnation: 5, yeux: yeux('miclos', 'bleu pâle'),
+    cheveux: { coupe: 'court', couleur: 'poivre et sel' }, pilosite: { barbe: 'courte' }, peau: { rides: 2 },
+    tenue: { haut: p('chemise', C.lin, C.cuirMiel), bas: p('pantalon', C.ocre, C.cuir), chaussures: p('sabots', C.ocre, C.olive), couvreChef: p('bonnet', C.laine, C.cuirMiel), main: p('outil', C.lin, C.laiton, { forme: 'sac' }), visage: null },
+    signature: { couche: 'main', couleur: C.laine } },
+  { nom: 'Odette', age: 'aine', ile: 'plateau', metier: 'jardinier', corpulence: 'ronde', carnation: 3, yeux: yeux('ronds', 'vert mousse'),
+    cheveux: { coupe: 'chignon', couleur: 'gris' }, peau: { rides: 2 },
+    tenue: { robe: p('robe_tablier', C.sauge, C.creme), chaussures: p('sabots', C.ocre, C.brique), couvreChef: p('chapeau', C.beurre, C.brique, { fleuri: true }), main: p('arrosoir', C.menthe, C.laiton), visage: null },
+    signature: { couche: 'couvreChef', couleur: C.sauge } },
+  { nom: 'Firmin', age: 'aine', ile: 'cote', metier: 'navigateur', corpulence: 'fine', carnation: 6, yeux: yeux('tombants', 'gris'),
+    cheveux: { coupe: 'court', couleur: 'blanc' }, pilosite: { barbe: 'courte' }, peau: { rides: 2 },
+    tenue: { haut: p('manteau', C.marine, C.creme), bas: p('pantalon', C.sable, C.cuir), chaussures: p('souliers', C.cuir, C.laiton), main: p('baton', C.cuir, C.laiton, { forme: 'canne' }), visage: p('visage', C.cuir, C.laiton, { forme: 'pipe' }), couvreChef: null },
+    signature: { couche: 'main', couleur: C.marine } },
+  { nom: 'Léon', age: 'enfant', ile: 'plateau', metier: 'apprenti', corpulence: 'trapue', carnation: 7, yeux: yeux('ronds', 'brun'),
+    cheveux: { coupe: 'court', couleur: 'brun' },
+    tenue: { haut: p('tshirt', C.moutarde, C.creme), bas: p('salopette', C.ocre, C.creme), chaussures: p('bottines', C.cuir, C.creme), couvreChef: p('casquette', C.brique, C.creme, { grande: true }), main: p('outil', C.ocre, C.laiton, { forme: 'marteau' }), visage: null },
+    signature: { couche: 'couvreChef', couleur: C.brique } },
+  { nom: 'Mira', age: 'ado', ile: 'sommet', metier: 'astronome', corpulence: 'fine', carnation: 2, yeux: yeux('amande', 'violet nuit'),
+    cheveux: { coupe: 'longs', couleur: 'brun nuit' },
+    tenue: { haut: p('manteau', C.bleuNuit, C.lilas, { cape: true, etoiles: true }), bas: p('pantalon', C.ardoise, C.neige), chaussures: p('bottes', C.bleuNuit, C.lilas), main: p('outil', C.laiton, C.laiton, { forme: 'lunette' }), couvreChef: null, visage: null },
+    signature: { couche: 'main', couleur: C.lilas } },
+  { nom: 'Jeanne', age: 'adulte', ile: 'cote', metier: 'marchand', corpulence: 'ronde', carnation: 4, yeux: yeux('rieurs', 'ambre'),
+    cheveux: { coupe: 'chignon', couleur: 'brun' },
+    tenue: { haut: p('chemise', C.creme, C.beurre), bas: p('jupe', C.marine, C.creme), chaussures: p('espadrilles', C.corail, C.sable), couvreChef: p('foulard', C.corail, C.creme), main: p('outil', C.ocre, C.laiton, { forme: 'balance' }), visage: null },
+    signature: { couche: 'couvreChef', couleur: C.corail } },
+  { nom: 'Anselme', age: 'aine', ile: 'englouti', metier: 'gardien', corpulence: 'trapue', carnation: 1, yeux: yeux('miclos', 'bleu'),
+    cheveux: { coupe: 'court', couleur: 'blanc' }, pilosite: { barbe: 'longue' }, peau: { rides: 2 },
+    tenue: { haut: p('cire', C.lagon, C.beurre), bas: p('pantalon_roule', C.sable, C.nacre), chaussures: p('bottes', C.lagon, C.beurre), main: p('lanterne', C.bleuNuit, C.laiton), couvreChef: null, visage: null },
+    signature: { couche: 'main', couleur: C.lagon } },
+];
+
+// génomes complets (graine : celle du nom)
+export const GENOMES_NOMMES = PNJ_NOMMES.map((f) => composerGenome(null, f));
+export const genomeNomme = (nom) => GENOMES_NOMMES.find((g) => g.nom === nom) ?? null;

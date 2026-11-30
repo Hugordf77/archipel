@@ -12,7 +12,7 @@ import { DayCycle } from './env/daycycle.js';
 import { leafAtlas } from '../render/textures.js';
 import { foliageMaterial, glowMaterial } from '../render/shaders/materials.js';
 import { MAT } from '../models/kit/materials.js';
-import { NOISE, CURVE } from '../render/shaders/chunks.js';
+import { NOISE, CURVE, STYLE } from '../render/shaders/chunks.js';
 
 export const SMOKE_VERT = /* glsl */ `
 ${CURVE}
@@ -34,6 +34,7 @@ void main() {
 `;
 export const SMOKE_FRAG = /* glsl */ `
 ${NOISE}
+${STYLE}
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 uniform vec3 uCloudLit;
@@ -48,7 +49,8 @@ void main() {
   float d = length(vUv - 0.5) * 2.0 + (n - 0.5) * 0.45;
   float a = smoothstep(1.0, 0.6, d);
   vec3 col = mix(uCloudShade, uCloudLit, smoothstep(0.15, 0.85, vUv.y + (n - 0.5) * 0.3));
-  outColor = vec4(col, a * vFade * 0.75);
+  // rendu réaliste : couleur passée en HDR (STYLE, chunks.js)
+  outColor = vec4(sortieStyle(col), a * vFade * 0.75);
   outNormal = vec4(0.0);
 }
 `;

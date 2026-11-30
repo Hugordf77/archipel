@@ -18,7 +18,7 @@ les murs »).
 
 Budget de la catégorie ouvrages (3 000) tenu par toutes les combinaisons de paramètres (matériau ×
 hauteur × chaperon × longueur). Version allégée (`lod: 1`, 32 à 116 triangles) montrée par le mode
-Création au-delà de 40 m : 16 pièces (≈ 30 m de mur) coûtent 24 836 triangles de près, 966 au loin.
+Création au-delà de 120 m : 16 pièces (≈ 30 m de mur) coûtent 24 836 triangles de près, 966 au loin.
 
 ## Paramètres
 

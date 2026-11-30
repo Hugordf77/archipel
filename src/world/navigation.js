@@ -30,8 +30,7 @@ export function setGroundRef(y) {
 export const getGroundRef = () => groundRef;
 // île céleste portant ce point à la hauteur de référence (dessus à moins de 4 m sous elle), ou null
 export function cielSous(x, z) {
-  const s = cielAt(x, z);
-  return s && groundRef > s.top - 4 ? s : null;
+  return cielAt(x, z, groundRef);
 }
 function terrainY(x, z) {
   if (Math.abs(x) < HOME_EXTENT && Math.abs(z) < HOME_EXTENT) return heightAt(x, z);
@@ -169,8 +168,9 @@ function near(x, z, fn) {
   for (let i = i0 - 1; i <= i0 + 1; i++) {
     for (let j = j0 - 1; j <= j0 + 1; j++) {
       const c = grid.get(cellKey(i, j));
-      // obstacles des îles célestes (ymin) : seulement pour qui est dessus
-      if (c) for (const o of c) if ((o.ymin === undefined || groundRef > o.ymin) && fn(o)) return true;
+      // obstacles des îles célestes (ymin) : seulement pour qui est dessus ; ymax : pas pour qui marche
+      // sur une île posée plus haute
+      if (c) for (const o of c) if ((o.ymin === undefined || groundRef > o.ymin) && (o.ymax === undefined || groundRef < o.ymax) && fn(o)) return true;
     }
   }
   return false;

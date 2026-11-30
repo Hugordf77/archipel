@@ -113,11 +113,133 @@ function productionPlugin() {
   };
 }
 
+// Mode Création : données du monde écrites par le serveur, fichiers versionnés non surveillés (un
+// changement ne recharge pas la page). GET / POST /__poses : src/world/poses.json (poses, retraits) ;
+// GET / POST /__chemins : src/world/chemins.json (cases des chemins au sol) ; GET / POST /__bourgs :
+// src/world/bourgs.json (périmètres des PNJ) ; GET / POST /__ciel : src/world/ciel.json (îles du ciel posées et
+// leurs cascades, src/world/ciel/posees.js).
+function formaterChemins(data) {
+  const calques = (data.calques || []).map((c) => {
+    const lignes = [];
+    for (let k = 0; k < c.cases.length; k += 12) lignes.push(c.cases.slice(k, k + 12).map(([i, j]) => `[${i}, ${j}]`).join(', '));
+    return `    {\n      "style": ${JSON.stringify(c.style)},\n      "taille": ${Number(c.taille) || 1},\n      "cases": [\n        ${lignes.join(',\n        ')}\n      ]\n    }`;
+  });
+  return `{\n  "version": 1,\n  "calques": [${calques.length ? `\n${calques.join(',\n')}\n  ` : ''}]\n}\n`;
+}
+
+const FICHIERS_MONDE = {
+  '/__poses': {
+    fichier: 'src/world/poses.json',
+    vide: '{"version":1,"poses":[],"retraits":[],"lieux":[]}',
+    ecrire(data) {
+      if (!Array.isArray(data.poses)) throw new Error('poses manquantes');
+      const liste = (k) => (Array.isArray(data[k]) ? data[k] : []);
+      return JSON.stringify({ version: 1, poses: data.poses, retraits: liste('retraits'), lieux: liste('lieux') }, null, 2) + '\n';
+    },
+  },
+  '/__chemins': {
+    fichier: 'src/world/chemins.json',
+    vide: '{"version":1,"calques":[]}',
+    ecrire(data) {
+      if (!Array.isArray(data.calques)) throw new Error('calques manquants');
+      for (const c of data.calques) {
+        if (typeof c.style !== 'string' || !Array.isArray(c.cases)) throw new Error('calque invalide');
+        if (!c.cases.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isInteger))) throw new Error('case invalide');
+      }
+      return formaterChemins(data);
+    },
+  },
+  // îles du ciel posées et cascades (outil « 5 · Ciel » du mode Création) : une ligne par île ou cascade
+  '/__ciel': {
+    fichier: 'src/world/ciel.json',
+    vide: '{"version":1,"iles":[],"cascades":[]}',
+    // { fixes: [{ id, etat }] } : remplace l'état de ces îles seulement (etat : { ile, cascades } ou null), le
+    // reste du fichier gardé (plusieurs onglets ouverts) ; sinon { iles, cascades } : tout le fichier
+    ecrire(entree, lire) {
+      let data = entree;
+      if (Array.isArray(entree.fixes)) {
+        const ancien = lire();
+        data = { iles: [...(ancien.iles || [])], cascades: [...(ancien.cascades || [])] };
+        for (const { id, etat } of entree.fixes) {
+          if (typeof id !== 'string') throw new Error('île invalide');
+          const i = data.iles.findIndex((d) => d.id === id);
+          data.cascades = data.cascades.filter((c) => c.ile !== id);
+          if (!etat) {
+            if (i >= 0) data.iles.splice(i, 1);
+            continue;
+          }
+          if (i >= 0) data.iles[i] = etat.ile;
+          else data.iles.push(etat.ile);
+          data.cascades.push(...(etat.cascades || []));
+        }
+      }
+      if (!Array.isArray(data.iles) || !Array.isArray(data.cascades)) throw new Error('îles ou cascades manquantes');
+      for (const d of data.iles) {
+        if (typeof d.id !== 'string' || ![d.x, d.z, d.alt, d.r].every(Number.isFinite)) throw new Error('île invalide');
+      }
+      for (const c of data.cascades) {
+        if (typeof c.id !== 'string' || typeof c.ile !== 'string' || !Number.isFinite(c.angle)) throw new Error('cascade invalide');
+      }
+      const bloc = (l) => (l.length ? `\n${l.map((o) => `    ${JSON.stringify(o)}`).join(',\n')}\n  ` : '');
+      return `{\n  "version": 1,\n  "iles": [${bloc(data.iles)}],\n  "cascades": [${bloc(data.cascades)}]\n}\n`;
+    },
+  },
+  // périmètres des habitants (PNJ) : centre et rayon de chaque bourg (world/pnj/Habitants.js)
+  '/__bourgs': {
+    fichier: 'src/world/bourgs.json',
+    vide: '{"version":1,"bourgs":[]}',
+    ecrire(data) {
+      if (!Array.isArray(data.bourgs)) throw new Error('bourgs manquants');
+      for (const b of data.bourgs) {
+        if (typeof b.id !== 'string' || ![b.x, b.z, b.rayon].every(Number.isFinite)) throw new Error('bourg invalide');
+      }
+      const lignes = data.bourgs.map((b) => `    { "id": ${JSON.stringify(b.id)}, "x": ${b.x}, "z": ${b.z}, "rayon": ${b.rayon} }`);
+      return `{\n  "version": 1,\n  "bourgs": [${lignes.length ? `\n${lignes.join(',\n')}\n  ` : ''}]\n}\n`;
+    },
+  },
+};
+
+function mondePlugin() {
+  return {
+    name: 'monde',
+    apply: 'serve',
+    configureServer(server) {
+      for (const [route, def] of Object.entries(FICHIERS_MONDE)) {
+        const file = path.resolve(def.fichier);
+        server.middlewares.use(route, (req, res) => {
+          if (req.method === 'GET') {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : def.vide);
+            return;
+          }
+          if (req.method !== 'POST') {
+            res.statusCode = 405;
+            res.end();
+            return;
+          }
+          const chunks = [];
+          req.on('data', (c) => chunks.push(c));
+          req.on('end', () => {
+            try {
+              const lire = () => JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : def.vide);
+              fs.writeFileSync(file, def.ecrire(JSON.parse(Buffer.concat(chunks).toString()), lire));
+              res.end('ok');
+            } catch (e) {
+              res.statusCode = 400;
+              res.end(String(e.message));
+            }
+          });
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [capturePlugin(), bancPlugin(), catalogueNotesPlugin(), productionPlugin()],
+  plugins: [capturePlugin(), bancPlugin(), catalogueNotesPlugin(), productionPlugin(), mondePlugin()],
   // IPv4 explicite : « localhost » et 127.0.0.1 fonctionnent dans tous les navigateurs ;
   // les notes du catalogue s'écrivent sans recharger la page
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, watch: { ignored: ['**/catalogue/notes.json', '**/production/journal.jsonl', '**/production/.journal.lock'] } },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, watch: { ignored: ['**/catalogue/notes.json', '**/production/journal.jsonl', '**/production/.journal.lock', '**/src/world/poses.json', '**/src/world/chemins.json', '**/src/world/bourgs.json', '**/src/world/ciel.json'] } },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500,

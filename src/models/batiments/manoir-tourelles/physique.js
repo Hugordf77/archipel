@@ -1,0 +1,128 @@
+// Physique : manoir aux tourelles (BAT-024).
+// Données pures, sans import (lisibles par le Worker) : obstacles [[x, z, r]] en mètres, dans le repère
+// du modèle (pied à l'origine, façade vers +Z). Le constructeur lit ici les cotes des trois corps, des
+// tourelles, du perron, des galeries, des appentis et des cheminées, pour que la forme et ses obstacles ne
+// divergent pas. Intérieur non visitable : aucun plancher (galeries, balcons et loggia ne se visitent pas).
+
+// niveaux : dessus du rez de pierre (plancher du premier), plancher du second, égout du grand toit
+export const NIV = { YR: 3.7, Y2: 6.1, YS: 8.5 };
+// fruit du rez (le pied du mur de pierre est dans le plan des pans de bois, son dessus 0,25 m en retrait) :
+// c'est aussi l'encorbellement des étages au-dessus du rez
+export const FRUIT = 0.25;
+
+// les trois corps, donnés par le plan de leurs pans de bois (x0..x1, z0..z1), leur égout YS et leur
+// faîtage YF : l'aile gauche et le grand pignon central ont leur faîtage le long de Z (pignons sur rue et
+// sur cour), le corps droit le long de X (grand pignon latéral à l'est)
+export const AILE = { x0: -5.4, x1: -2.4, z0: -3.3, z1: 3.1, YS: 7.0, YF: 10.2 };
+export const NEF = { x0: -2.4, x1: 1.8, z0: -3.3, z1: 4.1, YS: 8.5, YF: 12.2 };
+export const CORPS = { x0: 1.8, x1: 4.8, z0: -3.3, z1: 3.1, YS: 8.5, YF: 11.4 };
+export const XN = (NEF.x0 + NEF.x1) / 2; // axe du grand pignon
+export const XA = (AILE.x0 + AILE.x1) / 2; // axe de l'aile
+export const ZC = (CORPS.z0 + CORPS.z1) / 2; // faîtage du corps droit
+
+// tourelles : centre, rayon du fût (enduit), égout et pointe de la flèche
+export const TOUR = { x: CORPS.x1, z: CORPS.z1, r: 1.3, yE: 11.0, yF: 15.5 };
+export const TOURELLE = { x: AILE.x0, z: AILE.z0, r: 1.0, yE: 9.6, yF: 13.2 };
+
+// perron du portail : marches (nombre, hauteur, giron), largeur, palier devant la porte
+export const PERRON = { n: 6, h: 0.15, g: 0.32, w: 2.0, palier: 0.62 };
+export const zPerron = NEF.z1 + PERRON.palier + (PERRON.n - 1) * PERRON.g; // nez de la première marche
+
+// galeries et balcons (face k : 0 façade +Z, 1 est +X, 2 arrière −Z, 3 ouest −X ; a..b le long de la face,
+// dans son repère : x monde, −z, −x, z ; plancher y, saillie ext)
+export const GALERIES = {
+  avantG: { k: 0, a: AILE.x0, b: AILE.x1, y: NIV.YR, ext: 0.9 },
+  avantD: { k: 0, a: CORPS.x0, b: 3.45, y: NIV.YR, ext: 0.9 },
+  balcon: { k: 0, a: NEF.x0, b: NEF.x1, y: NIV.Y2, ext: 0.8 },
+  arriere: { k: 2, a: -CORPS.x1, b: -AILE.x0 - 1.2, y: NIV.YR, ext: 1.0 },
+  loggia: { k: 3, a: -0.75, b: 0.75, y: NIV.YR, ext: 0.8 },
+};
+
+// appentis (face k, a..b le long de la face, haut contre le mur, saillie, poteaux le long de la face) ;
+// leur sablière passe au-dessus de 1,8 m (on circule dessous, entre les poteaux)
+export const APPENTIS = {
+  ouest: { k: 3, a: 1.55, b: 3.35, haut: 2.78, ext: 1.15, poteaux: [1.75, 3.15] },
+  avantD: { k: 0, a: CORPS.x0 + 0.05, b: 3.4, haut: 2.82, ext: 1.2, poteaux: [2.0, 3.2] },
+  est: { k: 1, a: -0.6, b: 1.9, haut: 2.92, ext: 1.3, poteaux: [-0.4, 1.7] },
+  arriereD: { k: 2, a: -CORPS.x1 + 0.05, b: -3.1, haut: 2.75, ext: 1.1, poteaux: [-4.55, -3.3] },
+  arriereG: { k: 2, a: 2.75, b: 4.0, haut: 2.72, ext: 1.0, poteaux: [2.95, 3.8] },
+};
+// plan du mur d'une face (coordonnée monde sur l'axe de sa normale), selon la face et sa position
+export function planFace(k, a) {
+  if (k === 0) return a >= NEF.x0 && a <= NEF.x1 ? NEF.z1 : CORPS.z1;
+  return [0, CORPS.x1, CORPS.z0, AILE.x0][k];
+}
+// point (a le long de la face, o en saillie) d'une face, dans le repère monde
+export function surFace(k, a, o, plan = planFace(k, a)) {
+  return [[a, plan + o], [plan + o, -a], [-a, plan - o], [plan - o, a]][k];
+}
+// pied des poteaux d'un appentis, dans le repère monde
+export const poteauxAppentis = ({ k, a, ext, poteaux }) => poteaux.map((p) => surFace(k, p, ext - 0.12, planFace(k, a)));
+
+// cheminées de pierre (centre, largeur en X, profondeur en Z, pied et sommet de la souche)
+export const CHEMINEES = [
+  { x: NEF.x0 - 0.36, z: 0.7, w: 0.72, d: 0.82, y0: 7.3, y1: 12.9 },
+  { x: 3.6, z: -1.5, w: 0.76, d: 0.76, y0: 9.7, y1: 12.5 },
+];
+
+// escaliers extérieurs en glacis, au pied des tourelles : axe de la volée (x), pied (z0), sens de la
+// montée (dz), largeur, marches de 17 cm et de 30 cm de giron
+export const RAMPES = [
+  { x: CORPS.x1 + 0.55, z0: 0.35, dz: 1, w: 0.9, n: 4 },
+  { x: AILE.x0 - 0.5, z0: -0.85, dz: -1, w: 0.8, n: 4 },
+];
+
+// contreforts en glacis (angles du rez), saillants en diagonale
+export const CONTREFORTS = [[NEF.x0, NEF.z1], [NEF.x1, NEF.z1], [AILE.x0, AILE.z1], [CORPS.x1, CORPS.z0]];
+
+// abords posés au sol (type, x, z, rayon) : lus par le constructeur et par les obstacles
+export const ABORDS = [
+  ['tonneau', -5.95, 2.3, 0.33], ['tonneau', -6.05, 2.95, 0.33], ['caisse', -2.75, 3.6, 0.36],
+  ['buches', 2.75, 3.85, 0.5], ['caisse', 2.15, 3.75, 0.36], ['pot', 1.15, 4.5, 0.2],
+  ['pot', -1.75, 4.5, 0.2], ['buches', 5.65, 0.95, 0.5], ['caisse', 5.65, -0.25, 0.36],
+  ['pot', 5.35, -1.3, 0.2], ['tonneau', 3.95, -4.0, 0.33], ['caisse', -3.4, -3.85, 0.36],
+];
+
+const r2 = (v) => Math.round(v * 100) / 100;
+// chaîne de cercles de rayon r de (x0, z0) à (x1, z1), espacés de pas au plus (sans trou si pas < r √2)
+function chaine(x0, z0, x1, z1, r, pas) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / pas));
+  return Array.from({ length: n + 1 }, (_, i) => [r2(x0 + ((x1 - x0) * i) / n), r2(z0 + ((z1 - z0) * i) / n), r]);
+}
+
+// contour du rez : aile, corps droit, grand pignon en avancée
+export const CONTOUR = [
+  [AILE.x0, AILE.z0], [CORPS.x1, CORPS.z0], [CORPS.x1, CORPS.z1], [NEF.x1, CORPS.z1], [NEF.x1, NEF.z1],
+  [NEF.x0, NEF.z1], [NEF.x0, AILE.z1], [AILE.x0, AILE.z1],
+];
+
+// murs : une enceinte de cercles de 0,2 m tous les 0,27 m, centrés dans l'épaisseur des moellons du rez
+// (l'intérieur, sans géométrie, est fermé par la chaîne) ; aucun dans le pied des tourelles
+const dansTour = ([x, z]) => [TOUR, TOURELLE].some((T) => Math.hypot(x - T.x, z - T.z) < T.r + FRUIT - 0.05);
+function murs() {
+  const o = [];
+  for (let i = 0; i < CONTOUR.length; i++) {
+    const [a, b] = [CONTOUR[i], CONTOUR[(i + 1) % CONTOUR.length]];
+    o.push(...chaine(a[0], a[1], b[0], b[1], 0.2, 0.27).slice(0, -1).filter((c) => !dansTour(c)));
+  }
+  return o;
+}
+
+export default {
+  obstacles: () => {
+    const o = [...murs()];
+    // tourelles : le pied de pierre entier, assises bombées comprises
+    o.push([TOUR.x, TOUR.z, r2(TOUR.r + FRUIT + 0.1)], [TOURELLE.x, TOURELLE.z, r2(TOURELLE.r + FRUIT + 0.1)]);
+    // contreforts en glacis aux angles
+    for (const [x, z] of CONTREFORTS) o.push([r2(x + Math.sign(x - XN) * 0.3), r2(z + Math.sign(z) * 0.3), 0.36]);
+    // perron : murets en glacis de part et d'autre (ses marches de 15 cm se montent)
+    for (const sx of [-1, 1]) o.push(...chaine(XN + sx * (PERRON.w / 2 + 0.16), NEF.z1 + 0.2, XN + sx * (PERRON.w / 2 + 0.16), zPerron, 0.2, 0.3));
+    // escaliers en glacis au pied des tourelles
+    for (const R of RAMPES) o.push(...chaine(R.x, R.z0 + R.dz * 0.15, R.x, R.z0 + R.dz * (R.n * 0.3), R.w / 2 + 0.06, 0.35));
+    // poteaux des appentis
+    for (const ap of Object.values(APPENTIS)) o.push(...poteauxAppentis(ap).map(([x, z]) => [r2(x), r2(z), 0.17]));
+    // abords : tonneaux, caisses, piles de bûches, pots
+    o.push(...ABORDS.map(([, x, z, r]) => [x, z, r]));
+    return o;
+  },
+};

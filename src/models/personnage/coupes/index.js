@@ -16,7 +16,7 @@ import { perso } from '../fiche.js';
 // ---------------------------------------------------------------------------
 // Coupe du héros (planches de l'utilisateur, docs/personnage-2/references/) : une calotte ronde, plus
 // large et plus haute que le crâne, montée haut et en arrière (le front reste libre sous la frange,
-// les oreilles sous les mèches de côté), hérissée de 33 mèches en pics, en couches, de longueurs et
+// les oreilles sous les mèches de côté), hérissée de 29 mèches en pics, en couches, de longueurs et
 // de sens inégaux. Mesures en mètres pour le crâne du héros (R 0,19), à l'échelle S du crâne du gabarit.
 // ---------------------------------------------------------------------------
 const S = FACE.R / 0.19;
@@ -214,14 +214,57 @@ export function mechePoint(s, t) {
 // repère de la mèche, avec t = y / L borné : x' = x + curl(t), z' = z · ep(t) + bend(t) ; normales
 // recalculées. Sur un axe droit, `limb` pose son premier sommet sur +x : avec 6 côtés, deux sommets
 // tombent sur les tranchants (la largeur), et la section est une lame, pas un tube aplati.
-function lame(g, f) {
+// Pose aussi, par sommet, sa place sur la mèche guide (attribut aPlace, lu par meches ; le Builder ne le garde
+// pas) : t le long (0 au pied, 1 à la pointe) et u en travers (0 et 1 aux tranchants).
+function lame(g, f, r, forme) {
   const p = g.attributes.position;
+  const tu = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
     const t = Math.min(1, Math.max(0, p.getY(i) / f.L));
+    const w = r * largeur(forme, t);
+    tu[i * 2] = t;
+    tu[i * 2 + 1] = w > 1e-6 ? Math.min(1, Math.max(0, 0.5 + (0.5 * p.getX(i)) / w)) : 0.5;
     p.setXYZ(i, p.getX(i) + f.curl(t), p.getY(i), p.getZ(i) * f.ep(t) + f.bend(t));
   }
+  g.setAttribute('aPlace', new THREE.BufferAttribute(tu, 2));
   g.computeVertexNormals();
   return g;
+}
+
+// Mèches guides (chantier « cheveux vivants », 28/11/2026) : chaque sommet d'une mèche porte, dans les deux
+// poids que le matériau du joueur n'utilise pas, sa place sur la mèche : aSway = 3 + index de la mèche
+// (MECHES_LISTE) + t (le long, borné sous 1), aTint = u (en travers). Le shader (shaders/cheveux.js) en tire
+// la tangente de la courbe de la mèche (donneesMeches) et les brins ; la calotte et la nuque gardent sway 1.
+// (Avant, sway 1 à 2 et tint 0 à 1 codaient l'axe droit de la mèche, tangage et lacet : la coupe du chibi
+// le garde, d'où la base 3.)
+// (t borné à 0,995 : décodé par floor(aSway − 3 + 1e-4), la pointe ne doit pas passer à la mèche suivante)
+export const MECHE_CODE = { base: 3, tMax: 0.995, eps: 1e-4 };
+// toutes les mèches, dans l'ordre des groupes (frange, côtés, nuque, dessus, épi) : l'index du shader
+export const MECHES_LISTE = Object.entries(MECHES).flatMap(([groupe, l]) => l.map((s) => ({ s, groupe })));
+export const GROUPES_MECHES = Object.keys(MECHES);
+const INDEX_MECHE = new Map(MECHES_LISTE.map(({ s }, i) => [s, i]));
+export const indexMeche = (s) => INDEX_MECHE.get(s);
+
+// Données des mèches guides pour le shader : 4 vec4 par mèche (repère de dessin ; les os de la tête ne font
+// que la descendre : les directions valent pour le repère du squelette) :
+//   (dir, L) axe et longueur ; (x, k) largeur et décalage de la courbe en S (curl(t) = k t² (3 − 2t)) ;
+//   (z, b) épaisseur et arc (bend(t) = −b t², b = bend · L) ; (demi-largeur, aplatissement, forme 0 couchée
+//   1 dressée, groupe : index dans GROUPES_MECHES)
+export function donneesMeches() {
+  const out = [];
+  for (const { s, groupe } of MECHES_LISTE) {
+    const f = meche(s);
+    out.push([f.dir.x, f.dir.y, f.dir.z, f.L], [f.x.x, f.x.y, f.x.z, f.curl(1)], [f.z.x, f.z.y, f.z.z, -f.bend(1)], [s[3], FORMES[s[9]].flat, s[9] === 'd' ? 1 : 0, GROUPES_MECHES.indexOf(groupe)]);
+  }
+  return out;
+}
+
+// tangente de la mèche s en t (repère de dessin, unitaire) : dérivée de mechePoint, même formule que le shader
+export function mecheTangente(s, t) {
+  const f = meche(s);
+  const k = f.curl(1);
+  const b = -f.bend(1);
+  return f.dir.clone().multiplyScalar(f.L).addScaledVector(f.x, 6 * k * t * (1 - t)).addScaledVector(f.z, -2 * b * t).normalize();
 }
 
 function meches(on, list, c, d, sides = LAME.sides) {
@@ -229,9 +272,26 @@ function meches(on, list, c, d, sides = LAME.sides) {
     const f = meche(s);
     const { profile } = FORMES[s[9]];
     _m.makeBasis(f.x, f.dir, f.z).setPosition(f.base);
-    const [dx, dy, dz] = [f.dir.x, f.dir.y, f.dir.z];
-    const sens = { sway: 1.5 + Math.asin(Math.max(-1, Math.min(1, dy))) / Math.PI, tint: Math.atan2(dz, dx) / (2 * Math.PI) + 0.5 };
-    const at = { add: (g, col, opts) => on(s[7]).add(lame(g, f).applyMatrix4(_m), col, { ...opts, ...sens }) };
+    const idx = indexMeche(s);
+    const at = {
+      add: (g, col, opts) => {
+        const b = on(s[7]);
+        const lg = lame(g, f, s[3], s[9]).applyMatrix4(_m);
+        b.add(lg, col, opts);
+        // place de chaque sommet sur la mèche guide : le Builder a déplié la lame dans l'ordre de son index
+        const part = b.parts[b.parts.length - 1];
+        const tu = lg.attributes.aPlace;
+        const ix = lg.index;
+        const sw = part.attributes.aSway.array;
+        const ti = part.attributes.aTint.array;
+        for (let i = 0; i < sw.length; i++) {
+          const j = ix ? ix.getX(i) : i;
+          sw[i] = MECHE_CODE.base + idx + Math.min(MECHE_CODE.tMax, tu.getX(j));
+          ti[i] = tu.getY(j);
+        }
+        return b;
+      },
+    };
     limb(at, s[8] ? d : c, AXE.map((u) => [0, f.L * u, 0]), profile.map((k) => k * s[3]), { sides, rings: LAME.rings, end: 'open' });
   }
 }

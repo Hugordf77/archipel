@@ -43,6 +43,30 @@ export const CADRAGES = {
     perso: { at: [3.2, 3.6, 0.6], yaw: -0.7, dist: 2.9, pitch: 0.12, ty: 0.2 },
     heure: 11, exige: { decor: 0.5, herbe: 0.0, ecart: 0.05 },
   },
+  // ajoutés pour le rendu réaliste (28/11/2026) : la mer au premier plan, puis un coucher de soleil sur la mer
+  // (la mer et le ciel écrivent l'identifiant 0 : peu de « décor » exigé)
+  mer: {
+    titre: 'La mer au nord de Ton île (caméra au-dessus de l’eau), la Grande Île au fond',
+    joueur: [1, -12], cam: [4, 4, -32], vise: [-30, 2, -220],
+    heure: 11, exige: { decor: 0.06, herbe: 0.0, ecart: 0.03 },
+  },
+  coucher: {
+    titre: 'Coucher de soleil sur la mer, depuis la plage ouest de Ton île',
+    joueur: [-14, 4], cam: [-17, 3.2, 4], visee: 'soleil', distance: 60, pente: -0.07,
+    heure: 19, exige: { decor: 0.04, herbe: 0.0, ecart: 0.02 },
+  },
+  // ajoutés pour le chantier des falaises (28/11/2026) : la paroi sud du Sommet givré de près (pied à 100 m,
+  // crête à 171 m), puis le massif vu en vol (joueur sous la caméra : les tuiles au mètre suivent le joueur)
+  paroi: {
+    titre: 'Paroi sud du Sommet givré, à 40 m',
+    joueur: [-325, -1663], cam: [-327, 103.5, -1660], vise: [-300, 132, -1702],
+    heure: 10, exige: { decor: 0.5, herbe: 0.0, ecart: 0.03 },
+  },
+  avion: {
+    titre: 'Sommet givré vu en vol, à 380 m',
+    joueur: [-120, -1250], cam: [-120, 380, -1250], vise: [-280, 140, -1820],
+    heure: 10, exige: { decor: 0.3, herbe: 0.0, ecart: 0.03 },
+  },
 };
 
 export const NOMS = Object.keys(CADRAGES);

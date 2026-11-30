@@ -1352,6 +1352,50 @@
    "usedIn": [],
    "variants": []
   },
+  "ROC-011": {
+   "category": "rochers",
+   "defaults": {},
+   "name": "Banc de falaise",
+   "params": {
+    "lod": "bool"
+   },
+   "ref": "part:banc_falaise",
+   "size": [
+    5.03,
+    3.52,
+    3.01
+   ],
+   "slug": "banc-falaise",
+   "status": "valide",
+   "tags": [
+    "falaise",
+    "instancié",
+    "sans collision"
+   ],
+   "usedIn": [
+    "parois des montagnes (world/relief/falaises.js)"
+   ],
+   "variants": [
+    {
+     "label": "Trois bancs",
+     "params": {
+      "v": 0
+     }
+    },
+    {
+     "label": "Bancs épais",
+     "params": {
+      "v": 1
+     }
+    },
+    {
+     "label": "Banc supérieur rompu",
+     "params": {
+      "v": 2
+     }
+    }
+   ]
+  },
   "BAT-001": {
    "category": "batiments",
    "defaults": {
@@ -2125,6 +2169,40 @@
     7.06
    ],
    "slug": "maison-balcon",
+   "status": "valide",
+   "tags": [
+    "village"
+   ],
+   "usedIn": [],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "v": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "v": 1
+     }
+    }
+   ]
+  },
+  "BAT-025": {
+   "category": "batiments",
+   "defaults": {
+    "v": 0
+   },
+   "name": "Manoir au beffroi",
+   "params": {},
+   "ref": "part:manoir_beffroi",
+   "size": [
+    14.7,
+    15.01,
+    9.7
+   ],
+   "slug": "manoir-beffroi",
    "status": "valide",
    "tags": [
     "village"
@@ -6724,6 +6802,2760 @@
     "personnage joueur"
    ],
    "variants": []
+  },
+  "PNJ-001": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Corps et âges",
+   "params": {},
+   "ref": "pnj:corps",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-corps-ages",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "ossature du héros",
+    "quatre âges"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Adulte",
+     "params": {
+      "age": "adulte"
+     }
+    },
+    {
+     "label": "Adulte, allégé (au loin)",
+     "params": {
+      "age": "adulte",
+      "lod": 1
+     }
+    },
+    {
+     "label": "Enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Adolescent",
+     "params": {
+      "age": "ado"
+     }
+    },
+    {
+     "label": "Aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Fine",
+     "params": {
+      "corpulence": "fine"
+     }
+    },
+    {
+     "label": "Ronde",
+     "params": {
+      "corpulence": "ronde"
+     }
+    },
+    {
+     "label": "Trapue",
+     "params": {
+      "corpulence": "trapue"
+     }
+    },
+    {
+     "label": "En marche",
+     "params": {
+      "marche": true
+     }
+    }
+   ]
+  },
+  "PNJ-002": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Courte en épis",
+   "params": {},
+   "ref": "pnj:coupe:court",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-coupe-court",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "coupe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-003": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Carré",
+   "params": {},
+   "ref": "pnj:coupe:carre",
+   "size": [
+    0.47,
+    1.4,
+    0.44
+   ],
+   "slug": "pnj-coupe-carre",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "coupe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-004": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Queue de cheval",
+   "params": {},
+   "ref": "pnj:coupe:queue",
+   "size": [
+    0.43,
+    1.4,
+    0.51
+   ],
+   "slug": "pnj-coupe-queue",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "coupe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-005": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Chignon",
+   "params": {},
+   "ref": "pnj:coupe:chignon",
+   "size": [
+    0.43,
+    1.4,
+    0.42
+   ],
+   "slug": "pnj-coupe-chignon",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "coupe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-006": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Boucles",
+   "params": {},
+   "ref": "pnj:coupe:boucles",
+   "size": [
+    0.48,
+    1.46,
+    0.43
+   ],
+   "slug": "pnj-coupe-boucles",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "coupe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-007": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Longs lâchés",
+   "params": {},
+   "ref": "pnj:coupe:longs",
+   "size": [
+    0.48,
+    1.4,
+    0.45
+   ],
+   "slug": "pnj-coupe-longs",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "coupe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-008": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "T-shirt",
+   "params": {},
+   "ref": "pnj:haut:tshirt",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-tshirt",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-009": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Chemise",
+   "params": {},
+   "ref": "pnj:haut:chemise",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-chemise",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Manches roulées, torchon",
+     "params": {
+      "options": {
+       "manches": "roulees",
+       "torchon": true
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-010": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Marinière",
+   "params": {},
+   "ref": "pnj:haut:mariniere",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-mariniere",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-011": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Gilet",
+   "params": {},
+   "ref": "pnj:haut:gilet",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-gilet",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Couturière",
+     "params": {
+      "options": {
+       "garniture": "couturiere"
+      }
+     }
+    },
+    {
+     "label": "Châle",
+     "params": {
+      "options": {
+       "garniture": "chale"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-012": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Blouson",
+   "params": {},
+   "ref": "pnj:haut:blouson",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-blouson",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-013": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Manteau",
+   "params": {},
+   "ref": "pnj:haut:manteau",
+   "size": [
+    0.43,
+    1.44,
+    0.44
+   ],
+   "slug": "pnj-haut-manteau",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Cape étoilée",
+     "params": {
+      "options": {
+       "cape": true,
+       "etoiles": true
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-014": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Ciré",
+   "params": {},
+   "ref": "pnj:haut:cire",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-cire",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-015": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Tablier",
+   "params": {},
+   "ref": "pnj:haut:tablier",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-haut-tablier",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "haut"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Cuir",
+     "params": {
+      "couleur": "#9c6644",
+      "options": {
+       "matiere": "cuir"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-016": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Pantalon",
+   "params": {},
+   "ref": "pnj:bas:pantalon",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-bas-pantalon",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "bas"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-017": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Pantalon roulé",
+   "params": {},
+   "ref": "pnj:bas:pantalon_roule",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-bas-pantalon-roule",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "bas"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-018": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Short",
+   "params": {},
+   "ref": "pnj:bas:short",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-bas-short",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "bas"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-019": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Salopette",
+   "params": {},
+   "ref": "pnj:bas:salopette",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-bas-salopette",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "bas"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-020": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Jupe",
+   "params": {},
+   "ref": "pnj:bas:jupe",
+   "size": [
+    0.43,
+    1.44,
+    0.43
+   ],
+   "slug": "pnj-bas-jupe",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "bas"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-021": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Jupe longue",
+   "params": {},
+   "ref": "pnj:bas:jupe_longue",
+   "size": [
+    0.51,
+    1.44,
+    0.51
+   ],
+   "slug": "pnj-bas-jupe-longue",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "bas"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-022": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Robe simple",
+   "params": {},
+   "ref": "pnj:robe:robe",
+   "size": [
+    0.45,
+    1.44,
+    0.44
+   ],
+   "slug": "pnj-robe-robe",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "robe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-023": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Robe longue",
+   "params": {},
+   "ref": "pnj:robe:robe_longue",
+   "size": [
+    0.53,
+    1.44,
+    0.52
+   ],
+   "slug": "pnj-robe-robe-longue",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "robe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-024": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Robe à tablier",
+   "params": {},
+   "ref": "pnj:robe:robe_tablier",
+   "size": [
+    0.48,
+    1.44,
+    0.45
+   ],
+   "slug": "pnj-robe-robe-tablier",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "robe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-025": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Combinaison",
+   "params": {},
+   "ref": "pnj:robe:combinaison",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-robe-combinaison",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "robe"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Écailles",
+     "params": {
+      "options": {
+       "ecailles": true
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-026": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Bottines",
+   "params": {},
+   "ref": "pnj:chaussures:bottines",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-chaussures-bottines",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "chaussures"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-027": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Sabots",
+   "params": {},
+   "ref": "pnj:chaussures:sabots",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-chaussures-sabots",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "chaussures"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-028": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Sandales",
+   "params": {},
+   "ref": "pnj:chaussures:sandales",
+   "size": [
+    0.43,
+    1.43,
+    0.42
+   ],
+   "slug": "pnj-chaussures-sandales",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "chaussures"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-029": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Bottes",
+   "params": {},
+   "ref": "pnj:chaussures:bottes",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-chaussures-bottes",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "chaussures"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-030": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Espadrilles",
+   "params": {},
+   "ref": "pnj:chaussures:espadrilles",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-chaussures-espadrilles",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "chaussures"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-031": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Souliers à boucle",
+   "params": {},
+   "ref": "pnj:chaussures:souliers",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-chaussures-souliers",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "tenue",
+    "chaussures"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-032": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Bob",
+   "params": {},
+   "ref": "pnj:couvre-chef:bob",
+   "size": [
+    0.59,
+    1.42,
+    0.6
+   ],
+   "slug": "pnj-couvre-chef-bob",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "couvre-chef"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-033": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Toque",
+   "params": {},
+   "ref": "pnj:couvre-chef:toque",
+   "size": [
+    0.51,
+    1.52,
+    0.48
+   ],
+   "slug": "pnj-couvre-chef-toque",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "couvre-chef"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-034": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Bonnet",
+   "params": {},
+   "ref": "pnj:couvre-chef:bonnet",
+   "size": [
+    0.5,
+    1.49,
+    0.52
+   ],
+   "slug": "pnj-couvre-chef-bonnet",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "couvre-chef"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Rayé",
+     "params": {
+      "options": {
+       "motif": "raye"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-035": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Chapeau de paille",
+   "params": {},
+   "ref": "pnj:couvre-chef:chapeau",
+   "size": [
+    0.74,
+    1.42,
+    0.74
+   ],
+   "slug": "pnj-couvre-chef-chapeau",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "couvre-chef"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Fleuri",
+     "params": {
+      "options": {
+       "fleuri": true
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-036": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Casquette",
+   "params": {},
+   "ref": "pnj:couvre-chef:casquette",
+   "size": [
+    0.43,
+    1.44,
+    0.55
+   ],
+   "slug": "pnj-couvre-chef-casquette",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "couvre-chef"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Trop grande",
+     "params": {
+      "options": {
+       "grande": true
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-037": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Foulard",
+   "params": {},
+   "ref": "pnj:couvre-chef:foulard",
+   "size": [
+    0.46,
+    1.44,
+    0.46
+   ],
+   "slug": "pnj-couvre-chef-foulard",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "couvre-chef"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-038": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Cerf-volant",
+   "params": {},
+   "ref": "pnj:accessoire:cerf_volant",
+   "size": [
+    0.58,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-accessoire-cerf-volant",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-039": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Seau",
+   "params": {},
+   "ref": "pnj:accessoire:seau",
+   "size": [
+    0.44,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-accessoire-seau",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-040": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Panier",
+   "params": {},
+   "ref": "pnj:accessoire:panier",
+   "size": [
+    0.47,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-accessoire-panier",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Coquillages",
+     "params": {
+      "options": {
+       "contenu": "coquillages"
+      }
+     }
+    },
+    {
+     "label": "Pains",
+     "params": {
+      "options": {
+       "contenu": "pains"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-041": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Bâton",
+   "params": {},
+   "ref": "pnj:accessoire:baton",
+   "size": [
+    0.47,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-accessoire-baton",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Canne",
+     "params": {
+      "options": {
+       "forme": "canne"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-042": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Lanterne",
+   "params": {},
+   "ref": "pnj:accessoire:lanterne",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-accessoire-lanterne",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-043": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Arrosoir",
+   "params": {},
+   "ref": "pnj:accessoire:arrosoir",
+   "size": [
+    0.45,
+    1.44,
+    0.46
+   ],
+   "slug": "pnj-accessoire-arrosoir",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    }
+   ]
+  },
+  "PNJ-044": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Objet porté",
+   "params": {},
+   "ref": "pnj:accessoire:outil",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-accessoire-outil",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "main"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Balance",
+     "params": {
+      "options": {
+       "forme": "balance"
+      }
+     }
+    },
+    {
+     "label": "Lunette",
+     "params": {
+      "options": {
+       "forme": "lunette"
+      }
+     }
+    },
+    {
+     "label": "Sac de farine",
+     "params": {
+      "couleur": "#e6d4bd",
+      "options": {
+       "forme": "sac"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-045": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Objet du visage",
+   "params": {},
+   "ref": "pnj:accessoire:visage",
+   "size": [
+    0.43,
+    1.44,
+    0.44
+   ],
+   "slug": "pnj-accessoire-visage",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "accessoire",
+    "visage"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Aviateur",
+     "params": {
+      "options": {
+       "forme": "aviateur"
+      }
+     }
+    },
+    {
+     "label": "Pipe",
+     "params": {
+      "options": {
+       "forme": "pipe"
+      }
+     }
+    }
+   ]
+  },
+  "PNJ-046": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Yeux en amande",
+   "params": {},
+   "ref": "pnj:yeux:amande",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-yeux-amande",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "visage",
+    "peint"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Grands, turquoise",
+     "params": {
+      "grands": true,
+      "iris": "turquoise"
+     }
+    },
+    {
+     "label": "Violet nuit, sourcils arqués",
+     "params": {
+      "iris": "violet nuit",
+      "sourcils": "arques"
+     }
+    },
+    {
+     "label": "Taches de rousseur, sourcils épais",
+     "params": {
+      "sourcils": "epais",
+      "taches": 2
+     }
+    },
+    {
+     "label": "Rides, sourcils broussailleux",
+     "params": {
+      "iris": "gris",
+      "rides": 2,
+      "sourcils": "broussailleux"
+     }
+    }
+   ]
+  },
+  "PNJ-047": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Yeux ronds",
+   "params": {},
+   "ref": "pnj:yeux:ronds",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-yeux-ronds",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "visage",
+    "peint"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Grands, turquoise",
+     "params": {
+      "grands": true,
+      "iris": "turquoise"
+     }
+    },
+    {
+     "label": "Violet nuit, sourcils arqués",
+     "params": {
+      "iris": "violet nuit",
+      "sourcils": "arques"
+     }
+    },
+    {
+     "label": "Taches de rousseur, sourcils épais",
+     "params": {
+      "sourcils": "epais",
+      "taches": 2
+     }
+    },
+    {
+     "label": "Rides, sourcils broussailleux",
+     "params": {
+      "iris": "gris",
+      "rides": 2,
+      "sourcils": "broussailleux"
+     }
+    }
+   ]
+  },
+  "PNJ-048": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Yeux tombants",
+   "params": {},
+   "ref": "pnj:yeux:tombants",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-yeux-tombants",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "visage",
+    "peint"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Grands, turquoise",
+     "params": {
+      "grands": true,
+      "iris": "turquoise"
+     }
+    },
+    {
+     "label": "Violet nuit, sourcils arqués",
+     "params": {
+      "iris": "violet nuit",
+      "sourcils": "arques"
+     }
+    },
+    {
+     "label": "Taches de rousseur, sourcils épais",
+     "params": {
+      "sourcils": "epais",
+      "taches": 2
+     }
+    },
+    {
+     "label": "Rides, sourcils broussailleux",
+     "params": {
+      "iris": "gris",
+      "rides": 2,
+      "sourcils": "broussailleux"
+     }
+    }
+   ]
+  },
+  "PNJ-049": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Yeux rieurs",
+   "params": {},
+   "ref": "pnj:yeux:rieurs",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-yeux-rieurs",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "visage",
+    "peint"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Grands, turquoise",
+     "params": {
+      "grands": true,
+      "iris": "turquoise"
+     }
+    },
+    {
+     "label": "Violet nuit, sourcils arqués",
+     "params": {
+      "iris": "violet nuit",
+      "sourcils": "arques"
+     }
+    },
+    {
+     "label": "Taches de rousseur, sourcils épais",
+     "params": {
+      "sourcils": "epais",
+      "taches": 2
+     }
+    },
+    {
+     "label": "Rides, sourcils broussailleux",
+     "params": {
+      "iris": "gris",
+      "rides": 2,
+      "sourcils": "broussailleux"
+     }
+    }
+   ]
+  },
+  "PNJ-050": {
+   "category": "pnj",
+   "defaults": {},
+   "name": "Yeux mi-clos",
+   "params": {},
+   "ref": "pnj:yeux:miclos",
+   "size": [
+    0.43,
+    1.44,
+    0.42
+   ],
+   "slug": "pnj-yeux-miclos",
+   "status": "brouillon",
+   "tags": [
+    "PNJ",
+    "animé",
+    "visage",
+    "peint"
+   ],
+   "usedIn": [
+    "PNJ des villes (chantier PNJ, à venir)"
+   ],
+   "variants": [
+    {
+     "label": "Détaillée",
+     "params": {
+      "lod": 0
+     }
+    },
+    {
+     "label": "Allégée (au loin)",
+     "params": {
+      "lod": 1
+     }
+    },
+    {
+     "label": "Sur un enfant",
+     "params": {
+      "age": "enfant"
+     }
+    },
+    {
+     "label": "Sur un aîné",
+     "params": {
+      "age": "aine"
+     }
+    },
+    {
+     "label": "Grands, turquoise",
+     "params": {
+      "grands": true,
+      "iris": "turquoise"
+     }
+    },
+    {
+     "label": "Violet nuit, sourcils arqués",
+     "params": {
+      "iris": "violet nuit",
+      "sourcils": "arques"
+     }
+    },
+    {
+     "label": "Taches de rousseur, sourcils épais",
+     "params": {
+      "sourcils": "epais",
+      "taches": 2
+     }
+    },
+    {
+     "label": "Rides, sourcils broussailleux",
+     "params": {
+      "iris": "gris",
+      "rides": 2,
+      "sourcils": "broussailleux"
+     }
+    }
+   ]
   }
  },
  "modeles": {
@@ -7148,9 +9980,9 @@
      1.2118,
      0.5648
     ],
-    "pos": "0aba75183fc0d3d3",
-    "attr": "d43df7142e4eddf2",
-    "mat": "353dd6978616966b"
+    "pos": "d41b3af0d4538898",
+    "attr": "9a4e7174cfcfaab1",
+    "mat": "99312017f588727c"
    }
   ],
   "PLA-004": [
@@ -7592,6 +10424,68 @@
     ],
     "pos": "0e96c2e3c887607f",
     "attr": "07e98eb8a3d446bf",
+    "mat": "3e3855df496215fc"
+   }
+  ],
+  "ROC-011": [
+   {
+    "tris": 280,
+    "verts": 840,
+    "box": [
+     -2.5055,
+     0,
+     -1,
+     2.5272,
+     3.516,
+     2.0105
+    ],
+    "pos": "14a286b739f26847",
+    "attr": "81484190985531e4",
+    "mat": "3e3855df496215fc"
+   },
+   {
+    "tris": 280,
+    "verts": 840,
+    "box": [
+     -2.5055,
+     0,
+     -1,
+     2.5272,
+     3.516,
+     2.0105
+    ],
+    "pos": "14a286b739f26847",
+    "attr": "81484190985531e4",
+    "mat": "3e3855df496215fc"
+   },
+   {
+    "tris": 304,
+    "verts": 912,
+    "box": [
+     -2.4752,
+     0,
+     -1,
+     2.4837,
+     3.4991,
+     1.9612
+    ],
+    "pos": "1c31f2aac7fa2ff7",
+    "attr": "0d2d08177aac089d",
+    "mat": "3e3855df496215fc"
+   },
+   {
+    "tris": 252,
+    "verts": 756,
+    "box": [
+     -2.546,
+     0,
+     -1,
+     2.6017,
+     3.5182,
+     2.0418
+    ],
+    "pos": "aafec9bcb5ab95aa",
+    "attr": "eb90633560318eb1",
     "mat": "3e3855df496215fc"
    }
   ],
@@ -8656,6 +11550,53 @@
     ],
     "pos": "5f34087f81afaac6",
     "attr": "5cb9a6a2469d2ef0",
+    "mat": "eabe7d07bf2fd50f"
+   }
+  ],
+  "BAT-025": [
+   {
+    "tris": 12478,
+    "verts": 37434,
+    "box": [
+     -7.3492,
+     0,
+     -4.8492,
+     7.3492,
+     15.0104,
+     4.8492
+    ],
+    "pos": "e7d5283529b367bf",
+    "attr": "3ba83c357f4a414d",
+    "mat": "e0ad19796b9d7e04"
+   },
+   {
+    "tris": 12478,
+    "verts": 37434,
+    "box": [
+     -7.3492,
+     0,
+     -4.8492,
+     7.3492,
+     15.0104,
+     4.8492
+    ],
+    "pos": "e7d5283529b367bf",
+    "attr": "3ba83c357f4a414d",
+    "mat": "e0ad19796b9d7e04"
+   },
+   {
+    "tris": 3886,
+    "verts": 11658,
+    "box": [
+     -7.2404,
+     0,
+     -4.83,
+     7.2404,
+     15.0104,
+     4.83
+    ],
+    "pos": "05c1200c4493dfbb",
+    "attr": "41169bc8c612d23d",
     "mat": "eabe7d07bf2fd50f"
    }
   ],
@@ -12666,7 +15607,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    },
@@ -12682,7 +15623,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    },
@@ -12698,7 +15639,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    },
@@ -12714,7 +15655,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12732,7 +15673,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12750,7 +15691,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12768,7 +15709,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12786,7 +15727,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12804,7 +15745,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12822,7 +15763,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12840,7 +15781,7 @@
      0.2268
     ],
     "pos": "e7245f1970ece9db",
-    "attr": "00e3018300e1b384",
+    "attr": "c339541af2892a17",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12858,7 +15799,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12876,7 +15817,7 @@
      0.2268
     ],
     "pos": "547e110c7f287555",
-    "attr": "6e7c73bc317b5089",
+    "attr": "b5e9fc21bc308c0a",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12894,9 +15835,9 @@
      0.2268
     ],
     "pos": "b5b29ebd5eec972e",
-    "attr": "e707786e7e3273ce",
+    "attr": "005060551e8a943d",
     "mat": "38d1d576ac5ab294",
-    "anim": "6b2f24867cbbb2ad"
+    "anim": "a05b19f56695e416"
    }
   ],
   "PER-012": [
@@ -12912,7 +15853,7 @@
      0.2268
     ],
     "pos": "f0dc3ed0b977c2c8",
-    "attr": "abc488c212028b64",
+    "attr": "39722545c607124c",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12930,9 +15871,9 @@
      0.2268
     ],
     "pos": "91f93e45377383e9",
-    "attr": "d34bb3fb885545d5",
+    "attr": "d14b929d09791b39",
     "mat": "38d1d576ac5ab294",
-    "anim": "6b2f24867cbbb2ad"
+    "anim": "a05b19f56695e416"
    }
   ],
   "PER-014": [
@@ -12948,7 +15889,7 @@
      0.2268
     ],
     "pos": "69dfe5fa5d9c088e",
-    "attr": "eab7dda07af0c36b",
+    "attr": "22818c4155b6eaee",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12966,7 +15907,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -12984,7 +15925,7 @@
      0.2268
     ],
     "pos": "74b160be2e6c60e1",
-    "attr": "e4fec5d94cb882d6",
+    "attr": "8d13a8f81d3b1b66",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -13002,7 +15943,7 @@
      0.2268
     ],
     "pos": "459af2ae1c749a87",
-    "attr": "d5bc62bb82be2086",
+    "attr": "4272c3a40341aba7",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -13020,7 +15961,7 @@
      0.2268
     ],
     "pos": "751ea5f7430f1611",
-    "attr": "fcdb1e594eb086ce",
+    "attr": "22c57e080cc81c78",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -13038,7 +15979,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -13056,7 +15997,7 @@
      0.2436
     ],
     "pos": "8d370bbe6108e084",
-    "attr": "4164f0c6538d4709",
+    "attr": "d05ce61fab91e4d4",
     "mat": "38d1d576ac5ab294",
     "anim": "53d483309927b8f3"
    }
@@ -13074,7 +16015,7 @@
      0.2268
     ],
     "pos": "7a06280d2090a3a1",
-    "attr": "053f441af7b1fec3",
+    "attr": "655669210b4b499e",
     "mat": "38d1d576ac5ab294",
     "anim": "53d483309927b8f3"
    }
@@ -13092,7 +16033,7 @@
      0.2268
     ],
     "pos": "55987c9bb0805089",
-    "attr": "9653017fd125905c",
+    "attr": "eba27ddf54602bbf",
     "mat": "38d1d576ac5ab294",
     "anim": "53d483309927b8f3"
    }
@@ -13110,7 +16051,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -13237,7 +16178,7 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
    }
@@ -13255,9 +16196,4781 @@
      0.2268
     ],
     "pos": "d0c59756e7890f7f",
-    "attr": "be5e11b54736c3fe",
+    "attr": "5d7efe07332f6707",
     "mat": "38d1d576ac5ab294",
     "anim": "64a5e87e08991a08"
+   }
+  ],
+  "PNJ-001": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2016,
+     -0.0007,
+     -0.2109,
+     0.2016,
+     1.229,
+     0.1798
+    ],
+    "pos": "de528610b126ea9f",
+    "attr": "af9ddc1cea8f1cda",
+    "mat": "adebc13643fed8b1",
+    "anim": "3558d56753d32d99"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "8b5d71490d004272",
+    "attr": "22784f8790ce21d6",
+    "mat": "610111742261c7fd",
+    "anim": "5d0fe660e0d78db3"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2368,
+     -0.0009,
+     -0.2267,
+     0.2368,
+     1.4383,
+     0.1934
+    ],
+    "pos": "41dc3a2cb8ce9e82",
+    "attr": "8f5f3c2c8e6cd65b",
+    "mat": "3001d5b5883819cf",
+    "anim": "2ca170a7fad63196"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2419,
+     -0.0009,
+     -0.2267,
+     0.2419,
+     1.4383,
+     0.1934
+    ],
+    "pos": "89d328e0fca39554",
+    "attr": "0fd6296faaffe46b",
+    "mat": "801ab9f6330836a8",
+    "anim": "c528a0c87140ea32"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "8a4ee5c15821f45b"
+   }
+  ],
+  "PNJ-002": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-003": [
+   {
+    "tris": 2015,
+    "verts": 5468,
+    "box": [
+     -0.235,
+     -0.0009,
+     -0.2419,
+     0.235,
+     1.4032,
+     0.2017
+    ],
+    "pos": "6f63346ca3d6d5c2",
+    "attr": "58405769155b98aa",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2015,
+    "verts": 5468,
+    "box": [
+     -0.235,
+     -0.0009,
+     -0.2419,
+     0.235,
+     1.4032,
+     0.2017
+    ],
+    "pos": "6f63346ca3d6d5c2",
+    "attr": "58405769155b98aa",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 599,
+    "verts": 1659,
+    "box": [
+     -0.2284,
+     0.0088,
+     -0.2419,
+     0.2284,
+     1.4032,
+     0.192
+    ],
+    "pos": "9ddce3be08d8745c",
+    "attr": "a7ceb31dcfaaf74f",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2015,
+    "verts": 5468,
+    "box": [
+     -0.1974,
+     -0.0005,
+     -0.2032,
+     0.1974,
+     0.8799,
+     0.1694
+    ],
+    "pos": "67d82242ad92c892",
+    "attr": "eef1ea8bd428ee72",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2015,
+    "verts": 5468,
+    "box": [
+     -0.2303,
+     -0.0009,
+     -0.2371,
+     0.2303,
+     1.3499,
+     0.3072
+    ],
+    "pos": "e572393bd247c116",
+    "attr": "3be1b9845e51d120",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-004": [
+   {
+    "tris": 2025,
+    "verts": 5498,
+    "box": [
+     -0.2172,
+     -0.0009,
+     -0.3192,
+     0.2172,
+     1.4032,
+     0.1934
+    ],
+    "pos": "1f954f4fa0c410d0",
+    "attr": "30d40441f134e2f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2025,
+    "verts": 5498,
+    "box": [
+     -0.2172,
+     -0.0009,
+     -0.3192,
+     0.2172,
+     1.4032,
+     0.1934
+    ],
+    "pos": "1f954f4fa0c410d0",
+    "attr": "30d40441f134e2f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 585,
+    "verts": 1617,
+    "box": [
+     -0.2137,
+     0.0088,
+     -0.2699,
+     0.2137,
+     1.4032,
+     0.192
+    ],
+    "pos": "eb45b35d075f8558",
+    "attr": "d3d2b26c54bd3c4a",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2025,
+    "verts": 5498,
+    "box": [
+     -0.1825,
+     -0.0005,
+     -0.2681,
+     0.1825,
+     0.8799,
+     0.1624
+    ],
+    "pos": "9a78c5d057b1d1b9",
+    "attr": "9f29a4bc62f52645",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2025,
+    "verts": 5498,
+    "box": [
+     -0.2129,
+     -0.0009,
+     -0.3128,
+     0.2129,
+     1.3499,
+     0.3072
+    ],
+    "pos": "da1532dcd15c5b1b",
+    "attr": "8d8a8b017da8d7f6",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-005": [
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.2172,
+     -0.0009,
+     -0.2299,
+     0.2172,
+     1.4032,
+     0.1934
+    ],
+    "pos": "2cba61afa0d39c34",
+    "attr": "31f0b741cb9d49ae",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.2172,
+     -0.0009,
+     -0.2299,
+     0.2172,
+     1.4032,
+     0.1934
+    ],
+    "pos": "2cba61afa0d39c34",
+    "attr": "31f0b741cb9d49ae",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2137,
+     0.0088,
+     -0.2266,
+     0.2137,
+     1.4032,
+     0.192
+    ],
+    "pos": "80869fd2da18d447",
+    "attr": "b5d3370af21e6e9c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.1825,
+     -0.0005,
+     -0.1931,
+     0.1825,
+     0.8799,
+     0.1624
+    ],
+    "pos": "c09a193d0f77bbdd",
+    "attr": "55ea7abc55737b6f",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.2129,
+     -0.0009,
+     -0.2253,
+     0.2129,
+     1.3499,
+     0.3072
+    ],
+    "pos": "4cbfce903e63284a",
+    "attr": "8e2ead4d1ed55a71",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-006": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2381,
+     -0.0009,
+     -0.2319,
+     0.2381,
+     1.4558,
+     0.1934
+    ],
+    "pos": "1b84b6af98772b1b",
+    "attr": "9e74788d12121fd8",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2381,
+     -0.0009,
+     -0.2319,
+     0.2381,
+     1.4558,
+     0.1934
+    ],
+    "pos": "1b84b6af98772b1b",
+    "attr": "9e74788d12121fd8",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 599,
+    "verts": 1659,
+    "box": [
+     -0.2157,
+     0.0088,
+     -0.2805,
+     0.2157,
+     1.4646,
+     0.192
+    ],
+    "pos": "8a8f882fffd7948e",
+    "attr": "cfffba893691c4a3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2,
+     -0.0005,
+     -0.1948,
+     0.2,
+     0.924,
+     0.1624
+    ],
+    "pos": "c0ebcff0b4d40d6e",
+    "attr": "7cc79b2f2e931548",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2334,
+     -0.0009,
+     -0.2273,
+     0.2334,
+     1.4014,
+     0.3072
+    ],
+    "pos": "d0e31128f0328632",
+    "attr": "e15035a9ebe732af",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-007": [
+   {
+    "tris": 1999,
+    "verts": 5420,
+    "box": [
+     -0.2397,
+     -0.0009,
+     -0.2611,
+     0.2397,
+     1.4032,
+     0.1934
+    ],
+    "pos": "e434e74f4404ee5f",
+    "attr": "d9732083ef898740",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 1999,
+    "verts": 5420,
+    "box": [
+     -0.2397,
+     -0.0009,
+     -0.2611,
+     0.2397,
+     1.4032,
+     0.1934
+    ],
+    "pos": "e434e74f4404ee5f",
+    "attr": "d9732083ef898740",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 599,
+    "verts": 1659,
+    "box": [
+     -0.2356,
+     0.0088,
+     -0.2611,
+     0.2356,
+     1.4032,
+     0.192
+    ],
+    "pos": "2d92207b63dfce8c",
+    "attr": "bc341dc014e9264e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 1999,
+    "verts": 5420,
+    "box": [
+     -0.2013,
+     -0.0005,
+     -0.2193,
+     0.2013,
+     0.8799,
+     0.1624
+    ],
+    "pos": "8e77ddab42c3e7ba",
+    "attr": "2e7b69cdaa355db6",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 1999,
+    "verts": 5420,
+    "box": [
+     -0.2349,
+     -0.0009,
+     -0.2559,
+     0.2349,
+     1.3499,
+     0.3072
+    ],
+    "pos": "3bbebc1db822c932",
+    "attr": "10e863a37d60e690",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-008": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "6b8817d7acb39b61",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "6b8817d7acb39b61",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "0c0cd8019db963e1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "3f71b64519b549bc",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "ca016fdeb5745a2e",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-009": [
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "86fa572bcc94cd00",
+    "attr": "69b7463a711f6b06",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "86fa572bcc94cd00",
+    "attr": "69b7463a711f6b06",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 555,
+    "verts": 1527,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "885504a4f38a26ac",
+    "attr": "1c8552878610d9c9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "04caccb70b528652",
+    "attr": "aba1519910debb07",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "626348f3276cab49",
+    "attr": "6ccf4b2a4392de69",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "bb7cfb2b94330ec6",
+    "attr": "3f676ca5d81a3cbd",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-010": [
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "2bbd003ada5e2769",
+    "attr": "9aa1c3243f2100f4",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "2bbd003ada5e2769",
+    "attr": "9aa1c3243f2100f4",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 687,
+    "verts": 1923,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "2058ee4167ef9510",
+    "attr": "fdffe1febad20365",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "d6984ec2c4467dae",
+    "attr": "8a83b36ee0d7eeda",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2209,
+    "verts": 6050,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "10b1ca0a4d889a97",
+    "attr": "ace3671fe543ce8a",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-011": [
+   {
+    "tris": 2309,
+    "verts": 6350,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "c7f1aea9e5ad766c",
+    "attr": "4562cc1e8d693a9e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2309,
+    "verts": 6350,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "c7f1aea9e5ad766c",
+    "attr": "4562cc1e8d693a9e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 583,
+    "verts": 1611,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "7825b438e462977f",
+    "attr": "185459c80c440e9c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2309,
+    "verts": 6350,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "226a367e305fa58f",
+    "attr": "a6bdb6aab10a621c",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2309,
+    "verts": 6350,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "1faee48ff5b15cb7",
+    "attr": "7a47bbe5051c4839",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2373,
+    "verts": 6542,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "54e70eb5919cf26d",
+    "attr": "98aa0d17372cba9e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2353,
+    "verts": 6482,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "103a37b7bd9c9771",
+    "attr": "669b38ba0474d13e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-012": [
+   {
+    "tris": 2169,
+    "verts": 5930,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "1c50a0d107d30eb6",
+    "attr": "de4c10727e4b4998",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2169,
+    "verts": 5930,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "1c50a0d107d30eb6",
+    "attr": "de4c10727e4b4998",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 603,
+    "verts": 1671,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "cfedf3d63f59df75",
+    "attr": "8508c8ff862f4861",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2169,
+    "verts": 5930,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "3fb98205f2696529",
+    "attr": "5eeb29f0f0de7dce",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2169,
+    "verts": 5930,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "626a7bda23c992bc",
+    "attr": "d444e215814556fb",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-013": [
+   {
+    "tris": 2373,
+    "verts": 6542,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.2085
+    ],
+    "pos": "05bdc9b52027cbe6",
+    "attr": "c22bf8ab5e2e6365",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2373,
+    "verts": 6542,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.2085
+    ],
+    "pos": "05bdc9b52027cbe6",
+    "attr": "c22bf8ab5e2e6365",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 593,
+    "verts": 1641,
+    "box": [
+     -0.2145,
+     0.0088,
+     -0.2248,
+     0.2145,
+     1.4329,
+     0.2024
+    ],
+    "pos": "5de04a5a712afe12",
+    "attr": "86e420c254e9effb",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2373,
+    "verts": 6542,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "a438cc2c444df064",
+    "attr": "0cb468c216986804",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2373,
+    "verts": 6542,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "50a5d42263f632fd",
+    "attr": "cf7d7ef5e9798290",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2765,
+    "verts": 7718,
+    "box": [
+     -0.2615,
+     -0.0009,
+     -0.2429,
+     0.2615,
+     1.4383,
+     0.2085
+    ],
+    "pos": "5ba31c865cd07101",
+    "attr": "c0a25bd0d216d7b5",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-014": [
+   {
+    "tris": 2293,
+    "verts": 6302,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "2a40b34f0cc46757",
+    "attr": "e6a12b23198fe7f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2293,
+    "verts": 6302,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "2a40b34f0cc46757",
+    "attr": "e6a12b23198fe7f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 617,
+    "verts": 1713,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "68fccdca7d9632a6",
+    "attr": "1ab5a3a4631a85fe",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2293,
+    "verts": 6302,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "4f71dc997b01ec31",
+    "attr": "8bdf0d7b8aa93b49",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2293,
+    "verts": 6302,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "7abd47c976abb161",
+    "attr": "cffe4056d6e23f2d",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-015": [
+   {
+    "tris": 2185,
+    "verts": 5978,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "906566932943f401",
+    "attr": "e94314394efb1d14",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2185,
+    "verts": 5978,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "906566932943f401",
+    "attr": "e94314394efb1d14",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 595,
+    "verts": 1647,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "81c13cd65b9b4b27",
+    "attr": "618e9a0766696e18",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2185,
+    "verts": 5978,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "6669918e7dd00174",
+    "attr": "2762443feea284d0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2185,
+    "verts": 5978,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "8cfb8a8306b40804",
+    "attr": "3f7a8ef1c2cca824",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2185,
+    "verts": 5978,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "906566932943f401",
+    "attr": "9bb4d8e3d0810544",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-016": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "160ef75148156e5e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "160ef75148156e5e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "3339e598e71f3323",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "df63dfe84c4ec6b5",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "c0d22910241f217c",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-017": [
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "b5bdcd9fcb38c956",
+    "attr": "77f7d8501611e6bf",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "b5bdcd9fcb38c956",
+    "attr": "77f7d8501611e6bf",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 595,
+    "verts": 1647,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "705b94672b155178",
+    "attr": "c2453f41bc2f38e8",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "9aa20e5beeae76ad",
+    "attr": "e2b44629262f4e3e",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "c9d52d1c8d08fc47",
+    "attr": "7583b88611addd31",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-018": [
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "68d276f42eccdffc",
+    "attr": "70225b2818a68d3d",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "68d276f42eccdffc",
+    "attr": "70225b2818a68d3d",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 595,
+    "verts": 1647,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "9506799030a01672",
+    "attr": "1a6f04e8370a9d2c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "5139504d82409d3c",
+    "attr": "0e45b083013ecfcc",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "71d624cbc6fd3737",
+    "attr": "12ac697d5341cefb",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-019": [
+   {
+    "tris": 2493,
+    "verts": 6902,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "c5eb5e671b5447e3",
+    "attr": "1689033c9f7e61c5",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2493,
+    "verts": 6902,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "c5eb5e671b5447e3",
+    "attr": "1689033c9f7e61c5",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 659,
+    "verts": 1839,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "62788e0eb93fa94c",
+    "attr": "ad1b31f5d227bb08",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2493,
+    "verts": 6902,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "7597ab412261ee07",
+    "attr": "95df6540a6fe2ffa",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2493,
+    "verts": 6902,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "fcd2b018ec10e013",
+    "attr": "ab59fc6a4bb203ca",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-020": [
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.2039
+    ],
+    "pos": "36bfaab9b3ddfad3",
+    "attr": "3b18715b19169e13",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.2039
+    ],
+    "pos": "36bfaab9b3ddfad3",
+    "attr": "3b18715b19169e13",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 565,
+    "verts": 1557,
+    "box": [
+     -0.2145,
+     0.0088,
+     -0.2248,
+     0.2145,
+     1.4329,
+     0.198
+    ],
+    "pos": "224325f85509f43f",
+    "attr": "0c2d053988c2d6a0",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "d6f9da8e7a9ee2e2",
+    "attr": "52b13681a15165ee",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "0e619442e8950711",
+    "attr": "835313c7df1259ac",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-021": [
+   {
+    "tris": 2237,
+    "verts": 6134,
+    "box": [
+     -0.2574,
+     -0.0009,
+     -0.254,
+     0.2574,
+     1.4383,
+     0.254
+    ],
+    "pos": "9606384c8b167527",
+    "attr": "294e2be22cd396d8",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2237,
+    "verts": 6134,
+    "box": [
+     -0.2574,
+     -0.0009,
+     -0.254,
+     0.2574,
+     1.4383,
+     0.254
+    ],
+    "pos": "9606384c8b167527",
+    "attr": "294e2be22cd396d8",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 589,
+    "verts": 1629,
+    "box": [
+     -0.2574,
+     0.0088,
+     -0.2248,
+     0.2574,
+     1.4329,
+     0.2482
+    ],
+    "pos": "22c4b131b751e271",
+    "attr": "23e09c509750259e",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2237,
+    "verts": 6134,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "2b515953f195ea23",
+    "attr": "308c627e87b4ad25",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2237,
+    "verts": 6134,
+    "box": [
+     -0.2442,
+     -0.0009,
+     -0.241,
+     0.2442,
+     1.3843,
+     0.3072
+    ],
+    "pos": "2fbef178707b6427",
+    "attr": "ad68d8119b5ffe1c",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-022": [
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.2238,
+     -0.0009,
+     -0.2267,
+     0.2238,
+     1.4383,
+     0.2118
+    ],
+    "pos": "62276a3d25da96c3",
+    "attr": "29d1d7a89a402c9b",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.2238,
+     -0.0009,
+     -0.2267,
+     0.2238,
+     1.4383,
+     0.2118
+    ],
+    "pos": "62276a3d25da96c3",
+    "attr": "29d1d7a89a402c9b",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 565,
+    "verts": 1557,
+    "box": [
+     -0.2231,
+     0.0088,
+     -0.2248,
+     0.2231,
+     1.4329,
+     0.2059
+    ],
+    "pos": "cc483bd10d075040",
+    "attr": "4c3ae3b4aa56fba0",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "2b696b0fa2059e7b",
+    "attr": "7701c3ae2e442bc0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2197,
+    "verts": 6014,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "9bb37b6cab657b5b",
+    "attr": "cc4a13a153bef0b4",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-023": [
+   {
+    "tris": 2173,
+    "verts": 5942,
+    "box": [
+     -0.266,
+     -0.0009,
+     -0.2621,
+     0.266,
+     1.4383,
+     0.2621
+    ],
+    "pos": "3cbcb606431559f3",
+    "attr": "8acb3423fa3fb276",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2173,
+    "verts": 5942,
+    "box": [
+     -0.266,
+     -0.0009,
+     -0.2621,
+     0.266,
+     1.4383,
+     0.2621
+    ],
+    "pos": "3cbcb606431559f3",
+    "attr": "8acb3423fa3fb276",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 569,
+    "verts": 1569,
+    "box": [
+     -0.266,
+     0.0088,
+     -0.231,
+     0.266,
+     1.4329,
+     0.2564
+    ],
+    "pos": "ed1441ef44604885",
+    "attr": "27e7e516875017d9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2173,
+    "verts": 5942,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "ea1402dda20526af",
+    "attr": "2bd20c7a40c2f732",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2173,
+    "verts": 5942,
+    "box": [
+     -0.2524,
+     -0.0009,
+     -0.2487,
+     0.2524,
+     1.3843,
+     0.3072
+    ],
+    "pos": "7536bf119ab20d7f",
+    "attr": "bbf364940ee6dec0",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-024": [
+   {
+    "tris": 2229,
+    "verts": 6110,
+    "box": [
+     -0.2402,
+     -0.0009,
+     -0.2267,
+     0.2402,
+     1.4383,
+     0.2276
+    ],
+    "pos": "ea739b2b704524d5",
+    "attr": "987e44771fb4e972",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2229,
+    "verts": 6110,
+    "box": [
+     -0.2402,
+     -0.0009,
+     -0.2267,
+     0.2402,
+     1.4383,
+     0.2276
+    ],
+    "pos": "ea739b2b704524d5",
+    "attr": "987e44771fb4e972",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 605,
+    "verts": 1677,
+    "box": [
+     -0.2402,
+     0.0088,
+     -0.2248,
+     0.2402,
+     1.4329,
+     0.2276
+    ],
+    "pos": "459137d85f13bc4f",
+    "attr": "aaa4f674dad6c821",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2229,
+    "verts": 6110,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "b5ac9b1315707126",
+    "attr": "abbe0f8ce2200d73",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2229,
+    "verts": 6110,
+    "box": [
+     -0.2279,
+     -0.0009,
+     -0.2222,
+     0.2279,
+     1.3843,
+     0.3072
+    ],
+    "pos": "0dff4fd90fc87505",
+    "attr": "96222886e47b0f56",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-025": [
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "4a1ddcb38b40e1cf",
+    "attr": "dfa2d52dfddf46f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "4a1ddcb38b40e1cf",
+    "attr": "dfa2d52dfddf46f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 555,
+    "verts": 1527,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "027e11c5c0aa350a",
+    "attr": "cf735e5f22c2cfe9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "7525738658be2db9",
+    "attr": "887c233e7ac20bab",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "89706cb24db4c6bd",
+    "attr": "2873c136071fdda9",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2449,
+    "verts": 6770,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "289582b98474abe7",
+    "attr": "2d350f7af8fc469b",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-026": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-027": [
+   {
+    "tris": 2233,
+    "verts": 6122,
+    "box": [
+     -0.2168,
+     -0.0018,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "f8c11ee90e67063f",
+    "attr": "413b954dfe83e552",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2233,
+    "verts": 6122,
+    "box": [
+     -0.2168,
+     -0.0018,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "f8c11ee90e67063f",
+    "attr": "413b954dfe83e552",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     -0.0018,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "e683ed2fe28abe76",
+    "attr": "2083a93c75dc0fee",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2233,
+    "verts": 6122,
+    "box": [
+     -0.1821,
+     -0.0011,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "1f0c5f65dc3d1212",
+    "attr": "53f3b943ee782934",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2233,
+    "verts": 6122,
+    "box": [
+     -0.2125,
+     -0.0017,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "d34d7ec2cf6e044e",
+    "attr": "573037c8a829e5c6",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-028": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     0.0071,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d002edda1192e877",
+    "attr": "5fc35ae0f5ef3100",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     0.0071,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d002edda1192e877",
+    "attr": "5fc35ae0f5ef3100",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0071,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "39cb26e29968e626",
+    "attr": "48edede34eba423b",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     0.0043,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "d339211447cf8e37",
+    "attr": "79ac9d751463a26b",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     0.0068,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "790a0f86bd82102f",
+    "attr": "2229e6e9339fba52",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-029": [
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "f6983185fb187a03",
+    "attr": "e75461b61b6bc176",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "f6983185fb187a03",
+    "attr": "e75461b61b6bc176",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "31fb16008baf5204",
+    "attr": "e554be6e6ee48f62",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "7ed01695e2731391",
+    "attr": "558d8b152dd00e2b",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "79d140775a650d98",
+    "attr": "891318aca8474a7f",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-030": [
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.2168,
+     -0.0053,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "ca61a601cefdcd64",
+    "attr": "ae13f64e0ed4bff5",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.2168,
+     -0.0053,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "ca61a601cefdcd64",
+    "attr": "ae13f64e0ed4bff5",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 527,
+    "verts": 1443,
+    "box": [
+     -0.2065,
+     0.0159,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "f9ab537222f94b43",
+    "attr": "02753c3755ff87e9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.1821,
+     -0.0032,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "84e697a88c47f6a8",
+    "attr": "e95a730b4d37dea1",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2033,
+    "verts": 5522,
+    "box": [
+     -0.2125,
+     -0.0051,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "6e8b14cfa994a299",
+    "attr": "8fe1ccf4cc35ee1b",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-031": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "280bfaaa53f3a6d2",
+    "attr": "0c84c397902deafe",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "280bfaaa53f3a6d2",
+    "attr": "0c84c397902deafe",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 527,
+    "verts": 1443,
+    "box": [
+     -0.2065,
+     0.0159,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "ae93d03efd69b9c4",
+    "attr": "c1c760c8e46c8fbc",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "ddf574d6b187b2e6",
+    "attr": "40570ff0c9a243c6",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "e3c51fb82ebbaee2",
+    "attr": "19734467bcbadaf1",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-032": [
+   {
+    "tris": 2145,
+    "verts": 5858,
+    "box": [
+     -0.2954,
+     -0.0009,
+     -0.3166,
+     0.2954,
+     1.4224,
+     0.279
+    ],
+    "pos": "71661b5e78bb6029",
+    "attr": "59bd32a97496010c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2145,
+    "verts": 5858,
+    "box": [
+     -0.2954,
+     -0.0009,
+     -0.3166,
+     0.2954,
+     1.4224,
+     0.279
+    ],
+    "pos": "71661b5e78bb6029",
+    "attr": "59bd32a97496010c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 635,
+    "verts": 1767,
+    "box": [
+     -0.2954,
+     0.0088,
+     -0.2987,
+     0.2954,
+     1.4224,
+     0.279
+    ],
+    "pos": "1e9e42290f57f13c",
+    "attr": "158f1489b91306cc",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2145,
+    "verts": 5858,
+    "box": [
+     -0.2482,
+     -0.0005,
+     -0.266,
+     0.2482,
+     0.896,
+     0.2344
+    ],
+    "pos": "2643288360be896d",
+    "attr": "19d85a6e6a740a43",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2145,
+    "verts": 5858,
+    "box": [
+     -0.2895,
+     -0.0009,
+     -0.3103,
+     0.2895,
+     1.3687,
+     0.3072
+    ],
+    "pos": "1fa52cc6e67932dd",
+    "attr": "b61e2ef6ed45f0c2",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-033": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2565,
+     -0.0009,
+     -0.2808,
+     0.2565,
+     1.5226,
+     0.2039
+    ],
+    "pos": "6fb697efed55e3e3",
+    "attr": "7beb7d422e7b93ea",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2565,
+     -0.0009,
+     -0.2808,
+     0.2565,
+     1.5226,
+     0.2039
+    ],
+    "pos": "6fb697efed55e3e3",
+    "attr": "7beb7d422e7b93ea",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 655,
+    "verts": 1827,
+    "box": [
+     -0.2565,
+     0.0088,
+     -0.2808,
+     0.2565,
+     1.5226,
+     0.2039
+    ],
+    "pos": "4417836c68343ae2",
+    "attr": "752935c3b960791a",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2155,
+     -0.0005,
+     -0.2358,
+     0.2155,
+     0.9802,
+     0.1713
+    ],
+    "pos": "fc48c9b28e800b7e",
+    "attr": "05fac3d86fd4609f",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2514,
+     -0.0009,
+     -0.2751,
+     0.2514,
+     1.4669,
+     0.3072
+    ],
+    "pos": "394a68848a96f677",
+    "attr": "d67ef6982f58d19b",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-034": [
+   {
+    "tris": 2153,
+    "verts": 5882,
+    "box": [
+     -0.2516,
+     -0.0009,
+     -0.2783,
+     0.2516,
+     1.4927,
+     0.2383
+    ],
+    "pos": "c09c98ab7a4f8677",
+    "attr": "aa5b805a4600ace9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2153,
+    "verts": 5882,
+    "box": [
+     -0.2516,
+     -0.0009,
+     -0.2783,
+     0.2516,
+     1.4927,
+     0.2383
+    ],
+    "pos": "c09c98ab7a4f8677",
+    "attr": "aa5b805a4600ace9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 623,
+    "verts": 1731,
+    "box": [
+     -0.2292,
+     0.0088,
+     -0.2783,
+     0.2292,
+     1.4927,
+     0.2383
+    ],
+    "pos": "467b0b571a7e8d12",
+    "attr": "157c5c72405f6afe",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2153,
+    "verts": 5882,
+    "box": [
+     -0.2114,
+     -0.0005,
+     -0.2337,
+     0.2114,
+     0.955,
+     0.2001
+    ],
+    "pos": "6c7d8773bfe4cdec",
+    "attr": "af05b79ff54f8cbe",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2153,
+    "verts": 5882,
+    "box": [
+     -0.2466,
+     -0.0009,
+     -0.2727,
+     0.2466,
+     1.4376,
+     0.3072
+    ],
+    "pos": "2237f65b3c34432f",
+    "attr": "9e92693710e253d7",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2233,
+    "verts": 6122,
+    "box": [
+     -0.2516,
+     -0.0009,
+     -0.2783,
+     0.2516,
+     1.4927,
+     0.2383
+    ],
+    "pos": "7f0234175dee049b",
+    "attr": "db177087977eb033",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-035": [
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.37,
+     -0.0009,
+     -0.388,
+     0.37,
+     1.4168,
+     0.3496
+    ],
+    "pos": "ea932f27e8c8f7a9",
+    "attr": "32959831aecf5bed",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.37,
+     -0.0009,
+     -0.388,
+     0.37,
+     1.4168,
+     0.3496
+    ],
+    "pos": "ea932f27e8c8f7a9",
+    "attr": "32959831aecf5bed",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 663,
+    "verts": 1851,
+    "box": [
+     -0.3519,
+     0.0088,
+     -0.388,
+     0.3519,
+     1.4168,
+     0.3496
+    ],
+    "pos": "ade653de1f9fc295",
+    "attr": "90a5bda33049d454",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.3108,
+     -0.0005,
+     -0.3259,
+     0.3108,
+     0.8913,
+     0.2937
+    ],
+    "pos": "68884959cda62983",
+    "attr": "2c1faa29c2e02f93",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2129,
+    "verts": 5810,
+    "box": [
+     -0.3626,
+     -0.0009,
+     -0.3803,
+     0.3626,
+     1.3632,
+     0.3426
+    ],
+    "pos": "0527ee1247ec2ef1",
+    "attr": "0f83b95bd35e7af1",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2289,
+    "verts": 6290,
+    "box": [
+     -0.37,
+     -0.0009,
+     -0.388,
+     0.37,
+     1.4168,
+     0.3496
+    ],
+    "pos": "9742251dc7742c4e",
+    "attr": "7f9b710dbce3ebbc",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-036": [
+   {
+    "tris": 2165,
+    "verts": 5918,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.237,
+     0.2168,
+     1.4395,
+     0.3093
+    ],
+    "pos": "3ef30d8ee4b3e9dc",
+    "attr": "d2008acd7a1cf820",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2165,
+    "verts": 5918,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.237,
+     0.2168,
+     1.4395,
+     0.3093
+    ],
+    "pos": "3ef30d8ee4b3e9dc",
+    "attr": "d2008acd7a1cf820",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 623,
+    "verts": 1731,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4395,
+     0.2853
+    ],
+    "pos": "494af0f6ea9ce848",
+    "attr": "4827186c812a2983",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2165,
+    "verts": 5918,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1991,
+     0.1821,
+     0.9103,
+     0.2598
+    ],
+    "pos": "96cd9e942d9841da",
+    "attr": "7e013f417e08567d",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2165,
+    "verts": 5918,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2323,
+     0.2125,
+     1.3854,
+     0.3072
+    ],
+    "pos": "19522d1b72053b25",
+    "attr": "4b347f99799398a2",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2165,
+    "verts": 5918,
+    "box": [
+     -0.2549,
+     -0.0009,
+     -0.2797,
+     0.2549,
+     1.4856,
+     0.365
+    ],
+    "pos": "2365e66acced17b5",
+    "attr": "5a8853b5a4e7c5b6",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-037": [
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.232,
+     -0.0009,
+     -0.2663,
+     0.232,
+     1.4385,
+     0.1963
+    ],
+    "pos": "32c570e7557b6c9a",
+    "attr": "1a17d8e45a212f13",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.232,
+     -0.0009,
+     -0.2663,
+     0.232,
+     1.4385,
+     0.1963
+    ],
+    "pos": "32c570e7557b6c9a",
+    "attr": "1a17d8e45a212f13",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 599,
+    "verts": 1659,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2313,
+     0.2065,
+     1.4385,
+     0.192
+    ],
+    "pos": "766c3a8af6757665",
+    "attr": "944967692e28fa79",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.1949,
+     -0.0005,
+     -0.2237,
+     0.1949,
+     0.9095,
+     0.1649
+    ],
+    "pos": "b5a27e4af903e2ee",
+    "attr": "516dcdad747c9790",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2257,
+    "verts": 6194,
+    "box": [
+     -0.2274,
+     -0.0009,
+     -0.261,
+     0.2274,
+     1.3844,
+     0.3072
+    ],
+    "pos": "80702982f1ad8383",
+    "attr": "d1dc75c8d4256b76",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-038": [
+   {
+    "tris": 2389,
+    "verts": 6590,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.3598,
+     1.4383,
+     0.1934
+    ],
+    "pos": "54a9dff50c14d009",
+    "attr": "187077628b109f30",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "565a0d583c1ae19c"
+   },
+   {
+    "tris": 2389,
+    "verts": 6590,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.3598,
+     1.4383,
+     0.1934
+    ],
+    "pos": "54a9dff50c14d009",
+    "attr": "187077628b109f30",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "565a0d583c1ae19c"
+   },
+   {
+    "tris": 629,
+    "verts": 1749,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.3653,
+     1.4329,
+     0.192
+    ],
+    "pos": "78b287ae7ebf9409",
+    "attr": "4a447e57017144d3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "565a0d583c1ae19c"
+   },
+   {
+    "tris": 2389,
+    "verts": 6590,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.213,
+     0.9093,
+     0.1624
+    ],
+    "pos": "84ac71a8c4e65b01",
+    "attr": "50eb289ce9aeb86c",
+    "mat": "303c3630f57f1cd4",
+    "anim": "19b31f8af8e37526"
+   },
+   {
+    "tris": 2389,
+    "verts": 6590,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.3455,
+     1.3843,
+     0.3072
+    ],
+    "pos": "3a3796cb80c9e521",
+    "attr": "55c4fbd01039818b",
+    "mat": "b56456b107091fa1",
+    "anim": "5fc746ab176f5654"
+   }
+  ],
+  "PNJ-039": [
+   {
+    "tris": 2301,
+    "verts": 6326,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2218,
+     1.4383,
+     0.1934
+    ],
+    "pos": "b4fe255d9b236120",
+    "attr": "a7069e692e5f9d72",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2301,
+    "verts": 6326,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2218,
+     1.4383,
+     0.1934
+    ],
+    "pos": "b4fe255d9b236120",
+    "attr": "a7069e692e5f9d72",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 671,
+    "verts": 1875,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2175,
+     1.4329,
+     0.192
+    ],
+    "pos": "7279b10a1d2c113e",
+    "attr": "b169e4b8a3b39900",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2301,
+    "verts": 6326,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "277e125ee22adf53",
+    "attr": "bdc2d6396cbbf82a",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2301,
+    "verts": 6326,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78444db3ab8e8773",
+    "attr": "fe4607ad19a41215",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-040": [
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2552,
+     1.4383,
+     0.1934
+    ],
+    "pos": "57f7acab1c9e99ce",
+    "attr": "2b87fcbbcc80fc62",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2552,
+     1.4383,
+     0.1934
+    ],
+    "pos": "57f7acab1c9e99ce",
+    "attr": "2b87fcbbcc80fc62",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 671,
+    "verts": 1875,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2529,
+     1.4329,
+     0.192
+    ],
+    "pos": "8fff515690d6ddae",
+    "attr": "12a533d63f677976",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "587ef648e6a68091",
+    "attr": "5cf62462a8d7a03a",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2443,
+     1.3843,
+     0.3072
+    ],
+    "pos": "9c2b3d2dbfb74fa4",
+    "attr": "c9c26ea2a2e79412",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2552,
+     1.4383,
+     0.1934
+    ],
+    "pos": "6ecc534904501c42",
+    "attr": "066f3cb84d299f81",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2552,
+     1.4383,
+     0.1934
+    ],
+    "pos": "f226fff6045414ac",
+    "attr": "a46ea38db8d7b7d6",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-041": [
+   {
+    "tris": 2265,
+    "verts": 6218,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2494,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d098b24c54fda5e1",
+    "attr": "fc042ea9f669be01",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2265,
+    "verts": 6218,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2494,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d098b24c54fda5e1",
+    "attr": "fc042ea9f669be01",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 595,
+    "verts": 1647,
+    "box": [
+     -0.2065,
+     -0.0006,
+     -0.2248,
+     0.2475,
+     1.4329,
+     0.192
+    ],
+    "pos": "179f14e6db2467ca",
+    "attr": "b938f83e4c66d597",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2265,
+    "verts": 6218,
+    "box": [
+     -0.1821,
+     -0.065,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "f524528086c9cdc7",
+    "attr": "8395b0b4a1514763",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2265,
+    "verts": 6218,
+    "box": [
+     -0.2125,
+     -0.0144,
+     -0.2222,
+     0.2387,
+     1.3843,
+     0.3072
+    ],
+    "pos": "4baec928d9fa17ad",
+    "attr": "a01a1762fe5cf582",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2265,
+    "verts": 6218,
+    "box": [
+     -0.2168,
+     -0.002,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "87bfdb35928adea8",
+    "attr": "d42580ed7ae4d355",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-042": [
+   {
+    "tris": 2477,
+    "verts": 6854,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "0c3745bdf207c1f8",
+    "attr": "b9b8f489a744e871",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2477,
+    "verts": 6854,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "0c3745bdf207c1f8",
+    "attr": "b9b8f489a744e871",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 707,
+    "verts": 1983,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "4988b59083d019a6",
+    "attr": "5700998799adb9f3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2477,
+    "verts": 6854,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "997f5caea5f80c5a",
+    "attr": "65051e0e40a4d148",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2477,
+    "verts": 6854,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "7311444fabdf3381",
+    "attr": "c9047be48c512130",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-043": [
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2358,
+     1.4383,
+     0.2293
+    ],
+    "pos": "92aeb090fd08fcbe",
+    "attr": "b8aff3d976153e65",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2358,
+     1.4383,
+     0.2293
+    ],
+    "pos": "92aeb090fd08fcbe",
+    "attr": "b8aff3d976153e65",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 695,
+    "verts": 1947,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2358,
+     1.4329,
+     0.2276
+    ],
+    "pos": "1226442e9fc34544",
+    "attr": "186f1edb9d2a4a9c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "7d7a69f4e048e77e",
+    "attr": "9a54f5bdbf40772d",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2401,
+    "verts": 6626,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2255,
+     1.3843,
+     0.3072
+    ],
+    "pos": "b01ab82a37a12be8",
+    "attr": "4ad581c144fdd46e",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   }
+  ],
+  "PNJ-044": [
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "47eec9ccba453829",
+    "attr": "006e63305c407946",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "7750beb8180cffa7"
+   },
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "47eec9ccba453829",
+    "attr": "006e63305c407946",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "7750beb8180cffa7"
+   },
+   {
+    "tris": 609,
+    "verts": 1689,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "4254435a48d42f86",
+    "attr": "fa72576d2fce7ba3",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "7750beb8180cffa7"
+   },
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "8d51c00798650788",
+    "attr": "ec474ed379a939d8",
+    "mat": "303c3630f57f1cd4",
+    "anim": "89ebfa3266e16fb7"
+   },
+   {
+    "tris": 2193,
+    "verts": 6002,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "9aed9d01bba4bc47",
+    "attr": "c80908dd1b4dd760",
+    "mat": "b56456b107091fa1",
+    "anim": "2f485a4a3cc6848b"
+   },
+   {
+    "tris": 2385,
+    "verts": 6578,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "79a0f535e5f0437f",
+    "attr": "b14a211a42907605",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "7750beb8180cffa7"
+   },
+   {
+    "tris": 2265,
+    "verts": 6218,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.2657
+    ],
+    "pos": "2a44881d5ac135b4",
+    "attr": "0d60595ae6f911e2",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "7750beb8180cffa7"
+   },
+   {
+    "tris": 2337,
+    "verts": 6434,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2355,
+     1.4383,
+     0.1934
+    ],
+    "pos": "c1097f69fa07931e",
+    "attr": "9a522bad598768b9",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "7750beb8180cffa7"
+   }
+  ],
+  "PNJ-045": [
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.211
+    ],
+    "pos": "ea36a9199a3b505c",
+    "attr": "bd5b09f2afe3202f",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.211
+    ],
+    "pos": "ea36a9199a3b505c",
+    "attr": "bd5b09f2afe3202f",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1772
+    ],
+    "pos": "58554ae27b472476",
+    "attr": "371c914d6afc071e",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "da63cb90442961d4",
+    "attr": "20f60b933da7a167",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2369,
+    "verts": 6530,
+    "box": [
+     -0.2297,
+     -0.0009,
+     -0.2328,
+     0.2297,
+     1.4383,
+     0.2128
+    ],
+    "pos": "0f862023bb9c3828",
+    "attr": "afced45b31a2c520",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2185,
+    "verts": 5978,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.28
+    ],
+    "pos": "69f0c5f4dc92f94e",
+    "attr": "04e323731ca0773c",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-046": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-047": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-048": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-049": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   }
+  ],
+  "PNJ-050": [
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 575,
+    "verts": 1587,
+    "box": [
+     -0.2065,
+     0.0088,
+     -0.2248,
+     0.2065,
+     1.4329,
+     0.192
+    ],
+    "pos": "703bc24049659bc2",
+    "attr": "2824f863b6aa77b1",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.1821,
+     -0.0005,
+     -0.1905,
+     0.1821,
+     0.9093,
+     0.1624
+    ],
+    "pos": "fcbb4f272785adca",
+    "attr": "1bb3d120480ba9a0",
+    "mat": "303c3630f57f1cd4",
+    "anim": "28649d3aa247d85a"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2125,
+     -0.0009,
+     -0.2222,
+     0.2125,
+     1.3843,
+     0.3072
+    ],
+    "pos": "78f3862ef9813e9b",
+    "attr": "e5bcd3d8fa432653",
+    "mat": "b56456b107091fa1",
+    "anim": "9be66358904ecd74"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
+   },
+   {
+    "tris": 2113,
+    "verts": 5762,
+    "box": [
+     -0.2168,
+     -0.0009,
+     -0.2267,
+     0.2168,
+     1.4383,
+     0.1934
+    ],
+    "pos": "d79173a5e9fd8834",
+    "attr": "269121f580dc9503",
+    "mat": "061b32dc6edbb3ec",
+    "anim": "4440083b9745ebef"
    }
   ]
  },
@@ -13449,6 +21162,28 @@
      ]
     ],
     "rotY": -0.3
+   }
+  ],
+  "ROC-011": [
+   {
+    "obstacles": [],
+    "planchers": [],
+    "rotY": 0.3
+   },
+   {
+    "obstacles": [],
+    "planchers": [],
+    "rotY": 0.3
+   },
+   {
+    "obstacles": [],
+    "planchers": [],
+    "rotY": 0.3
+   },
+   {
+    "obstacles": [],
+    "planchers": [],
+    "rotY": 0.3
    }
   ],
   "BAT-001": [
@@ -24990,6 +32725,1905 @@
      [
       -3.62,
       -1.7,
+      0.33
+     ]
+    ],
+    "rotY": 0.3
+   }
+  ],
+  "BAT-025": [
+   {
+    "obstacles": [
+     [
+      -5.56,
+      3.06,
+      0.3
+     ],
+     [
+      -5.18,
+      3.06,
+      0.3
+     ],
+     [
+      -4.81,
+      3.06,
+      0.3
+     ],
+     [
+      -4.43,
+      3.06,
+      0.3
+     ],
+     [
+      -4.06,
+      3.06,
+      0.3
+     ],
+     [
+      -3.68,
+      3.06,
+      0.3
+     ],
+     [
+      -3.31,
+      3.06,
+      0.3
+     ],
+     [
+      -2.93,
+      3.06,
+      0.3
+     ],
+     [
+      -2.56,
+      3.06,
+      0.3
+     ],
+     [
+      -2.19,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.56,
+      0.3
+     ],
+     [
+      -1.45,
+      3.56,
+      0.3
+     ],
+     [
+      -1.09,
+      3.56,
+      0.3
+     ],
+     [
+      -0.72,
+      3.56,
+      0.3
+     ],
+     [
+      -0.36,
+      3.56,
+      0.3
+     ],
+     [
+      0,
+      3.56,
+      0.3
+     ],
+     [
+      0.36,
+      3.56,
+      0.3
+     ],
+     [
+      0.72,
+      3.56,
+      0.3
+     ],
+     [
+      1.09,
+      3.56,
+      0.3
+     ],
+     [
+      1.45,
+      3.56,
+      0.3
+     ],
+     [
+      1.81,
+      3.56,
+      0.3
+     ],
+     [
+      1.81,
+      3.06,
+      0.3
+     ],
+     [
+      2.2,
+      3.06,
+      0.3
+     ],
+     [
+      3.8,
+      3.06,
+      0.3
+     ],
+     [
+      4,
+      3.06,
+      0.3
+     ],
+     [
+      4.21,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.26,
+      0.3
+     ],
+     [
+      -1.81,
+      3.36,
+      0.3
+     ],
+     [
+      1.81,
+      3.26,
+      0.3
+     ],
+     [
+      1.81,
+      3.36,
+      0.3
+     ],
+     [
+      -4.21,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.82,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.43,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.04,
+      -3.06,
+      0.3
+     ],
+     [
+      -2.65,
+      -3.06,
+      0.3
+     ],
+     [
+      -2.26,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.87,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.47,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.08,
+      -3.06,
+      0.3
+     ],
+     [
+      -0.69,
+      -3.06,
+      0.3
+     ],
+     [
+      -0.3,
+      -3.06,
+      0.3
+     ],
+     [
+      0.09,
+      -3.06,
+      0.3
+     ],
+     [
+      0.48,
+      -3.06,
+      0.3
+     ],
+     [
+      0.87,
+      -3.06,
+      0.3
+     ],
+     [
+      1.26,
+      -3.06,
+      0.3
+     ],
+     [
+      1.65,
+      -3.06,
+      0.3
+     ],
+     [
+      2.04,
+      -3.06,
+      0.3
+     ],
+     [
+      2.43,
+      -3.06,
+      0.3
+     ],
+     [
+      2.82,
+      -3.06,
+      0.3
+     ],
+     [
+      3.22,
+      -3.06,
+      0.3
+     ],
+     [
+      3.61,
+      -3.06,
+      0.3
+     ],
+     [
+      4,
+      -3.06,
+      0.3
+     ],
+     [
+      4.39,
+      -3.06,
+      0.3
+     ],
+     [
+      4.78,
+      -3.06,
+      0.3
+     ],
+     [
+      5.17,
+      -3.06,
+      0.3
+     ],
+     [
+      5.56,
+      -3.06,
+      0.3
+     ],
+     [
+      -5.56,
+      -1.71,
+      0.3
+     ],
+     [
+      -5.56,
+      -1.31,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.92,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.52,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.12,
+      0.3
+     ],
+     [
+      -5.56,
+      0.28,
+      0.3
+     ],
+     [
+      -5.56,
+      0.67,
+      0.3
+     ],
+     [
+      -5.56,
+      1.07,
+      0.3
+     ],
+     [
+      -5.56,
+      1.47,
+      0.3
+     ],
+     [
+      -5.56,
+      1.87,
+      0.3
+     ],
+     [
+      -5.56,
+      2.26,
+      0.3
+     ],
+     [
+      -5.56,
+      2.66,
+      0.3
+     ],
+     [
+      5.56,
+      -2.66,
+      0.3
+     ],
+     [
+      5.56,
+      -2.26,
+      0.3
+     ],
+     [
+      5.56,
+      -1.87,
+      0.3
+     ],
+     [
+      5.56,
+      -1.47,
+      0.3
+     ],
+     [
+      5.56,
+      -1.07,
+      0.3
+     ],
+     [
+      5.56,
+      -0.67,
+      0.3
+     ],
+     [
+      5.56,
+      -0.28,
+      0.3
+     ],
+     [
+      5.56,
+      0.12,
+      0.3
+     ],
+     [
+      5.56,
+      0.52,
+      0.3
+     ],
+     [
+      5.56,
+      0.92,
+      0.3
+     ],
+     [
+      5.56,
+      1.31,
+      0.3
+     ],
+     [
+      5.56,
+      1.71,
+      0.3
+     ],
+     [
+      1.8,
+      -2.9,
+      0.2
+     ],
+     [
+      1.8,
+      -2.66,
+      0.2
+     ],
+     [
+      1.8,
+      -2.42,
+      0.2
+     ],
+     [
+      1.8,
+      -2.17,
+      0.2
+     ],
+     [
+      1.8,
+      -1.93,
+      0.2
+     ],
+     [
+      1.8,
+      -1.69,
+      0.2
+     ],
+     [
+      1.8,
+      -1.45,
+      0.2
+     ],
+     [
+      1.8,
+      -1.21,
+      0.2
+     ],
+     [
+      1.8,
+      -0.97,
+      0.2
+     ],
+     [
+      1.8,
+      -0.73,
+      0.2
+     ],
+     [
+      1.8,
+      -0.48,
+      0.2
+     ],
+     [
+      1.8,
+      -0.24,
+      0.2
+     ],
+     [
+      1.8,
+      0,
+      0.2
+     ],
+     [
+      1.8,
+      0.24,
+      0.2
+     ],
+     [
+      1.8,
+      0.48,
+      0.2
+     ],
+     [
+      1.8,
+      0.73,
+      0.2
+     ],
+     [
+      1.8,
+      0.97,
+      0.2
+     ],
+     [
+      1.8,
+      1.21,
+      0.2
+     ],
+     [
+      1.8,
+      1.45,
+      0.2
+     ],
+     [
+      1.8,
+      1.69,
+      0.2
+     ],
+     [
+      1.8,
+      1.93,
+      0.2
+     ],
+     [
+      1.8,
+      2.18,
+      0.2
+     ],
+     [
+      1.8,
+      2.42,
+      0.2
+     ],
+     [
+      1.8,
+      2.66,
+      0.2
+     ],
+     [
+      1.8,
+      2.9,
+      0.2
+     ],
+     [
+      5.5,
+      3,
+      1.62
+     ],
+     [
+      -5.5,
+      -3,
+      1.62
+     ],
+     [
+      2.13,
+      3.3,
+      0.16
+     ],
+     [
+      2.13,
+      4.19,
+      0.16
+     ],
+     [
+      3.87,
+      3.3,
+      0.16
+     ],
+     [
+      3.87,
+      4.19,
+      0.16
+     ],
+     [
+      -4.6,
+      3.55,
+      0.33
+     ],
+     [
+      -3.95,
+      3.5,
+      0.33
+     ],
+     [
+      1.15,
+      -3.5,
+      0.42
+     ],
+     [
+      -6,
+      -1.15,
+      0.36
+     ],
+     [
+      -6,
+      -0.8,
+      0.36
+     ],
+     [
+      -5.85,
+      1.05,
+      0.33
+     ]
+    ],
+    "planchers": [
+     {
+      "w": 5.7,
+      "x0": 2.2,
+      "x1": 4.95,
+      "y0": 0.55,
+      "y1": 0.55,
+      "z0": 0,
+      "z1": 0
+     },
+     {
+      "w": 1.1,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.55,
+      "y1": 0.55,
+      "z0": 3.08,
+      "z1": 2.7
+     },
+     {
+      "w": 1.5,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.1375,
+      "y1": 0.1375,
+      "z0": 4.44,
+      "z1": 4.03
+     },
+     {
+      "w": 1.42,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.275,
+      "y1": 0.275,
+      "z0": 4.1,
+      "z1": 3.67
+     },
+     {
+      "w": 1.34,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.4125,
+      "y1": 0.4125,
+      "z0": 3.74,
+      "z1": 3.31
+     },
+     {
+      "w": 1.26,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.55,
+      "y1": 0.55,
+      "z0": 3.38,
+      "z1": 2.95
+     }
+    ],
+    "rotY": 0.3
+   },
+   {
+    "obstacles": [
+     [
+      -5.56,
+      3.06,
+      0.3
+     ],
+     [
+      -5.18,
+      3.06,
+      0.3
+     ],
+     [
+      -4.81,
+      3.06,
+      0.3
+     ],
+     [
+      -4.43,
+      3.06,
+      0.3
+     ],
+     [
+      -4.06,
+      3.06,
+      0.3
+     ],
+     [
+      -3.68,
+      3.06,
+      0.3
+     ],
+     [
+      -3.31,
+      3.06,
+      0.3
+     ],
+     [
+      -2.93,
+      3.06,
+      0.3
+     ],
+     [
+      -2.56,
+      3.06,
+      0.3
+     ],
+     [
+      -2.19,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.56,
+      0.3
+     ],
+     [
+      -1.45,
+      3.56,
+      0.3
+     ],
+     [
+      -1.09,
+      3.56,
+      0.3
+     ],
+     [
+      -0.72,
+      3.56,
+      0.3
+     ],
+     [
+      -0.36,
+      3.56,
+      0.3
+     ],
+     [
+      0,
+      3.56,
+      0.3
+     ],
+     [
+      0.36,
+      3.56,
+      0.3
+     ],
+     [
+      0.72,
+      3.56,
+      0.3
+     ],
+     [
+      1.09,
+      3.56,
+      0.3
+     ],
+     [
+      1.45,
+      3.56,
+      0.3
+     ],
+     [
+      1.81,
+      3.56,
+      0.3
+     ],
+     [
+      1.81,
+      3.06,
+      0.3
+     ],
+     [
+      2.2,
+      3.06,
+      0.3
+     ],
+     [
+      3.8,
+      3.06,
+      0.3
+     ],
+     [
+      4,
+      3.06,
+      0.3
+     ],
+     [
+      4.21,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.26,
+      0.3
+     ],
+     [
+      -1.81,
+      3.36,
+      0.3
+     ],
+     [
+      1.81,
+      3.26,
+      0.3
+     ],
+     [
+      1.81,
+      3.36,
+      0.3
+     ],
+     [
+      -4.21,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.82,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.43,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.04,
+      -3.06,
+      0.3
+     ],
+     [
+      -2.65,
+      -3.06,
+      0.3
+     ],
+     [
+      -2.26,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.87,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.47,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.08,
+      -3.06,
+      0.3
+     ],
+     [
+      -0.69,
+      -3.06,
+      0.3
+     ],
+     [
+      -0.3,
+      -3.06,
+      0.3
+     ],
+     [
+      0.09,
+      -3.06,
+      0.3
+     ],
+     [
+      0.48,
+      -3.06,
+      0.3
+     ],
+     [
+      0.87,
+      -3.06,
+      0.3
+     ],
+     [
+      1.26,
+      -3.06,
+      0.3
+     ],
+     [
+      1.65,
+      -3.06,
+      0.3
+     ],
+     [
+      2.04,
+      -3.06,
+      0.3
+     ],
+     [
+      2.43,
+      -3.06,
+      0.3
+     ],
+     [
+      2.82,
+      -3.06,
+      0.3
+     ],
+     [
+      3.22,
+      -3.06,
+      0.3
+     ],
+     [
+      3.61,
+      -3.06,
+      0.3
+     ],
+     [
+      4,
+      -3.06,
+      0.3
+     ],
+     [
+      4.39,
+      -3.06,
+      0.3
+     ],
+     [
+      4.78,
+      -3.06,
+      0.3
+     ],
+     [
+      5.17,
+      -3.06,
+      0.3
+     ],
+     [
+      5.56,
+      -3.06,
+      0.3
+     ],
+     [
+      -5.56,
+      -1.71,
+      0.3
+     ],
+     [
+      -5.56,
+      -1.31,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.92,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.52,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.12,
+      0.3
+     ],
+     [
+      -5.56,
+      0.28,
+      0.3
+     ],
+     [
+      -5.56,
+      0.67,
+      0.3
+     ],
+     [
+      -5.56,
+      1.07,
+      0.3
+     ],
+     [
+      -5.56,
+      1.47,
+      0.3
+     ],
+     [
+      -5.56,
+      1.87,
+      0.3
+     ],
+     [
+      -5.56,
+      2.26,
+      0.3
+     ],
+     [
+      -5.56,
+      2.66,
+      0.3
+     ],
+     [
+      5.56,
+      -2.66,
+      0.3
+     ],
+     [
+      5.56,
+      -2.26,
+      0.3
+     ],
+     [
+      5.56,
+      -1.87,
+      0.3
+     ],
+     [
+      5.56,
+      -1.47,
+      0.3
+     ],
+     [
+      5.56,
+      -1.07,
+      0.3
+     ],
+     [
+      5.56,
+      -0.67,
+      0.3
+     ],
+     [
+      5.56,
+      -0.28,
+      0.3
+     ],
+     [
+      5.56,
+      0.12,
+      0.3
+     ],
+     [
+      5.56,
+      0.52,
+      0.3
+     ],
+     [
+      5.56,
+      0.92,
+      0.3
+     ],
+     [
+      5.56,
+      1.31,
+      0.3
+     ],
+     [
+      5.56,
+      1.71,
+      0.3
+     ],
+     [
+      1.8,
+      -2.9,
+      0.2
+     ],
+     [
+      1.8,
+      -2.66,
+      0.2
+     ],
+     [
+      1.8,
+      -2.42,
+      0.2
+     ],
+     [
+      1.8,
+      -2.17,
+      0.2
+     ],
+     [
+      1.8,
+      -1.93,
+      0.2
+     ],
+     [
+      1.8,
+      -1.69,
+      0.2
+     ],
+     [
+      1.8,
+      -1.45,
+      0.2
+     ],
+     [
+      1.8,
+      -1.21,
+      0.2
+     ],
+     [
+      1.8,
+      -0.97,
+      0.2
+     ],
+     [
+      1.8,
+      -0.73,
+      0.2
+     ],
+     [
+      1.8,
+      -0.48,
+      0.2
+     ],
+     [
+      1.8,
+      -0.24,
+      0.2
+     ],
+     [
+      1.8,
+      0,
+      0.2
+     ],
+     [
+      1.8,
+      0.24,
+      0.2
+     ],
+     [
+      1.8,
+      0.48,
+      0.2
+     ],
+     [
+      1.8,
+      0.73,
+      0.2
+     ],
+     [
+      1.8,
+      0.97,
+      0.2
+     ],
+     [
+      1.8,
+      1.21,
+      0.2
+     ],
+     [
+      1.8,
+      1.45,
+      0.2
+     ],
+     [
+      1.8,
+      1.69,
+      0.2
+     ],
+     [
+      1.8,
+      1.93,
+      0.2
+     ],
+     [
+      1.8,
+      2.18,
+      0.2
+     ],
+     [
+      1.8,
+      2.42,
+      0.2
+     ],
+     [
+      1.8,
+      2.66,
+      0.2
+     ],
+     [
+      1.8,
+      2.9,
+      0.2
+     ],
+     [
+      5.5,
+      3,
+      1.62
+     ],
+     [
+      -5.5,
+      -3,
+      1.62
+     ],
+     [
+      2.13,
+      3.3,
+      0.16
+     ],
+     [
+      2.13,
+      4.19,
+      0.16
+     ],
+     [
+      3.87,
+      3.3,
+      0.16
+     ],
+     [
+      3.87,
+      4.19,
+      0.16
+     ],
+     [
+      -4.6,
+      3.55,
+      0.33
+     ],
+     [
+      -3.95,
+      3.5,
+      0.33
+     ],
+     [
+      1.15,
+      -3.5,
+      0.42
+     ],
+     [
+      -6,
+      -1.15,
+      0.36
+     ],
+     [
+      -6,
+      -0.8,
+      0.36
+     ],
+     [
+      -5.85,
+      1.05,
+      0.33
+     ]
+    ],
+    "planchers": [
+     {
+      "w": 5.7,
+      "x0": 2.2,
+      "x1": 4.95,
+      "y0": 0.55,
+      "y1": 0.55,
+      "z0": 0,
+      "z1": 0
+     },
+     {
+      "w": 1.1,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.55,
+      "y1": 0.55,
+      "z0": 3.08,
+      "z1": 2.7
+     },
+     {
+      "w": 1.5,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.1375,
+      "y1": 0.1375,
+      "z0": 4.44,
+      "z1": 4.03
+     },
+     {
+      "w": 1.42,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.275,
+      "y1": 0.275,
+      "z0": 4.1,
+      "z1": 3.67
+     },
+     {
+      "w": 1.34,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.4125,
+      "y1": 0.4125,
+      "z0": 3.74,
+      "z1": 3.31
+     },
+     {
+      "w": 1.26,
+      "x0": 3,
+      "x1": 3,
+      "y0": 0.55,
+      "y1": 0.55,
+      "z0": 3.38,
+      "z1": 2.95
+     }
+    ],
+    "rotY": 0.3
+   },
+   {
+    "obstacles": [
+     [
+      -5.56,
+      3.06,
+      0.3
+     ],
+     [
+      -5.18,
+      3.06,
+      0.3
+     ],
+     [
+      -4.81,
+      3.06,
+      0.3
+     ],
+     [
+      -4.43,
+      3.06,
+      0.3
+     ],
+     [
+      -4.06,
+      3.06,
+      0.3
+     ],
+     [
+      -3.68,
+      3.06,
+      0.3
+     ],
+     [
+      -3.31,
+      3.06,
+      0.3
+     ],
+     [
+      -2.93,
+      3.06,
+      0.3
+     ],
+     [
+      -2.56,
+      3.06,
+      0.3
+     ],
+     [
+      -2.19,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.56,
+      0.3
+     ],
+     [
+      -1.45,
+      3.56,
+      0.3
+     ],
+     [
+      -1.09,
+      3.56,
+      0.3
+     ],
+     [
+      -0.72,
+      3.56,
+      0.3
+     ],
+     [
+      -0.36,
+      3.56,
+      0.3
+     ],
+     [
+      0,
+      3.56,
+      0.3
+     ],
+     [
+      0.36,
+      3.56,
+      0.3
+     ],
+     [
+      0.72,
+      3.56,
+      0.3
+     ],
+     [
+      1.09,
+      3.56,
+      0.3
+     ],
+     [
+      1.45,
+      3.56,
+      0.3
+     ],
+     [
+      1.81,
+      3.56,
+      0.3
+     ],
+     [
+      1.81,
+      3.06,
+      0.3
+     ],
+     [
+      2.2,
+      3.06,
+      0.3
+     ],
+     [
+      3.8,
+      3.06,
+      0.3
+     ],
+     [
+      4,
+      3.06,
+      0.3
+     ],
+     [
+      4.21,
+      3.06,
+      0.3
+     ],
+     [
+      -1.81,
+      3.26,
+      0.3
+     ],
+     [
+      -1.81,
+      3.36,
+      0.3
+     ],
+     [
+      1.81,
+      3.26,
+      0.3
+     ],
+     [
+      1.81,
+      3.36,
+      0.3
+     ],
+     [
+      -4.21,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.82,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.43,
+      -3.06,
+      0.3
+     ],
+     [
+      -3.04,
+      -3.06,
+      0.3
+     ],
+     [
+      -2.65,
+      -3.06,
+      0.3
+     ],
+     [
+      -2.26,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.87,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.47,
+      -3.06,
+      0.3
+     ],
+     [
+      -1.08,
+      -3.06,
+      0.3
+     ],
+     [
+      -0.69,
+      -3.06,
+      0.3
+     ],
+     [
+      -0.3,
+      -3.06,
+      0.3
+     ],
+     [
+      0.09,
+      -3.06,
+      0.3
+     ],
+     [
+      0.48,
+      -3.06,
+      0.3
+     ],
+     [
+      0.87,
+      -3.06,
+      0.3
+     ],
+     [
+      1.26,
+      -3.06,
+      0.3
+     ],
+     [
+      1.65,
+      -3.06,
+      0.3
+     ],
+     [
+      2.04,
+      -3.06,
+      0.3
+     ],
+     [
+      2.43,
+      -3.06,
+      0.3
+     ],
+     [
+      2.82,
+      -3.06,
+      0.3
+     ],
+     [
+      3.22,
+      -3.06,
+      0.3
+     ],
+     [
+      3.61,
+      -3.06,
+      0.3
+     ],
+     [
+      4,
+      -3.06,
+      0.3
+     ],
+     [
+      4.39,
+      -3.06,
+      0.3
+     ],
+     [
+      4.78,
+      -3.06,
+      0.3
+     ],
+     [
+      5.17,
+      -3.06,
+      0.3
+     ],
+     [
+      5.56,
+      -3.06,
+      0.3
+     ],
+     [
+      -5.56,
+      -1.71,
+      0.3
+     ],
+     [
+      -5.56,
+      -1.31,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.92,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.52,
+      0.3
+     ],
+     [
+      -5.56,
+      -0.12,
+      0.3
+     ],
+     [
+      -5.56,
+      0.28,
+      0.3
+     ],
+     [
+      -5.56,
+      0.67,
+      0.3
+     ],
+     [
+      -5.56,
+      1.07,
+      0.3
+     ],
+     [
+      -5.56,
+      1.47,
+      0.3
+     ],
+     [
+      -5.56,
+      1.87,
+      0.3
+     ],
+     [
+      -5.56,
+      2.26,
+      0.3
+     ],
+     [
+      -5.56,
+      2.66,
+      0.3
+     ],
+     [
+      5.56,
+      -2.66,
+      0.3
+     ],
+     [
+      5.56,
+      -2.26,
+      0.3
+     ],
+     [
+      5.56,
+      -1.87,
+      0.3
+     ],
+     [
+      5.56,
+      -1.47,
+      0.3
+     ],
+     [
+      5.56,
+      -1.07,
+      0.3
+     ],
+     [
+      5.56,
+      -0.67,
+      0.3
+     ],
+     [
+      5.56,
+      -0.28,
+      0.3
+     ],
+     [
+      5.56,
+      0.12,
+      0.3
+     ],
+     [
+      5.56,
+      0.52,
+      0.3
+     ],
+     [
+      5.56,
+      0.92,
+      0.3
+     ],
+     [
+      5.56,
+      1.31,
+      0.3
+     ],
+     [
+      5.56,
+      1.71,
+      0.3
+     ],
+     [
+      1.8,
+      -2.9,
+      0.2
+     ],
+     [
+      1.8,
+      -2.66,
+      0.2
+     ],
+     [
+      1.8,
+      -2.42,
+      0.2
+     ],
+     [
+      1.8,
+      -2.17,
+      0.2
+     ],
+     [
+      1.8,
+      -1.93,
+      0.2
+     ],
+     [
+      1.8,
+      -1.69,
+      0.2
+     ],
+     [
+      1.8,
+      -1.45,
+      0.2
+     ],
+     [
+      1.8,
+      -1.21,
+      0.2
+     ],
+     [
+      1.8,
+      -0.97,
+      0.2
+     ],
+     [
+      1.8,
+      -0.73,
+      0.2
+     ],
+     [
+      1.8,
+      -0.48,
+      0.2
+     ],
+     [
+      1.8,
+      -0.24,
+      0.2
+     ],
+     [
+      1.8,
+      0,
+      0.2
+     ],
+     [
+      1.8,
+      0.24,
+      0.2
+     ],
+     [
+      1.8,
+      0.48,
+      0.2
+     ],
+     [
+      1.8,
+      0.73,
+      0.2
+     ],
+     [
+      1.8,
+      0.97,
+      0.2
+     ],
+     [
+      1.8,
+      1.21,
+      0.2
+     ],
+     [
+      1.8,
+      1.45,
+      0.2
+     ],
+     [
+      1.8,
+      1.69,
+      0.2
+     ],
+     [
+      1.8,
+      1.93,
+      0.2
+     ],
+     [
+      1.8,
+      2.18,
+      0.2
+     ],
+     [
+      1.8,
+      2.42,
+      0.2
+     ],
+     [
+      1.8,
+      2.66,
+      0.2
+     ],
+     [
+      1.8,
+      2.9,
+      0.2
+     ],
+     [
+      5.5,
+      3,
+      1.62
+     ],
+     [
+      -5.5,
+      -3,
+      1.62
+     ],
+     [
+      2.13,
+      3.3,
+      0.16
+     ],
+     [
+      2.13,
+      4.19,
+      0.16
+     ],
+     [
+      3.87,
+      3.3,
+      0.16
+     ],
+     [
+      3.87,
+      4.19,
+      0.16
+     ],
+     [
+      -4.6,
+      3.55,
+      0.33
+     ],
+     [
+      -3.95,
+      3.5,
+      0.33
+     ],
+     [
+      1.15,
+      -3.5,
+      0.42
+     ],
+     [
+      -6,
+      -1.15,
+      0.36
+     ],
+     [
+      -6,
+      -0.8,
+      0.36
+     ],
+     [
+      -5.85,
+      1.05,
       0.33
      ]
     ],

@@ -10,7 +10,7 @@ import { nextId } from '../../core/globals.js';
 import { assembleKind, assemblePart, assembleBuilder, assembleCreature, materiaux } from './assemble.js';
 
 // préfixe d'identifiant → dossier de catégorie
-export const PREFIXES = { ARB: 'arbres', PLA: 'plantes', ROC: 'rochers', BAT: 'batiments', STR: 'ouvrages', MON: 'monuments', NAV: 'bateaux', DEC: 'decor', OBJ: 'objets', ANI: 'animaux', PER: 'personnage' };
+export const PREFIXES = { ARB: 'arbres', PLA: 'plantes', ROC: 'rochers', BAT: 'batiments', STR: 'ouvrages', MON: 'monuments', NAV: 'bateaux', DEC: 'decor', OBJ: 'objets', ANI: 'animaux', PER: 'personnage', PNJ: 'pnj' };
 export const ILE_DEPART = ['île de départ'];
 
 // fiche : identifiant, slug, nom, fabrique, compléments (variantes, paramètres, usage, étiquettes…)

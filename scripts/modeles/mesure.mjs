@@ -108,7 +108,7 @@ export async function mesurer(id) {
       if (Number.isFinite(seg) && seg < min) facettes.push(`${m.source.replace('src/models/', '')}:${i + 1} G.${mt[1]}(… ${seg} segments)`);
     }
   });
-  const pres = ['animaux', 'personnage', 'decor'].includes(m.category);
+  const pres = ['animaux', 'personnage', 'pnj', 'decor'].includes(m.category);
   ligne('Facettes', facettes.length ? `${facettes.length} primitive${facettes.length > 1 ? 's' : ''} sous le seuil (sphères 10, cylindres et cônes 8) : ${facettes.slice(0, 6).join(' · ')}${facettes.length > 6 ? ' …' : ''}` : 'aucune primitive sous le seuil',
     pres ? facettes.length === 0 : null, pres ? 'vu de près : aucune facette' : 'vu de loin : indicatif');
 

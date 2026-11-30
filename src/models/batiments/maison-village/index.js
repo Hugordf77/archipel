@@ -3,6 +3,7 @@
 import { Builder, G } from '../../../render/builder.js';
 import { WOOD, WOOD_D, STONE, STONE_D, GLASS, bx, lire } from '../../kit/lieux.js';
 import { fiche, part, v3 } from '../../kit/fiches.js';
+import { marquerVitres } from '../../kit/interieur.js';
 import physique, { MURS } from './physique.js';
 
 // petite maison de village (3 tailles), toit coloré, volets, fenêtres éclairées la nuit
@@ -46,6 +47,8 @@ export function maison(p) {
     b.add(G.cyl(0.03, 0.03, 0.9, 6), WOOD_D, { p: [w / 2 + 0.2, 0.25 + hgt - 0.2, d / 2 + 0.1], r: [0, 0, Math.PI / 2], ...F });
     b.add(bx(0.08, 0.5, 0.7, 0.04), '#f6d27a', { p: [w / 2 + 0.55, 0.25 + hgt - 0.5, d / 2 + 0.1], ...F });
   }
+  // vitres : une pièce derrière le verre (shader des lieux) ; vitres en boîtes arrondies, petits triangles
+  marquerVitres([g], [GLASS], { aire: 0.004 });
   return { solid: b, glow: g, obstacles: lire(physique.obstacles, p) };
 }
 

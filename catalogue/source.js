@@ -9,7 +9,13 @@ export function ligneSource(m, text) {
   if (!text) return 1;
   const [kind, key = ''] = m.ref.split(':');
   const camel = key.replace(/_(\w)/g, (_, c) => c.toUpperCase());
+  // PNJ (pnj:famille:clé) : l'entrée de la pièce dans sa table de dessin ; le corps : dessinerCorps ; les
+  // yeux (peints dans entities/pnj/visage.js) : l'export des fiches
+  const pnj = kind === 'pnj' ? m.ref.split(':')[2] : null;
   const candidates = [
+    pnj && `\n  ${pnj}: `,
+    kind === 'pnj' && key === 'corps' && 'export function dessinerCorps(',
+    kind === 'pnj' && 'export default',
     FONCTIONS[kind] && `function ${FONCTIONS[kind]}(`,
     kind === 'faune' && `function ${FAUNE[key]}(`,
     kind === 'boat' && 'function dessin(',

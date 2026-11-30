@@ -20,22 +20,23 @@ const FOREST_TREES = {
   atoll: [['palmier', 1.0, 1]],
 };
 const ZONE_TABLE = {
-  [Z.PRAIRIE]: [['arbre_pompon', 0.3, 1], ['bouleau', 0.07, 1], ['arbuste', 0.4, 0], ['buisson_fleuri', 0.18, 0], ['rocher', 0.1, 0], ['souche', 0.02, 0], ['filon_cuivre', 0.03, 0]],
-  [Z.FLEURS]: [['arbre_cerisier', 0.04, 1], ['buisson_fleuri', 0.08, 0], ['rocher', 0.02, 0]],
-  [Z.LISIERE]: [['arbuste', 0.8, 0], ['buisson_baies', 0.35, 0], ['bouleau', 0.15, 1], ['TREE', 0.7, 2]],
-  [Z.CLAIRIERE]: [['souche', 0.05, 0], ['buisson_fleuri', 0.15, 0], ['rocher_mousse', 0.08, 0]],
+  // buissons fleuris semés partout (25/11/2026, demande de l'utilisateur : roses, blancs… sur toute la carte)
+  [Z.PRAIRIE]: [['arbre_pompon', 0.3, 1], ['bouleau', 0.07, 1], ['arbuste', 0.3, 0], ['buisson_fleuri', 0.45, 0], ['rocher', 0.1, 0], ['souche', 0.02, 0], ['filon_cuivre', 0.03, 0]],
+  [Z.FLEURS]: [['arbre_cerisier', 0.04, 1], ['buisson_fleuri', 0.3, 0], ['rocher', 0.02, 0]],
+  [Z.LISIERE]: [['arbuste', 0.6, 0], ['buisson_fleuri', 0.3, 0], ['buisson_baies', 0.35, 0], ['bouleau', 0.15, 1], ['TREE', 0.7, 2]],
+  [Z.CLAIRIERE]: [['souche', 0.05, 0], ['buisson_fleuri', 0.4, 0], ['rocher_mousse', 0.08, 0]],
   [Z.MARAIS]: [['saule', 0.15, 1], ['arbuste', 0.1, 0]],
   [Z.ROSELIERE]: [['saule', 0.08, 1]],
-  [Z.MAQUIS]: [['arbuste', 0.5, 0], ['rocher', 0.35, 0], ['lavande', 0.4, 1], ['cactus', 0.12, 0], ['bois_mort', 0.06, 0], ['filon_cuivre', 0.06, 0]],
+  [Z.MAQUIS]: [['arbuste', 0.4, 0], ['buisson_fleuri', 0.15, 0], ['rocher', 0.35, 0], ['lavande', 0.4, 1], ['cactus', 0.12, 0], ['bois_mort', 0.06, 0], ['filon_cuivre', 0.06, 0]],
   [Z.ROCHE]: [['rocher', 0.4, 0], ['rocher_mousse', 0.15, 0], ['filon_cuivre', 0.12, 0], ['filon_fer', 0.08, 0]],
   [Z.ALPAGE]: [['rocher', 0.25, 0], ['sapin_neige', 0.05, 1], ['filon_fer', 0.05, 0]],
   [Z.NEIGE]: [['sapin_neige', 0.08, 1], ['cristal', 0.12, 0], ['rocher', 0.08, 0]],
   [Z.LAVE]: [['obsidienne', 0.4, 0], ['rocher', 0.25, 0]],
   [Z.CHAMPIGNONS]: [['champi_geant', 0.5, 1], ['champi_petit', 1.2, 1]],
-  [Z.VILLAGE]: [['arbre_fruitier', 0.03, 0], ['buisson_fleuri', 0.08, 0]],
+  [Z.VILLAGE]: [['arbre_fruitier', 0.03, 0], ['buisson_fleuri', 0.25, 0]],
   [Z.PLAGE]: [['PALM', 0.25, 1], ['rocher', 0.03, 0], ['bois_mort', 0.03, 0]],
   [Z.DUNE]: [['cactus', 0.15, 0], ['cactus_fleur', 0.08, 0], ['bois_mort', 0.06, 0]],
-  [Z.FORET]: [['TREE', 2.2, 2], ['fougere', 1.6, 0], ['arbuste', 0.4, 0], ['champi_petit', 0.4, 0], ['rocher_mousse', 0.18, 0], ['souche', 0.05, 0]],
+  [Z.FORET]: [['TREE', 2.2, 2], ['fougere', 1.6, 0], ['arbuste', 0.3, 0], ['buisson_fleuri', 0.12, 0], ['champi_petit', 0.4, 0], ['rocher_mousse', 0.18, 0], ['souche', 0.05, 0]],
 };
 // limites par espèce : pente max, hauteur min
 const SLOPE_MAX = { rocher: 1.2, rocher_mousse: 1.0, filon_cuivre: 1.3, filon_fer: 1.3, cristal: 1.3, obsidienne: 1.3, cactus: 0.6 };

@@ -234,6 +234,26 @@ export class UI {
     t.style.transform = `translate(${Math.round(cx)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
   }
 
+  // Nom d'un habitant au-dessus de sa tête (prénom, métier en dessous) ; opacite : fondu avec la distance
+  nameTag(id, nom, metier, x, y, opacite = 1) {
+    this.nameTags = this.nameTags || new Map();
+    let t = this.nameTags.get(id);
+    if (!nom) {
+      if (t) {
+        t.remove();
+        this.nameTags.delete(id);
+      }
+      return;
+    }
+    if (!t) {
+      t = h('div', { class: 'pnj-nom' }, h('span', { class: 'pnj-nom-texte' }, nom), metier ? h('span', { class: 'pnj-nom-metier' }, metier) : null);
+      this.bubbleLayer.append(t);
+      this.nameTags.set(id, t);
+    }
+    t.style.opacity = String(Math.round(opacite * 100) / 100);
+    t.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+  }
+
   // Entrée dans une zone nommée : grand titre au centre de l'écran, qui s'efface de lui-même
   zoneBanner(name, sub = '') {
     clearTimeout(this.zoneTimer);

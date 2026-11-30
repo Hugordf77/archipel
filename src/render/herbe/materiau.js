@@ -298,13 +298,18 @@ varying float vT;
 void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorldPos);
+  // rendu réaliste : brins mats, reflet faible
+  matRough = 0.85;
+  matSpec = 0.35;
   vec3 col = toonShade(vAlbedo, N, V, vShadow, 0.3);
   // ombre un peu plus marquée qu'au sol, sans tomber au noir (toonShade garde déjà un plancher)
   col *= mix(0.8, 1.0, vShadow);
-  // contre-jour : soleil derrière le pré, les pointes s'illuminent (BotW)
+  // contre-jour : soleil derrière le pré, les pointes s'illuminent (BotW) ; réaliste : la lumière traverse
+  // le brin et prend sa couleur (linéaire)
   float back = max(dot(-V, uSunDir), 0.0);
-  col += uSunColor * vAlbedo * back * back * back * smoothstep(0.4, 1.0, vT) * 0.7 * vShadow * (1.0 - uNight);
-  col += vAlbedo * vLantern;
+  float tr = back * back * back * smoothstep(0.4, 1.0, vT) * 0.7 * vShadow * (1.0 - uNight);
+  col += gLineaire > 0.5 ? versLin(vAlbedo) * versLin(uSunColor) * uSunI * tr * 0.6 : uSunColor * vAlbedo * tr;
+  col += lumiereStyle(vAlbedo * vLantern);
   col += eclairRouge(vAlbedo, vWorldPos, N);
   col = applyFog(col, vViewDist, vWorldPos);
   writeGBuffer(col, N, uId, 0.0);

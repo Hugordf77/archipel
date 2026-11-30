@@ -36,7 +36,7 @@ export function installe(ile) {
     };
   };
   wrap(P.shadow, 'render', 'ombre');
-  const passes = { tensorPass: 'tenseur', blurPass: 'flou', kuwaPass: 'kuwahara', kuwaSimplePass: 'kuwahara', compPass: 'composition' };
+  const passes = { tensorPass: 'tenseur', blurPass: 'flou', kuwaPass: 'kuwahara', kuwaSimplePass: 'kuwahara', compPass: 'composition', compReelPass: 'composition' };
   for (const k of Object.keys(P)) {
     // passes ajoutées plus tard (FSPass nommées *Pass) : nommées d'après leur clé
     if (k.endsWith('Pass') && P[k]?.render) wrap(P[k], 'render', passes[k] || k.replace(/Pass$/, ''));
@@ -128,7 +128,10 @@ export function banc(ile, n = 20) {
     R.setRenderTarget(P.sceneRT);
     R.render(scene, cam);
   }, P.sceneRT);
-  if (P.q.aniso) {
+  // rendu réaliste : ni peinture ni encre ; une seule composition (tonemapping)
+  if (P.realiste) {
+    out.composition = temps(() => P.compReelPass.render(R, null));
+  } else if (P.q.aniso) {
     out.tenseur = temps(() => P.tensorPass.render(R, P.tensorRT), P.tensorRT);
     const bu = P.blurPass.u;
     out.flou2 = temps(() => {
@@ -143,7 +146,7 @@ export function banc(ile, n = 20) {
   } else {
     out.kuwahara = temps(() => P.kuwaSimplePass.render(R, P.paintRT), P.paintRT);
   }
-  out.composition = temps(() => P.compPass.render(R, null));
+  if (!P.realiste) out.composition = temps(() => P.compPass.render(R, null));
   // calque superposé (particules, pluie) dessiné après la composition
   if (game.overlayScene) out.calque = temps(() => { R.setRenderTarget(null); R.render(game.overlayScene, cam); });
   out.image = temps(() => P.render(scene, cam, game.overlayScene));

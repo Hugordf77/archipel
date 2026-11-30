@@ -42,7 +42,9 @@ export function placeSpawners(P, pois) {
   const land = [];
   for (let k = 0; k < n * n; k++) if (H[k] > -0.8) land.push(k);
   const area = land.length * s * s;
-  const target = desc.r < 40 ? (rng() < 0.6 ? 1 : 0) : Math.max(2, Math.min(24, Math.round(area / 3200)));
+  // plus d'animaux (25/11/2026, demande de l'utilisateur) : un groupe pour 1 600 m² de terre (3 200 avant), 48 au
+  // plus (24), 3 au moins sur une île moyenne (2)
+  const target = desc.r < 40 ? (rng() < 0.6 ? 1 : 0) : Math.max(3, Math.min(48, Math.round(area / 1600)));
   const add = (sp, x, z, count, k) => out.push({ sp, x, z, count, r: SPREAD[sp] ?? 8, zone: k >= 0 ? zone[k] : -1 });
   for (let t = 0; t < target * 4 && out.length < target; t++) {
     const k = land[Math.floor(rng() * land.length)];

@@ -3,7 +3,31 @@ import { U, LAYER_SHADOW, CHAR_ID } from '../core/globals.js';
 import { paperTexture } from './textures.js';
 import {
   FS_VERT, TENSOR_FRAG, BLUR_FRAG, KUWAHARA_ANISO_FRAG, KUWAHARA_SIMPLE_FRAG, COMPOSITE_FRAG, ASTRE_FRAG,
+  COMPOSITE_REEL_FRAG,
 } from './shaders/post.js';
+import { PERSO, reglerPerso } from '../entities/character/reglagesPerso.js';
+
+// STYLE DE RENDU : 'peint' (peinture, encre, papier, toon) ou 'realiste' (lumière physique en HDR,
+// tonemapping ; ni peinture, ni encre, ni papier). Réglage Pipeline.settings.style, bascule A/B « style » ;
+// la cible couleur du G-buffer passe en RGBA16F en réaliste. Intensités en lumière linéaire (π compté
+// dedans) : soleil et lune, lumière du ciel, gain du ciel peint passé en HDR (calé pour qu'AgX, look 0,5,
+// le rende à sa valeur peinte), lueurs ; exposition par moment (jour → nuit).
+export const STYLES = ['peint', 'realiste'];
+export const REALISTE = {
+  soleil: [2.4, 1.1], // jour, nuit (lune)
+  ciel: [0.45, 0.8],
+  hdrCiel: 1.55,
+  lueurs: 2,
+  exposition: [0.85, 1.4],
+  // look de base de la composition (contraste en espace log autour de 0,18, saturation) ; calibré au banc
+  // le 28/11 (séries rea1-cal*) : AgX de base délave les couleurs peintes, ACES aussi ; neutre les pousse au
+  // fluo ; AgX avec look 0,8, contraste 1,1 et saturation 1,15 garde les familles d'automne et les verts
+  // sans pousser le ciel et la mer peints au cyan
+  contraste: 1.1,
+  saturation: 1.15,
+  // tonemapping : code du shader, exposition relative (même ciel à l'écran quel que soit l'opérateur)
+  tonemaps: { agx: [0, 1], aces: [1, 0.55], neutre: [2, 0.71] },
+};
 
 // Lot « lumière » (0 à 1, presque gratuit : calcul dans les shaders existants) : relief (paliers,
 // ombre profonde, terminateur), rebond (lumière du sol), rim (contre-jour), brume (de hauteur et
@@ -29,6 +53,14 @@ export const PASSES = {
   astre: { reglage: 'astre', coupe: 0, active: null },
   particules: { reglage: 'particules', coupe: 0, active: 1 },
   lointain: { reglage: 'lointain', coupe: 0, active: null },
+  // parois des montagnes en roche stratifiée (world/relief/falaises.js, shaders/roche.js)
+  falaises: { reglage: 'falaises', coupe: 0, active: null },
+  // personnage : détail des mèches guides (shaders/cheveux.js) et vêtements simulés (jupeTissu.js) ;
+  // coupé = état d'origine, null = valeur par défaut (entities/character/reglagesPerso.js)
+  cheveux: { reglage: 'cheveux', coupe: 0, active: null },
+  tissus: { reglage: 'tissus', coupe: 0, active: null },
+  // style de rendu : peint (coupé) | réaliste (actif)
+  style: { reglage: 'style', coupe: 'peint', active: 'realiste' },
   ...Object.fromEntries([...LUMIERE, ...CIEL].map((k) => [k, { reglage: k, coupe: 0, active: null }])),
 };
 
@@ -113,6 +145,9 @@ class SunShadow {
   }
 }
 
+// sRGB (affichage) → linéaire, pour une composante
+const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
 const _dir = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _p = new THREE.Vector3();
@@ -190,7 +225,27 @@ export class Pipeline {
       ombres: null,
       // paysages lointains factices (world/env/lointain.js) : null = actifs, 0 = coupés
       lointain: null,
+      // parois des montagnes (world/relief/falaises.js) : null = actives, 0 = coupées (état d'origine)
+      falaises: null,
+      // style de rendu ('peint' | 'realiste', STYLES) ; réaliste : opérateur de tonemapping ('agx' | 'aces'
+      // | 'neutre'), exposition (null = par moment, sinon multiplicateur), look d'AgX (0 à 1), vignette (0 à 1)
+      style: 'peint',
+      tonemap: 'agx',
+      exposition: null,
+      punch: 0.8,
+      vignette: 1,
+      // look de base : null = valeur de REALISTE
+      contraste: null,
+      saturation: null,
+      // personnage : accesseurs posés juste après (reglagesPerso.js)
+      cheveux: null,
+      tissus: null,
     };
+    // personnage (chantier « cheveux et vêtements vivants ») : cheveux 0 coupé, 1 frange, 2 toute la coupe ;
+    // tissus 0 coupé, 1 jupe et robe simulées ; lus par le personnage à chaque image (reglagesPerso.js)
+    for (const cle of ['cheveux', 'tissus']) {
+      Object.defineProperty(this.settings, cle, { enumerable: true, get: () => PERSO[cle], set: (v) => reglerPerso(cle, v) });
+    }
     // teinte du rebond visée (biome sous le joueur, Game.updateZone) ; U.uBounceColor la rejoint
     this.rebondCible = U.uBounceColor.value.clone();
     this.focusDim = 0;
@@ -259,7 +314,26 @@ export class Pipeline {
       uGradeCS: U.uGradeCS,
       uHourGrade: { value: 0 },
     });
+    this.compReelPass = new FSPass(COMPOSITE_REEL_FRAG, {
+      tScene: { value: null },
+      tAstre: { value: null },
+      uSoleil: this.compPass.u.uSoleil,
+      uAstreCol: { value: new THREE.Color() },
+      uAstre: this.compPass.u.uAstre,
+      uAspect: this.compPass.u.uAspect,
+      uExposure: { value: 1 },
+      uTonemap: { value: 0 },
+      uPunch: { value: 0.5 },
+      uVignette: { value: 1 },
+      uFocusDim: { value: 0 },
+      uContraste: { value: 1 },
+      uSaturation: { value: 1 },
+    });
     this.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  get realiste() {
+    return this.settings.style === 'realiste';
   }
 
   get q() {
@@ -302,12 +376,16 @@ export class Pipeline {
     this.W = W;
     this.H = H;
     if (this.sceneRT) this.sceneRT.dispose();
+    // réaliste : couleur en lumière linéaire HDR (RGBA16F) ; normales, identifiant et style restent en 8 bits
+    this.hdr = this.realiste;
     this.sceneRT = new THREE.WebGLRenderTarget(W, H, {
       count: 2,
+      type: this.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
     });
+    this.sceneRT.textures[1].type = THREE.UnsignedByteType;
     this.sceneRT.textures[1].minFilter = THREE.NearestFilter;
     this.sceneRT.textures[1].magFilter = THREE.NearestFilter;
     this.sceneRT.depthTexture = new THREE.DepthTexture(W, H);
@@ -403,6 +481,31 @@ export class Pipeline {
     U.uAerial.value = this.lumiere('brume');
     this.compPass.u.uHourGrade.value = this.lumiere('etalonnage');
     U.uBounceColor.value.lerp(this.rebondCible, 0.03);
+    this.appliqueStyle();
+  }
+
+  // style de rendu : uniformes de la scène (U.uStyle, intensités), cible HDR, réglages de la composition
+  appliqueStyle() {
+    const reel = this.realiste;
+    if (reel !== this.hdr) this.setSize(this.width, this.height);
+    U.uStyle.value = reel ? 1 : 0;
+    if (!reel) return;
+    const R = REALISTE;
+    const n = U.uNight.value;
+    U.uSunI.value = THREE.MathUtils.lerp(R.soleil[0], R.soleil[1], n);
+    U.uSkyI.value = THREE.MathUtils.lerp(R.ciel[0], R.ciel[1], n);
+    U.uHdrCiel.value = R.hdrCiel;
+    U.uEmisI.value = R.lueurs;
+    const s = this.settings;
+    const [code, relatif] = R.tonemaps[s.tonemap] || R.tonemaps.agx;
+    const cu = this.compReelPass.u;
+    cu.uTonemap.value = code;
+    const auto = THREE.MathUtils.lerp(R.exposition[0], R.exposition[1], n);
+    cu.uExposure.value = (s.exposition === null || s.exposition === undefined ? auto : +s.exposition) * relatif;
+    cu.uPunch.value = s.punch ?? 0.5;
+    cu.uVignette.value = s.vignette ?? 1;
+    cu.uContraste.value = s.contraste ?? R.contraste;
+    cu.uSaturation.value = s.saturation ?? R.saturation;
   }
 
   render(scene, camera, overlayScene = null) {
@@ -438,6 +541,25 @@ export class Pipeline {
       this.astrePass.render(r, this.astreRT);
     } else this.compPass.u.uAstre.value.set(0, 0);
     this.compPass.u.tAstre.value = this.astreRT.texture;
+
+    // 3 et 4 en réaliste : composition HDR (lumière de l'astre, exposition, tonemapping), sans peinture
+    if (this.realiste) {
+      const cr = this.compReelPass.u;
+      cr.tScene.value = this.sceneRT.textures[0];
+      cr.tAstre.value = this.astreRT.texture;
+      // couleur de l'astre en lumière linéaire, au gain du ciel
+      const c = this.compPass.u.uAstreCol.value;
+      cr.uAstreCol.value.setRGB(lin(c.r), lin(c.g), lin(c.b)).multiplyScalar(REALISTE.hdrCiel * 0.6);
+      cr.uFocusDim.value = this.focusDim;
+      r.setRenderTarget(null);
+      r.clear(true, true, true);
+      this.compReelPass.render(r, null);
+      if (overlayScene) {
+        r.clearDepth();
+        r.render(overlayScene, camera);
+      }
+      return;
+    }
 
     // 3. peinture
     let paintTex = this.sceneRT.textures[0];

@@ -77,14 +77,17 @@ export function buissonFleuri() {
   ];
   const b = new Builder();
   tiges(b, masses);
-  // fleurs ouvertes sur le dessus et les flancs hauts : corolle aplatie (rose ou crème), cœur jaune
+  // fleurs ouvertes sur le dessus et les flancs hauts : corolle aplatie, cœur jaune. Les corolles (blanches,
+  // teinte d'instance) sont une géométrie à part (flowerGeo) : chaque buisson prend une couleur de la palette
+  // de fleurs de son biome (rose, blanc, jaune, mauve, pêche…, biomes.js) ; les cœurs restent jaunes
+  const pet = new Builder();
   const fleurs = [[0, 0.3, 1.1], [0, 2.4, 0.8], [0, 4.4, 0.7], [1, 0.6, 0.7], [1, 5.6, 0.5], [2, 3.1, 0.7], [2, 2.0, 0.4], [3, 1.0, 1.0], [3, 4.0, 0.8]];
-  fleurs.forEach(([mi, az, el], f) => {
+  fleurs.forEach(([mi, az, el]) => {
     const [x, y, z] = surface(masses[mi], az, el, 1.0);
-    b.add(G.sphere(0.085, 7, 4), f % 3 ? '#f4b4c6' : '#fff6ea', { p: [x, y, z], s: [1, 0.42, 1], tint: 0 });
+    pet.add(G.sphere(0.085, 7, 4), '#ffffff', { p: [x, y, z], s: [1, 0.42, 1], tint: 1 });
     b.add(G.sphere(0.03, 5, 3), '#f6d266', { p: [x, y + 0.03, z], tint: 0 });
   });
-  return { solid: b.build(), clumps: masses, crowns: ombres(masses) };
+  return { solid: b.build(), clumps: masses, crowns: ombres(masses), flowerGeo: pet.build() };
 }
 
 export default [

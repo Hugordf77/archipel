@@ -1,7 +1,7 @@
 # Livraisons — Archipel
 
 Point d'entrée pour une IA ou un nouvel arrivant : ce qui est livré, où ça vit, comment le vérifier, ce
-qui est en cours. Mis à jour le 02/11/2026. À tenir à jour à chaque livraison (section « État courant »
+qui est en cours. Mis à jour le 29/11/2026. À tenir à jour à chaque livraison (section « État courant »
 et domaine concerné).
 
 ## Démarrer
@@ -9,7 +9,7 @@ et domaine concerné).
 - Jeu : `npm run dev`, puis http://localhost:5173 (les agents utilisent la configuration `ile` de
   `.claude/launch.json`, port 5174, pour ne pas gêner la partie de l'utilisateur).
 - Catalogue des modèles : `/catalogue.html` ; tableau de bord de production : `/dashboard.html`.
-- Tests : `npm test` (27 fichiers) ; build : `npm run build`.
+- Tests : `npm test` (47 fichiers) ; build : `npm run build`.
 - Outils de développement en jeu : `window.__ile` (`tp`, `setHour`, `frame`, `look`, `settle`, `capture`,
   `game.skipSave`).
 
@@ -47,10 +47,10 @@ et domaine concerné).
   collision ; ne touche pas aux modèles).
 - **Planchers posés et bâtiments visitables** (30/11/2026) : `navigation.js` `addPlanchers` / `removePlanchers`
   (segments de largeur, format des decks des lieux, lus par `groundAt` : sol « wood », marches de moins de 0,4 m
-  montées seules) ; caméra d'intérieur `CameraRig.distSalle` (rapprochée, plus à l'horizontale, entre les murs et
-  sous le plafond ; `rig.salle` posé par `Game.frame`). Les portes, l'interaction et les planchers des maisons
-  posées vivent dans `src/gameplay/poses.js` (mode Création, hors dépôt). Tests : `tests/interieurs.test.js` (le
-  vrai Player : porte fermée qui bloque, entrer, coins, pousser contre chaque mur, ressortir).
+  montées seules) ; portes et salles des poses dans `src/gameplay/poses.js` (ci-dessous) ; caméra d'intérieur
+  `CameraRig.distSalle` (rapprochée, plus à l'horizontale, entre les murs et sous le plafond ; posée par
+  `Game.frame` via `Poses.salleA`). Tests : `tests/interieurs.test.js` (le vrai Player : porte fermée qui bloque,
+  entrer, quatre coins, pousser contre chaque mur, ressortir ; trois maisons).
 - **Grimper aux arbres, données des troncs** (partie C) : `grimpe: { tronc: [[x, y, z, r], …], sommet }`
   dans le `physique.js` des espèces grimpables (palmier pour l'instant), table `GRIMPE` de
   `physique.gen.js` ; l'obstacle de chaque arbre d'île porte `grimpe: { kind, x, y, z, rot, sc, def }`
@@ -158,6 +158,14 @@ et domaine concerné).
   budget propre 7 000 / 2 500 accordé par l'utilisateur (6 996 détaillée, 2 482 allégée `v: 1`) ;
   physique en enceinte de cercles (89 %, débord 0,39 m) ; statut brouillon, non posée sur une île.
   Vérifier : catalogue `/catalogue.html#BAT-023`, `node scripts/modeles/mesure.mjs BAT-023`.
+- **Manoir au beffroi BAT-025** (29/11/2026, non commité) : manoir de conte d'après une planche quatre
+  vues fournie (`reference.png`), dans la lignée de BAT-023 : toit d'ardoises bleues retroussé, beffroi
+  carré à pavillon, lucarnes et lanterne, deux tourelles à poivrière en diagonale, trois pignons sur rue,
+  galerie d'étage en équerre, fenêtres éclairées sous auvents bleus, perron, cheminée, enseigne ;
+  `src/models/batiments/manoir-beffroi/`, type de lieu `manoir_beffroi` ; budget propre 12 000 / 4 000
+  accordé par l'utilisateur (11 762 détaillée, 3 886 allégée `v: 1`) ; physique en enceinte de cercles
+  (92 %, débord 0,38 m) ; statut brouillon, non posé sur une île. Vérifier : catalogue
+  `/catalogue.html#BAT-025`, `node scripts/modeles/mesure.mjs BAT-025`.
 - **Lampadaire STR-028, fontaine STR-029, étal du primeur BAT-026** (29/11/2026, un commit par modèle), éléments de
   lieu (`part:`) posables en mode Création avec leurs obstacles, sans planche de référence :
   **lampadaire du village** (`src/models/ouvrages/lampadaire/`, type `lampadaire`) : socle de pierre
@@ -188,16 +196,15 @@ et domaine concerné).
   moellons (motifs du kit agrandis), chemin de ronde (décoratif), parapet crénelé, mâchicoulis, cordon ;
   pire cas 2 842 triangles ; physique : petits cercles le long des faces (100 %, débord 0,37 m). Fiche :
   `src/models/ouvrages/remparts/FICHE.md`.
-- **Maisons visitables BAT-022, BAT-023** (30/11/2026) : salle du rez habillée (plancher de lames, murs enduits
-  percés des baies, embrasures de 0,2 m, plinthe, cimaise, poteaux d'angle, tablettes, seuil, plafond à solives),
-  porte percée dans le corps enduit et vantail mobile (`portes` du modèle : géométrie autour du gond, angle,
-  cercles de la porte fermée) ; aides `src/models/kit/interieur.js` (géométrie : `salle`, `percer`, `replier`,
-  `vantail`, `marquerVitres`) et `src/models/kit/salle.js` (physique pure : murs en chaînes coupées à la porte,
-  porte fermée, vantail ouvert, planchers). Repères des faces personnalisées gardés (vantail fixe replié en
-  triangles nuls, pan percé en tête, ajouts en fin de maillage ou dans des maillages placés après). Budgets
-  accordés : 8 000 (BAT-022 : 7 752 ; BAT-023 : 7 648). `mesure.mjs` : la salle et les marches sortent de
-  l'emprise à couvrir, le débord se mesure aussi sur elles. Le manoir BAT-025 a aussi sa salle dans la copie de
-  travail (non commité avec lui).
+- **Maisons visitables BAT-022, BAT-023, BAT-025** (30/11/2026, non commité) : salle du rez habillée (plancher de
+  lames, murs enduits percés des baies, embrasures de 0,2 m, plinthe, cimaise, poteaux d'angle, tablettes, seuil,
+  plafond à solives), porte percée dans le corps enduit et vantail mobile ; aides `src/models/kit/interieur.js`
+  (géométrie : `salle`, `percer`, `replier`, `vantail`, `marquerVitres`) et `src/models/kit/salle.js` (physique
+  pure : murs en chaînes coupées à la porte, porte fermée, vantail ouvert, planchers). Repères des faces
+  personnalisées gardés (vantail fixe replié en triangles nuls, pan percé en tête, ajouts en fin de maillage ou
+  dans des maillages placés après). Budgets accordés : 8 000 (BAT-022 : 7 752 ; BAT-023 : 7 648), 13 500
+  (BAT-025 : 12 478, salle est derrière la porte d'entrée). `mesure.mjs` : la salle et les marches sortent de
+  l'emprise à couvrir, le débord se mesure aussi sur elles. Vitres : voir « Rendu des vitres ».
 
 ### Personnage (tête, cheveux, visage)
 
@@ -221,6 +228,49 @@ et domaine concerné).
 - **Vérifier** : `node scripts/modeles/mesure.mjs PER-026 --json` (9 137 triangles, pire cas 9 321, budget
   9 500) ; `npx vitest run tests/cheveux.test.js tests/echarpe-sac.test.js` ; captures `S.serie` de
   `scripts/rendu/personnage.js` (vues et expressions) et planche du catalogue.
+
+### PNJ (fabrication et personnalisation des habitants)
+
+- **Chantier** : peupler les villes de PNJ de la famille du héros, à partir d'un génome déterministe, avec une
+  foule à plusieurs niveaux de détail. Fait (29/11/2026) : E0 à E3, génomes des 20 PNJ nommés (préparation de E4).
+  Suite : E4 assembleur et planche des 20 au catalogue, E5 foule (instanciation, animation en texture,
+  imposteurs ; cible 200 PNJ visibles ≥ 60 i/s), E6 éditeur `/personnages.html` et outil « PNJ » du mode
+  Création, E7 déambulation et horaires.
+- **Génome** (E1) : `src/entities/pnj/genome.js` (module pur : `genererGenome(graine, contraintes)`,
+  `composerGenome(graine, fixe)`, `validerGenome`, `SCHEMA_GENOME` en JSON Schema draft-07) ; palettes de la DA,
+  catalogue des pièces, vestiaires des 4 îles, métiers et bornes : `src/entities/pnj/catalogue.js`. Champs :
+  graine, île, âge, taille, corpulence, carnation, yeux (forme, iris, taille, écart), sourcils, bouche, peau
+  (rides, taches, joues), barbe, coupe et couleur des cheveux, tenue en couches (haut + bas ou robe, chaussures,
+  couvre-chef, accessoire en main, objet du visage ; couleur, couleur2, options), signature (élément et couleur),
+  métier, démarche (allure, bras, voûte). Tirages dans un ordre fixe : une contrainte ne décale pas les autres.
+  Au plus deux accessoires parmi couvre-chef, main et visage.
+- **Ossature et âges** (E2) : `src/entities/pnj/ossature.js` (échelles d'os sur le squelette du héros, pivots
+  reportés de parent en enfant, `remapper` des sommets) : enfant 0,62 (tête plus grosse), ado 0,85, adulte 1,
+  aîné 0,95 voûté ; corpulences fine, moyenne, ronde, trapue. `src/entities/pnj/Pnj.js` : maillage skinné, visage
+  peint (`visage.js` : 5 formes d'yeux, 16 iris, sourcils, bouches, rides, taches de rousseur ; texture partagée
+  par jeu de traits), poses du héros (`locomotionPose`, `applyJoints`), clignements, matériau commun.
+- **Bibliothèque v1** (E3) : 50 fiches `PNJ-001` à `PNJ-050`, catégorie « PNJ (habitants) » du catalogue,
+  dossiers `src/models/pnj/` (corps, coupes, hauts, bas, robes, chaussures, couvre-chefs, accessoires, yeux ;
+  aides `kit.js`, assemblage `assemble.js`, fabrique des fiches `fiche.js`) : corps et âges, 6 coupes, 8 hauts,
+  6 bas, 4 robes, 6 chaussures, 6 couvre-chefs, 8 accessoires, 5 formes d'yeux, chacune en versions détaillée et
+  allégée, couleurs par sommet. Mesures dans chaque `FICHE.md` (toutes les règles de `mesure.mjs` OK).
+- **Budgets validés par l'utilisateur (29/11/2026)** : détaillé ≈ 3 000 triangles, allégé ≈ 900, imposteur ≈ 150 (E5). Fiches 1 999
+  à 2 765 / 527 à 707 ; génomes tirés : médiane 2 611, 99 % ≤ 3 211, pire 3 393 ; allégé médiane 701, 99 % ≤ 897.
+- **PNJ nommés** : `src/world/pnj/nommes.js` (20 génomes, carnations et corpulences réparties).
+- **Habitants dans le monde** (29/11/2026) : `src/world/pnj/Habitants.js`, créé et mis à jour par `Game.js`
+  (`this.habitants`). Bourgs (`BOURGS`) : île de départ (6 villageois tirés), village du Plateau venté en
+  (9 ; −773), rue pavée, à la demande de l'utilisateur (7 PNJ nommés du Plateau + 8 villageois), Côte aux
+  villages, Sommet givré et Village englouti (repères de zone, `archipel.js`). Un bourg se peuple quand le
+  joueur approche à moins de 220 m et que le sol de son île est chargé, se défait au-delà de 260 m.
+  Déambulation : repos, marche vers un but libre du rayon d'errance (terre ferme, ni eau ni obstacle, pente
+  marchable), arrêt si le joueur barre le passage. Regard (`Pnj.regarder`) : joueur à moins de 9 m dans un
+  demi-angle de 1,9 rad → le PNJ s'arrête, tourne la tête (butées 1,15 rad, cou 35 %, tangage 0,45), puis le
+  corps quand la tête ne suffit plus ; il le suit des yeux jusqu'à 12 m, 1,6 s encore après. Version allégée
+  au-delà de 20 m, rien au-delà de 150 m, une image sur trois au-delà de 60 m. Tests :
+  `tests/habitants.test.js` (4). Les PNJ ne bloquent pas encore le joueur (pas d'obstacle).
+- **Vérifier** : `npx vitest run tests/pnj.test.js` (12 tests) ; banc `/pnj.html` (`#ages` face, profil, dos ;
+  `#planche` 20 génomes tirés, `?graine=` ; `#nommes` ; `#mesures`), page de développement hors du build ;
+  `node scripts/modeles/mesure.mjs PNJ-001`.
 
 ### Îles et monde
 
@@ -492,7 +542,101 @@ et domaine concerné).
   await S.ciel(__ile, 'apres')` puis `python3 scripts/rendu/planche.py --ciel avant apres`. Plan et mesures :
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
+### Rendu des vitres (pièce simulée)
+
+- **Vitres à pièce simulée** (30/11/2026, « interior mapping ») : `render/shaders/materials.js`, define `VITRES`
+  (option `vitres` de `toonMaterial`, posée sur `MAT.struct` et `MAT.structGlow`). Les triangles de verre marqués
+  `aTint = −1` par `kit/interieur.js` `marquerVitres` (couleur du verre, aire ≥ 0,04 m², verticaux, tournés vers le
+  dehors : les lanternes et le dos des vitres vus de l'intérieur restent du verre) montrent une pièce : rayon de
+  l'œil prolongé dans une grille de cellules du repère du modèle (3,2 m le long du mur, 2,6 m de haut depuis
+  0,5 m, 3 m de profondeur), mur du fond (rayures, buffet, cadre), murs de côté, sol de planches et tapis,
+  plafond à poutre, couleurs tirées par pièce ; de jour, lumière de la fenêtre qui baisse au fond ; de nuit, une
+  lampe ponctuelle au plafond (trois pièces sur quatre), les autres dans le noir ; reflet du ciel (Fresnel) et
+  lustre en biais. Marquées : BAT-001 (maison de village), BAT-022, BAT-023, BAT-025 ; les autres bâtiments
+  gardent leur verre (à marquer un par un : leur empreinte change).
+
+### Édition du monde : mode Création (dev)
+
+- **Deux modes** : Aventure (le jeu normal) et Création (`src/gameplay/creation/Creation.js`, interface
+  `CreationUI.js`), en dev seulement. Bascule : touche **K** (libre au clavier, dans l'inventaire, l'écran-titre
+  et la manette), ou Réglages › Déplacements › Mode de jeu (seul accès à la manette). Bandeau du mode en haut de
+  l'écran. En entrant : dernière sauvegarde, puis `game.skipSave` verrouillé, place d'aventure notée,
+  découvertes coupées (`islands.decouvrir`), ramassage et récolte coupés ; en sortant : joueur reposé au sol à
+  sa place (`setGroundRef`, `player.place`), verrou rendu.
+- **Vol libre** (à la place de `player.update`) : ZQSD / stick, Espace / R2 monter, C / L2 descendre, Maj / L3
+  turbo × 4, Alt lent × 0,25, Page ↑↓ ou L1 / R1 vitesse (1 à 200 m/s, curseur du panneau), collisions (sol et
+  obstacles) à cocher. Ni gravité, ni dégâts, ni endurance.
+- **Outils** (1, 2, 3 ; △ à la manette) : **Sélection** (survol en cadre menthe, clic : cadre beurre et fiche
+  nom / identifiant catalogue / genre / position / rotation ; Suppr supprimer, G déplacer, H dupliquer, R
+  tourner une pose ; un lieu ou un élément généré déplacé devient une pose du modèle de sa fiche) ; **Pose**
+  (catalogue filtrable, fantôme, R tourner) ; **Chemins** (ci-dessous). Ctrl+Z / Ctrl+Maj+Z (ou Ctrl+Y) :
+  historique de 200 pas fait de données (`executer`), gardé pour l'onglet dans `sessionStorage` (Ctrl+Z
+  remet encore après un rechargement). Échap lâche le transport, la ligne, puis la sélection.
+- **Données du monde, hors sauvegarde** (écrites par le serveur de dev, `mondePlugin` de `vite.config.js`,
+  fichiers non surveillés) : `src/world/poses.json` (`poses`, `retraits` d'arbres / rochers générés, `lieux`
+  générés retirés : `{ ile, cle, t, x, z }`, clé `IslandManager.cleLieu` = type et place au décimètre) et
+  `src/world/chemins.json` (`calques: [{ style, taille, cases: [[i, j]…] }]`). Gestionnaire :
+  `src/gameplay/poses.js` (`Poses` : poses, retraits, lieux, fantôme). Lieux générés : `IslandManager` garde
+  pour chacun ses plages dans les tampons fusionnés, sa boîte, ses obstacles, ses pièces animées
+  (`collectParts`), et `setLieuVisible` l'efface (sommets ramenés en un point, copie gardée), retire ses
+  obstacles et ses planchers ; à l'assemblage suivant, `lieuxRetires` (rappel de `Game`) l'efface d'emblée.
+- **Chemins au sol** (`src/world/chemins/autotile.js` pur, `Chemins.js` rendu) : quadrillage de cases de 0,5,
+  1 ou 2 m ; pinceau (clic-glisser ; clic droit : gomme) ou ligne (deux clics, enchaînés) de 1 à 4 cases de
+  large ; sept styles aux couleurs de la DA (pavés, grandes dalles, opus incertum, galets, pavés en arc,
+  planches, gravier bordé). Autotile : forme selon les quatre voisins (isolée, bout, droite, angle, T, croix),
+  coins extérieurs arrondis en quart de cercle avec leur bordure, pierre d'angle aux coins intérieurs, bordure
+  sur les bords libres ; motifs tirés en coordonnées du monde puis découpés par le contour (raccords sans
+  joint). Maillage fusionné par morceau de 16 m, sommets posés sur `groundAt` (+ 4,5 cm à 16 cm), détail
+  à moins de 110 m (20 à 150 triangles par case), fond et bordure plats jusqu'à 420 m (≤ 34), rien au-delà.
+  Herbe effacée dessous (`HerbeSystem.masque` : canal densité de la carte d'herbe, densité d'origine
+  gardée ; `IslandManager.masquerPetits` pour les fleurs et touffes des tuiles). Marchables (aucun obstacle).
+- **Sols en relief** (30/11/2026) : sept styles de chemins de plus dans `autotile.js` (briques en chevrons et en
+  panneresses, pierre de taille à joints croisés, tomettes hexagonales, dalles de schiste à deux feuillets,
+  mosaïque de galets en épi, plancher cloué), avec bordures, coins arrondis et raccords ; de près (moins de
+  80 m, niveau `relief` de `Chemins.js`), chaque pierre est un bloc chanfreiné, joints en creux (`decaler`,
+  `bloc` : découpé par la case, raccords sans joint) ; 60 à 620 triangles par m² de près, comme les autres
+  styles au-delà (dessus plats jusqu'à 180 m, fond uni jusqu'à 420 m).
+- **Pièces de mur et de rempart** (fiches « grille », STR-030 à STR-040) : aimantées aux nœuds de 1 m, R tourne
+  d'un quart de tour (case « Aimanter » de l'outil Pose), grille affichée sous le fantôme ; réglages dans le
+  panneau (matériau, longueur, hauteur, épaisseur, diamètre, forme, toit, chaperon ou créneaux, couleurs) à la
+  pose et sur une pièce sélectionnée (Ctrl+Z les remet, op `poseParams`) ; géométrie partagée par réglage et
+  version allégée au-delà de 120 m (`poses.js`). **Ligne de mur** (L) : deux clics enchaînés, le long de l'axe
+  dominant, pans de 2 m (1 m pour un reste), angle STR-031 à chaque coude, une entrée d'historique. **Ligne
+  de rempart** (une pièce STR-038 à STR-040 choisie) : droite d'un nœud à l'autre, à n'importe quel angle (elle
+  rejoint les tours, même posées avant), courtines égales de 1 à 2 m, tours aux bouts et tous les 6, 8, 12 ou
+  16 m, créneaux à droite ou à gauche du tracé.
+- **Faces des bâtiments** (`src/gameplay/faces.js`) : outil Sélection, F (ou « Modifier les faces ») sur une pose
+  (un lieu généré devient d'abord une pose au même endroit) ; survol en menthe, clic : la face choisie en
+  beurre ; étendue : face, pièce entière, toute la couleur ; couleur, ou habillage en relief d'un matériau du
+  kit (blocs découpés par les triangles de la face, coupés net autour des fenêtres, portes et poutres posées
+  devant, même dans un autre maillage) ; paramètre `faces` de la pose (`{ o, t, m, c?, v?, cb?, cj? }`),
+  annulable ; au loin, couleurs sans relief. Coût : un manoir BAT-025 entièrement habillé de brique passe de
+  11 762 à ≈ 130 000 triangles de près.
+- **Bâtiments visitables posés** (30/11/2026) : à la pose d'une maison qui a une salle (`kit/salle.js`), planchers,
+  porte fermée (cercles), interaction « Ouvrir / Fermer la porte » (touche d'action ou clic, des deux côtés ;
+  refusée si le joueur est dans le passage), vantail qui pivote en 0,6 s et devient un obstacle une fois ouvert ;
+  éléments générés restés dans la salle (buissons, fleurs) masqués sans rien écrire (`viderSalles`). Rien n'est
+  sauvegardé (une porte se referme au rechargement). Bâtiments à variante allégée sans faces personnalisées :
+  version allégée au-delà de 45 m (`LOIN_BAT`).
+- **Limites** : île de départ, château du Sommet, Navire volant et autres décors hors îles ne se sélectionnent
+  pas ; un arbre retiré peut rester dans la végétation lointaine (au-delà de 220 m) ; l'herbe ne repousse pas
+  sous l'emprise d'un lieu retiré (carte d'herbe du Worker) ; un chemin au-dessus de la mer ne se construit pas.
+- **Vérifier** : `npx vitest run tests/chemins.test.js tests/poses.test.js` (autotile, contour, styles,
+  tracés, données peintes / annulées ; retraits écrits puis relus, lieu effacé puis remis) ; en jeu (`ile`,
+  5174) : K, voler, K ; outil Sélection sur le moulin BAT-013 de `grande-ile~4-4` (418 ; −786) ; outil Chemins.
+
 ## État courant (30/11/2026)
+
+- **Toute la copie de travail commitée, APK 0.4.0-prototype** (30/11 ; demande : « je veux la dernière version
+  où j'avais construit la ville… où je peux edit mode ») : tout le travail jusque-là « non commité » des entrées
+  ci-dessous (mode Création et données du monde `src/world/*.json` : 345 poses, 5 calques de chemins, 5 îles du
+  ciel et 4 cascades, 2 bourgs ; PNJ ; manoirs ; maisons visitables et vitres ; rendu réaliste, étape 1 ;
+  falaises ; écorce ; personnage et tissus ; refontes visuelles) est versionné d'un bloc et poussé sur
+  `v3-archipel` ; étiquette `v0.4.0-prototype` (notes `android/NOTES-VERSION.md`). Les données du monde sont
+  importées par le code : la ville construite est dans la version compilée et l'APK. Le mode Création reste
+  réservé au serveur de dev (`import.meta.env.DEV` : c'est lui qui écrit les fichiers) ; pas dans l'APK.
+  `npm test` : 552 verts, échecs connus seulement (empreintes : 282 modèles pour 281 dans la référence ;
+  trou MON-012/013). Sauvegardes datées du graphe (`src/graphify-out/2026-11-*`) laissées hors dépôt.
 
 - **Interface épurée, jauge de cœurs** (30/11, commité seul, sans les retouches des autres sessions dans les mêmes fichiers ; demande : « enlève tout de l'interface lors du jeu,
   mets des cœurs style Kingdom Hearts »). Voir « Manette, audio, interface ». Nouveaux fichiers :
@@ -507,11 +651,30 @@ et domaine concerné).
   d'ennemis) ; seuil de 5 m non éprouvé en jeu sur de vraies falaises ; l'aide des touches n'est plus visible en
   mode épuré (Réglages › Déplacements › Commandes la rappelle).
 
-- **Maisons visitables** (30/11, commité sans les fichiers hors dépôt ; demande : « fais en sorte qu'on puisse entrer
-  dans les bâtiments… on peut ouvrir les portes et entrer »). Voir « Modèles 3D » et « Physique ». Restent dans la
-  copie de travail, avec les fichiers d'autres sessions qu'ils touchent : le manoir BAT-025 (salle est),
-  `src/gameplay/poses.js` (portes, interaction, salles, version allégée au loin), `src/world/islands/cellules.js`
-  (découpage hors champ). `npm test` : échecs connus seulement (empreintes BAT-024, trou MON-012/013).
+- **Maisons visitables, vitres à pièce simulée, optimisation hors champ** (30/11, non commité ; demandes : « fais en
+  sorte qu'on puisse entrer dans les bâtiments… on peut ouvrir les portes et entrer », puis « travaille
+  l'optimisation, surtout masquer ce qui est hors champ… et surtout les vitres des bâtiments transparentes, qu'on ait
+  l'illusion de voir à l'intérieur »). Voir « Modèles 3D », « Physique », « Édition du monde » et « Rendu des
+  vitres ». Nouveaux fichiers : `src/models/kit/interieur.js`, `src/models/kit/salle.js`, `tests/interieurs.test.js`.
+  Retouches : `src/models/batiments/{maison-colombages,maison-balcon,manoir-beffroi}/` (`index.js`, `physique.js`,
+  `FICHE.md`), `src/models/batiments/maison-village/index.js` (vitres marquées), `src/models/kit/assemble.js`
+  (salle et vantaux), `src/models/kit/materials.js` (`vitres` sur `struct` et `structGlow`),
+  `src/render/shaders/materials.js` (`VITRES`), `src/world/navigation.js` (planchers), `src/gameplay/poses.js`
+  (portes, salles, version allégée au loin), `src/app/CameraRig.js`, `src/app/Game.js` (une ligne),
+  `src/world/islands/IslandManager.js` (maisons visitables générées : salle et porte fermée fondues ; hauteur des
+  planchers des lieux sans hauteur ; relief et végétation lointaine découpés), `src/world/islands/cellules.js`
+  (`decouperMaillage`), `scripts/modeles/mesure.mjs` (salle et marches hors emprise), empreintes des quatre seules
+  maisons (BAT-001, BAT-022, BAT-023, BAT-025), notes du catalogue. `npm test` : échecs connus seulement (empreintes
+  BAT-024, trou MON-012/013). Vérifié en jeu (5174, sauvegarde verrouillée) : porte ouverte, entrée au niveau du
+  plancher, caméra d'intérieur, vitres de jour et de nuit. Captures (non versionnées) :
+  `captures/interieur-bat-022-dehors.png`, `-dedans.png`, `-vers-porte.png` (idem BAT-023, BAT-025),
+  `captures/vitres2-bat-022-jour.png`, `captures/vitres3-bat-025-nuit.png`, `captures/vitres4-bat-025-nuit.png`.
+  Optimisation mesurée au village (quatre directions, deux cartes d'ombre) : 150 000 à 310 000 triangles de moins
+  par image (−4 à −7 %), 30 à 75 appels de moins ; le jeu écartait déjà ≈ 85 % de la scène hors champ (objets et
+  cellules de végétation). Limites : l'ouest du rez du manoir, les étages et les autres bâtiments ne se visitent
+  pas ; la pièce derrière une vitre est simulée (de dehors, on ne voit pas la vraie salle des maisons visitables) ;
+  les pièces simulées sont alignées sur une grille (3,2 × 2,6 m) : un mur de refend peut couper une grande
+  fenêtre ; pas de revue Evis-critique ni de chantier de rendu au banc.
 
 - **Matériaux en relief, kit de murs, faces des bâtiments, remparts** (30/11 ; kit de murs et remparts commités, `4f69fd8` et `4eca40d`, faces des bâtiments `gameplay/faces.js` commité à part ; demandes : « bibliothèque
   de matériaux 3D en relief pour le sol et les murs », « changer chaque mur des bâtiments… leur couleur, que
@@ -537,7 +700,6 @@ et domaine concerné).
   allégée (16 pièces : 24 836 → 966 triangles) ; données du monde remises (les poses de l'utilisateur
   gardées). Pas vu en jeu : remparts et mode Faces (essayés par l'utilisateur ; la ligne de rempart vérifiée
   par un essai hors jeu). Pas de revue Evis-critique.
-
 - **Lampadaire STR-028, fontaine STR-029, étal du primeur BAT-026** (29/11, commités un par un, sans le travail
   en cours des fichiers partagés ; demande : « créer
   un asset 3d de lampadaire avec l'effet de lumière et un asset fontaine très travaillé et stand market »).
@@ -559,6 +721,75 @@ et domaine concerné).
   réécrite seule. `npm test` : échecs connus seulement (BAT-024, MON-012/013 ; herbe chronométrée et un
   dépassement de temps de `world.test.js` sous charge, qui passe seul). Capture :
   `captures/str-029-eau-animee.png` (trois instants). Sur une île générée, l'eau ne coule pas.
+
+- **PNJ dans le monde : déambulation et regard** (29/11, non commité ; demandes : « je veux maintenant que les
+  png puissent marcher au alentour et quand ils te voient il te regarde », puis « met les pnj ici » au village
+  du Plateau venté). Voir le domaine « PNJ », habitants. Nouveaux fichiers : `src/world/pnj/Habitants.js`,
+  `tests/habitants.test.js`. Retouches : `src/entities/pnj/Pnj.js` (`regarder`, `REGARD`), `src/app/Game.js`
+  (import, `this.habitants`, appel dans `frame` ; trois lignes). Vérifié en jeu (`ile`, 5174, sauvegarde
+  verrouillée) : île de départ (6 villageois, la tête suit le joueur à 0,03 rad près), village du Plateau
+  (15 PNJ apparus seuls, marchent, Noa et Hector regardent le joueur). Captures (non versionnées) :
+  `captures/pnj-habitants-ile.jpg`, `captures/pnj-habitants-regard.jpg`, `captures/pnj-village-plateau.jpg`.
+  `npm test` : 495 verts, 3 échecs étrangers (empreintes BAT-024, trou MON-012/013, herbe chronométrée).
+
+- **Chantier PNJ, E0 à E3 et génomes des 20 PNJ nommés** (29/11, non commité ; demande : « moteur de fabrication
+  et de personnalisation de PNJ », étapes E0 à E3, préparer E4). Voir le domaine « PNJ ». Choix validés par
+  l'utilisateur le 29/11/2026 (« Oui, validés ») : préfixe `PNJ-` (catégorie `pnj`, dossier `src/models/pnj/`, sans toucher la
+  numérotation `PER-` du héros) ; budgets ≈ 3 000 / 900 / 150. Héros intact (PER-026 et ses pièces non modifiés,
+  empreintes du personnage inchangées). Nouveaux fichiers : `src/entities/pnj/` (`catalogue.js`, `genome.js`,
+  `ossature.js`, `visage.js`, `Pnj.js`), `src/models/pnj/` (`kit.js`, `fiche.js`, `assemble.js` et 9 dossiers
+  avec `index.js` et `FICHE.md`), `src/world/pnj/nommes.js`, `tests/pnj.test.js`, banc `pnj.html` et
+  `catalogue/pnj.js`. Retouches (une ou deux lignes, la partie PNJ seulement) : `src/models/kit/fiches.js`
+  (préfixe PNJ), `src/models/kit/budgets.js` (`pnj: 3000`), `src/models/registry.js` (catégorie),
+  `scripts/modeles/index.mjs` (catégorie), `scripts/modeles/mesure.mjs` (facettes : PNJ vus de près),
+  `catalogue/source.js` (ligne du constructeur des fiches PNJ), `tests/models.test.js` (catégorie pnj), index et
+  relevés régénérés (`index.gen.js` : 9 imports PNJ ; `releves.gen.js` : tailles PNJ-001 à 050, lignes d'usage
+  cactus et souche remises comme avant), empreintes des seuls PNJ ajoutées à `tests/fixtures/empreintes.json`.
+  `npm test` : 492 verts, 2 échecs connus et étrangers (empreintes : BAT-024 en cours ; trou MON-012/013 du
+  registre). `vite build` passe. Captures (non versionnées) : `captures/pnj-ages-face.jpg`,
+  `captures/pnj-ages-profil.jpg`, `captures/pnj-ages-dos.jpg`, `captures/pnj-dos-bretelles.jpg`,
+  `captures/pnj-visage-adulte.jpg`, `captures/pnj-planche-20.jpg`, `captures/pnj-nommes.jpg`,
+  `captures/pnj-mesures.jpg`. Pas de revue Evis-critique, pas de vue en jeu (pas encore de foule).
+
+- **Mode Création : édition du monde** (29/11, non commité ; demandes : « construit un moteur 3d très vite fait
+  pour pouvoir poser dans l'open world les asset 3d du catalogue », puis deux modes de jeu, sélection et
+  suppression de tout, chemins au sol en quadrillage). Voir le domaine « Édition du monde ». Nouveaux
+  fichiers : `src/gameplay/poses.js`, `src/gameplay/creation/Creation.js`, `src/gameplay/creation/CreationUI.js`,
+  `src/world/chemins/autotile.js`, `src/world/chemins/Chemins.js`, `src/world/poses.json`,
+  `src/world/chemins.json`, `tests/poses.test.js`, `tests/chemins.test.js`. Retouches (partie de cette tâche
+  seulement, ces fichiers portent aussi le travail d'autres sessions) : `src/app/Game.js` (imports,
+  `this.poses` / `this.chemins` / `this.creation`, `hiddenItems` et `lieuxRetires`, vol dans `frame`,
+  ramassage et récolte coupés en Création, touche K et touches du mode dans `handleKey`, clic, glisser),
+  `src/core/Gamepad.js` (branche Création), `src/ui/settingsPanel.js` (Mode de jeu, onglet Déplacements),
+  `src/world/islands/IslandManager.js` (`cleLieu`, lieux enregistrés dans `collectParts`, `setLieuVisible`,
+  `lieuParCle`, `lieuxProches`, `masquerPetits`, `remasquerSol`, `collectDecks`), `src/render/herbe/HerbeSystem.js`
+  (`masque`, `zone`, `appliquerMasque`, `remasquer`), `vite.config.js` (`mondePlugin` : `/__poses` et
+  `/__chemins`). L'ancienne touche B de l'éditeur de pose n'existe plus (tout passe par le mode Création).
+  Vérifié en jeu (`ile`, 5174), captures non versionnées `captures/creation-*.png` et `captures/chemins-*.png` :
+  (1) Création, vol de 24 m vers le haut et l'avant à 12 m/s, retour : joueur reposé exactement à sa place, au
+  sol, sauvegarde IndexedDB inchangée ; (2) moulin BAT-013 généré (13 obstacles) et manoir BAT-025 posé
+  sélectionnés (fiche : identifiant, nom, position, rotation) puis supprimés ; après rechargement toujours
+  absents, le joueur traverse leur place en ligne droite ; Ctrl+Z (Z d'AZERTY) après rechargement les remet,
+  obstacles compris, fichier réécrit ; (3) L en pavés (2 cases, outil Ligne) et T en opus incertum (pinceau) :
+  coins extérieurs arrondis, bordures, raccord en T, collés au relief, sans herbe au travers ; toujours là
+  après rechargement, en Aventure. `npm test` : 477 verts, 2 échecs connus et étrangers (trou MON-012/013 du
+  registre ; empreintes 217 → 218, BAT-024 en cours). `vite build` passe. À trier avant de commiter :
+  `src/world/chemins.json` contient le L et le T de test et des cases peintes par l'utilisateur dans l'onglet
+  d'aperçu ; `src/world/poses.json` contient les poses faites à la main autour du jardin du Plateau.
+
+- **Manoir au beffroi BAT-025** (29/11, non commité ; demande : « peu tu me construire le bat 024 similaire
+  au batiment 23 », planche quatre vues ; numéroté BAT-025 avec l'accord de l'utilisateur, car BAT-024 est
+  le manoir aux tourelles d'une autre session, en cours et non commité). Nouveaux fichiers : dossier
+  `src/models/batiments/manoir-beffroi/` (`index.js`, `physique.js`, `FICHE.md`, `reference.png`).
+  Retouches : `src/models/lieux.js` (import et entrée `manoir_beffroi`), `tests/models.test.js` (76 types
+  de lieux, avec `manoir_tourelles` en cours), index régénéré (`index.gen.js`), `releves.gen.js` (taille
+  de BAT-025 ; lignes d'usage cactus et souche remises comme dans le dépôt), empreinte de BAT-025 seule
+  ajoutée à `tests/fixtures/empreintes.json`, note BAT-025 dans `catalogue/notes.json`. Mesures toutes OK.
+  `npm test` : 432 verts, 4 échecs étrangers à BAT-025 : trou MON-012/013 du registre (connu), empreintes
+  (BAT-024 en cours absent de la référence, usages ROC-007 du travail en cours sur le monde), herbe (mesure
+  de temps, 1,31 ms pour 1 ms, machine chargée). Captures (non versionnées) : `captures/manoir-beffroi-*.png`,
+  `captures/beffroi-gp1.png`, `captures/beffroi-gp2.png`. Pas de revue Evis-critique, pas de vue en jeu
+  (non posé).
 
 - **Maison au balcon BAT-023** (29/11, commitée seule, sans le travail en cours des fichiers partagés ; demande : « peut tu me créer cette maison médievale
   dans le catalogue en prenant en compte tout les détails comme sur la photo y compris les reliefs 3d »,
@@ -585,6 +816,94 @@ et domaine concerné).
   verts, 1 échec connu (trou MON-012/013 du registre). Captures (non versionnées) : `captures/maison-colombages-v3-*.png`,
   `captures/maison-colombages-v4-allegee-6vues.png`. Pas de revue Evis-critique, pas de vue en jeu (non
   posée). Graphe du code actualisé mais hors du commit (fichiers déjà modifiés par d'autres travaux).
+
+- **Falaises, étapes 0 et 1 : outillage et prototype sur la paroi sud du Sommet givré** (28/11, non commité ;
+  demande de l'utilisateur : « refonder les parois des montagnes en amas de roche très réalistes », plan en
+  7 étapes validé : « Oui, lance-les »). Décor seulement : champ de hauteurs, groundAt, navigation, physique,
+  tests de relief et de poses inchangés. Bascule A/B `pipeline.settings.falaises` (`Pipeline.PASSES`),
+  appliquée sur-le-champ (accesseur posé par `Falaises` sur `settings`) ; couches réglables
+  (`__ile.game.falaises.reglages` : `matiere`, `corniches`, `blocs`).
+  - Cause du « veinage de bois » trouvée (non corrigée hors de la zone du prototype) : `materials.js`,
+    branche TERRAIN, `uC = dot(wA.xz, hz)` avec `hz` tiré de la normale du pixel et `wA` absolu (~1 700 m) :
+    la coordonnée du bruit des coulées et ravines tourbillonne dès que la normale bouge ; plus le moiré des
+    strates `sin(y × 5,5)`.
+  - Matière (`src/render/shaders/roche.js`, nouveau ; incluse par la branche TERRAIN, appel en fin de branche,
+    rugosité 0,84 en réaliste) : grès stratifié en deux projections fixes (résultats mêlés, jamais les
+    coordonnées), strates = altitude + gauchissement doux (`falWarp`, même calcul en JS) remappées en bancs de
+    2,1 à 8,6 m (`falStrate`), diaclases ondulées une fois sur deux, sous-caves, formations (crème, ocre, rosé,
+    brun), coulées, replats herbus ou givrés ; relief d'ombrage analytique ; grain d'une DataTexture pavable
+    256² générée au chargement, mipmaps, niveau choisi d'après l'empreinte du pixel (pas de crénelage).
+    Uniformes `uFalaises`, `uFalZone`, `uFalTex` ajoutés à `U` à l'import du module. Zone du prototype :
+    disque de 110 m (+ 30 m de fondu) centré en (−300, −1700).
+  - Corniches (`src/world/relief/falaises.js`, nouveau ; `Game` : création, `update`, plancher de la caméra) :
+    lignes de niveau aux joints des bancs (carrés marchants au mètre sur les pentes de plus de 45°), rubans
+    (dessus herbe ou neige de la zone, arête, front, dessous en surplomb), blocs de 2,5 à 6 m ; saillie 0,3 m
+    au plus sur les pentes encore praticables (< 55°). 114 rubans, 63 k triangles, matériau du terrain ;
+    relief échantillonné en 70 ms par tranches de 3 ms, maillage 78 ms. Plancher de la caméra : surélévation
+    au mètre sous les corniches et les blocs (`rig.groundFn`).
+  - Blocs ROC-011 « Banc de falaise » (agent Evis, `src/models/rochers/falaises/`, FICHE avec l'exception de
+    DA du 28/11 : formes stratifiées à arêtes émoussées ; 3 variantes de 252 à 304 triangles, versions
+    simplifiées de 48) : 10 posés sur les corniches larges au-dessus des pentes non praticables, × 1,5 à 2,2,
+    enfoncés de 0,8 m, version simplifiée au-delà de 120 m. Lieu `banc_falaise` (`models/lieux.js`), test
+    `tests/banc-falaise.test.js`, empreinte de ROC-011 seule ajoutée.
+  - Banc : cadrages `paroi` (paroi sud à 40 m) et `avion` (massif vu à 380 m d'altitude) ajoutés (11
+    cadrages, test mis à jour). Séries `captures/banc/fal0-*` (avant), `fal1b-realiste`, `fal1c-peint` (A/B) ;
+    planche `captures/banc/fal1c-peint/planche-falaises.png` (le réaliste vient de `fal1b`, dont les paires
+    étaient inversées avant l'accesseur ; dans `fal1c-realiste`, le style n'a pas été appliqué).
+  - Coût (mesure appariée coupé | actif, Haut, 1600 × 900, deux fois) : G-buffer montagnes +0,4 à +0,8 ms,
+    avion +0,5 à +1,0 ms, paroi pleine page +1,8 à +1,9 ms (corniches seules ≈ +0,25 ms, le reste est la
+    matière) ; triangles +64 k (montagnes, avion) à +132 k (paroi, ombres comprises), appels +4 à +8.
+  - Tests : suite complète 418 sur 422 (2 ignorés) ; échecs : numérotation MON (connu) et le chrono de l'herbe
+    lancé sous la charge du jeu (repasse seul).
+  - Reste : la paroi pleine page dépasse le budget de +1,5 ms (à reprendre avant de généraliser la matière à
+    tous les massifs, étape 2) ; joints encore un peu « maçonnés » de près ; blocs à revoir (Evis-critique non
+    lancée) ; étapes 2 à 6 du plan (matière partout, corniches sur tous les massifs avec niveaux de détail,
+    blocs proches, éboulis et végétation, performance).
+
+- **Rendu réaliste, étape 1 : bascule et lumière de base** (28/11, non commité ; demande de l'utilisateur :
+  « saut graphique » vers un réaliste stylisé, plan en 8 étapes validé, voir `docs/RENDU.md`, « Rendu
+  réaliste ») : nouveau style `pipeline.settings.style = 'realiste' | 'peint'` (défaut `peint`), dans le menu
+  Options (section « Style », sauvegardé : `settings.style`, `core/state.js`, `Game.applySettings`) et
+  bascule A/B `style` du banc (`Pipeline.PASSES`). Shaders seulement, aucune géométrie (empreintes intactes).
+  - Scène : `eclaire()` (`shaders/chunks.js`, morceau `STYLE`) remplace `toonShade` quand `uStyle` vaut 1 :
+    albédo peint passé en linéaire, soleil en Lambert et GGX, ciel en hémisphère (ciel, sol, rebond du
+    biome), reflet du ciel ; rugosité par matériau (`toonMaterial({ rough, metal })`) ou par matière
+    (`matRough` : terrain 0,92, roche 0,78, écorce 0,9, touffes 0,62, feuilles 0,55, herbe 0,85, joueur
+    0,7). Translucidité des feuillages et de l'herbe en lumière linéaire, sans « épaule ». Brouillard et
+    perspective aérienne en linéaire (`applyFog`). Lanternes, éclairs et lueurs (`lumiereStyle`). Shaders
+    restés peints (ciel, eau, nuages, lointains, écume, fumée, sillage, lueurs) : passés en HDR à la sortie
+    (`sortieStyle`, gain `uHdrCiel`). Lumières peintes du joueur (reflet en paliers, liseré, cheveux)
+    coupées en réaliste.
+  - Pipeline (`render/Pipeline.js`, `REALISTE`) : cible couleur du G-buffer en RGBA16F en réaliste ;
+    composition `COMPOSITE_REEL_FRAG` (`shaders/post.js`) : lumière de l'astre en HDR, exposition par moment
+    (0,85 le jour, 1,4 la nuit), contraste 1,1 et saturation 1,15 en lumière, tonemapping AgX (look 0,8 ;
+    ACES et neutre au choix : `settings.tonemap`), compression douce de la saturation affichée au-delà de
+    0,78, vignette, encodage sRGB. Ni peinture, ni encre, ni papier.
+  - Banc : cadrages `mer` (mer au nord de Ton île, Grande Île au fond) et `coucher` (soleil sur la mer, 19 h)
+    ajoutés (9 cadrages, test mis à jour) ; `gpu.js` mesure la composition réaliste.
+  - Calibrage : séries `captures/banc/rea1-cal*` (AgX de base, ACES et neutre comparés ; le reflet du ciel
+    calé d'abord sur le ciel affiché voilait toute l'image de blanc). Comparaison : `rea1-peint` | `rea1-reel3`,
+    planche `captures/banc/rea1-reel3/planche.png`. Métriques (réaliste) : noir pur ≤ 0,02 %, saturation max
+    0,79 à 0,85, ombres plus profondes (centile 1 de 0,30 à 0,16 sur la vue de jeu), plus de détail visible
+    (hautes fréquences +10 à +160 %), hautes lumières plus basses (centile 99 de 0,86–0,95 à 0,74–0,83).
+  - Coût : mesures faites pendant que la machine était chargée (G-buffer de la vue de jeu à 26–32 ms au lieu
+    de 13,9 ms le matin) ; mesure appariée peint | réaliste au même cadrage : post-traitement 2,0–2,9 ms →
+    0,15–0,25 ms ; écart du G-buffer dans le bruit (± 2 ms). Référence à vide (`rea0-peint-haut`) : peinture
+    et composition 0,6 ms, G-buffer 13,9 ms dont ≈ 8 ms fixes (processeur et sommets).
+  - Reste (étape 2) : ombres douces, occlusion ambiante d'écran, brouillard de hauteur ; contre-jour plus
+    terne qu'en peint (le peint forçait le liseré doré : rayons et bloom viendront à l'étape 3) ; ciel et
+    eau encore peints (étapes 5 et 6) ; portes du banc pour ce style à valider par l'utilisateur.
+
+- **Écorce des feuillus en relief** (28/11, non commité) : relief procédural adapté du tronc de démonstration
+  de l'utilisateur, allégé pour le jeu, dans le chemin `ECORCE` du shader toon (`render/shaders/materials.js`,
+  `ecorceCellules`, `ecorceRelief`) : crevasses verticales qui serpentent, plaques longues (Worley 2D 3 × 3)
+  et fibres, en relief d'ombrage par dérivées (comme les rochers) ; dessus des plaques chauds, sillons sombres
+  et froids, mousse dans les sillons du pied ; écorce claire (bouleau) reconnue à sa valeur : lenticelles
+  horizontales. Fondu de 14 à 40 m (rien au-delà), pas sur les faces au ciel. Direction : écorce peinte de
+  remake stylisé, lisible sous le filtre de peinture. Désormais aussi au catalogue (`kit/assemble.js`,
+  `solidArbre` pour les feuillus à version proche) et sur les îles célestes (`ciel/IlesCelestes.js`, qui
+  rendaient leurs feuillus sans écorce). Géométrie inchangée (empreintes identiques). Vérifié au catalogue
+  (ARB-010, ARB-008) et en jeu (île céleste, 57 i/s) ; pas mesuré au banc de rendu.
 
 - **APK Android 0.2.0-prototype, couleurs fidèles** (24/11) : coque en thème clair, assombrissement forcé
   interdit (`forceDarkAllowed`, `setAlgorithmicDarkeningAllowed(false)` / `FORCE_DARK_OFF`), fenêtre sRGB

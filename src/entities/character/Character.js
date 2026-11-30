@@ -9,6 +9,10 @@ import { H as MOTOR_STEP } from '../locomotion/motor.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
 import { RESSORT, PAN, SAC, JUPE, VENT, GROUPES, hairSpring, stepHair, hairAngles, stepRebond } from './cheveux.js';
 import { EcharpeTissu } from './echarpeTissu.js';
+import { JupeTissu } from './jupeTissu.js';
+import { PERSO } from './reglagesPerso.js';
+import { donneesMeches } from '../../models/personnage/coupes/index.js';
+import { NB_MECHES } from '../../render/shaders/cheveux.js';
 import { B, PARENT, REST, ID, tint, HAIR_STYLES, buildAvatarGeometry, GABARIT, TETE_K, versReel, DYN_PANS, DYN_SAC, DYN_JUPE } from '../../models/personnage/index.js';
 import { crayonGeometry } from '../../models/personnage/index.js';
 export { HAIR_STYLES };
@@ -192,6 +196,9 @@ export class Character {
     this.backSword.add(pommel);
     // contour « doux » : l'encre suit les frontières entre masses, pas chaque mèche
     this.mat = toonMaterial({ vertexColors: true, aId: true, outline: 0.5, rim: 1.25, pigment: 0.35, character: true, cheveux: true, plis: true });
+    // mèches guides de la coupe (shaders/cheveux.js : tangente, brins) et bascule du détail (reglagesPerso.js)
+    this.mat.uniforms.uMeches = { value: Array.from({ length: NB_MECHES * 4 }, () => new THREE.Vector4()) };
+    this.mat.uniforms.uCheveuxDetail = { value: PERSO.cheveux };
 
     // squelette
     this.bones = REST.map(() => new THREE.Bone());
@@ -364,6 +371,7 @@ export class Character {
     if (style.cap) {
       cu.uCapC.value.fromArray(versReel(B.HEAD, style.cap.c));
       cu.uCapR.value.fromArray(style.cap.r);
+      donneesMeches().forEach((v, i) => cu.uMeches.value[i].fromArray(v));
     }
     const old = this.mesh.geometry;
     this.mesh.geometry = buildAvatarGeometry(av);
@@ -375,9 +383,23 @@ export class Character {
     this.echarpe?.dispose();
     this.echarpe = GABARIT.nom !== 'chibi' && av.accessory === 'echarpe' ? new EcharpeTissu(this, av) : null;
     this.avatar = av;
+    // jupe et robe en vrai tissu (jupeTissu.js ; bascule tissus, reglagesPerso.js)
+    this.majJupe(true);
     this.placeSword(av);
     this.lastBuildMs = performance.now() - t0;
     return av;
+  }
+
+  // Jupe ou robe simulée (jupeTissu.js) : créée quand l'avatar en porte une et que la bascule tissus est active
+  // (aventurier seulement) ; sinon la jupe dessinée sur son pendule. neuf : le maillage vient d'être reconstruit
+  majJupe(neuf = false) {
+    const porte = this.avatar?.top === 'robe' || this.avatar?.bottom === 'jupe';
+    const veut = porte && GABARIT.nom !== 'chibi' && PERSO.tissus > 0;
+    if (this.jupe && (neuf || !veut)) {
+      this.jupe.dispose();
+      this.jupe = null;
+    }
+    if (veut && !this.jupe) this.jupe = new JupeTissu(this);
   }
 
   // Recalcule la pose de liaison (les os des cheveux changent selon la coupe)
@@ -479,6 +501,8 @@ export class Character {
   }
 
   update(dt, speed01 = 0, motion = null) {
+    // détail des mèches guides (bascule cheveux, reglagesPerso.js ; shaders/cheveux.js)
+    this.mat.uniforms.uCheveuxDetail.value = PERSO.cheveux;
     this.poseTime += dt;
     const t = this.poseTime;
     const now = performance.now() / 1000;
@@ -1243,7 +1267,12 @@ export class Character {
         const C = this._clothDyn;
         this.inertia(C, B.TORSO, CLOTH_POINT, dt, totalWindX, totalWindY, totalWindZ, motion?.vel);
         const f = C.push;
-        if (jupe) {
+        // bascule tissus (reglagesPerso.js) : la jupe simulée naît ou disparaît sans reconstruire le maillage
+        if (jupe && (PERSO.tissus > 0) !== !!this.jupe) this.majJupe();
+        if (jupe && this.jupe) {
+          // jupe et robe en vrai tissu : cage simulée, épinglée au bassin, hors des jambes (jupeTissu.js)
+          this.jupe.update(dt, now, [worldWindX, 0, worldWindZ]);
+        } else if (jupe) {
           const bat = Math.min(JUPE.bat.max, airSpeed * JUPE.bat.k);
           const t = now * JUPE.bat.w + JUPE.bat.ph;
           f[0] = C.wl.x * JUPE.vent - C.al.x + Math.sin(t) * bat;

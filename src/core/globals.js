@@ -94,6 +94,17 @@ export const U = {
   uWaterDeep: { value: new THREE.Color(0.2, 0.55, 0.75) },
   uSandColor: { value: new THREE.Color(0.95, 0.88, 0.7) },
   uRain: { value: 0 },
+  // STYLE DE RENDU (Pipeline.settings.style, posés à chaque image par Pipeline.appliqueStyle) :
+  // uStyle 0 = peint (couleurs en espace d'affichage, bornées à 1), 1 = réaliste (lumière linéaire, HDR,
+  // tonemapping dans la composition). Réaliste : intensités du soleil (ou de la lune), de la lumière du
+  // ciel et des lueurs ; gain des couleurs peintes passées telles quelles en HDR (ciel, eau, nuages :
+  // versHDR, chunks.js) ; rugosité par défaut (un matériau la remplace par son uniforme ou matRough)
+  uStyle: { value: 0 },
+  uSunI: { value: 2.4 },
+  uSkyI: { value: 0.45 },
+  uHdrCiel: { value: 1.55 },
+  uEmisI: { value: 2 },
+  uRough: { value: 0.8 },
 };
 
 // Identifiants d'objets pour les contours (1..250 encodés en 0..1).

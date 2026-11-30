@@ -18,6 +18,7 @@ export const BUDGETS = {
   objets: 1800,
   animaux: 3500, // petite faune : viser 1 500
   personnage: 9000, // un seul exemplaire, vu de près
+  pnj: 3000, // habitants des villes, par centaines (chantier PNJ : 3 000 détaillé, 900 allégé, validés par l'utilisateur le 29/11/2026)
 };
 
 // identifiant → triangles mesurés au relevé (version fine, variante la plus lourde)

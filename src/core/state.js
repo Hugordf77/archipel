@@ -45,6 +45,8 @@ export function createDefaultState() {
     shellsEarned: 10,
     settings: {
       quality: 'medium',
+      // style de rendu : 'peint' ou 'realiste' (Pipeline.settings.style)
+      style: 'peint',
       curvature: 1,
       paint: 1,
       outline: 1,

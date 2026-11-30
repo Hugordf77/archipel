@@ -28,6 +28,7 @@ export const CATEGORIES = [
   { id: 'objets', prefix: 'OBJ', label: 'Objets et petites découvertes' },
   { id: 'animaux', prefix: 'ANI', label: 'Animaux' },
   { id: 'personnage', prefix: 'PER', label: 'Personnage' },
+  { id: 'pnj', prefix: 'PNJ', label: 'PNJ (habitants)' },
 ];
 export const STATUTS = { valide: 'Validé', 'a-retravailler': 'À retravailler', brouillon: 'Brouillon', retire: 'Retiré' };
 

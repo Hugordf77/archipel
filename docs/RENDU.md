@@ -3,14 +3,16 @@
 Workflow d'ingénierie du rendu de l'Archipel : une machine à états versionnée dans le journal de production,
 des mesures automatiques, des portes de qualité bloquantes, une reprise après interruption et la trace de
 chaque passe. Aucune amélioration n'est déclarée faite sans preuve chiffrée et visuelle. Identité à
-préserver : automne, peinture Kuwahara, encre, toon, formes rondes ; ni gameplay, ni commandes, ni carte,
-ni échelle changés.
+préserver : automne, formes rondes ; ni gameplay, ni commandes, ni carte, ni échelle changés. Deux styles
+coexistent (`Pipeline.settings.style`, voir « Rendu réaliste » plus bas) : **peint** (peinture Kuwahara,
+encre, papier, toon : identité d'origine) et **réaliste** (lumière physique, HDR, tonemapping, sans
+peinture ni encre ; chantier en cours depuis le 28/11/2026).
 
 ## Outils (phase 0)
 
 | Outil | Rôle | Commande |
 | --- | --- | --- |
-| `scripts/rendu/banc/cadrages.js` | 7 cadrages fixes et nommés : gameplay, face-soleil, contre-jour, foret, montagnes, nuit, personnage | — |
+| `scripts/rendu/banc/cadrages.js` | 11 cadrages fixes et nommés : gameplay, face-soleil, contre-jour, foret, montagnes, nuit, personnage, mer, coucher, paroi, avion | — |
 | `scripts/rendu/banc/banc.js` | Banc de captures déterministe (dans la page du jeu) | `const B = await import('/scripts/rendu/banc/banc.js'); await B.serie(__ile, 'r1-avant', { ab: ['ombres'] })` |
 | `Pipeline.PASSES` (`src/render/Pipeline.js`) | Bascules A/B : chaque passe derrière `pipeline.settings.<réglage>` | option `ab` du banc |
 | `scripts/rendu/banc/metriques.py` | Métriques d'image, SSIM par zone | `python3 scripts/rendu/banc/metriques.py compare r1-avant r1-apres` |
@@ -87,6 +89,40 @@ Puis validation de l'utilisateur sur la planche avant le commit d'un chantier vi
 
 Tableau des métriques avant / après, coût GPU, verdicts des portes, planche, défauts restants, et une seule
 question à l'utilisateur : valider, itérer ou abandonner.
+
+## Rendu réaliste (style `realiste`)
+
+Réglage `pipeline.settings.style = 'realiste' | 'peint'` (menu Options, section « Style », sauvegardé dans
+`settings.style` ; bascule A/B du banc : passe `style`, `B.serie(__ile, 's', { ab: ['style'] })`, ou deux
+séries, l'une en peint, l'autre en réaliste). Constantes dans `REALISTE` (`src/render/Pipeline.js`).
+
+- Scène : `eclaire()` (`shaders/chunks.js`, appelée par `toonShade` quand `uStyle` vaut 1) : albédo peint
+  passé en linéaire, soleil en Lambert et GGX, ciel en hémisphère avec le rebond du biome, reflet du ciel
+  (approximation analytique de l'environnement). Rugosité : `uRough` du matériau (`toonMaterial({ rough,
+  metal })`) ou `matRough` posé par le shader (terrain, roche, écorce, feuillages, herbe, joueur). Les
+  shaders encore peints (ciel, eau, nuages, lointains, écume) passent en HDR à la sortie (`sortieStyle`,
+  gain `uHdrCiel`). Cible couleur du G-buffer en RGBA16F en réaliste seulement.
+- Composition : `COMPOSITE_REEL_FRAG` (`shaders/post.js`) : lumière de l'astre en HDR, exposition par
+  moment, contraste et saturation de base, tonemapping AgX (look réglable, `punch`), ACES ou neutre
+  (`settings.tonemap`), vignette, encodage sRGB. Ni peinture, ni encre, ni papier.
+- Portes proposées pour ce style (à valider par l'utilisateur) : noir pur ≤ 0,1 %, ombre/soleil dans
+  [0,25 ; 0,50], saturation max ≤ 0,85 ; SSIM seulement entre itérations du même style (la bascule change
+  toute l'image) ; budget GPU : réaliste ≤ peint + 1,5 ms par étape tant que l'étape de performance n'est
+  pas faite.
+- Étapes : 1. bascule et lumière de base (fait) ; 2. ombres douces, occlusion ambiante, brouillard de
+  hauteur ; 3. post-traitement (bloom, exposition automatique, étalonnage, anticrénelage) ; 4. performance
+  et mode allégé pour l'APK ; 5. ciel physique et atmosphère ; 6. eau ; 7. végétation ; 8. matières.
+
+## Falaises (chantier du 28/11/2026)
+
+Parois des montagnes en roche stratifiée, décor seulement. Bascule `pipeline.settings.falaises` (passe
+`falaises` du banc, appliquée sur-le-champ) ; couches : `__ile.game.falaises.reglages` (`matiere`, `corniches`,
+`blocs`). Matière : `src/render/shaders/roche.js` (branche TERRAIN) ; corniches et blocs ROC-011 :
+`src/world/relief/falaises.js`. Cadrages : `montagnes`, `paroi`, `avion`. Étapes : 0. outillage (fait) ;
+1. prototype sur la paroi sud du Sommet givré (fait) ; 2. matière sur tout le terrain ; 3. corniches sur tous les
+massifs, niveaux de détail ; 4. blocs proches ; 5. éboulis et végétation accrochée ; 6. performance ;
+7. (option, accord de l'utilisateur) gradins dans le champ de hauteurs. Budget : G-buffer ≤ +1,5 ms en Haut sur
+`avion` et `montagnes`.
 
 ## Feuille de route
 

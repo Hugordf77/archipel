@@ -95,6 +95,9 @@ export class HerbeSystem {
     this.regrowT = 0;
     this.applyPreset();
     this.tiles = new Set();
+    // chemins du mode Création : voir appliquerMasque
+    this.masque = null;
+    this.zone = null;
     this.lastFocus = new THREE.Vector3(Infinity, 0, Infinity);
     this.lastCam = new THREE.Vector3(Infinity, 0, Infinity);
     this.lastQuat = new THREE.Quaternion();
@@ -181,7 +184,8 @@ export class HerbeSystem {
       t.group.add(mesh);
       return { mesh, geo, cells };
     });
-    t.herbe = { e, champ, champData: champ.image.data, hautTex, solTex, haut, sol, material, rings, coupe: null, coupeTex: null };
+    t.herbe = { e, champ, champData: champ.image.data, hautTex, solTex, haut, sol, material, rings, coupe: null, coupeTex: null, densite: null };
+    this.appliquerMasque(t);
     this.readGround(t);
     this.tiles.add(t);
     this.dirty = true;
@@ -201,6 +205,51 @@ export class HerbeSystem {
     }
     H.hautTex.needsUpdate = true;
     H.solTex.needsUpdate = true;
+  }
+
+  // Chemins posés en mode Création (world/chemins/) : l'herbe disparaît sous les dalles. masque(x, z)
+  // (absolu) → vrai sous un chemin ; zone(x0, z0, x1, z1) → vrai si un chemin touche la zone (évite le
+  // parcours des tuiles sans chemin). Un nœud de la carte d'herbe (canal R, densité) est vidé si l'un des
+  // quatre points à ± 0,45 m autour est couvert ; la densité d'origine est gardée pour revenir en arrière.
+  appliquerMasque(t) {
+    const H = t.herbe;
+    if (!H) return;
+    const ox = H.e.desc.x + t.x0;
+    const oz = H.e.desc.z + t.z0;
+    const m = this.masque;
+    const actif = m && (!this.zone || this.zone(ox - 1, oz - 1, ox + V, oz + V));
+    if (!actif && !H.densite) return;
+    const d = H.champData;
+    if (!H.densite) {
+      H.densite = new Uint8Array(V * V);
+      for (let k = 0; k < V * V; k++) H.densite[k] = d[k * 4];
+    }
+    let change = false;
+    for (let j = 0; j < V; j++) {
+      for (let i = 0; i < V; i++) {
+        const k = j * V + i;
+        const x = ox + i;
+        const z = oz + j;
+        const couvert = actif && (m(x - 0.45, z - 0.45) || m(x + 0.45, z - 0.45) || m(x - 0.45, z + 0.45) || m(x + 0.45, z + 0.45));
+        const v = couvert ? 0 : H.densite[k];
+        if (d[k * 4] !== v) {
+          d[k * 4] = v;
+          change = true;
+        }
+      }
+    }
+    if (change) H.champ.needsUpdate = true;
+    if (!actif) H.densite = null;
+  }
+
+  // tuiles qui touchent la zone (absolue) : masque réappliqué
+  remasquer(x0, z0, x1, z1) {
+    for (const t of this.tiles) {
+      const ox = t.herbe.e.desc.x + t.x0;
+      const oz = t.herbe.e.desc.z + t.z0;
+      if (ox > x1 + 1 || ox + V < x0 - 1 || oz > z1 + 1 || oz + V < z0 - 1) continue;
+      this.appliquerMasque(t);
+    }
   }
 
   removeTile(t) {

@@ -3,12 +3,36 @@
 //   location 0 : couleur peinte
 //   location 1 : normale (vue) xy, identifiant d'objet, style de contour
 // Style de contour : 1 = objet dur, 0.5 = objet « doux » (feuillages, nuages), 0 = pas de contour.
+// Style de rendu (Pipeline.settings.style, U.uStyle) : peint = couleur en espace d'affichage, bornée à 1 ;
+// réaliste = lumière linéaire HDR (cible RGBA16F), tonemapping dans la composition (post.js).
+
+// STYLE : déclarations communes au rendu réaliste, gardées (TOON et MRT_OUT l'incluent tous deux).
+// gLineaire passe à 1 quand le shader a calculé une lumière linéaire (eclaire) ; sinon, en réaliste,
+// writeGBuffer passe la couleur peinte (ciel, eau, nuages, lointains) en HDR avec le gain uHdrCiel, calé
+// pour que le tonemapping la rende à peu près à sa valeur peinte.
+export const STYLE = /* glsl */ `
+#ifndef ARCHIPEL_STYLE
+#define ARCHIPEL_STYLE
+uniform float uStyle;
+uniform float uHdrCiel;
+float gLineaire = 0.0;
+// sRGB (affichage) → linéaire
+vec3 versLin(vec3 c) {
+  c = max(c, vec3(0.0));
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+vec3 versHDR(vec3 c) { return versLin(c) * uHdrCiel; }
+// couleur finale d'un shader : passée en HDR en réaliste si elle est encore peinte
+vec3 sortieStyle(vec3 c) { return uStyle > 0.5 && gLineaire < 0.5 ? versHDR(c) : c; }
+#endif
+`;
 
 export const MRT_OUT = /* glsl */ `
+${STYLE}
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 void writeGBuffer(vec3 color, vec3 worldNormal, float id, float outlineStyle) {
-  outColor = vec4(color, 1.0);
+  outColor = vec4(sortieStyle(color), 1.0);
   vec3 vn = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
   outNormal = vec4(vn.xy * 0.5 + 0.5, id, outlineStyle);
 }
@@ -233,6 +257,7 @@ float sampleShadow(vec3 wp, vec3 N) {
 // Éclairage toon : rampe douce à 4 paliers, ombres teintées, rim light chaude,
 // lanternes ponctuelles la nuit et brouillard atmosphérique.
 export const TOON = /* glsl */ `
+${STYLE}
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uSkyAmbient;
@@ -261,6 +286,74 @@ uniform vec3 uSkyHorizon;
 // éclairs rouges de la tornade : éclat et position (scène)
 uniform float uEclair;
 uniform vec3 uEclairPos;
+// réaliste (STYLE) : ciel au zénith (reflets), intensités du soleil, du ciel et des lueurs, rugosité par
+// défaut ; un matériau peut fixer matRough (0 à 1), matMetal et matSpec (part du reflet) avant l'éclairage
+uniform vec3 uSkyTop;
+uniform float uSunI;
+uniform float uSkyI;
+uniform float uEmisI;
+uniform float uRough;
+float matRough = -1.0;
+float matMetal = 0.0;
+float matSpec = 1.0;
+
+// ---- ÉCLAIRAGE RÉALISTE (étape 1 du rendu réaliste, 28/11/2026) ----
+// Albédo peint passé en linéaire ; soleil : diffus de Lambert et reflet GGX (Fresnel de Schlick, visibilité
+// de Smith-Schlick) ; lumière du ciel en hémisphère (ciel au-dessus, sol et rebond du biome en dessous) ;
+// reflet du ciel par le vecteur réfléchi, flou avec la rugosité, pondéré par l'approximation analytique de
+// l'intégrale de l'environnement (Karis, mobile). Conventions : π compté dans les intensités (un blanc
+// diffus face au soleil vaut uSunI × couleur du soleil). Sous l'ombre portée, le ciel se voit un peu moins
+// (approximation en attendant l'occlusion ambiante d'écran de l'étape 2).
+const float PI_R = 3.14159265;
+vec3 envBRDFApprox(vec3 F0, float r, float NoV) {
+  const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+  const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+  vec4 rr = r * c0 + c1;
+  float a004 = min(rr.x * rr.x, exp2(-9.28 * NoV)) * rr.x + rr.y;
+  vec2 AB = vec2(-1.04, 1.04) * a004 + rr.zw;
+  return F0 * AB.x + AB.y;
+}
+// ciel vu dans une direction (reflets) : dégradé horizon → zénith du ciel peint, sol sous l'horizon ; à
+// l'intensité de la lumière du ciel (uSkyI), pas à celle du ciel affiché (uHdrCiel) : sinon le reflet du
+// ciel, sur toutes les matières, pèse plus que leur lumière diffuse et voile l'image de blanc
+vec3 cielDir(vec3 d) {
+  vec3 c = mix(versLin(uSkyHorizon), versLin(uSkyTop), smoothstep(0.0, 0.6, d.y));
+  return mix(versLin(uGroundAmbient) * 0.25, c, smoothstep(-0.12, 0.04, d.y)) * uSkyI * 1.3;
+}
+// lumière ajoutée hors du soleil (lanternes, éclairs, lueurs) : telle quelle en peint, linéaire en réaliste
+vec3 lumiereStyle(vec3 c) { return gLineaire > 0.5 ? versLin(c) * uEmisI : c; }
+vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
+  gLineaire = 1.0;
+  vec3 a = versLin(albedoAff);
+  a = mix(a, vec3(0.86, 0.88, 0.92), uSnow * smoothstep(0.55, 0.85, N.y));
+  float rough = clamp(matRough >= 0.0 ? matRough : uRough, 0.05, 1.0);
+  vec3 F0 = mix(vec3(0.04), a, matMetal);
+  vec3 dif = a * (1.0 - matMetal);
+  float NoV = clamp(dot(N, V), 1e-3, 1.0);
+  vec3 L = uSunDir;
+  float NoL = clamp(dot(N, L), 0.0, 1.0);
+  vec3 H = normalize(L + V);
+  float NoH = clamp(dot(N, H), 0.0, 1.0);
+  float VoH = clamp(dot(V, H), 0.0, 1.0);
+  float al = rough * rough;
+  float a2 = al * al;
+  float dd = NoH * NoH * (a2 - 1.0) + 1.0;
+  float D = a2 / (PI_R * dd * dd);
+  float k = (rough + 1.0) * (rough + 1.0) * 0.125;
+  float Vis = 0.25 / ((NoL * (1.0 - k) + k) * (NoV * (1.0 - k) + k));
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
+  vec3 soleil = versLin(uSunColor) * uSunI;
+  vec3 col = (dif * (1.0 - F) + PI_R * D * Vis * F * matSpec) * soleil * NoL * shadow;
+  // ciel et sol ; sous un couvert (ombre portée sur une face tournée vers l'astre), moins de ciel
+  vec3 ciel = versLin(uSkyAmbient) * uSkyI;
+  vec3 sol = (versLin(uGroundAmbient) * 0.3 + versLin(uBounceColor) * 0.25 * uBounce) * uSkyI;
+  vec3 irr = mix(sol, ciel, N.y * 0.5 + 0.5);
+  float vis = mix(0.65, 1.0, max(shadow, 1.0 - smoothstep(0.0, 0.25, NoL)));
+  col += dif * irr * vis;
+  vec3 env = mix(cielDir(reflect(-V, N)), irr, rough * rough);
+  col += env * envBRDFApprox(F0, rough, NoV) * vis * matSpec;
+  return col;
+}
 
 float toonRamp(float x) {
   // relief : transitions resserrées, paliers plus nets
@@ -273,6 +366,8 @@ float toonRamp(float x) {
 }
 
 vec3 toonShade(vec3 albedo, vec3 N, vec3 V, float shadow, float rimAmount) {
+  // rendu réaliste : lumière physique (eclaire), sans paliers ni teintes peintes
+  if (uStyle > 0.5) return eclaire(albedo, N, V, shadow);
   // neige : les faces tournées vers le ciel blanchissent
   albedo = mix(albedo, vec3(0.96, 0.97, 1.0), uSnow * smoothstep(0.55, 0.85, N.y));
   float ndl = dot(N, uSunDir);
@@ -329,7 +424,7 @@ vec3 eclairRouge(vec3 albedo, vec3 wp, vec3 N) {
   vec3 dE = uEclairPos - wp;
   float dd = length(dE);
   float att = 1.0 / (1.0 + dd * dd / 90000.0) * smoothstep(1400.0, 300.0, dd);
-  return albedo * vec3(1.0, 0.16, 0.1) * uEclair * att * (0.35 + 0.9 * max(dot(N, dE / max(dd, 1.0)), 0.0)) * 1.6;
+  return lumiereStyle(albedo * vec3(1.0, 0.16, 0.1) * uEclair * att * (0.35 + 0.9 * max(dot(N, dE / max(dd, 1.0)), 0.0)) * 1.6);
 }
 
 vec3 lanternLight(vec3 albedo, vec3 wp, vec3 N) {
@@ -342,20 +437,28 @@ vec3 lanternLight(vec3 albedo, vec3 wp, vec3 N) {
     float l = max(dot(N, d / max(dist, 0.001)), 0.0) * 0.7 + 0.3;
     acc += att * l;
   }
-  return albedo * uLanternColor * acc * uNight * 0.9;
+  // réaliste : couleur passée en linéaire, portée inchangée
+  return lumiereStyle(albedo * uLanternColor) * acc * uNight * 0.9;
 }
 
 // wp : position du fragment (repère de la scène ; ORIGIN.y = 0, donc y est l'altitude)
 vec3 applyFog(vec3 col, float dist, vec3 wp) {
   float f = smoothstep(uFogRange.x, uFogRange.y, dist);
-  vec3 fogCol = uFogColor;
+  // réaliste (couleur déjà linéaire) : brume et horizon à la lumière du ciel en HDR (versHDR), le même gain
+  // que le ciel peint : les lointains se fondent dans l'horizon visible
+  bool lin = gLineaire > 0.5;
+  vec3 horizon = lin ? versHDR(uSkyHorizon) : uSkyHorizon;
+  vec3 fogCol = lin ? versHDR(uFogColor) : uFogColor;
+  vec3 soleilF = lin ? versLin(uSunColor) : uSunColor;
+  vec3 teinteF = lin ? versLin(uShadowTint) : uShadowTint;
   if (uAerial > 0.0) {
     // perspective aérienne colorée : chaude face au soleil, froide (teinte des ombres) à l'opposé
     vec3 vd = normalize(wp - cameraPosition);
     float sunF = pow(max(dot(vd, uSunDir), 0.0), 3.0) * (1.0 - uNight);
-    vec3 warmF = uFogColor * mix(vec3(1.0), uSunColor * vec3(1.1, 0.95, 0.8), 0.55);
-    vec3 coolF = uFogColor * mix(vec3(1.0), uShadowTint * 1.35, 0.2);
-    fogCol = mix(uFogColor, mix(coolF, warmF, sunF), uAerial);
+    vec3 fog0 = fogCol;
+    vec3 warmF = fog0 * mix(vec3(1.0), soleilF * vec3(1.1, 0.95, 0.8), 0.55);
+    vec3 coolF = fog0 * mix(vec3(1.0), teinteF * 1.35, 0.2);
+    fogCol = mix(fog0, mix(coolF, warmF, sunF), uAerial);
     // voile dès 40 m, et brume de hauteur : plus dense au ras de l'eau et dans les creux
     // la perspective aérienne (plus bas) porte maintenant la profondeur : le brouillard classique, qui
     // blanchissait les montagnes le matin, ne compte plus que pour moitié
@@ -372,7 +475,7 @@ vec3 applyFog(vec3 col, float dist, vec3 wp) {
     float pa = (1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.4, 1.0, altF) * uAerial;
     float lA = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(lA), col, 1.0 - 0.3 * pa);
-    col = mix(col, mix(uSkyHorizon, fogCol, 0.45), pa * 0.45);
+    col = mix(col, mix(horizon, fogCol, 0.45), pa * 0.45);
   }
   return mix(col, fogCol, f * 0.92);
 }

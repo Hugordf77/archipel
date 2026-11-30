@@ -24,6 +24,7 @@ import plantes_raretes from './plantes/raretes/index.js';
 import plantes_sous_bois from './plantes/sous-bois/index.js';
 import rochers_blocs from './rochers/blocs/index.js';
 import rochers_bois from './rochers/bois/index.js';
+import rochers_falaises from './rochers/falaises/index.js';
 import rochers_mineraux from './rochers/mineraux/index.js';
 import batiments_bibliotheque_souche from './batiments/bibliotheque-souche/index.js';
 import batiments_cabane_ermite from './batiments/cabane-ermite/index.js';
@@ -34,6 +35,8 @@ import batiments_etal_primeur from './batiments/etal-primeur/index.js';
 import batiments_maison_balcon from './batiments/maison-balcon/index.js';
 import batiments_maison_colombages from './batiments/maison-colombages/index.js';
 import batiments_maison_village from './batiments/maison-village/index.js';
+import batiments_manoir_beffroi from './batiments/manoir-beffroi/index.js';
+import batiments_manoir_tourelles from './batiments/manoir-tourelles/index.js';
 import batiments_moulin from './batiments/moulin/index.js';
 import batiments_moulin_eau from './batiments/moulin-eau/index.js';
 import batiments_moulin_tour from './batiments/moulin-tour/index.js';
@@ -124,6 +127,15 @@ import personnage_coupes from './personnage/coupes/index.js';
 import personnage_crayon from './personnage/crayon/index.js';
 import personnage_outils from './personnage/outils/index.js';
 import personnage_tenues from './personnage/tenues/index.js';
+import pnj_accessoires from './pnj/accessoires/index.js';
+import pnj_bas from './pnj/bas/index.js';
+import pnj_chaussures from './pnj/chaussures/index.js';
+import pnj_corps from './pnj/corps/index.js';
+import pnj_coupes from './pnj/coupes/index.js';
+import pnj_couvre_chefs from './pnj/couvre-chefs/index.js';
+import pnj_hauts from './pnj/hauts/index.js';
+import pnj_robes from './pnj/robes/index.js';
+import pnj_yeux from './pnj/yeux/index.js';
 
 // source : fichier de la fiche ; physique : son physique.js, quand le dossier en a un
 const avec = (f, source, physique) => (Array.isArray(f) ? f : [f]).map((m) => ({ source, ...(physique && { physique }), ...m }));
@@ -153,6 +165,7 @@ export const FICHES = [
   ...avec(plantes_sous_bois, 'src/models/plantes/sous-bois/index.js', 'src/models/plantes/sous-bois/physique.js'),
   ...avec(rochers_blocs, 'src/models/rochers/blocs/index.js', 'src/models/rochers/blocs/physique.js'),
   ...avec(rochers_bois, 'src/models/rochers/bois/index.js', 'src/models/rochers/bois/physique.js'),
+  ...avec(rochers_falaises, 'src/models/rochers/falaises/index.js'),
   ...avec(rochers_mineraux, 'src/models/rochers/mineraux/index.js', 'src/models/rochers/mineraux/physique.js'),
   ...avec(batiments_bibliotheque_souche, 'src/models/batiments/bibliotheque-souche/index.js', 'src/models/batiments/bibliotheque-souche/physique.js'),
   ...avec(batiments_cabane_ermite, 'src/models/batiments/cabane-ermite/index.js', 'src/models/batiments/cabane-ermite/physique.js'),
@@ -163,6 +176,8 @@ export const FICHES = [
   ...avec(batiments_maison_balcon, 'src/models/batiments/maison-balcon/index.js', 'src/models/batiments/maison-balcon/physique.js'),
   ...avec(batiments_maison_colombages, 'src/models/batiments/maison-colombages/index.js', 'src/models/batiments/maison-colombages/physique.js'),
   ...avec(batiments_maison_village, 'src/models/batiments/maison-village/index.js', 'src/models/batiments/maison-village/physique.js'),
+  ...avec(batiments_manoir_beffroi, 'src/models/batiments/manoir-beffroi/index.js', 'src/models/batiments/manoir-beffroi/physique.js'),
+  ...avec(batiments_manoir_tourelles, 'src/models/batiments/manoir-tourelles/index.js', 'src/models/batiments/manoir-tourelles/physique.js'),
   ...avec(batiments_moulin, 'src/models/batiments/moulin/index.js', 'src/models/batiments/moulin/physique.js'),
   ...avec(batiments_moulin_eau, 'src/models/batiments/moulin-eau/index.js', 'src/models/batiments/moulin-eau/physique.js'),
   ...avec(batiments_moulin_tour, 'src/models/batiments/moulin-tour/index.js', 'src/models/batiments/moulin-tour/physique.js'),
@@ -253,4 +268,13 @@ export const FICHES = [
   ...avec(personnage_crayon, 'src/models/personnage/crayon/index.js'),
   ...avec(personnage_outils, 'src/models/personnage/outils/index.js'),
   ...avec(personnage_tenues, 'src/models/personnage/tenues/index.js'),
+  ...avec(pnj_accessoires, 'src/models/pnj/accessoires/index.js'),
+  ...avec(pnj_bas, 'src/models/pnj/bas/index.js'),
+  ...avec(pnj_chaussures, 'src/models/pnj/chaussures/index.js'),
+  ...avec(pnj_corps, 'src/models/pnj/corps/index.js'),
+  ...avec(pnj_coupes, 'src/models/pnj/coupes/index.js'),
+  ...avec(pnj_couvre_chefs, 'src/models/pnj/couvre-chefs/index.js'),
+  ...avec(pnj_hauts, 'src/models/pnj/hauts/index.js'),
+  ...avec(pnj_robes, 'src/models/pnj/robes/index.js'),
+  ...avec(pnj_yeux, 'src/models/pnj/yeux/index.js'),
 ];

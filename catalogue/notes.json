@@ -199,6 +199,11 @@
       "note": "Vignette peu parlante : le matériau d'herbe prend sa teinte du terrain. À juger en jeu.",
       "updatedAt": "2026-10-17T20:53:39.260Z"
     },
+    "ROC-011": {
+      "status": "brouillon",
+      "note": "Créé le 28/11/2026 (chantier falaises) : morceau de paroi de grès stratifié à instancier contre les falaises (world/relief/falaises.js). Trois bancs horizontaux de 1 à 1,36 m, fronts décalés de 0,22 à 0,38 m d’un banc à l’autre, banc du haut en léger surplomb, diaclases un peu obliques qui fendent les bancs en blocs, arêtes du front biseautées (0,08 à 0,2 m), dos à coins vifs caché dans la paroi. Grès #d8c6ae (±3,5 % de valeur par banc), dessus au ciel en vert pré #8fae6a. Variantes : trois bancs (280 triangles), bancs épais (304), banc supérieur rompu (252) ; version simplifiée de 48 triangles par variante (paramètre lod), pour la distance au-delà de 120 m. Encombrement 5,03 × 3,52 × 3,01 m (z de −1 à +2). Sans collision. En attente de la revue d'Evis-critique et de la capture en jeu (session principale).",
+      "updatedAt": "2026-11-28T12:00:00.000Z"
+    },
     "STR-018": {
       "status": "a-retravailler",
       "note": "Même modèle que STR-017 (banc) : prévoir une variante « vue » (banc plus bas, longue-vue ou panneau d'orientation).",
@@ -217,6 +222,11 @@
     "BAT-023": {
       "status": "brouillon",
       "note": "Créé le 29/11/2026 d'après la planche quatre vues fournie (reference.png) : maison à colombages au toit de tuiles creusé (bouts du faîtage relevés), lucarne au-dessus de la porte, porche en appentis coupé d'un petit pignon à ferme apparente, porte cintrée dans un encadrement de pierre (piédroits harpés, claveaux, clé), perron de trois marches entre deux joues, fenêtres à volets, lanternes, grande cheminée de pierre et balcon à balustres au pignon est, rez en moellons à l'arrière, appentis à l'ouest, décharges courbes aux pignons, tonneaux et seau. 6 996 triangles (budget 7 000 accordé), version allégée 2 482 (au loin). Physique : enceinte de cercles, 89 % de l'emprise, débord 0,39 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée). 30/11/2026 : intérieur visitable (salle du rez, porte qui s'ouvre, planchers et collisions), budget porté à 8 000 (7 648 triangles).",
+      "updatedAt": "2026-11-30T14:30:00.000Z"
+    },
+    "BAT-025": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 d'après la planche quatre vues fournie (reference.png), dans la lignée de BAT-023 : manoir à colombages de 11 × 6 m au toit d'ardoises bleues retroussé, beffroi carré en saillie au milieu de la façade (quatre niveaux, pavillon d'ardoises à 58° percé de quatre lucarnes, lanterne vitrée, épi), deux tourelles rondes en diagonale (pied de pierre à fruit, poivrières en ardoises décalées), deux pignons sur rue en façade et un à l'arrière, galerie d'étage en équerre à balustres, fenêtres éclairées sous auvents bleus, porte cintrée sur perron de quatre marches, cheminée de pierre, enseigne, tonneaux, caisse, bûcher. 11 762 triangles (budget 12 000 / 4 000 accordé), version allégée 3 886 (au loin). Physique : enceinte de cercles, 92 % de l'emprise, débord 0,38 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée). 30/11/2026 : intérieur visitable (salle du rez, porte qui s'ouvre, planchers et collisions), budget porté à 13 500 (12 478 triangles).",
       "updatedAt": "2026-11-30T14:30:00.000Z"
     },
     "STR-028": {
