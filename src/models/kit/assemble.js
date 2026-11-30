@@ -70,6 +70,17 @@ export function assemblePart(p) {
     g.add(new THREE.Mesh(geo, M.struct));
   }
   if (md.glow?.parts.length) g.add(new THREE.Mesh(flat(md.glow.build()), M.structGlow));
+  // bâtiment visitable (kit/interieur.js) : salle du rez, puis vantaux sur leurs gonds (après les
+  // maillages du bâtiment : les rangs des faces personnalisées ne bougent pas)
+  if (md.interieur?.parts.length) g.add(new THREE.Mesh(flat(md.interieur.build()), M.struct));
+  const portes = (md.portes || []).map((d) => {
+    const holder = new THREE.Group();
+    holder.position.fromArray(d.pivot);
+    holder.add(new THREE.Mesh(d.geo, M.struct));
+    holder.userData.porte = d;
+    g.add(holder);
+    return { obj: holder, angle: d.angle };
+  });
   const spins = [];
   for (const a of md.anim || []) {
     const holder = new THREE.Group();
@@ -91,7 +102,7 @@ export function assemblePart(p) {
     spins.push({ obj: spin, axis: 'x', speed: 1.2 });
   }
   const anim = spins.length ? (dt) => { for (const s of spins) s.obj.rotation[s.axis] += dt * s.speed; } : undefined;
-  return { object3d: shadowed(g), anim };
+  return { object3d: shadowed(g), anim, ...(portes.length ? { portes, salle: md.salle, decks: md.decks } : {}) };
 }
 
 // Pièces dessinées dans un Builder (île de départ) : draw(b, vitres) → feuillages éventuels

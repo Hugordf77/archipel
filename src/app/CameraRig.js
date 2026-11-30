@@ -65,6 +65,31 @@ export class CameraRig {
     this.climbTop = false;
     this.climbK = 0;
     this.climbTopK = 0;
+    // salle d'un bâtiment visitable où se tient le joueur (Poses.salleA, posée par Game à chaque image) :
+    // la caméra s'y rapproche et reste entre les murs, sous le plafond ; mélange 0 → 1
+    this.salle = null;
+    this._salle = null;
+    this.salleK = 0;
+  }
+
+  // distance maximale de la visée à la caméra, le long du rayon (yaw, pitch), avant de sortir de la salle
+  // s (marges : 0,22 m des murs, 0,12 m du plafond)
+  distSalle(s, yaw, pitch) {
+    const S = s.S;
+    const cp = Math.cos(pitch);
+    const f = this.focus;
+    const [ox, oz] = s.R.loc(f.x, f.z);
+    const [ex, ez] = s.R.loc(f.x + Math.sin(yaw) * cp, f.z + Math.cos(yaw) * cp);
+    const o = [ox, f.y - s.y, oz];
+    const d = [ex - ox, Math.sin(pitch), ez - oz];
+    const lo = [S.x0 + 0.22, S.y0 + 0.3, S.z0 + 0.22];
+    const hi = [S.x1 - 0.22, S.y1 - 0.12, S.z1 - 0.22];
+    let t = Infinity;
+    for (let i = 0; i < 3; i++) {
+      if (d[i] > 1e-6) t = Math.min(t, (hi[i] - o[i]) / d[i]);
+      else if (d[i] < -1e-6) t = Math.min(t, (lo[i] - o[i]) / d[i]);
+    }
+    return Math.max(0.9, t);
   }
 
   // Appelé à chaque image : on = sur un tronc, theta = azimut du corps autour de l'axe (le
@@ -185,11 +210,18 @@ export class CameraRig {
     this.occPitch += (extra - this.occPitch) * damp(extra > this.occPitch ? 9 : 1.8, dt);
     this.occDist += (distMul - this.occDist) * damp(distMul < this.occDist ? 9 : 1.8, dt);
     const yaw = this.cur.yaw;
-    const pitch = low ? Math.max(-0.6, this.cur.pitch + climbPitch) : Math.max(0.12, Math.min(1.3, this.cur.pitch + this.occPitch + climbPitch));
+    let pitch = low ? Math.max(-0.6, this.cur.pitch + climbPitch) : Math.max(0.12, Math.min(1.3, this.cur.pitch + this.occPitch + climbPitch));
+    // dans une salle : regard plus à l'horizontale
+    if (this.salle) this._salle = this.salle;
+    this.salleK += ((this.salle ? 1 : 0) - this.salleK) * damp(this.salle ? 6 : 3, dt);
+    if (!this.salle && this.salleK < 0.003) this._salle = null;
+    const sk = this._salle ? this.salleK : 0;
+    if (sk) pitch += (Math.min(pitch, 0.32) - pitch) * sk;
     // part du regard vers le haut (0 à l'horizon, 1 tout en bas) : la caméra se rapproche
     const up = low ? Math.min(1, (0.12 - pitch) / 0.72) : 0;
     const speedZoom = this.mode === 'follow' && !this.followWater ? Math.min(1.8, this.followSpeed * 0.12) : 0;
-    const distance = (this.cur.distance + speedZoom) * this.occDist * (1 + CLIMB_BACK * ck) * (1 - 0.5 * up);
+    let distance = (this.cur.distance + speedZoom) * this.occDist * (1 + CLIMB_BACK * ck) * (1 - 0.5 * up);
+    if (sk) distance += (Math.min(distance, this.distSalle(this._salle, yaw, pitch)) - distance) * sk;
     const cp = Math.cos(pitch);
     // la cible est en coordonnées absolues ; la caméra vit en coordonnées locales
     const fx = this.focus.x - ORIGIN.x;

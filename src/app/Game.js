@@ -437,6 +437,8 @@ export class Game {
     // origine flottante : on recentre au-delà de 2 km
     const P = this.player.pos;
     if (Math.hypot(P.x - ORIGIN.x, P.z - ORIGIN.z) > 2000) this.recenter(P.x, P.z);
+    // dans la salle d'un bâtiment visitable (poses du mode Création) : caméra d'intérieur
+    this.rig.salle = this.rig.mode === 'follow' && !this.creation?.actif && !this.sailing.aboard && !this.airRide.riding ? this.poses?.salleA(P.x, P.y, P.z) || null : null;
     this.rig.update(dt);
     const f = this.rig.focus;
     const lf = this._lf.set(f.x - ORIGIN.x, f.y, f.z - ORIGIN.z);

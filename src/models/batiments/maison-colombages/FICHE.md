@@ -4,7 +4,7 @@ Dossier `src/models/batiments/maison-colombages/` · Bâtiments · modèle vedet
 
 | Identifiant | Nom | Statut | Référence du jeu | Taille (m) | Budget |
 | --- | --- | --- | --- | --- | --- |
-| BAT-022 | Maison à colombages | Brouillon | `part:maison_colombages` | 9,35 × 6,79 × 6,09 | 7 000 triangles (allégé : 2 500) |
+| BAT-022 | Maison à colombages | Brouillon | `part:maison_colombages` | 9,35 × 6,79 × 6,09 | 8 000 triangles (allégé : 2 500) |
 
 ## DA retenue
 
@@ -44,6 +44,9 @@ droit, arrière, côté gauche). Repère : pied à l'origine, façade vers +Z ; 
 
 Règles communes : `docs/DA.md`.
 
+- **Intérieur visitable** (30/11/2026, `kit/interieur.js`, `kit/salle.js`) : salle de 5,6 × 4,2 m au rez (plancher à 0,55 m, plafond à solives à 2,85 m), porte cintrée de la façade percée dans le corps enduit, vantail mobile (gond à l'ouest, ouvert à 105° vers l'intérieur), embrasures de 0,2 m à la porte et aux cinq fenêtres du rez ; habillage : plancher de lames décalées, murs enduits, plinthe et cimaise, poteaux d'angle, tablettes et linteaux de fenêtre, seuil de bois, plafond à solives sur poutre maîtresse. Le vantail fixe d'origine est replié (triangles nuls) et le pan de façade percé garde ses triangles en tête : les repères des faces personnalisées restent valides.
+- **Physique de la salle** : murs en chaînes de cercles de 0,32 m sur l'axe des murs (poussé de 0,12 m vers le dehors pour couvrir le soubassement), coupées à la porte ; porte fermée et vantail ouvert ajoutés par le jeu ; planchers : salle, passage de la porte, deux marches du perron et seuil (qui se chevauchent) ; 89 % de l'emprise hors salle, débord 0,37 m.
+
 ## Mesures (`node scripts/modeles/mesure.mjs BAT-022 --json`, 29/11/2026)
 
 | Mesure | Valeur | Règle | ok |
@@ -56,6 +59,8 @@ Règles communes : `docs/DA.md`.
 
 ## Écarts restants
 
+- Mesure « Plancher » d'une marche du milieu du perron en échec (≈ 15 cm) : la mesure prend la marche du dessus, à moins de 0,3 m, pour le dessus des planches ; les hauteurs des marches sont justes.
+
 - La planche montre un porche sur les deux vues de côté ; le modèle le répartit en un porche (ouest) et un
   bûcher (est), seule lecture cohérente avec la vue arrière qui n'en montre aucun.
 - Tuiles groupées par 1,5 m (et non une à une) pour tenir le budget ; les joints décalés et les teintes
@@ -67,3 +72,4 @@ Règles communes : `docs/DA.md`.
 
 - 28/11/2026 : création d'après la planche quatre vues ; budget 7 000 (allégée 2 500) accordé par
   l'utilisateur ; version allégée, physique en enceinte ; brouillon au catalogue.
+- 30/11/2026 : intérieur visitable (salle du rez, porte qui s'ouvre, planchers, collisions de la salle) ; budget porté à 8 000 avec l'accord de l'utilisateur (7 752 triangles fins, version allégée inchangée) ; tests `tests/interieurs.test.js`.

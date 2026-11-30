@@ -75,6 +75,13 @@ function partGeometries(p) {
   if (c) return c;
   const m = partModel(p);
   if (!m) return null;
+  // bâtiment visitable (kit/interieur.js) posé par la génération : salle et vantail fermé fondus dans le
+  // maillage du lieu, porte fermée (les portes ne s'ouvrent que sur les poses du mode Création)
+  if (m.portes?.length && m.solid) {
+    if (m.interieur?.parts.length) m.solid.addBuilt(m.interieur.build());
+    for (const d of m.portes) m.solid.addBuilt(d.geo, { p: d.pivot });
+    m.obstacles = [...(m.obstacles || []), ...m.portes.flatMap((d) => d.ferme || [])];
+  }
   c = {
     solid: m.solid?.parts.length ? flat(m.solid.build()) : null,
     glow: m.glow?.parts.length ? flat(m.glow.build()) : null,

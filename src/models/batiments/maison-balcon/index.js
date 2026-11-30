@@ -15,7 +15,9 @@ import { mulberry32 } from '../../../core/random.js';
 import { lire } from '../../kit/lieux.js';
 import { fiche, part } from '../../kit/fiches.js';
 import { prisme, rect, octo, plaque } from '../navire-coque/forme.js';
-import physique, { CORPS, YF, PORCHE, zPorche, APPENTIS, poteauX, BALCON, CHEMINEE } from './physique.js';
+import { salle, percer, replier, vantail as vantailMobile, marquerVitres } from '../../kit/interieur.js';
+import { gondPorte, obstaclesPorteFermee } from '../../kit/salle.js';
+import physique, { CORPS, YF, PORCHE, zPorche, APPENTIS, poteauX, BALCON, CHEMINEE, SALLE, RMUR } from './physique.js';
 
 // --- palette : douce et chaude, aucun noir ------------------------------------------------------------
 const ENDUIT = '#f2dfba';
@@ -299,8 +301,11 @@ export function maisonBalcon(p) {
     pl(f, POUTRE, -0.03, YS - 0.17, 1.31, YE + 0.12, 0.12, 0.065);
     fenetre(f, ID, -1.5, 1.62, 0.78, 0.9, { volets: true });
     fenetre(f, ID, 2.2, 3.5, 0.6, 0.68, { volets: true });
-    // porte cintrée, piédroits harpés et claveaux (la clé plus haute)
+    // porte cintrée, piédroits harpés et claveaux (la clé plus haute) ; maison praticable : le vantail
+    // fixe est replié (triangles nuls, repères des faces gardés), un vantail mobile le remplace
+    const k0 = f.parts.length;
     vantail(f, ID, DX, Y0, DW, DH, true);
+    if (!leger) replier(f, k0);
     const r = DW / 2;
     const yc = Y0 + DH - r;
     const nj = leger ? 1 : 3;
@@ -546,6 +551,8 @@ export function maisonBalcon(p) {
   lanterne(b, g, ID, ouest.xo, ouest.yb - 0.08, -1.3, null);
 
   // --- abords : tonneau et seau sous le porche, tonneau sous l'appentis --------------------------------
+  // vitres : une pièce derrière le verre (shader des lieux)
+  marquerVitres([b], [VERRE]);
   if (leger) return { solid: b, glow: g, obstacles: lire(physique.obstacles, p) };
   tonneau(b, -2.72, P / 2 + 0.48, 0.3);
   const ids = nextId();
@@ -553,7 +560,18 @@ export function maisonBalcon(p) {
   b.add(CERCLE_S, FER, { p: [-2.2, 0, P / 2 + 0.34], id: ids, ...T0 });
   tonneau(b, -3.62, -1.7, 1.2);
 
-  return { solid: b, glow: g, obstacles: lire(physique.obstacles, p) };
+  // --- intérieur visitable : porte percée dans le corps enduit (pièce 0), salle, vantail mobile --------
+  percer(b, 0, SALLE, 'S');
+  const vp = new Builder(ID.bois);
+  vantail(vp, ID, DX, Y0, DW, DH, true);
+  const bp = new Builder().addBuilt(vp.build(), { p: [0, 0, P / 2] });
+  const G0 = gondPorte(SALLE);
+  const interieur = salle(SALLE, { enduit: '#f2e4c6', bois: POUTRE, boisF: POUTRE_F }, mulberry32(7023));
+  return {
+    solid: b, glow: g, interieur, salle: SALLE,
+    portes: [{ geo: vantailMobile(bp, [G0.x, 0, G0.z]), pivot: [G0.x, 0, G0.z], angle: G0.angle, ferme: obstaclesPorteFermee(SALLE, { r: RMUR }) }],
+    obstacles: lire(physique.obstacles, p), decks: lire(physique.decks, p),
+  };
 }
 
 export default fiche('BAT-023', 'maison-balcon', 'Maison au balcon', part('maison_balcon', { v: 0 }), {
@@ -561,7 +579,8 @@ export default fiche('BAT-023', 'maison-balcon', 'Maison au balcon', part('maiso
     { label: 'Détaillée', params: { v: 0 } },
     { label: 'Allégée (au loin)', params: { v: 1 } },
   ],
-  // budget accordé par l'utilisateur le 29/11/2026 : 7 000 de près, 2 500 pour la version allégée
-  budget: { triangles: 7000, lod: 2500 },
+  // budget accordé par l'utilisateur le 29/11/2026 : 7 000 de près, 2 500 pour la version allégée ;
+  // porté à 8 000 le 30/11/2026 (intérieur visitable, accord de l'utilisateur)
+  budget: { triangles: 8000, lod: 2500 },
   tags: ['village'],
 });

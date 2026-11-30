@@ -201,7 +201,8 @@ function emprise(geos) {
   }
   return [...cells.values()];
 }
-function couverture(obstacles, cells) {
+// pleins : cellules où un cercle peut s'appuyer (par défaut, celles à couvrir ; un plancher marchable en est)
+function couverture(obstacles, cells, pleins = cells) {
   if (!cells.length) return null;
   const dedans = cells.filter(([x, z]) => obstacles.some(([ox, oz, r]) => (x - ox) ** 2 + (z - oz) ** 2 <= r * r)).length / cells.length;
   let debord = 0;
@@ -209,7 +210,7 @@ function couverture(obstacles, cells) {
     for (let a = 0; a < 24; a++) {
       const x = ox + Math.cos((a / 24) * Math.PI * 2) * r;
       const z = oz + Math.sin((a / 24) * Math.PI * 2) * r;
-      const d = Math.min(...cells.map(([cx, cz]) => Math.hypot(cx - x, cz - z)));
+      const d = Math.min(...pleins.map(([cx, cz]) => Math.hypot(cx - x, cz - z)));
       debord = Math.max(debord, d);
     }
   }
@@ -238,12 +239,19 @@ async function physiqueDe(m, kind, key, L, R) {
   }
   let obstacles = [];
   let planchers = [];
+  let salle = null;
   const geos = [];
   if (kind === 'part') {
     const md = L.partModel({ x: 0, y: 0, z: 0, rot: 0, t: key, ...m.defaults, ...R.defaultParams(m) });
     obstacles = md.obstacles || [];
     planchers = md.decks || [];
     if (md.solid) geos.push([md.solid.build(), null]);
+    // bâtiment visitable : salle du rez et vantaux fermés ; la salle (marchable) sort de l'emprise
+    if (md.interieur) geos.push([md.interieur.build(), null]);
+    for (const d of md.portes || []) geos.push([d.geo, new THREE.Matrix4().makeTranslation(...d.pivot)]);
+    salle = md.salle || null;
+    // porte fermée (état de départ) : ses cercles comptent
+    for (const d of md.portes || []) obstacles = [...obstacles, ...(d.ferme || [])];
     for (const a of md.anim || []) geos.push([a.builder.build(), new THREE.Matrix4().makeTranslation(...a.pivot)]);
     if (md.wheel) geos.push([md.wheel.build(), new THREE.Matrix4().makeTranslation(2.05, 1.45, 0)]);
   } else if (kind === 'ile') {
@@ -253,15 +261,34 @@ async function physiqueDe(m, kind, key, L, R) {
     obstacles = (p[key] || p).obstacles || [];
     m.build().object3d.traverse((o) => { if (o.geometry) geos.push([o.geometry, null]); });
   } else return null;
-  const cells = emprise(geos);
+  // salle visitable (kit/salle.js) et marches de son perron : planchers marchables, hors de l'emprise à
+  // couvrir
+  const surPlancher = ([x, z]) => planchers.some((d) => {
+    const [dx, dz] = [d.x1 - d.x0, d.z1 - d.z0];
+    const l2 = dx * dx + dz * dz || 1e-9;
+    const t = ((x - d.x0) * dx + (z - d.z0) * dz) / l2;
+    return t >= 0 && t <= 1 && Math.hypot(x - d.x0 - dx * t, z - d.z0 - dz * t) < d.w / 2 - 0.05;
+  });
+  const dansSalle = ([x, z]) => salle && ((x > salle.x0 + 0.05 && x < salle.x1 - 0.05 && z > salle.z0 + 0.05 && z < salle.z1 - 0.05) || surPlancher([x, z]));
+  const toutes = emprise(geos);
+  const cells = toutes.filter((c) => !dansSalle(c));
   if (obstacles.length) {
-    const c = couverture(obstacles, cells);
+    const c = couverture(obstacles, cells, toutes);
     const murs = ['batiments', 'monuments'].includes(m.category);
-    if (c) out.push(['Physique / forme', `${obstacles.length} obstacle${obstacles.length > 1 ? 's' : ''} : ${nb(c.dedans * 100, 0)} % de l'emprise couverte, débord ${nb(c.debord)} m`, murs ? c.dedans >= 0.85 && c.debord <= 0.4 : c.debord <= 0.4, murs ? '≥ 85 % de l\'emprise, débord ≤ 0,4 m' : 'débord ≤ 0,4 m']);
+    if (c) out.push(['Physique / forme', `${obstacles.length} obstacle${obstacles.length > 1 ? 's' : ''} : ${nb(c.dedans * 100, 0)} % de l'emprise couverte${salle ? ' (hors salle visitable)' : ''}, débord ${nb(c.debord)} m`, murs ? c.dedans >= 0.85 && c.debord <= 0.4 : c.debord <= 0.4, murs ? '≥ 85 % de l\'emprise, débord ≤ 0,4 m' : 'débord ≤ 0,4 m']);
   } else if (cells.length > 40) out.push(['Physique / forme', 'aucun obstacle : on passe au travers', null, 'à vérifier (passage voulu ?)']);
-  for (const d of planchers) {
-    const g = geos[0][0];
+  // sommets de toutes les pièces (salle et vantaux compris), dans le repère du modèle
+  const sommets = [];
+  const v = new THREE.Vector3();
+  for (const [g, mat] of salle ? geos : geos.slice(0, 1)) {
     const pos = g.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      v.fromBufferAttribute(pos, k);
+      if (mat) v.applyMatrix4(mat);
+      sommets.push(v.x, v.y, v.z);
+    }
+  }
+  for (const d of planchers) {
     let ecart = 0;
     for (let i = 0; i <= 20; i++) {
       const tt = i / 20;
@@ -269,10 +296,10 @@ async function physiqueDe(m, kind, key, L, R) {
       const z = d.z0 + (d.z1 - d.z0) * tt;
       const y = d.y0 + (d.y1 - d.y0) * tt - Math.sin(tt * Math.PI) * (d.sag || 0);
       let top = -Infinity;
-      for (let k = 0; k < pos.count; k++) {
-        const vy = pos.getY(k);
+      for (let k = 0; k < sommets.length; k += 3) {
+        const vy = sommets[k + 1];
         if (vy < y - 0.5 || vy > y + 0.2) continue;
-        if (Math.hypot(pos.getX(k) - x, pos.getZ(k) - z) < 0.3) top = Math.max(top, vy);
+        if (Math.hypot(sommets[k] - x, sommets[k + 2] - z) < 0.3) top = Math.max(top, vy);
       }
       if (Number.isFinite(top)) ecart = Math.max(ecart, Math.abs(top - y));
     }

@@ -64,9 +64,45 @@ function bridgeY(x, z) {
   return bridge.base + Math.sin(t * Math.PI) * 0.38 + 0.05;
 }
 
+// Planchers posés (bâtiments visitables posés en mode Création, gameplay/poses.js) : segments de largeur w,
+// hauteurs y0, y1 aux deux bouts, en coordonnées absolues (format des decks des lieux) ; un plancher
+// l'emporte sur le relief s'il n'est pas plus de 0,4 m dessous (comme IslandManager.heightAt)
+const planchers = new Set();
+export function addPlanchers(list) {
+  for (const d of list) {
+    const m = d.w / 2;
+    d._b = [Math.min(d.x0, d.x1) - m, Math.max(d.x0, d.x1) + m, Math.min(d.z0, d.z1) - m, Math.max(d.z0, d.z1) + m];
+    planchers.add(d);
+  }
+}
+export function removePlanchers(list) {
+  for (const d of list) planchers.delete(d);
+}
+function plancherY(x, z, h) {
+  let best = null;
+  for (const d of planchers) {
+    const B = d._b;
+    if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue;
+    const dx = d.x1 - d.x0;
+    const dz = d.z1 - d.z0;
+    const t = ((x - d.x0) * dx + (z - d.z0) * dz) / (dx * dx + dz * dz || 1e-9);
+    if (t < 0 || t > 1) continue;
+    const ex = x - d.x0 - dx * t;
+    const ez = z - d.z0 - dz * t;
+    if (ex * ex + ez * ez > (d.w / 2) * (d.w / 2)) continue;
+    const y = d.y0 + (d.y1 - d.y0) * t - Math.sin(t * Math.PI) * (d.sag || 0);
+    if (y > h - 0.4 && (best === null || y > best)) best = y;
+  }
+  return best;
+}
+
 // Hauteur du sol marchable et type de surface (pour les pas)
 export function groundAt(x, z) {
   const h = terrainY(x, z);
+  if (planchers.size) {
+    const y = plancherY(x, z, h);
+    if (y !== null) return { y: Math.max(y, h), surface: 'wood', deck: true };
+  }
   if (!isHome(x, z)) return { y: h, surface: h < 0.75 ? (h < -0.3 ? 'water' : 'sand') : 'grass', deck: false };
   const py = pierY(x, z);
   if (py !== null && py > h - 0.05) return { y: Math.max(py, h), surface: 'wood', deck: true };

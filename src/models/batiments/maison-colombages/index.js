@@ -14,7 +14,9 @@ import { mulberry32 } from '../../../core/random.js';
 import { lire } from '../../kit/lieux.js';
 import { fiche, part } from '../../kit/fiches.js';
 import { prisme, rect, octo, plaque } from '../navire-coque/forme.js';
-import physique, { CORPS, APPENTIS, poteauX } from './physique.js';
+import { salle, percer, replier, vantail, marquerVitres } from '../../kit/interieur.js';
+import { gondPorte, obstaclesPorteFermee } from '../../kit/salle.js';
+import physique, { CORPS, APPENTIS, SALLE, RMUR, poteauX } from './physique.js';
 
 // --- palette : douce et chaude, aucun noir ------------------------------------------------------------
 const ENDUIT = '#f3e0bb';
@@ -119,6 +121,18 @@ function fenetre(f, fg, x, yc, w, h, leger = false) {
   pl(f, POUTRE_F, x - w / 2, yc + h * 0.08, x + w / 2, yc + h * 0.08, 0.055, 0.05);
   pl(f, POUTRE, x - w / 2 - 0.12, yc + h / 2 + 0.06, x + w / 2 + 0.12, yc + h / 2 + 0.06, 0.13, 0.08);
   boite(f, POUTRE_F, [x, yc - h / 2 - 0.05, 0.07], w + 0.26, 0.08, 0.16);
+}
+
+// --- porte de la façade (repère de face) : vantail cintré de planches ; couvre-joints, pentures, anneau --
+function vantailPorte(f, ID) {
+  const arc = [];
+  for (let i = 0; i <= 8; i++) arc.push([0.53 * Math.cos((i / 8) * Math.PI), 1.92 + 0.53 * Math.sin((i / 8) * Math.PI)]);
+  f.add(profZ([[-0.53, Y0], [0.53, Y0], ...arc], 0.07), PORTE, { id: ID.porte, ...T0 });
+}
+function ferruresPorte(f, ID) {
+  for (const x of [-0.27, 0, 0.27]) pl(f, PORTE_F, x, Y0 + 0.04, x, 1.92 + Math.sqrt(0.53 ** 2 - x * x) - 0.06, 0.035, 0.025, 0.035);
+  for (const y of [Y0 + 0.38, 1.7]) boite(f, FER, [-0.12, y, 0.055], 0.72, 0.07, 0.03, { id: ID.fer });
+  f.add(G.torus(0.075, 0.016, 3, 8), FER, { p: [0.3, 1.32, 0.075], id: ID.fer, ...T0 });
 }
 
 // une face (k : 0 façade +Z, 1 est +X, 2 arrière −Z, 3 ouest −X), dessinée dans son repère puis posée
@@ -279,15 +293,17 @@ export function maisonColombages(p) {
       lisses: [[-2.43, -1.47, 1.3], [1.47, 2.43, 1.3]],
     }, ID.leger);
     for (const sx of [-1, 1]) fenetre(f, fg, sx * 1.95, 1.82, 0.78, 0.86, ID.leger);
-    // porte : vantail cintré de planches, couvre-joints, pentures et anneau
-    const arc = [];
-    for (let i = 0; i <= 8; i++) arc.push([0.53 * Math.cos((i / 8) * Math.PI), 1.92 + 0.53 * Math.sin((i / 8) * Math.PI)]);
-    f.add(profZ([[-0.53, Y0], [0.53, Y0], ...arc], 0.07), PORTE, { id: ID.porte, ...T0 });
+    // porte : vantail cintré de planches, couvre-joints, pentures et anneau ; maison praticable : le
+    // vantail fixe est replié (triangles nuls, repères des faces gardés), un vantail mobile le remplace
+    const k0 = f.parts.length;
+    vantailPorte(f, ID);
+    const k1 = f.parts.length;
     f.add(G.torus(0.6, 0.065, 4, leger ? 6 : 10, Math.PI), POUTRE, { p: [0, 1.92, 0.04], ...T0 });
     if (leger) return;
-    for (const x of [-0.27, 0, 0.27]) pl(f, PORTE_F, x, Y0 + 0.04, x, 1.92 + Math.sqrt(0.53 ** 2 - x * x) - 0.06, 0.035, 0.025, 0.035);
-    for (const y of [Y0 + 0.38, 1.7]) boite(f, FER, [-0.12, y, 0.055], 0.72, 0.07, 0.03, { id: ID.fer });
-    f.add(G.torus(0.075, 0.016, 3, 8), FER, { p: [0.3, 1.32, 0.075], id: ID.fer, ...T0 });
+    const k2 = f.parts.length;
+    ferruresPorte(f, ID);
+    replier(f, k0, k1);
+    replier(f, k2);
   });
   for (const sx of [-1, 1]) lanterne(b, g, ID, sx * 1.07, 2.25, P / 2 + 0.06, [0, 1]);
 
@@ -451,6 +467,9 @@ export function maisonColombages(p) {
     b.add(G.cyl(0.05, 0.05, 0.03, 8), '#f6d98a', { p: [EX, 2.08, EZ + sz * 0.065], r: [Math.PI / 2, 0, 0], id: ID.fer, ...T0 });
   }
 
+  // vitres : une pièce derrière le verre (shader des lieux)
+  marquerVitres([g], [VITRE]);
+
   // --- abords : tonneaux, caisses, clôtures, cailloux, touffes ---------------------------------------
   if (leger) return { solid: b, glow: g, obstacles: lire(physique.obstacles, p) };
   tonneau(b, -1.32, P / 2 + 0.68, 0.3);
@@ -477,7 +496,19 @@ export function maisonColombages(p) {
     }
   }
 
-  return { solid: b, glow: g, obstacles: lire(physique.obstacles, p) };
+  // --- intérieur visitable : porte percée dans le corps enduit (pièce 0), salle, vantail mobile --------
+  percer(b, 0, SALLE, 'S');
+  const vp = new Builder(ID.bois);
+  vantailPorte(vp, ID);
+  ferruresPorte(vp, ID);
+  const bp = new Builder().addBuilt(vp.build(), { p: [0, 0, P / 2] });
+  const G0 = gondPorte(SALLE);
+  const interieur = salle(SALLE, { enduit: '#f0dfbe', bois: POUTRE, boisF: POUTRE_F }, mulberry32(7022));
+  return {
+    solid: b, glow: g, interieur, salle: SALLE,
+    portes: [{ geo: vantail(bp, [G0.x, 0, G0.z]), pivot: [G0.x, 0, G0.z], angle: G0.angle, ferme: obstaclesPorteFermee(SALLE, { r: RMUR }) }],
+    obstacles: lire(physique.obstacles, p), decks: lire(physique.decks, p),
+  };
 }
 
 export default fiche('BAT-022', 'maison-colombages', 'Maison à colombages', part('maison_colombages', { v: 0 }), {
@@ -485,7 +516,8 @@ export default fiche('BAT-022', 'maison-colombages', 'Maison à colombages', par
     { label: 'Détaillée', params: { v: 0 } },
     { label: 'Allégée (au loin)', params: { v: 1 } },
   ],
-  // budget accordé par l'utilisateur le 28/11/2026 : 7 000 de près, 2 500 pour la version allégée
-  budget: { triangles: 7000, lod: 2500 },
+  // budget accordé par l'utilisateur le 28/11/2026 : 7 000 de près, 2 500 pour la version allégée ;
+  // porté à 8 000 le 30/11/2026 (intérieur visitable, accord de l'utilisateur)
+  budget: { triangles: 8000, lod: 2500 },
   tags: ['village', 'auberge'],
 });

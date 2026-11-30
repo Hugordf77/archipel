@@ -45,6 +45,12 @@ et domaine concerné).
   `tests/water-physics.test.js`, `tests/collisions.test.js`.
 - **Agent** : `locomotion-physique` (défauts reproductibles de déplacement, saut, chute, roulade, pente,
   collision ; ne touche pas aux modèles).
+- **Planchers posés et bâtiments visitables** (30/11/2026) : `navigation.js` `addPlanchers` / `removePlanchers`
+  (segments de largeur, format des decks des lieux, lus par `groundAt` : sol « wood », marches de moins de 0,4 m
+  montées seules) ; caméra d'intérieur `CameraRig.distSalle` (rapprochée, plus à l'horizontale, entre les murs et
+  sous le plafond ; `rig.salle` posé par `Game.frame`). Les portes, l'interaction et les planchers des maisons
+  posées vivent dans `src/gameplay/poses.js` (mode Création, hors dépôt). Tests : `tests/interieurs.test.js` (le
+  vrai Player : porte fermée qui bloque, entrer, coins, pousser contre chaque mur, ressortir).
 - **Grimper aux arbres, données des troncs** (partie C) : `grimpe: { tronc: [[x, y, z, r], …], sommet }`
   dans le `physique.js` des espèces grimpables (palmier pour l'instant), table `GRIMPE` de
   `physique.gen.js` ; l'obstacle de chaque arbre d'île porte `grimpe: { kind, x, y, z, rot, sc, def }`
@@ -182,6 +188,16 @@ et domaine concerné).
   moellons (motifs du kit agrandis), chemin de ronde (décoratif), parapet crénelé, mâchicoulis, cordon ;
   pire cas 2 842 triangles ; physique : petits cercles le long des faces (100 %, débord 0,37 m). Fiche :
   `src/models/ouvrages/remparts/FICHE.md`.
+- **Maisons visitables BAT-022, BAT-023** (30/11/2026) : salle du rez habillée (plancher de lames, murs enduits
+  percés des baies, embrasures de 0,2 m, plinthe, cimaise, poteaux d'angle, tablettes, seuil, plafond à solives),
+  porte percée dans le corps enduit et vantail mobile (`portes` du modèle : géométrie autour du gond, angle,
+  cercles de la porte fermée) ; aides `src/models/kit/interieur.js` (géométrie : `salle`, `percer`, `replier`,
+  `vantail`, `marquerVitres`) et `src/models/kit/salle.js` (physique pure : murs en chaînes coupées à la porte,
+  porte fermée, vantail ouvert, planchers). Repères des faces personnalisées gardés (vantail fixe replié en
+  triangles nuls, pan percé en tête, ajouts en fin de maillage ou dans des maillages placés après). Budgets
+  accordés : 8 000 (BAT-022 : 7 752 ; BAT-023 : 7 648). `mesure.mjs` : la salle et les marches sortent de
+  l'emprise à couvrir, le débord se mesure aussi sur elles. Le manoir BAT-025 a aussi sa salle dans la copie de
+  travail (non commité avec lui).
 
 ### Personnage (tête, cheveux, visage)
 
@@ -459,6 +475,12 @@ et domaine concerné).
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
 ## État courant (30/11/2026)
+
+- **Maisons visitables** (30/11, commité sans les fichiers hors dépôt ; demande : « fais en sorte qu'on puisse entrer
+  dans les bâtiments… on peut ouvrir les portes et entrer »). Voir « Modèles 3D » et « Physique ». Restent dans la
+  copie de travail, avec les fichiers d'autres sessions qu'ils touchent : le manoir BAT-025 (salle est),
+  `src/gameplay/poses.js` (portes, interaction, salles, version allégée au loin), `src/world/islands/cellules.js`
+  (découpage hors champ). `npm test` : échecs connus seulement (empreintes BAT-024, trou MON-012/013).
 
 - **Matériaux en relief, kit de murs, faces des bâtiments, remparts** (30/11 ; kit de murs et remparts commités, `4f69fd8` et `4eca40d`, faces des bâtiments `gameplay/faces.js` commité à part ; demandes : « bibliothèque
   de matériaux 3D en relief pour le sol et les murs », « changer chaque mur des bâtiments… leur couleur, que
