@@ -1,0 +1,441 @@
+// Faces des modèles posés (mode Création) : sélection et personnalisation de chaque face d'un bâtiment.
+//
+// Une face est une région de triangles voisins du maillage d'un modèle (même identifiant de contour aId,
+// même couleur, orientation proche) ; trois étendues : 0 la face (orientation à moins de 50° de celle du
+// triangle visé), 1 la pièce entière (toute la surface de même couleur d'un seul tenant), 2 toute la couleur
+// (tous les triangles de cette couleur dans le maillage). Une face se repère par { o, t, m } : rang du
+// maillage dans le modèle, triangle visé, étendue ; le maillage d'un même réglage étant toujours le même,
+// le repère est stable d'un chargement à l'autre.
+//
+// Personnalisation (paramètre faces d'une pose : [{ o, t, m, c?, v?, cb?, cj? }]) :
+//   c        nouvelle couleur de la face ;
+//   v ≥ 0    habillage en relief d'un matériau du kit de murs (0 brique, 1 pierre de taille, 2 moellons,
+//            3 colombages, 4 planches, 5 pisé) : la face devient le mortier (cj, sinon le joint du matériau)
+//            et porte des blocs chanfreinés (couleur cb, sinon celles du matériau), découpés par ses triangles,
+//            sauf là où une autre pièce est posée devant (fenêtres, poutres, encadrements). Murs seulement
+//            (faces à moins de 45° de la verticale) ; ailleurs, la couleur seule.
+// La version allégée (au loin) garde les couleurs et laisse le relief.
+import * as THREE from 'three';
+import { Maille, face, bloc, rect, teinte, matPerso, adoucir } from '../models/ouvrages/murs/appareils.js';
+import { decouper } from '../models/ouvrages/murs/polygones.js';
+
+export const ETENDUES = ['Face', 'Pièce entière', 'Toute la couleur'];
+const COS_SEED = Math.cos((50 * Math.PI) / 180);
+const COS_VOISIN = Math.cos((40 * Math.PI) / 180);
+const TOL_COULEUR = 0.06;
+
+// maillages personnalisables d'un modèle, dans l'ordre de parcours (le rang o d'une face)
+export function maillages(obj) {
+  const out = [];
+  obj.traverse((m) => {
+    if (m.isMesh && !m.userData.faces && m.geometry?.attributes?.color && m.geometry.attributes.aId) out.push(m);
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Topologie d'un maillage (non indexé) : normales, couleurs et voisins des triangles, mémorisés par géométrie
+
+const TOPO = new WeakMap();
+function topologie(geo) {
+  let T = TOPO.get(geo);
+  if (T) return T;
+  const P = geo.attributes.position.array;
+  const C = geo.attributes.color.array;
+  const I = geo.attributes.aId.array;
+  const n = Math.floor(P.length / 9);
+  const normales = new Float32Array(n * 3);
+  const couleurs = new Float32Array(n * 3);
+  const ids = new Float32Array(n);
+  const aires = new Float32Array(n);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const cle = (k) => `${Math.round(P[k * 3] * 500)},${Math.round(P[k * 3 + 1] * 500)},${Math.round(P[k * 3 + 2] * 500)}`;
+  const aretes = new Map();
+  for (let t = 0; t < n; t++) {
+    a.fromArray(P, t * 9);
+    b.fromArray(P, t * 9 + 3);
+    c.fromArray(P, t * 9 + 6);
+    b.sub(a);
+    c.sub(a);
+    b.cross(c);
+    const l = b.length();
+    aires[t] = l / 2;
+    if (l > 1e-10) b.divideScalar(l);
+    normales.set([b.x, b.y, b.z], t * 3);
+    for (let i = 0; i < 3; i++) couleurs[t * 3 + i] = (C[t * 9 + i] + C[t * 9 + 3 + i] + C[t * 9 + 6 + i]) / 3;
+    ids[t] = I[t * 3];
+    const v = [cle(t * 3), cle(t * 3 + 1), cle(t * 3 + 2)];
+    for (let e = 0; e < 3; e++) {
+      const k = v[e] < v[(e + 1) % 3] ? `${v[e]}|${v[(e + 1) % 3]}` : `${v[(e + 1) % 3]}|${v[e]}`;
+      let l2 = aretes.get(k);
+      if (!l2) aretes.set(k, (l2 = []));
+      l2.push(t);
+    }
+  }
+  const voisins = Array.from({ length: n }, () => []);
+  for (const l2 of aretes.values()) {
+    for (const t of l2) for (const u of l2) if (t !== u) voisins[t].push(u);
+  }
+  T = { n, normales, couleurs, ids, aires, voisins };
+  TOPO.set(geo, T);
+  return T;
+}
+
+const dot3 = (A, i, B, j) => A[i * 3] * B[j * 3] + A[i * 3 + 1] * B[j * 3 + 1] + A[i * 3 + 2] * B[j * 3 + 2];
+const ecart = (C, i, j) => Math.abs(C[i * 3] - C[j * 3]) + Math.abs(C[i * 3 + 1] - C[j * 3 + 1]) + Math.abs(C[i * 3 + 2] - C[j * 3 + 2]);
+
+// triangles d'une face (Set), depuis le triangle t, étendue m
+export function region(geo, t, m = 0) {
+  const T = topologie(geo);
+  const out = new Set();
+  if (!(t >= 0 && t < T.n)) return out;
+  if (m === 2) {
+    for (let u = 0; u < T.n; u++) if (T.aires[u] > 0 && ecart(T.couleurs, u, t) < TOL_COULEUR) out.add(u);
+    return out;
+  }
+  const file = [t];
+  out.add(t);
+  while (file.length) {
+    const k = file.pop();
+    for (const u of T.voisins[k]) {
+      if (out.has(u) || T.ids[u] !== T.ids[t] || T.aires[u] <= 0) continue;
+      if (ecart(T.couleurs, u, t) > TOL_COULEUR) continue;
+      // la face s'arrête aux arêtes vives ; la pièce entière passe les angles d'une boîte
+      if (dot3(T.normales, u, T.normales, k) < (m === 0 ? COS_VOISIN : -0.7)) continue;
+      if (m === 0 && dot3(T.normales, u, T.normales, t) < COS_SEED) continue;
+      out.add(u);
+      file.push(u);
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Application des faces personnalisées à un modèle construit (géométries clonées : celle d'origine n'est
+// pas touchée) ; leger : couleurs seulement. Les faces sont lues sur le maillage d'origine, dans l'ordre :
+// une face réglée après une autre la recouvre.
+
+export function appliquerFaces(obj, faces, { leger = false } = {}) {
+  if (!faces?.length) return obj;
+  const ms = maillages(obj);
+  const clones = new Map();
+  // tous les triangles du modèle (pièces posées devant une face), lus avant tout habillage
+  const occ = faces.some((f) => f.v >= 0) && !leger ? trianglesModele(obj) : null;
+  for (const f of faces) {
+    const mesh = ms[f.o | 0];
+    if (!mesh) continue;
+    if (!clones.has(mesh)) {
+      const g = mesh.geometry.clone();
+      TOPO.set(g, topologie(mesh.geometry));
+      mesh.geometry = g;
+      clones.set(mesh, g);
+    }
+    const geo = mesh.geometry;
+    const tris = region(geo, f.t | 0, f.m | 0);
+    if (!tris.size) continue;
+    const M = f.v >= 0 ? matPerso({ v: f.v, cb: f.cb, cj: f.cj }) : null;
+    const col = M ? adoucir(f.cj) || M.joint : adoucir(f.c);
+    if (col) peindre(geo, tris, col);
+    if (M && !leger) {
+      const blocs = habiller(geo, tris, M, occ, mesh);
+      if (blocs) {
+        const b = new THREE.Mesh(blocs, mesh.material);
+        b.userData.faces = true;
+        b.castShadow = mesh.castShadow;
+        b.receiveShadow = mesh.receiveShadow;
+        mesh.add(b);
+      }
+    }
+  }
+  for (const g of clones.values()) g.attributes.color.needsUpdate = true;
+  return obj;
+}
+
+function peindre(geo, tris, hex) {
+  const C = geo.attributes.color.array;
+  const c = teinte(hex, 0.5, 0);
+  for (const t of tris) for (let v = 0; v < 3; v++) C.set(c, (t * 3 + v) * 3);
+}
+
+// Triangles de tout le modèle (tous ses maillages, verres et pièces animées compris), dans son repère :
+// { P: [9 nombres], n: [3], mesh, t } — les pièces posées devant une face peuvent être dans un autre maillage
+// (fenêtres éclairées : maillage lumineux)
+function trianglesModele(obj) {
+  obj.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert();
+  const out = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  obj.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.userData.faces || !mesh.geometry?.attributes?.position) return;
+    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+    const P = g.attributes.position.array;
+    const M = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld);
+    for (let t = 0; t < P.length / 9; t++) {
+      a.fromArray(P, t * 9).applyMatrix4(M);
+      b.fromArray(P, t * 9 + 3).applyMatrix4(M);
+      c.fromArray(P, t * 9 + 6).applyMatrix4(M);
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+      const l = n.length();
+      if (l < 1e-8) continue;
+      n.divideScalar(l);
+      out.push({ P: [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], n: [n.x, n.y, n.z], mesh, t });
+    }
+  });
+  return out;
+}
+
+// Pièces posées devant un plan (normale n, distance d ; repère u, v) : triangles tournés du même côté, à
+// moins de 35 cm devant (3 cm derrière tolérés), projetés dans le plan. Rassemblées en groupes presque
+// pleins dans leur boîte (fenêtre, porte, poutre droite) : rectangles de découpe ; le reste (poutres en
+// biais) : triangles qui écartent les blocs qu'ils couvrent.
+function piecesDevant(occ, exclus, n, d, u, v) {
+  const tris = [];
+  const q = new THREE.Vector3();
+  for (const o of occ) {
+    if (exclus(o)) continue;
+    if (o.n[0] * n.x + o.n[1] * n.y + o.n[2] * n.z < 0.3) continue;
+    const pts = [];
+    let ok = true;
+    for (let k = 0; k < 3; k++) {
+      q.fromArray(o.P, k * 3);
+      const h = q.dot(n) - d;
+      if (h < -0.03 || h > 0.35) {
+        ok = false;
+        break;
+      }
+      pts.push([q.dot(u), q.dot(v)]);
+    }
+    if (ok) tris.push(pts);
+  }
+  // groupes : pièces dont les boîtes se touchent, fusionnées tant que le groupe reste presque plein dans
+  // sa boîte (≥ 70 %) : le verre et le cadre d'une fenêtre, les deux triangles d'une poutre droite se
+  // rassemblent ; une fenêtre ne s'unit pas au poteau voisin, une poutre en biais reste en triangles
+  const PLEIN = 0.7;
+  const groupes = tris.map((pts) => {
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const aire = Math.abs((pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1])) / 2;
+    return { b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], aire, tris: [pts], vivant: true };
+  });
+  const touche = (A, B) => A[0] <= B[2] + 0.005 && B[0] <= A[2] + 0.005 && A[1] <= B[3] + 0.005 && B[1] <= A[3] + 0.005;
+  const plein = (b, aire) => {
+    const boite = (b[2] - b[0]) * (b[3] - b[1]);
+    return boite > 1e-5 && aire / boite >= PLEIN;
+  };
+  for (let change = true; change;) {
+    change = false;
+    for (const g of groupes) {
+      if (!g.vivant) continue;
+      for (const h of groupes) {
+        if (h === g || !h.vivant || !touche(g.b, h.b)) continue;
+        const b = [Math.min(h.b[0], g.b[0]), Math.min(h.b[1], g.b[1]), Math.max(h.b[2], g.b[2]), Math.max(h.b[3], g.b[3])];
+        if (!plein(b, g.aire + h.aire)) continue;
+        g.b = b;
+        g.aire += h.aire;
+        g.tris.push(...h.tris);
+        h.vivant = false;
+        change = true;
+      }
+    }
+  }
+  const rects = [];
+  const libres = [];
+  for (const g of groupes) {
+    if (!g.vivant) continue;
+    if (plein(g.b, g.aire)) rects.push(g.b);
+    else libres.push(...g.tris);
+  }
+  return { rects, libres };
+}
+
+// rectangle soustrait à une liste de zones convexes : chaque zone qu'il touche se partage en (au plus)
+// quatre bandes, à gauche, à droite, dessous et dessus, avec 1 cm de jeu autour de la pièce
+function sansRect(zones, [x0, y0, x1, y1]) {
+  const G = 1e3;
+  const j = 0.01;
+  const a = x0 - j;
+  const b = y0 - j;
+  const c = x1 + j;
+  const e = y1 + j;
+  const out = [];
+  for (const z of zones) {
+    const xs = z.map((p) => p[0]);
+    const ys = z.map((p) => p[1]);
+    if (Math.max(...xs) <= a || Math.min(...xs) >= c || Math.max(...ys) <= b || Math.min(...ys) >= e) {
+      out.push(z);
+      continue;
+    }
+    for (const r of [rect(-G, -G, a, G), rect(c, -G, G, G), rect(a, -G, c, b), rect(a, e, c, G)]) {
+      const p = decouper(z, r);
+      if (p.length >= 3) out.push(p);
+    }
+  }
+  return out;
+}
+
+// triangle soustrait à une liste de zones convexes : le dehors du triangle, en trois morceaux convexes
+// (dehors du 1er côté ; dedans du 1er et dehors du 2e ; dedans des deux premiers et dehors du 3e)
+function sansTri(zones, tri) {
+  const G = 1e3;
+  const [a, b, c] = tri;
+  const sens = Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) || 1;
+  // demi-plan du côté p → q : dehors (vers l'extérieur du triangle) ou dedans
+  const demi = (p, q, dehors) => {
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    const l = Math.hypot(dx, dy) || 1;
+    const ux = dx / l;
+    const uy = dy / l;
+    // normale vers l'extérieur du triangle
+    const s = (dehors ? -1 : 1) * sens;
+    const nx = -uy * s;
+    const ny = ux * s;
+    return [[p[0] - ux * G, p[1] - uy * G], [q[0] + ux * G, q[1] + uy * G], [q[0] + ux * G + nx * G, q[1] + uy * G + ny * G], [p[0] - ux * G + nx * G, p[1] - uy * G + ny * G]];
+  };
+  const cotes = [[a, b], [b, c], [c, a]];
+  const out = [];
+  for (const z of zones) {
+    for (let k = 0; k < 3; k++) {
+      let p = decouper(z, demi(cotes[k][0], cotes[k][1], true));
+      for (let i = 0; i < k && p.length >= 3; i++) p = decouper(p, demi(cotes[i][0], cotes[i][1], false));
+      if (p.length >= 3) out.push(p);
+    }
+  }
+  return out;
+}
+
+// Habillage en relief des triangles muraux d'une face : repère du plan de chaque triangle (u horizontal,
+// v dans le plan, vers le haut), blocs du motif du matériau en coordonnées du plan (les triangles d'un même
+// plan partagent le motif : raccords sans joint), découpés par le triangle privé des pièces posées devant
+// (bord net le long d'une fenêtre, d'une porte ou d'une poutre, sans chanfrein : le bloc vient buter contre
+// la pièce)
+function habiller(geo, tris, M, occ, self) {
+  const T = topologie(geo);
+  const P = geo.attributes.position.array;
+  const m = new Maille();
+  const id = geo.attributes.aId.array[[...tris][0] * 3];
+  const haut = new THREE.Vector3(0, 1, 0);
+  const n = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const q = new THREE.Vector3();
+  const exclus = (o) => o.mesh === self && tris.has(o.t);
+  const plans = new Map();
+  let fait = false;
+  for (const t of tris) {
+    n.fromArray(T.normales, t * 3);
+    if (Math.abs(n.y) > 0.7 || T.aires[t] < 1e-5) continue;
+    u.crossVectors(haut, n).normalize();
+    v.crossVectors(n, u);
+    const d = q.fromArray(P, t * 9).dot(n);
+    // pièces devant : une fois par plan
+    const cle = `${Math.round(n.x * 200)},${Math.round(n.y * 200)},${Math.round(n.z * 200)},${Math.round(d * 100)}`;
+    let dev = plans.get(cle);
+    if (!dev) plans.set(cle, (dev = piecesDevant(occ, exclus, n, d, u, v)));
+    const F = face([n.x * d, n.y * d, n.z * d], [u.x, u.y, u.z], [v.x, v.y, v.z], [n.x, n.y, n.z]);
+    const tri = [0, 1, 2].map((k) => {
+      q.fromArray(P, t * 9 + k * 3);
+      return [q.dot(u), q.dot(v)];
+    });
+    const xs = tri.map((p) => p[0]);
+    const ys = tri.map((p) => p[1]);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    // zones du triangle hors des fenêtres et portes posées devant
+    let zones = [tri];
+    for (const r of dev.rects) if (r[2] > x0 && r[0] < x1 && r[3] > y0 && r[1] < y1) zones = sansRect(zones, r);
+    const libres = dev.libres.filter((pts) => {
+      const bx = pts.map((p) => p[0]);
+      const by = pts.map((p) => p[1]);
+      return !(Math.max(...bx) < x0 || Math.min(...bx) > x1 || Math.max(...by) < y0 || Math.min(...by) > y1);
+    });
+    const ctx = { L: 100, h: Math.max(y1, 2.5), ouv: null, face: 0 };
+    for (const b of M.motif(M, x0, y0, x1, y1, ctx)) {
+      // poutres en biais posées devant : découpe exacte le long de la poutre (au-delà de six triangles sur
+      // un même bloc, le bloc est simplement écarté s'il est couvert)
+      let zb = zones;
+      if (libres.length) {
+        const bx = b.poly.map((p) => p[0]);
+        const by = b.poly.map((p) => p[1]);
+        const bb = [Math.min(...bx), Math.min(...by), Math.max(...bx), Math.max(...by)];
+        const sur = libres.filter((pts) => {
+          const tx = pts.map((p) => p[0]);
+          const ty = pts.map((p) => p[1]);
+          return !(Math.max(...tx) < bb[0] || Math.min(...tx) > bb[2] || Math.max(...ty) < bb[1] || Math.min(...ty) > bb[3]);
+        });
+        if (sur.length > 6) {
+          if (cache(b.poly, sur)) continue;
+        } else for (const tr of sur) zb = sansTri(zb, tr);
+      }
+      // à peine devant la face (pas de scintillement)
+      for (const z of zb) bloc(m, F, b.poly, z, 0.002, b.r ?? M.r, b.ch ?? M.ch, b.col, id);
+      fait = true;
+    }
+  }
+  return fait ? m.geo() : null;
+}
+
+// un bloc est caché si son centre ou l'un de ses coins tombe dans une pièce posée devant
+function cache(poly, devant) {
+  let cx = 0;
+  let cy = 0;
+  for (const p of poly) {
+    cx += p[0] / poly.length;
+    cy += p[1] / poly.length;
+  }
+  const pts = [[cx, cy], ...poly];
+  for (const tri of devant) for (const p of pts) if (dansTriangle(p, tri)) return true;
+  return false;
+}
+function dansTriangle(p, [a, b, c]) {
+  const s = (p1, p2, p3) => (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1]);
+  const d1 = s(p, a, b);
+  const d2 = s(p, b, c);
+  const d3 = s(p, c, a);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Outils du mode Création : face visée, liste des faces, surbrillance
+
+// face visée sur un modèle (Raycaster de la scène) : { o, t, mesh, point } ou null
+export function faceVisee(rc, obj) {
+  const ms = maillages(obj);
+  const h = rc.intersectObjects(ms, false).find((x) => x.faceIndex != null);
+  if (!h) return null;
+  return { o: ms.indexOf(h.object), t: h.faceIndex, mesh: h.object, point: h.point };
+}
+
+// liste des faces avec l'entrée e à sa place (même repère o, t) ; e sans réglage : retirée
+export function avecFace(faces, e) {
+  const out = (faces || []).filter((f) => !(f.o === e.o && f.t === e.t));
+  if (e.c || e.v >= 0) out.push(e);
+  return out;
+}
+
+// sommets (scène, avant courbure) des triangles d'une face, décalés de 2 cm le long de leur normale
+export function sommetsFace(mesh, tris, max = 6000) {
+  const T = topologie(mesh.geometry);
+  const P = mesh.geometry.attributes.position.array;
+  mesh.updateMatrixWorld(true);
+  const nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  const v = new THREE.Vector3();
+  const nv = new THREE.Vector3();
+  const out = [];
+  let k = 0;
+  for (const t of tris) {
+    if (k++ > max) break;
+    nv.fromArray(T.normales, t * 3).applyMatrix3(nm).normalize().multiplyScalar(0.02);
+    for (let i = 0; i < 3; i++) {
+      v.fromArray(P, t * 9 + i * 3).applyMatrix4(mesh.matrixWorld).add(nv);
+      out.push(v.x, v.y, v.z);
+    }
+  }
+  return out;
+}

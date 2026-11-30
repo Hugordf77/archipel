@@ -167,6 +167,21 @@ et domaine concerné).
   auvent rayé à festons, lanterne, abords ; 3 944 triangles (budget 4 000, pas de version allégée). Statut
   brouillon. Vérifier : catalogue `/catalogue.html#STR-028` (lumière Nuit), `#STR-029`, `#BAT-026` ;
   `node scripts/modeles/mesure.mjs STR-028` (idem STR-029, BAT-026).
+- **Kit de murs modulaires STR-030 à STR-037** (30/11/2026, commit `4f69fd8` ; `src/models/ouvrages/murs/`) : pan
+  droit (1 ou 2 m), angle, bout, pan à fenêtre, pan à porte, muret, chaperon seul, pilier ; six matériaux
+  (`v` : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit) en vraie
+  géométrie (chaque bloc chanfreiné sur une âme de mortier, `appareils.js`), hauteur, longueur, chaperon (`c`)
+  et couleurs (`cb` blocs, `cj` joints, `cc` chaperon, `cv` volets) en paramètres ; motifs de période 1 m :
+  deux pans bout à bout sur la grille se raccordent sans joint ; budget des ouvrages (3 000) tenu par toutes
+  les combinaisons (pire : 2 868) ; version allégée `lod: 1` ; physique : cercles le long des pans (100 %,
+  débord ≤ 0,22 m). Vérifier : catalogue `/catalogue.html#STR-030` (variantes), `node scripts/modeles/mesure.mjs
+  STR-030` (idem STR-031 à STR-037). Fiche : `src/models/ouvrages/murs/FICHE.md`.
+- **Remparts de ville STR-038 à STR-040** (30/11/2026, commit `4eca40d` ; `src/models/ouvrages/remparts/`) : courtine
+  (1 ou 2 m, 4 à 12 m de haut, 1,2 à 2,4 m d'épaisseur), tour ronde ou carrée (3 à 6 m de diamètre, 6 à 12 m,
+  terrasse crénelée ou poivrière, archères), porte voûtée de 4 m ; grand appareil de pierre de taille ou de
+  moellons (motifs du kit agrandis), chemin de ronde (décoratif), parapet crénelé, mâchicoulis, cordon ;
+  pire cas 2 842 triangles ; physique : petits cercles le long des faces (100 %, débord 0,37 m). Fiche :
+  `src/models/ouvrages/remparts/FICHE.md`.
 
 ### Personnage (tête, cheveux, visage)
 
@@ -443,7 +458,32 @@ et domaine concerné).
   await S.ciel(__ile, 'apres')` puis `python3 scripts/rendu/planche.py --ciel avant apres`. Plan et mesures :
   `docs/ciel/plan.md` (étoiles au zénith à 23 h : 0 → 2 843 px en medium ; +0,2 ms en medium).
 
-## État courant (29/11/2026)
+## État courant (30/11/2026)
+
+- **Matériaux en relief, kit de murs, faces des bâtiments, remparts** (30/11 ; kit de murs et remparts commités, `4f69fd8` et `4eca40d`, faces des bâtiments `gameplay/faces.js` commité à part ; demandes : « bibliothèque
+  de matériaux 3D en relief pour le sol et les murs », « changer chaque mur des bâtiments… leur couleur, que
+  tout soit entièrement personnalisable », « chaque face des bâtiments sélectionnable et modifiable »,
+  « corrige juste les bordures de fenêtre », « un moteur pour construire des murs de château, rempart pour les
+  villes »). Voir « Modèles 3D » et « Édition du monde ». Commités : `src/models/ouvrages/murs/`
+  (`appareils.js`, `polygones.js`, `index.js`, `physique.js`, `FICHE.md`), `src/models/ouvrages/remparts/`
+  (`index.js`, `physique.js`, `FICHE.md`), `src/gameplay/faces.js`, `tests/faces.test.js`, et leurs lignes de
+  `lieux.js`, `index.gen.js`, `releves.gen.js`, `tests/models.test.js` (87 types), empreintes et notes. Non
+  commité, avec le mode Création encore hors dépôt (fichiers d'une autre session) : `src/world/chemins/autotile.js` (sept styles, niveau `relief` ; `hash`, `decouper`, `decaler` repris de `polygones.js`), `src/world/chemins/Chemins.js`
+  (trois niveaux), `src/gameplay/poses.js` (aimant, quarts de tour, cache par réglage, version allégée au loin,
+  `reglerPose`, faces), `src/gameplay/creation/Creation.js` (ligne de mur et de rempart, grille, mode Faces,
+  `convertirEnPose`, op `poseParams`), `src/gameplay/creation/CreationUI.js` (réglages, couleurs, faces),
+  `src/models/lieux.js` (onze types), `tests/chemins.test.js` (styles en relief, raccord), `tests/models.test.js`
+  (90 types de lieux), index régénéré, `releves.gen.js` (onze tailles ; lignes cactus et souche remises),
+  empreintes des onze seules pièces ajoutées, notes « brouillon » au catalogue. Mesures toutes OK. `npm test` :
+  échecs connus seulement (empreintes BAT-024 ; trou MON-012/013 ; herbe chronométrée et `world.test.js` sous
+  charge, qui passent seuls). Captures (non versionnées) : `captures/str-030-materiaux.png` (et str-031, 033,
+  034, 035, 037), `captures/murs-angles-couleurs.png`, `captures/murs-jeu-facade.png`, `captures/murs-jeu-couleurs.png`,
+  `captures/sols-relief-place.png`, `captures/sols-relief-pres.png`, `captures/sols-relief-mosaique.png`,
+  `captures/faces-bat025.png`, `captures/faces-bat025-fenetres.png`, `captures/remparts-planche.png`. Testé en
+  jeu (5174, sauvegarde verrouillée) : ligne de mur en L, façade de colombages, couleurs et Ctrl+Z, version
+  allégée (16 pièces : 24 836 → 966 triangles) ; données du monde remises (les poses de l'utilisateur
+  gardées). Pas vu en jeu : remparts et mode Faces (essayés par l'utilisateur ; la ligne de rempart vérifiée
+  par un essai hors jeu). Pas de revue Evis-critique.
 
 - **Lampadaire STR-028, fontaine STR-029, étal du primeur BAT-026** (29/11, commités un par un, sans le travail
   en cours des fichiers partagés ; demande : « créer
