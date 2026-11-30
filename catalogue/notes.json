@@ -233,6 +233,46 @@
       "status": "brouillon",
       "note": "Créé le 29/11/2026 (demande : stand de marché) : comptoir de planches à enseigne peinte (pomme, poire), quatre cagettes inclinées (pommes, oranges, poires, prunes), gradin arrière (carottes, salade, balance de laiton), quatre poteaux et auvent rayé creusé à festons devant et sur les côtés (corail, menthe ou lilas selon la variante), lanterne lumineuse et tresse d'ail sous la poutre, cagettes de potirons, sac de pommes de terre, ardoise sur chevalet. 3 944 triangles (budget 4 000, pas de version allégée nécessaire). Physique : enceinte de 11 cercles (88 % de l'emprise, débord 0,22 m). Reste à faire : validation par l'utilisateur ; pose dans le monde (mode Création).",
       "updatedAt": "2026-11-29T21:00:00.000Z"
+    },
+    "STR-030": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 (demande : bibliothèque de matériaux de murs en relief) : pan droit de 1 ou 2 m, hauteur 2, 2,5 ou 3 m ; 2 336 triangles (brique 2 × 2,5 m), pire cas 2 720 (brique, 3 m) ; physique : cercles le long du pan (100 % de l'emprise, débord 0,21 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-031": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pilastre d'angle centré sur le nœud, 10 cm plus large que le mur, assises harpées d'une face à l'autre (chaînage de pierres pour les moellons, poteau cornier pour les colombages et les planches), chapeau ; 1 254 triangles (pire 1 464) ; physique : quatre cercles (100 %, débord 0,14 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-032": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : bout de mur (pilastre de 30 cm qui finit un mur) ; 1 074 triangles (pire 1 264) ; physique : quatre cercles (100 %, débord 0,13 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-033": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pan de 2 m à fenêtre (baie 0,8 m, plus haute sur un mur de 3 m, plus basse sur un mur de 2 m), embrasures, appui, encadrement selon le matériau (linteau de briques sur chant, monolithe à clé, poutre, huisserie de colombage, chambranle de planches, encadrement à la chaux), dormant, croisillon, vitre, volets ouverts ; 2 592 triangles (pire 2 868 : brique, 3 m) ; physique : mur plein (100 %, débord 0,21 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-034": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pan de 2 m à porte (passage ouvert de 1 × 2,1 m, seuil, linteau ou encadrement selon le matériau) ; 1 782 triangles (pire 2 190) ; physique : de part et d'autre du passage (100 %, débord 0,21 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-035": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : muret de 1 ou 2 m, 0,6 à 1,2 m de haut, chaperon (les colombages n'en gardent que le soubassement de moellons) ; 824 triangles (pire 1 076) ; physique : 100 %, débord 0,22 m. Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-036": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : chaperon seul (tuiles canal, dalles de pierre, planche, enduit arrondi), porté à la hauteur h, pour coiffer un pan posé au même nœud ; 188 triangles au plus ; sans obstacle. Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-037": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pilier de 50 cm, 1 à 3 m de haut, chapeau et boule ; 1 294 triangles (pire 1 840) ; physique : quatre cercles (100 %, débord 0,2 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
     }
   }
 }

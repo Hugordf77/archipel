@@ -59,6 +59,7 @@ import ouvrages_jetee from './ouvrages/jetee/index.js';
 import ouvrages_lampadaire from './ouvrages/lampadaire/index.js';
 import ouvrages_mobilier from './ouvrages/mobilier/index.js';
 import ouvrages_mobilier_depart from './ouvrages/mobilier-depart/index.js';
+import ouvrages_murs from './ouvrages/murs/index.js';
 import ouvrages_ponton from './ouvrages/ponton/index.js';
 import ouvrages_puits from './ouvrages/puits/index.js';
 import monuments_arche_basse from './monuments/arche-basse/index.js';
@@ -186,6 +187,7 @@ export const FICHES = [
   ...avec(ouvrages_lampadaire, 'src/models/ouvrages/lampadaire/index.js', 'src/models/ouvrages/lampadaire/physique.js'),
   ...avec(ouvrages_mobilier, 'src/models/ouvrages/mobilier/index.js', 'src/models/ouvrages/mobilier/physique.js'),
   ...avec(ouvrages_mobilier_depart, 'src/models/ouvrages/mobilier-depart/index.js', 'src/models/ouvrages/mobilier-depart/physique.js'),
+  ...avec(ouvrages_murs, 'src/models/ouvrages/murs/index.js', 'src/models/ouvrages/murs/physique.js'),
   ...avec(ouvrages_ponton, 'src/models/ouvrages/ponton/index.js', 'src/models/ouvrages/ponton/physique.js'),
   ...avec(ouvrages_puits, 'src/models/ouvrages/puits/index.js', 'src/models/ouvrages/puits/physique.js'),
   ...avec(monuments_arche_basse, 'src/models/monuments/arche-basse/index.js', 'src/models/monuments/arche-basse/physique.js'),
