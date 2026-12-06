@@ -9,6 +9,7 @@
 // ado 0,85, adulte 1, aîné 0,95 voûté. Corpulences : fine, moyenne, ronde, trapue (largeur du buste,
 // épaisseur des membres, ventre, longueur des jambes). Le génome ajoute sa taille (± 6 %) et la voûte.
 import { B, PARENT, REST, GABARIT } from '../../models/personnage/commun.js';
+import { CORPS_ADULTE, HAUTEUR_ADULTE } from '../../models/personnage/gabarit.js';
 
 // tete : échelle de la tête et des cheveux (uniforme) ; jambes : longueur des jambes en plus de l'échelle
 // du corps ; epaules : largeur du buste ; mains, pieds : taille relative ; voute : courbure du dos (rad)
@@ -38,7 +39,12 @@ const JAMBES = [B.THIGH_L, B.SHIN_L, B.THIGH_R, B.SHIN_R];
 const HC = GABARIT.HC;
 const SOMMET = [0, HC + GABARIT.FACE.R * GABARIT.FACE.SY, 0];
 const SOL = [REST[B.FOOT_L][0], 0, REST[B.FOOT_L][2]];
-export const HAUTEUR_HEROS = SOMMET[1];
+// hauteur d'un adulte : celle du héros d'avant la planche du 06/12/2026 (les PNJ gardent leur taille quand les
+// proportions du héros changent ; le chibi garde la sienne)
+export const HAUTEUR_HEROS = GABARIT.nom === 'chibi' ? SOMMET[1] : HAUTEUR_ADULTE;
+
+// kc se compte sur le corps du héros ; la foulée (vitesse de marche) sur celui d'un adulte
+const FOULEE = GABARIT.nom === 'chibi' ? 1 : GABARIT.corps / CORPS_ADULTE;
 
 // Répartition de la voûte entre le buste, le cou et la tête (la tête se relève pour regarder devant)
 export const VOUTE = { torse: 0.75, cou: 0.45, tete: -0.95 };
@@ -119,7 +125,7 @@ function hauteur(S, P, v) {
 }
 
 // Proportions d'un génome (ou de { age, corpulence, taille, demarche }) : échelles S et pivots P des 24 os,
-// échelle du corps kc et de la tête, voûte (rad), hauteur obtenue et visée (m, sommet du crâne sans les
+// échelle du corps kc, foulee (1 pour un adulte moyen) et échelle de la tête, voûte (rad), hauteur obtenue et visée (m, sommet du crâne sans les
 // cheveux, dos voûté compris)
 export function proportions(g) {
   const a = AGES[g.age] || AGES.adulte;
@@ -145,7 +151,7 @@ export function proportions(g) {
   }
   const S = echelles(k1, a, c, taille);
   const P = pivots(S);
-  return { S, P, kc: k1, tete: S[B.HEAD][0], voute, hauteur: h1, cible };
+  return { S, P, kc: k1, foulee: k1 * FOULEE, tete: S[B.HEAD][0], voute, hauteur: h1, cible };
 }
 
 // Porte une géométrie skinnée (positions du héros, attribut skinIndex) aux proportions : chaque sommet

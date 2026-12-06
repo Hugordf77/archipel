@@ -87,6 +87,10 @@ uniform vec4 uPliAxe[24];
 varying vec4 vPliA;
 varying vec4 vPliC;
 varying float vTissu; // 1 : tissu qui se plie (Parts.on(…, tissu), aSway −1), 0 : le reste (sac, bottes…)
+varying float vMatP;  // code de matière de la pièce (models/personnage/commun.js, MAT ; 0 : aucun)
+#ifdef TISSU_LIBRE
+attribute vec3 aRepos; // pans simulés (echarpeTissu.js) : place dans l'étoffe à plat (m), qui porte le motif
+#endif
 #endif
 #ifdef USE_AID
 attribute float aId;
@@ -143,7 +147,9 @@ void main() {
   #include <skinning_vertex>
   #endif
   #ifdef PLIS
-  vTissu = 1.0 - step(-0.5, aSway);
+  vMatP = aSway < -0.5 ? -aSway : 0.0;
+  // tissu, jean, tricot et laine se plient aux jointures
+  vTissu = vMatP > 0.5 && vMatP < 4.5 ? 1.0 : 0.0;
   vPliA = vec4(0.0);
   vPliC = vec4(0.0);
   #ifdef USE_SKINNING
@@ -152,7 +158,13 @@ void main() {
     float os = skinIndex.x;
     float parent = uPliOs[int(os)].w;
     float enfant = uPliAxe[int(os)].w;
-    if (parent >= 0.0) vPliA = pliJointure(parent, os, position, normal);
+    // (une pièce continue passe d'un os à l'autre au milieu de la jointure : sans enfant, la jointure de l'os va
+    // dans la même case que chez son parent, sinon les plis se coupent à la frontière)
+    if (parent >= 0.0) {
+      vec4 J = pliJointure(parent, os, position, normal);
+      if (enfant >= 0.0) vPliA = J;
+      else vPliC = J;
+    }
     if (enfant >= 0.0) vPliC = pliJointure(os, enfant, position, normal);
   }
   #endif
@@ -217,6 +229,10 @@ void main() {
   #ifdef CHARACTER
   vPosP = position;
   vNorP = normal;
+  #ifdef TISSU_LIBRE
+  vPosP = aRepos;
+  vNorP = vec3(0.0, 0.0, 1.0);
+  #endif
   #endif
   #ifdef ROCHE
   vOrig = m[3].xyz;
@@ -426,6 +442,7 @@ varying vec3 vNorP;
 #endif
 #ifdef CHEVEUX
 uniform float uCheveux;
+uniform float uSousFils; // ton des lames et de la calotte sous les filaments (1 : sans filaments)
 varying vec3 vCapL;
 varying vec3 vBrinT;
 varying float vCheveu;
@@ -441,6 +458,46 @@ uniform vec3 uPeau;
 varying vec4 vPliA;
 varying vec4 vPliC;
 varying float vTissu;
+varying float vMatP;
+float crete(vec2 q) { return 1.0 - abs(2.0 * vnoise(q) - 1.0); }
+// Motif d'une matière du joueur au point q de l'étoffe (m) ; px : taille d'un pixel (m), les détails plus fins
+// que lui s'effacent. Rend le relief (m) et le ton (−1 creux, 1 crête)
+vec2 motifJoueur(int m, vec2 q, float px) {
+  if (m == 2) {
+    // jean : sergé serré, petites bosses délavées, quelques froissures fines
+    float f1 = 1.0 - smoothstep(0.25, 0.7, px / 0.0024);
+    float f2 = 1.0 - smoothstep(0.25, 0.8, px / 0.005);
+    float serge = abs(fract((q.x + q.y) / 0.0024) - 0.5) * 2.0;
+    float bosse = (vnoise(q * vec2(170.0, 230.0)) - 0.5) + (vnoise(q * 390.0 + 4.0) - 0.5) * 0.6;
+    float cr = smoothstep(0.82, 1.0, crete(q * 120.0 + vnoise(q * 50.0))) * 0.3;
+    return vec2(0.00010 * serge * f1 + (0.00055 * bosse + 0.0002 * cr) * f2, (serge - 0.5) * 0.3 * f1 + (bosse * 0.75 + cr * 0.5) * f2);
+  }
+  if (m == 3) {
+    // tricot : colonnes de mailles en V, duvet
+    float f = 1.0 - smoothstep(0.2, 0.62, px / 0.006);
+    float c = q.x / 0.0082;
+    float kx = abs(fract(c) - 0.5) * 2.0;
+    float r = fract(q.y / 0.0066 + kx * 0.5);
+    float maille = sin(3.14159 * r) * (1.0 - kx * kx * kx * 0.85);
+    float duvet = vnoise(q * 420.0) - 0.5;
+    return vec2((0.00085 * maille + 0.00025 * duvet) * f, ((maille - 0.5) * 0.9 + duvet * 0.5) * f);
+  }
+  if (m == 4) {
+    // laine de l'écharpe : grosse toile gaufrée, fils croisés
+    float f = 1.0 - smoothstep(0.25, 0.75, px / 0.005);
+    vec2 w = q + 0.0016 * vec2(vnoise(q * 160.0), vnoise(q * 160.0 + 5.0));
+    float gaufre = sin(w.x * 1150.0) * sin(w.y * 1150.0);
+    float bosse = (vnoise(q * 150.0) - 0.5) + (vnoise(q * 330.0 + 2.0) - 0.5) * 0.6;
+    return vec2((0.00028 * gaufre + 0.0006 * bosse) * f, (gaufre * 0.28 + bosse * 0.65) * f);
+  }
+  // cuir : grain serré, rides rares et fines, éraflures claires
+  float f = 1.0 - smoothstep(0.25, 0.8, px / 0.004);
+  float grain = (vnoise(q * 420.0) - 0.5) + (vnoise(q * 190.0 + 7.0) - 0.5) * 0.8;
+  vec2 w = q + 0.006 * vec2(vnoise(q * 38.0), vnoise(q * 38.0 + 3.0));
+  float ride = smoothstep(0.88, 1.0, crete(w * vec2(48.0, 110.0))) * smoothstep(0.45, 0.7, vnoise(q * 22.0 + 5.0));
+  float usure = smoothstep(0.6, 0.85, vnoise(q * 30.0 + 11.0) * 0.65 + vnoise(q * 95.0) * 0.35);
+  return vec2((0.00016 * grain - 0.00022 * ride) * f, (grain * 0.3 - ride * 0.4) * f + usure * 0.4);
+}
 // plis d'une jointure J (vPliA ou vPliC) : trois ou quatre plis serrés du côté intérieur, en arcs qui
 // s'incurvent vers la jointure sur les côtés, d'autant plus marqués que le membre se plie ; rien du côté
 // extérieur (le tissu y est tendu) ni sur un membre droit. Rend la hauteur du relief (m) ; creux : fond des
@@ -576,6 +633,9 @@ void main() {
   #ifdef CHEVEUX
   float rl = length(vCapL);
   cheveu = step(0.5, vCheveu) * uCheveux;
+  #ifndef FILS
+  albedo *= mix(1.0, uSousFils, cheveu);
+  #endif
   // mèches guides qui reçoivent le détail (bascule pipeline.settings.cheveux ; shaders/cheveux.js) : brins
   // tracés le long de la mèche (u, t), occlusion au pied et entre les touffes, relief d'ombrage en travers
   float cheveuDetail = cheveu * step(0.5, vDetail);
@@ -700,9 +760,11 @@ void main() {
     albedo *= mix(vec3(1.0), vec3(0.84, 0.85, 0.92), pied * 0.45);
   }
   #endif
-  #ifdef MATIERES
+  #if defined(MATIERES) || defined(PLIS)
   float matRoughP = -1.0;
   float matMetalP = -1.0;
+  #endif
+  #ifdef MATIERES
   float codeM = floor(vMat + 0.02);
   if (codeM > 1.5 && uMatieres > 0.0) {
     bool hor = abs(codeM - 8.0) < 0.5;
@@ -896,7 +958,59 @@ void main() {
   //   cuir (pièces rigides brun foncé : bottes, ceinture, sac) : grain et éraflures claires ;
   //   peau : joues et nez un peu rosés (repère de la tête), rien d'autre.
   // Le joueur est repris à 65 % hors peinture (post.js) : les détails fins restent lisibles de près.
-  if (uJoueur > 0.0) {
+  int mJ = int(vMatP + 0.5);
+  if (mJ >= 2) {
+    // matière déclarée par la pièce (06/12/2026, planche) : motif sur deux plans verticaux, ou sur le plan du sol
+    // pour ce qui regarde vers le haut, mêlés dans une bande étroite ; relief par dérivées
+    vec3 nP = normalize(vNorP);
+    vec3 aP = abs(nP);
+    float px = max(length(dFdx(vPosP)), length(dFdy(vPosP)));
+    if (mJ <= 5) {
+      float wx = smoothstep(0.4, 0.6, aP.x / max(aP.x + aP.z, 1e-3));
+      float wy = smoothstep(0.72, 0.84, aP.y);
+      vec2 mo = vec2(0.0);
+      if (wy < 1.0) {
+        if (wx < 1.0) mo += motifJoueur(mJ, vPosP.xy, px) * (1.0 - wx) * (1.0 - wy);
+        if (wx > 0.0) mo += motifJoueur(mJ, vPosP.zy, px) * wx * (1.0 - wy);
+      }
+      if (wy > 0.0) mo += motifJoueur(mJ, vPosP.xz, px) * wy;
+      vec3 dpx = dFdx(vWorldPos);
+      vec3 dpy = dFdy(vWorldPos);
+      vec3 r1 = cross(dpy, N);
+      vec3 r2 = cross(N, dpx);
+      float det = dot(dpx, r1);
+      vec3 grad = (dFdx(mo.x) * r1 + dFdy(mo.x) * r2) / (abs(det) + 1e-12) * sign(det);
+      N = normalize(N - clamp(grad, vec3(-0.8), vec3(0.8)));
+      if (mJ == 2) {
+        // délavé : crêtes plus claires et plus grises, grandes plaques usées devant
+        float dela = smoothstep(0.45, 0.85, vnoise(vPosP.xy * 8.0 + 3.1) * 0.7 + vnoise(vPosP.zy * 21.0) * 0.3);
+        float l = dot(albedo, vec3(0.299, 0.587, 0.114));
+        vec3 pale = mix(vec3(l), albedo, 0.72) * 1.4 + vec3(0.035, 0.045, 0.06);
+        albedo = mix(albedo, pale, clamp(max(mo.y, 0.0) * 0.6 + dela * 0.22, 0.0, 0.75));
+        albedo *= 1.0 + 0.3 * min(mo.y, 0.0);
+        // (l'image finale sature beaucoup les bleus et les verts : teintes un peu rompues, comme sur la planche)
+        albedo = mix(vec3(dot(albedo, vec3(0.299, 0.587, 0.114))), albedo, 0.84);
+        matRoughP = 0.82;
+      } else if (mJ == 5) {
+        albedo = mix(albedo, albedo * 1.35 + vec3(0.05, 0.03, 0.015), max(mo.y, 0.0) * 0.6);
+        albedo *= 1.0 + 0.5 * min(mo.y, 0.0);
+        matRoughP = 0.5 + 0.2 * max(mo.y, 0.0);
+      } else {
+        albedo *= 1.0 + (mJ == 3 ? 0.26 : 0.24) * mo.y;
+        if (mJ == 4) albedo = mix(vec3(dot(albedo, vec3(0.299, 0.587, 0.114))), albedo, 0.72) * vec3(1.06, 1.0, 1.04);
+        matRoughP = 0.92;
+      }
+    } else if (mJ == 7) {
+      albedo *= 0.94 + 0.12 * vnoise(vPosP.xy * 260.0);
+      matRoughP = 0.32;
+      matMetalP = 1.0;
+    } else if (mJ == 8) {
+      // gomme : grain, salissures au ras du sol
+      float sale = smoothstep(0.03, 0.0, vPosP.y) * 0.5 + smoothstep(0.62, 0.9, vnoise(vPosP.xz * 55.0 + vPosP.y * 40.0)) * 0.3;
+      albedo = mix(albedo, albedo * vec3(0.72, 0.63, 0.52), sale);
+      matRoughP = 0.85;
+    } else if (mJ == 9) matRoughP = 0.8;
+  } else if (uJoueur > 0.0) {
     const vec3 LJ = vec3(0.299, 0.587, 0.114);
     vec3 nP = normalize(vNorP);
     float wx = abs(nP.x) / max(abs(nP.x) + abs(nP.z), 1e-3);
@@ -944,6 +1058,11 @@ void main() {
   #endif
   #ifdef CHARACTER
   matRough = 0.7;
+  matNeige = 0.0;
+  #ifdef PLIS
+  if (matRoughP >= 0.0) matRough = matRoughP;
+  if (matMetalP >= 0.0) matMetal = mix(matMetal, matMetalP, uStyle);
+  #endif
   #endif
   #ifdef MATIERES
   if (matRoughP >= 0.0) matRough = matRoughP;
@@ -955,8 +1074,13 @@ void main() {
   if (cheveuDetail > 0.0) {
     matRough = 0.85;
     matSpec = 0.3;
+    #ifdef FILS
+    // un filament n'a que le reflet de ses écailles : le reflet du ciel en nappe le grisait
+    matSpec = 0.06;
+    #endif
   }
   #endif
+  gHaut = vWorldPos.y - uSolRef;
   vec3 col = toonShade(albedo, N, V, sh, uRim);
   col += lanternLight(albedo, vWorldPos, N);
   col += eclairRouge(albedo, vWorldPos, N);
@@ -1120,6 +1244,7 @@ export function toonMaterial(opts = {}) {
       uCapC: { value: new THREE.Vector3() },
       uCapR: { value: new THREE.Vector3(1, 1, 1) },
       uCheveux: { value: 0 },
+      uSousFils: { value: 1 },
       uPlis: { value: plis ? 1 : 0 },
       uPeau: { value: new THREE.Color(1, 0.8, 0.7) },
       // jointures des plis (PLIS) : sans jointure par défaut (w = −1), réglées par Character.setAvatar
@@ -1270,6 +1395,7 @@ void main() {
   // rendu réaliste : feuillage cireux, reflet discret (normales de touffe arrondies : pas de tache)
   matRough = 0.62;
   matSpec = 0.45;
+  gHaut = vWorldPos.y - uSolRef;
   vec3 col = toonShade(albedo, N, V, sh, 1.0);
   #ifdef VITRAIL
   // translucidité vers le soleil (voir feuilleFrag) : le bord des touffes s'allume en contre-jour
@@ -1481,6 +1607,7 @@ void main() {
   // rendu réaliste : feuille cireuse, un peu brillante
   matRough = 0.55;
   matSpec = 0.7;
+  gHaut = vWorldPos.y - uSolRef;
   vec3 col = toonShade(albedo, Nl, V, sh, uRim);
   // translucidité : l'œil regarde le soleil à travers la feuille (N * 0,32 : les feuilles ne s'allument
   // pas toutes en même temps) ; une feuille à l'ombre transmet peu

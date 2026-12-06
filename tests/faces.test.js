@@ -92,4 +92,28 @@ describe('faces des modèles posés', () => {
     expect(l).toEqual([{ o: 0, t: 5, m: 1, v: 2 }]);
     expect(F.avecFace(l, { o: 0, t: 5, m: 0 })).toEqual([]);
   });
+
+  it('variante allégée du manoir : « toute la couleur » habillée en moellons n’y laisse pas un mur d’origine', () => {
+    const m = R.BY_ID.get('BAT-025');
+    const q = R.defaultParams(m);
+    const fin = m.build(q).object3d;
+    const C0 = F.maillages(fin)[0].geometry.attributes.color.array;
+    const de = [C0[0], C0[1], C0[2]];
+    F.appliquerFaces(fin, [{ o: 0, t: 0, m: 2, v: 2 }]);
+    const nus = (obj) => {
+      let n = 0;
+      for (const x of F.maillages(obj)) {
+        const C = x.geometry.attributes.color.array;
+        for (let i = 0; i < C.length; i += 9) if (Math.abs(C[i] - de[0]) + Math.abs(C[i + 1] - de[1]) + Math.abs(C[i + 2] - de[2]) < 0.01) n++;
+      }
+      return n;
+    };
+    const leger = m.build({ ...q, v: 1 }).object3d;
+    const temoin = nus(leger);
+    expect(temoin).toBeGreaterThan(20);
+    F.reporterFaces(fin, leger);
+    expect(nus(leger)).toBe(0);
+    // la géométrie partagée du modèle n'est pas touchée
+    expect(nus(m.build({ ...q, v: 1 }).object3d)).toBe(temoin);
+  });
 });

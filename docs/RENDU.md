@@ -109,8 +109,17 @@ séries, l'une en peint, l'autre en réaliste). Constantes dans `REALISTE` (`src
   [0,25 ; 0,50], saturation max ≤ 0,85 ; SSIM seulement entre itérations du même style (la bascule change
   toute l'image) ; budget GPU : réaliste ≤ peint + 1,5 ms par étape tant que l'étape de performance n'est
   pas faite.
-- Étapes : 1. bascule et lumière de base (fait) ; 2. ombres douces, occlusion ambiante, brouillard de
-  hauteur ; 3. post-traitement (bloom, exposition automatique, étalonnage, anticrénelage) ; 4. performance
+- Ombres de contact (`shaders/contact.js`, `Pipeline.rendreOcclusion`) : occlusion ambiante d'écran en
+  demi-résolution, floutée sans franchir les bords ; n'assombrit que la lumière ambiante (part rangée par
+  `eclaire` dans l'alpha du tampon couleur). `REALISTE.occlusion` [rayon m, force], `settings.occlusion`
+  (0 = coupé), lectures par qualité (`QUALITY.*.occlusion` : 0, 8, 12), bascule A/B `occlusion`.
+- Lissage : FXAA, puis remise à l'échelle bicubique et accentuation bornée (`REALISTE.accent`) ; la toile garde
+  la résolution de l'écran, seule la scène suit la résolution adaptative, jusqu'à `ECHELLE_MIN_LISSE` (0,65).
+  `settings.lissage` (0 = coupé), bascule A/B `lissage`.
+- Lumière indirecte : ciel selon l'azimut, rebond du sol (`REALISTE.sol`) qui faiblit avec la hauteur
+  (`uSolRef`), couleur des pavés en ville (`rebondSol`, `world/islands/biomes.js`), perspective aérienne dès 35 m.
+- Étapes : 1. bascule et lumière de base (fait) ; 2. occlusion ambiante et brume (fait le 06/12/2026) ; 3.
+  post-traitement (bloom et anticrénelage faits ; restent exposition automatique et étalonnage) ; 4. performance
   et mode allégé pour l'APK ; 5. ciel physique et atmosphère ; 6. eau ; 7. végétation ; 8. matières.
 
 ## Falaises (chantier du 28/11/2026)

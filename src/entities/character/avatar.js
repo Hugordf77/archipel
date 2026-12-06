@@ -4,16 +4,16 @@
 // Teintes de peau chaudes, de très claire à très foncée (jamais grises)
 export const SKINS = ['#fde3cf', '#f6cfae', '#e8b48c', '#c98d63', '#9c6644', '#6e4530'];
 
-export const HAIR_COLORS = ['#3b3340', '#5a3d36', '#8a5a3c', '#c46a3f', '#e0b56a', '#f2a7b8', '#a99be0', '#8fd6c3'];
+export const HAIR_COLORS = ['#3b3340', '#5a3d36', '#8a5a3c', '#c46a3f', '#e0b56a', '#f2a7b8', '#a99be0', '#8fd6c3', '#6f3b29'];
 
 // Couleurs de tissu : chaque pièce existe dans toutes ces teintes
-export const CLOTH_COLORS = ['#e8705f', '#5b7fc4', '#8a5a8f', '#3f8f8a', '#d4574a', '#e0a93b', '#ef9bb5', '#7cc8b0', '#f6ead2', '#4d4766', '#6aa898', '#e07a4f'];
-export const CLOTH_NAMES = ['corail', 'denim', 'prune', 'sarcelle', 'brique', 'moutarde', 'rose', 'menthe', 'crème', 'ardoise', 'sauge', 'orange'];
+export const CLOTH_COLORS = ['#e8705f', '#5b7fc4', '#8a5a8f', '#3f8f8a', '#d4574a', '#e0a93b', '#ef9bb5', '#7cc8b0', '#f6ead2', '#4d4766', '#6aa898', '#e07a4f', '#c6352d', '#3a62ad', '#4f9c82'];
+export const CLOTH_NAMES = ['corail', 'denim', 'prune', 'sarcelle', 'brique', 'moutarde', 'rose', 'menthe', 'crème', 'ardoise', 'sauge', 'orange', 'rouge', 'denim brut', 'vert sauge'];
 
 // (les sauvegardes stockent des indices : une couleur nouvelle s'ajoute à la fin, jamais au milieu)
-export const SHOE_COLORS = ['#f6ead2', '#e8705f', '#5b7fc4', '#f2c14e', '#d4574a', '#3f8f8a', '#8a5a8f', '#9c6644'];
-// brun cuir des bottes de marche (couleur du look par défaut)
-const CUIR = SHOE_COLORS.indexOf('#9c6644');
+export const SHOE_COLORS = ['#f6ead2', '#e8705f', '#5b7fc4', '#f2c14e', '#d4574a', '#3f8f8a', '#8a5a8f', '#9c6644', '#8f4f26'];
+// cuir fauve des bottes de marche (couleur du look par défaut)
+const CUIR = SHOE_COLORS.indexOf('#8f4f26');
 
 // Une seule coupe : les sauvegardes qui en portent une autre (bol, carré, queue, macarons, boucles,
 // longs) retombent sur elle (sanitizeAvatar).
@@ -53,23 +53,41 @@ export const STARTER = ['pull', 'salopette', 'marche', 'echarpe', 'sac', 'basket
 
 export function defaultAvatar() {
   return {
-    v: 1,
+    v: 2,
     skin: 1,
     hair: 'pics',
-    hairColor: 1,
+    hairColor: 8, // châtain de la planche
     eyes: 'ovale',
     top: 'pull',
-    topColor: 0,
+    topColor: 12, // rouge
     bottom: 'salopette',
-    bottomColor: 1,
+    bottomColor: 13, // denim brut
     shoes: 'marche',
     shoesColor: CUIR,
     accessory: 'echarpe',
-    accessoryColor: 10, // sauge (fin de CLOTH_COLORS)
-    // dos : le sac des planches, porté avec l'écharpe
-    back: 'sac',
+    accessoryColor: 14, // vert sauge
+    // dos : rien sur la planche du 06/12/2026 (l'épée y est rangée) ; le sac se met au miroir
+    back: null,
     backColor: 11, // orange
   };
+}
+
+// Look par défaut d'avant la planche du 06/12/2026 (version 1) : une sauvegarde qui porte encore une de ses
+// pièces dans sa couleur d'origine reçoit celle de la planche ; tout ce qui a été choisi au miroir reste
+const AVANT = [
+  [{ hairColor: 1 }, ['hairColor']],
+  [{ top: 'pull', topColor: 0 }, ['topColor']],
+  [{ bottom: 'salopette', bottomColor: 1 }, ['bottomColor']],
+  [{ shoes: 'marche', shoesColor: 7 }, ['shoesColor']],
+  [{ accessory: 'echarpe', accessoryColor: 10 }, ['accessoryColor']],
+  [{ back: 'sac', backColor: 11 }, ['back']],
+];
+function versPlanche(raw, d) {
+  const out = { ...raw };
+  for (const [si, champs] of AVANT) {
+    if (Object.entries(si).every(([k, v]) => raw[k] === v)) for (const k of champs) out[k] = d[k];
+  }
+  return out;
 }
 
 const index = (v, n, d) => (Number.isInteger(v) && v >= 0 && v < n ? v : d);
@@ -79,9 +97,10 @@ const pick = (v, list, d) => (list.includes(v) ? v : d);
 export function sanitizeAvatar(raw) {
   const d = defaultAvatar();
   if (!raw || typeof raw !== 'object') return d;
+  if (raw.v === 1) raw = versPlanche(raw, d);
   const oldSac = raw.accessory === 'sac';
   return {
-    v: 1,
+    v: 2,
     skin: index(raw.skin, SKINS.length, d.skin),
     hair: pick(raw.hair, Object.keys(HAIRS), d.hair),
     hairColor: index(raw.hairColor, HAIR_COLORS.length, d.hairColor),

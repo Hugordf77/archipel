@@ -20,13 +20,13 @@
 // Faces d'un modèle posé (paramètre faces, gameplay/faces.js) : couleur ou habillage en relief d'un matériau
 // du kit, face par face ; au-delà de LOIN_MUR m, la version allégée garde les couleurs sans le relief.
 import * as THREE from 'three';
-import { U, ORIGIN } from '../core/globals.js';
+import { U, ORIGIN, LAYER_SHADOW } from '../core/globals.js';
 import { groundAt, addObstacles, removeObstacles, addPlanchers, removePlanchers, pickGround } from '../world/navigation.js';
 import { xz, obstaclesBattant } from '../models/kit/salle.js';
 import { uid } from '../core/state.js';
 import { ENCOMBREMENT } from '../models/physique.gen.js';
 import POSES_FICHIER from '../world/poses.json';
-import { appliquerFaces } from './faces.js';
+import { appliquerFaces, reporterFaces } from './faces.js';
 
 const PAS = Math.PI / 12;
 const MODELE_DEFAUT = 'BAT-025';
@@ -90,6 +90,9 @@ export const quart = (r) => tour(Math.round((r || 0) / QUART) * QUART);
 export const LOIN_MUR = 120;
 // bâtiments à variante allégée : version allégée au-delà de LOIN_BAT m (30/11/2026)
 export const LOIN_BAT = 45;
+// bâtiment habillé de blocs en relief (faces v ≥ 0, plus de 100 000 triangles ; 06/12/2026) : plus loin, à 32 m
+// l'appareil de pierre se voyait disparaître
+export const LOIN_RELIEF = 60;
 const cleReglage = (id, q) => `${id}|${JSON.stringify(Object.keys(q).sort().map((k) => [k, q[k]]))}`;
 
 export class Poses {
@@ -355,19 +358,41 @@ export class Poses {
     // variante allégée (v : 1, DA : au-delà de 4 000 triangles) et pas de faces personnalisées (leurs
     // repères ne valent que pour la version fine) : cette variante, au-delà de LOIN_BAT m
     let leger = null;
-    const relief = c.q.faces?.some((f) => f.v >= 0);
-    const allegee = !estMur(c.m) && !c.q.faces?.length && c.q.v !== 1 && c.m.variants?.some((x) => x.params?.v === 1 && /allég/i.test(x.label || ''));
-    if ((estMur(c.m) && !c.q.lod) || relief || allegee) {
-      leger = (relief ? this.construire(p.modele, p.params, { leger: true }) : allegee ? this.construire(p.modele, { ...p.params, v: 1 }) : this.construire(p.modele, { ...p.params, lod: 1 }))?.obj || null;
-      if (leger) {
-        leger.position.copy(c.obj.position);
-        leger.rotation.y = c.obj.rotation.y;
-        leger.visible = false;
-        this.group.add(leger);
-      }
+    const faces = !!c.q.faces?.length;
+    const relief = faces && c.q.faces.some((f) => f.v >= 0);
+    const allegee = !estMur(c.m) && c.q.v !== 1 && c.m.variants?.some((x) => x.params?.v === 1 && /allég/i.test(x.label || ''));
+    if (allegee) {
+      // faces personnalisées (06/12/2026) : leurs couleurs reportées sur la variante allégée (faces.js, reporterFaces)
+      leger = this.construire(p.modele, { ...p.params, v: 1, faces: undefined })?.obj || null;
+      if (leger && faces) reporterFaces(c.obj, leger);
+    } else if ((estMur(c.m) && !c.q.lod) || relief) {
+      leger = (relief ? this.construire(p.modele, p.params, { leger: true }) : this.construire(p.modele, { ...p.params, lod: 1 }))?.obj || null;
     }
+    if (leger) {
+      leger.position.copy(c.obj.position);
+      leger.rotation.y = c.obj.rotation.y;
+      this.group.add(leger);
+      // ombre portée : toujours par la version allégée (la carte d'ombre a 24 cm de tolérance : les détails n'y
+      // changent rien) ; la version fine n'en projette plus, la version allégée garde son calque d'affichage au loin
+      leger.traverse((o) => o.isMesh && o.layers.enable(LAYER_SHADOW));
+      c.obj.traverse((o) => o.isMesh && o.layers.disable(LAYER_SHADOW));
+    }
+    if (leger) Poses.niveau({ obj: c.obj, leger }, false);
     const salle = this.ajouterSalle(p, c);
-    this.vues.set(p.id, { obj: c.obj, anim: c.anim, obstacles, r: rayonEmprise(c.m), box, m: c.m, leger, loin: allegee ? LOIN_BAT : LOIN_MUR, x: p.x, z: p.z, salle });
+    this.vues.set(p.id, { obj: c.obj, anim: c.anim, obstacles, r: rayonEmprise(c.m), box, m: c.m, leger, loin: allegee ? (relief ? LOIN_RELIEF : LOIN_BAT) : LOIN_MUR, x: p.x, z: p.z, salle });
+  }
+
+  // version montrée : fine, ou allégée au loin ; de près, la version allégée reste dans la scène pour sa seule
+  // ombre (calque d'ombre, pas le calque d'affichage)
+  static niveau(v, loin) {
+    v.estLoin = loin;
+    v.obj.visible = !loin;
+    v.leger.visible = true;
+    v.leger.traverse((o) => {
+      if (!o.isMesh) return;
+      if (loin) o.layers.enable(0);
+      else o.layers.disable(0);
+    });
   }
 
   retirerVue(id) {
@@ -521,8 +546,7 @@ export class Poses {
         for (const v of this.vues.values()) {
           if (!v.leger || v.masque) continue;
           const loin = Math.hypot(v.x - c.x, v.z - c.z) > (v.loin || LOIN_MUR);
-          v.obj.visible = !loin;
-          v.leger.visible = loin;
+          if (loin !== v.estLoin) Poses.niveau(v, loin);
         }
       }
     }

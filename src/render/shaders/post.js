@@ -7,6 +7,7 @@
 //      grain de papier, granulation des pigments, étalonnage doux
 
 import { NOISE } from './chunks.js';
+import { OCCLUSION_LIRE } from './contact.js';
 
 export const FS_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -478,6 +479,7 @@ void main() {
 
 export const COMPOSITE_REEL_FRAG = /* glsl */ `
 ${NOISE}
+${OCCLUSION_LIRE}
 uniform sampler2D tScene;
 uniform sampler2D tAstre;
 uniform vec2 uSoleil;
@@ -567,7 +569,16 @@ vec3 versSRGB(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
 void main() {
-  vec3 col = texture2D(tScene, vUv).rgb;
+  vec4 sc = texture2D(tScene, vUv);
+  vec3 col = sc.rgb;
+  // ombres de contact : sur la part ambiante (alpha du tampon couleur), à peine sur le soleil ; dans un creux, la
+  // lumière rebondit sur la matière même : l'ombre garde sa couleur au lieu de virer au gris
+  if (uOcclusion > 0.0) {
+    float ao = mix(1.0, lireOcclusion(vUv), uOcclusion);
+    vec3 teinte = col / max(max(col.r, max(col.g, col.b)), 1e-4);
+    vec3 aoC = ao + (1.0 - ao) * ao * 0.6 * teinte;
+    col *= mix(vec3(1.0), aoC, sc.a >= 0.999 ? 0.0 : 0.12 + 0.88 * (1.0 - sc.a));
+  }
   // lumière de l'astre : rayons (occultés par le décor) et voile, ajoutés en lumière ; discrets sur le
   // ciel (il a ses halos), francs sur ce qui se dresse devant l'astre
   if (uAstre.x + uAstre.y > 0.0) {

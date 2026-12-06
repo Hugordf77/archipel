@@ -87,6 +87,11 @@ vec3 cheveuxReel(vec3 albedoAff, vec3 N, vec3 V, vec3 T, float brins, float t, f
   float fils = smoothstep(0.5, 0.85, brins);
   vec3 R = vec3(0.012) * lobeBrin(T1, H, 120.0) * fils * fils;
   vec3 TRT = a * 0.06 * lobeBrin(T2, H, 30.0) * (0.3 + 1.2 * brins);
+  #ifdef FILS
+  // filaments (filaments.js) : de vrais brins, chacun son reflet ; plus de plaque à craindre
+  R = vec3(0.016) * lobeBrin(T1, H, 90.0) * (0.35 + 0.9 * brins);
+  TRT = a * 0.17 * lobeBrin(T2, H, 22.0) * (0.4 + 1.2 * brins);
+  #endif
   vec3 col = (R + TRT) * soleil * lumiere;
   // TT : en contre-jour, la lumière traverse les mèches, plus aux pointes (fines) qu'aux racines
   float dos = pow(clamp(dot(-V, L), 0.0, 1.0), 3.0);

@@ -113,6 +113,9 @@ Règles communes : `docs/DA.md`.
 
 ## Historique
 
+- 06/12/2026 : pull, salopette, bottes de marche et écharpe sculptés (voir `../corps/FICHE.md`) ; pans de l'écharpe
+  plissés à franges, affichés sur la trame simulée (`entities/character/echarpeTissu.js`) ; look par défaut de la
+  planche, sans sac (il reste au miroir).
 - 18/10/2026 : fiche créée.
 - 02/11/2026 : tenues ajustées au gabarit héros (`captures/p2-e1-<tenue>-6vues.png`).
 - 03/11/2026 : tenue des planches sur le gabarit aventurier (pull rayé, salopette, bottes de marche

@@ -60,7 +60,8 @@ const bras = (p) => {
 // tête (repère réel) : ellipsoïde du crâne
 const tete = (p) => Math.hypot(p.x / (GABARIT.FACE.R * GABARIT.FACE.SX), (p.y - GABARIT.HC) / (GABARIT.FACE.R * GABARIT.FACE.SY), p.z / GABARIT.FACE.R);
 
-async function personnage(av = defaultAvatar()) {
+// (le look par défaut n'a plus de sac depuis la planche du 06/12/2026 : on le met pour ces essais)
+async function personnage(av = { ...defaultAvatar(), back: 'sac' }) {
   const { Character } = await import('../src/entities/character/Character.js');
   return new Character(av);
 }
@@ -131,7 +132,8 @@ describe('écharpe à deux pans et sac à dos : butées', () => {
       }
     }
     console.info(`pans aux butées : rayon réduit mini ${pire.torse.toFixed(3)} (torse), ${pire.sac.toFixed(3)} (sac), ${pire.tete.toFixed(3)} (tête), ${pire.bras.toFixed(3)} (bras au repos)`);
-    expect(pire.torse).toBeGreaterThan(1.03);
+    // (1,02 depuis la planche du 06/12/2026 : la bague de cuir, donc le pivot des pans, est plus près du cou)
+    expect(pire.torse).toBeGreaterThan(1.02);
     expect(pire.sac).toBeGreaterThan(1.03);
     expect(pire.tete).toBeGreaterThan(1.1);
     // bras au repos (il bouge : on ne demande que la pose de repos)

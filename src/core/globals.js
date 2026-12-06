@@ -104,6 +104,9 @@ export const U = {
   uMatieres: { value: 1 },
   uSunI: { value: 1.0 },
   uSkyI: { value: 0.28 },
+  uSolI: { value: 0.28 },
+  // altitude du sol autour du joueur (posée par Pipeline) : le rebond du sol faiblit avec la hauteur
+  uSolRef: { value: 0 },
   uHdrCiel: { value: 1.55 },
   uAlbedoReel: { value: new THREE.Vector3(1, 0, 1) },
   uEmisI: { value: 2 },

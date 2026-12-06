@@ -8,13 +8,16 @@ import { locomotionPose, LOCO_FAMILY, FAMILY_HALFLIFE, createArmDynamics, stepAr
 import { H as MOTOR_STEP } from '../locomotion/motor.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
 import { RESSORT, PAN, SAC, JUPE, VENT, GROUPES, hairSpring, stepHair, hairAngles, stepRebond } from './cheveux.js';
+import { VisageJoueur } from './visageJoueur.js';
 import { EcharpeTissu } from './echarpeTissu.js';
 import { JupeTissu } from './jupeTissu.js';
+import { CheveuxVivants } from './cheveuxVivants.js';
 import { PERSO } from './reglagesPerso.js';
 import { donneesMeches } from '../../models/personnage/coupes/index.js';
 import { NB_MECHES } from '../../render/shaders/cheveux.js';
 import { B, PARENT, REST, ID, tint, HAIR_STYLES, buildAvatarGeometry, GABARIT, TETE_K, versReel, DYN_PANS, DYN_SAC, DYN_JUPE } from '../../models/personnage/index.js';
 import { crayonGeometry } from '../../models/personnage/index.js';
+import { teteGeometry, peauJoueur } from '../../models/personnage/corps/sculpte.js';
 export { HAIR_STYLES };
 
 // Joueur humain, rond et peint, aux proportions du gabarit (models/personnage/gabarit.js) : héros 2.0
@@ -143,6 +146,7 @@ const PLI_JOINTURES = [
   [B.SHIN_R, B.THIGH_R, B.FOOT_R, -1],
 ];
 const _pliAxe = new THREE.Vector3();
+const OS_CHEVEUX = [B.HAIR_A, B.HAIR_B, B.HAIR_C, B.HAIR_D];
 // point du torse où l'écharpe et le sac mesurent l'accélération (repère de l'os du torse : entre le nœud
 // de l'écharpe et le haut du sac)
 const CLOTH_POINT = new THREE.Vector3(0.06, versReel(B.TORSO, [0, 1.0, 0])[1] - REST[B.TORSO][1], -0.08);
@@ -219,9 +223,13 @@ export class Character {
     this.bones[B.HAND_R].add(this.hand);
 
     // visage
-    this.atlas = new FaceAtlas();
-    this.faceMat = toonMaterial({ color: '#ffffff', id: ID.head, rim: 1.25, pigment: 0.2, outline: 0, face: this.atlas.texture, character: true });
-    this.face = new THREE.Mesh(faceGeometry(), this.faceMat);
+    // (aventurier : toute la tête est ce maillage, sculptée dans Blender, models/personnage/corps/sculpte.js ; chibi :
+    // calotte peinte posée sur le crâne)
+    const sculpte = GABARIT.nom !== 'chibi';
+    this.atlas = sculpte ? new VisageJoueur() : new FaceAtlas();
+    this.faceMat = toonMaterial({ color: '#ffffff', id: ID.head, rim: 1.25, pigment: 0.2, outline: sculpte ? 0.5 : 0, face: this.atlas.texture, character: true, vertexColors: sculpte });
+    this.face = new THREE.Mesh(sculpte ? teteGeometry() : faceGeometry(), this.faceMat);
+    if (sculpte) this.face.layers.enable(LAYER_SHADOW);
     this.face.position.set(0, GABARIT.HC - REST[B.HEAD][1], 0);
     this.bones[B.HEAD].add(this.face);
     this.eyeCell = -1;
@@ -359,7 +367,8 @@ export class Character {
     const cu = this.mat.uniforms;
     // plis des vêtements : la peau (sa couleur) n'en a pas ; jointures qui plient le tissu (pivot, parent,
     // axe vers le bas du membre, enfant : materials.js, PLIS)
-    cu.uPeau.value.set(SKINS[av.skin]);
+    const peau = GABARIT.nom === 'chibi' ? SKINS[av.skin] : peauJoueur(SKINS[av.skin]);
+    cu.uPeau.value.set(peau);
     for (const [os, parent, suivant, enfant] of PLI_JOINTURES) {
       const p = REST[os];
       const q = REST[suivant];
@@ -377,11 +386,15 @@ export class Character {
     this.mesh.geometry = buildAvatarGeometry(av);
     old.dispose();
     this.rebind();
-    this.faceMat.uniforms.uColor.value.set(SKINS[av.skin]);
+    this.faceMat.uniforms.uColor.value.set(peau);
     this.atlas.draw({ eyes: av.eyes, brow: tint(HAIR_COLORS[av.hairColor], 0.78) });
     // écharpe en vrai tissu (echarpeTissu.js) : ses pans sont des rubans simulés (aventurier)
     this.echarpe?.dispose();
     this.echarpe = GABARIT.nom !== 'chibi' && av.accessory === 'echarpe' ? new EcharpeTissu(this, av) : null;
+    // mèches simulées une à une (cheveuxVivants.js) : une coupe à mèches guides seulement (aventurier)
+    this.cheveux?.dispose();
+    this.avatarBob = av.accessory === 'bob';
+    this.cheveux = style.cap ? new CheveuxVivants(this) : null;
     this.avatar = av;
     // jupe et robe en vrai tissu (jupeTissu.js ; bascule tissus, reglagesPerso.js)
     this.majJupe(true);
@@ -409,8 +422,12 @@ export class Character {
       b.position.copy(this.restLocal[i]);
       b.quaternion.identity();
     });
+    this.bones[B.HEAD].scale.setScalar(1);
     this.mesh.bind(this.skeleton);
     this.bones.forEach((b, i) => b.quaternion.copy(saved[i]));
+    // tête à la taille du gabarit (planche du 06/12/2026) : liée à sa taille de dessin, puis réduite par son os
+    // (crâne, visage, coupe et filaments ensemble)
+    if (GABARIT.tete) this.bones[B.HEAD].scale.fromArray(GABARIT.tete);
   }
 
   setPose(name) {
@@ -1173,8 +1190,15 @@ export class Character {
     // la roulade, l'arrêt brusque
     // Chaque groupe a ses réglages (GROUPES : dessus et épi raides, nuque lourde, frange légère), sa poussée
     // filtrée (les pointes suivent après les racines) et son battement au vent ressenti, à sa phase
+    // Depuis le 06/12/2026, les mèches de l'aventurier sont simulées une à une (cheveuxVivants.js) et les os
+    // restent droits ; les groupes à ressort servent à la coupe du chibi et à la bascule `meches` coupée
     const hairDyn = HAIR_STYLES[this.avatar?.hair]?.dyn;
-    if (hairDyn) {
+    const simule = this.cheveux && PERSO.meches > 0;
+    if (simule) {
+      for (const os of OS_CHEVEUX) bn[os].quaternion.identity();
+      this.cheveux.update(dt, now, [worldWindX, 0, worldWindZ], motion?.vel);
+    } else this.cheveux?.rendre();
+    if (hairDyn && !simule) {
       this.hairPush(dt, totalWindX, totalWindY, totalWindZ, motion?.vel);
       const H = this._hairDyn;
       const yawRate = turnRate + vYaw;

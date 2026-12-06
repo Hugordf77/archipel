@@ -78,7 +78,7 @@ export function openSettingsPanel(game, tab = 'image') {
         game.applySettings();
         save();
       }),
-      h('p', { class: 'muted' }, 'Réaliste (par défaut) : lumière physique, reflets, tonemapping, sans peinture ni encre (en cours : ombres douces, occlusion et post-traitement viendront ensuite). Peint : l’ancien style, peinture, contours encrés et papier ; les réglages du rendu peint ci-dessous ne comptent qu’en style peint.'),
+      h('p', { class: 'muted' }, 'Réaliste (par défaut) : lumière physique, reflets, ombres de contact, halo et bords lissés, sans peinture ni encre. Peint : l’ancien style, peinture, contours encrés et papier ; les réglages du rendu peint ci-dessous ne comptent qu’en style peint.'),
       h('div', { class: 'section-label' }, 'Rendu peint'),
       slider('Effet peinture', s.paint, { min: 0, max: 1.6, onInput: (v) => { s.paint = v; game.applySettings(); save(); }, fmt: (v) => (v === 0 ? 'désactivé' : `${Math.round(v * 100)} %`) }),
       slider('Contours encrés', s.outline, { min: 0, max: 1.5, onInput: (v) => { s.outline = v; game.applySettings(); save(); } }),

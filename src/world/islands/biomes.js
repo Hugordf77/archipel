@@ -96,6 +96,24 @@ export function couleurRebond(biome) {
   return biome ? paletteHerbe(biome).sol : [0.62, 0.86, 0.84];
 }
 
+// Rebond en ville (06/12/2026) : sur une place pavée, la lumière renvoyée est celle de la pierre claire ; avec le
+// vert de l'herbe du biome, les enduits crème à l'ombre viraient au vert. couvre(x, z) : vrai sur un chemin posé ;
+// 13 points dans 14 m autour de (x, z), la part pavée mélange les deux couleurs
+export const REBOND_PAVE = [0.74, 0.68, 0.58];
+export function rebondSol(biome, couvre, x, z) {
+  const base = couleurRebond(biome);
+  if (!couvre) return base;
+  let n = couvre(x, z) ? 1 : 0;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const r = i % 2 ? 14 : 7;
+    if (couvre(x + Math.cos(a) * r, z + Math.sin(a) * r)) n++;
+  }
+  // le bâti occupe une part des points : la moitié pavée suffit pour une rue
+  const k = Math.min(1, (n / 13) * 2);
+  return base.map((v, i) => v + (REBOND_PAVE[i] - v) * k);
+}
+
 // Densité relative de l'herbe d'un biome (0 à 1), d'après la densité des touffes (veg « herbe »)
 export function densiteHerbeBiome(biome) {
   const b = BIOMES[biome] || BIOMES.prairie;

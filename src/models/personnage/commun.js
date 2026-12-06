@@ -29,6 +29,11 @@ export const box = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 1, Mat
 export const tint = (hex, k) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 export const mixHex = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
 
+// Matières des pièces du joueur (06/12/2026) : code posé par pièce (aSway = −code ; les cheveux n'utilisent pas les
+// valeurs négatives), lu par le shader (render/shaders/materials.js, MATIÈRES DU JOUEUR). 1 : tissu souple dont la
+// matière se lit à la couleur (tenues d'avant la planche) ; jean, tricot et laine se plient aux jointures.
+export const MAT = Object.freeze({ tissu: 1, jean: 2, tricot: 3, laine: 4, cuir: 5, peau: 6, laiton: 7, gomme: 8, fil: 9 });
+
 // Pièces regroupées par os, puis fusionnées avec leurs poids de peau
 export class Parts {
   constructor() {
@@ -37,14 +42,18 @@ export class Parts {
 
   // un Builder par (os, masse) : l'id de contour suit la masse. tissu : pièces de tissu souple (pull,
   // manches, salopette, jupe), qui se plient aux jointures (materials.js, PLIS ; marquées aSway −1, que les
-  // cheveux n'utilisent pas sous 0,5) ; le sac, les bottes, la ceinture, la bavette restent lisses
-  on(bone, id = ID.body, tissu = false) {
-    const key = `${bone}|${id}${tissu ? '|tissu' : ''}`;
+  // cheveux n'utilisent pas sous 0,5) ; le sac, les bottes, la ceinture, la bavette restent lisses. tissu peut
+  // aussi être un code de MAT. poids : { nom, f(x, y, z) → [[os, part], …] } (positions de dessin, quatre os au
+  // plus, parts de somme 1) pour une pièce continue sur plusieurs os (jambe, manche) ; sinon liaison à l'os, un
+  // peu mêlée aux jointures
+  on(bone, id = ID.body, tissu = false, poids = null) {
+    const key = `${bone}|${id}${tissu ? `|${tissu}` : ''}${poids ? `|${poids.nom}` : ''}`;
     let b = this.by.get(key);
     if (!b) {
       b = new Builder(id);
       b.bone = bone;
       b.tissu = tissu;
+      b.poids = poids;
       this.by.set(key, b);
     }
     return b;
@@ -56,7 +65,7 @@ export class Parts {
       const bone = builder.bone;
       const g = builder.build();
       if (!g.attributes.position) continue;
-      if (builder.tissu) g.attributes.aSway.array.fill(-1);
+      if (builder.tissu) g.attributes.aSway.array.fill(-Number(builder.tissu));
       const n = g.attributes.position.count;
       const si = new Uint16Array(n * 4);
       const sw = new Float32Array(n * 4);
@@ -68,6 +77,15 @@ export class Parts {
       }
       const pos = g.attributes.position;
       for (let i = 0; i < n; i++) {
+        if (builder.poids) {
+          // l'os le plus fort en premier (le shader des plis le lit)
+          const parts = builder.poids.f(pos.getX(i), pos.getY(i), pos.getZ(i)).filter((q) => q[1] > 0).sort((a, b) => b[1] - a[1]);
+          parts.forEach(([os, w], k) => {
+            si[i * 4 + k] = os;
+            sw[i * 4 + k] = w;
+          });
+          continue;
+        }
         si[i * 4] = bone;
         let neighborWeight = 0;
         let neighborBone = bone;

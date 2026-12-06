@@ -29,7 +29,7 @@ import { groundAt, pickGround, pushOut, setGroundRef } from '../../world/navigat
 import { TREES } from '../../world/islands/gen/kinds.js';
 import { kindModel } from '../../models/vegetation.js';
 import { casesLigne, casesPinceau, cleCase } from '../../world/chemins/autotile.js';
-import { paramsDeLieu, estMur, quart } from '../poses.js';
+import { Poses, paramsDeLieu, estMur, quart } from '../poses.js';
 import { faceVisee, region, sommetsFace, avecFace } from '../faces.js';
 import { CreationUI } from './CreationUI.js';
 import { OutilCiel } from './OutilCiel.js';
@@ -647,6 +647,7 @@ export class Creation {
       const v = P.vues.get(s.id);
       if (v) {
         v.obj.visible = false;
+        if (v.leger) v.leger.visible = false;
         v.masque = true;
       }
     }
@@ -662,6 +663,7 @@ export class Creation {
       const v = P.vues.get(s.id);
       if (v) {
         v.obj.visible = true;
+        if (v.leger) Poses.niveau(v, v.estLoin);
         v.masque = false;
       }
     }
@@ -682,6 +684,7 @@ export class Creation {
       const v = P.vues.get(s.id);
       if (v) {
         v.obj.visible = true;
+        if (v.leger) Poses.niveau(v, v.estLoin);
         v.masque = false;
       }
       const avant = P.deplacerPose(s.id, f.x, f.y, f.z, rot);

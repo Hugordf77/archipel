@@ -229,6 +229,18 @@ et domaine concerné).
   9 500) ; `npx vitest run tests/cheveux.test.js tests/echarpe-sac.test.js` ; captures `S.serie` de
   `scripts/rendu/personnage.js` (vues et expressions) et planche du catalogue.
 
+- **Personnage de la planche** (06/12/2026 ; demandes : « modelise mieux le personnage principal avec ce design a la
+  lettre près », « utilise blender ») : corps, vêtements et tête sculptés dans Blender
+  (`scripts/modeles/personnage/blender/` → `corps/sculpte.gen.js`, posé par `corps/sculpte.js`) ; visage peint
+  `src/entities/character/visageJoueur.js` ; matières du joueur `motifJoueur` (`materials.js`) ; pans de l'écharpe
+  plissés à franges (`echarpeTissu.js`) ; look par défaut v2, sans sac (les sauvegardes restées au look d'origine y
+  passent, les choix du miroir restent). Budget 40 000 accordé, 38 441 utilisés. Les PNJ ne changent pas.
+- **Cheveux en filaments** (06/12/2026) : même coupe, une courbe simulée par mèche (`mechesSim.js`,
+  `cheveuxVivants.js`), filaments affichés (`filaments.js`, `shaders/fils.js`).
+- **Vérifier** (06/12) : `node scripts/modeles/mesure.mjs PER-001 --json` ; `npx vitest run tests/corps-sculpte.test.js
+  tests/meches-sim.test.js tests/avatar-dos.test.js tests/echarpe-sac.test.js` ; vues
+  `scripts/rendu/planche_vues.js`.
+
 ### Cheval d'essai (modèle Meshy, rig repris)
 
 - **But** : essayer un modèle externe animé (FBX auto-riggé de Meshy, « Golden Prairie Steed ») dans le jeu,
@@ -589,7 +601,7 @@ et domaine concerné).
 - **Audit** : `docs/direction/AUDIT-GRAPHISME-2026-12-06.md` (pourquoi le jeu n'atteint pas les 4 références :
   mesures du banc, causes avec fichier:ligne, plan en phases 0 à 6).
 - **Couleurs** (`REALISTE`, `src/render/Pipeline.js`) : opérateur **neutre** par défaut (AgX ternissait crèmes et
-  peaux), soleil 2 et ciel 0,2 (les faces au soleil tapent, les ombres se creusent), albédo physique
+  peaux), soleil 2 et ciel 0,2 (remplacés le soir même, voir « Rendu réaliste : ombres de contact »), albédo physique
   `[0,95, 0,35, 1]` (`albedoReel`, `chunks.js` : la compression 1,5 assombrissait crèmes et peaux en kaki et
   brun), saturation 1. Herbe : `herbeReel` (`chunks.js`, STYLE) tire sol herbeux, tapis et brins vers un vert de
   pré (saturation 1,6, moins de bleu, valeur visée 0,42), en réaliste seulement ; voile pastel de l'herbe coupé
@@ -612,6 +624,19 @@ et domaine concerné).
   `matrixAutoUpdate = false` sur les maillages instanciés statiques (îles, cellules, falaises, îles du ciel).
 - **Empreintes** : changent pour STR-028, STR-030, STR-033, STR-034 (attribut de matière), BAT-024 et BAT-025
   (détail, vitres) ; à réécrire (`npm run modeles:empreinte -- --ecrire`) une fois le rendu validé.
+
+### Rendu réaliste : ombres de contact, lissage, lumière indirecte (06/12/2026)
+
+- **Équilibre des ombres** : soleil 1,5, ciel 0,7, rebond du sol 2,2, saturation 1,15 (`REALISTE`).
+- **Ombres de contact**, **lissage et netteté**, **lumière indirecte** : `src/render/shaders/contact.js`, détails et
+  réglages dans `docs/RENDU.md`, « Rendu réaliste ». Les enduits crème à l'ombre viraient au vert parce que le sol
+  renvoyait la couleur de l'herbe même en ville : `rebondSol` lit les pavés autour du joueur.
+- **Bâtiments posés** : ombre portée par la variante allégée ; un manoir recoloré a maintenant sa variante allégée
+  (`reporterFaces`, `gameplay/faces.js`), à 60 m s'il est habillé de blocs (`LOIN_RELIEF`) : la teinte reste, le
+  dessin des blocs disparaît.
+- **Mesures** (banc, ville du plateau, 2829 × 1349, qualité moyenne, M2) : effets seuls environ + 3 ms à résolution
+  égale ; avec la scène à 0,65 au lieu de 0,75, 29,7 ms par image contre 30,8 sans les effets.
+- **Vérifier** : `captures/rendu-avant-apres.png` ; `tests/lumiere.test.js`, `tests/faces.test.js`.
 
 ### Ville : fluidité, foule réglable, habillage des bourgs (06/12/2026)
 
@@ -712,6 +737,12 @@ et domaine concerné).
   5174) : K, voler, K ; outil Sélection sur le moulin BAT-013 de `grande-ile~4-4` (418 ; −786) ; outil Chemins.
 
 ## État courant (30/11/2026)
+
+- **Personnage sculpté d'après la planche, cheveux en filaments** (06/12) : voir « Personnage ». Reste : revue à l'œil
+  des autres tenues et des animations (assis, grimpe, nage) avec ce corps.
+- **Ombres de contact, lissage, lumière indirecte** (06/12 ; demande : « Oui, le rendu d'abord ») : voir
+  « Rendu réaliste : ombres de contact ». Suite demandée : lierre et cordes posables et modifiables en mode Création,
+  densité massive de PNJ. `npm test` : 3 échecs déjà connus (empreintes 282/281, trou MON-012/013, salle de BAT-025).
 
 - **Ville fluide, foule réglable, habillage des bourgs** (06/12 ; demande : « créer u moteur pour
   mettre des lierres sur les batiments, fleur ect.. mais aussi des cordes accroché entre deux batiment de drapeau

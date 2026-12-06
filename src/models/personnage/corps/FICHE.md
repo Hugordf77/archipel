@@ -4,9 +4,22 @@ Dossier `src/models/personnage/corps/` · Personnage · modèle vedette
 
 | Identifiant | Nom | Statut | Référence du jeu | Taille (m) | Budget |
 | --- | --- | --- | --- | --- | --- |
-| PER-001 | Corps et visage | Validé | `avatar` | 0,56 × 1,66 × 0,53 (coiffé) | 9 500 (avatar, 21/11/2026) |
+| PER-001 | Corps et visage | Validé | `avatar` | 0,56 × 1,66 × 0,53 (coiffé) | 40 000 (avatar, 06/12/2026) |
 
 ## DA retenue
+
+- **Corps sculpté** (06/12/2026, planche quatre vues `docs/personnage-2/references/planche-2026-12-06.webp`) : tête,
+  cou, mains, pull, salopette, bottes et écharpe sont sculptés dans Blender par des scripts
+  (`scripts/modeles/personnage/blender/` : `tete.py`, `corps.py`, `rendu.py`, puis `exporte.py` qui écrit
+  `sculpte.gen.js`) et posés sur le squelette par `sculpte.js` (poids continus, occlusion dans la couleur des
+  sommets). Ne pas modifier `sculpte.gen.js` à la main. Proportions de la planche : corps à 0,955, os de la tête à
+  l'échelle `[0,77 ; 0,83 ; 0,83]` (`../gabarit.js`).
+- **Visage peint du joueur** : `entities/character/visageJoueur.js` (cases de 512 px, toutes les expressions) ; le
+  chibi et les PNJ gardent `face.js`.
+- **Matières** : code `MAT` par pièce (`../commun.js`), motifs dans `motifJoueur` (`render/shaders/materials.js`) ;
+  peau réchauffée par `peauJoueur` sans toucher `SKINS`, partagé avec les PNJ.
+- Les points ci-dessous sur le torse tourné, les bras, les mains, le crâne et le visage sculpté par grille décrivent
+  le corps d'avant ; `../tete.js` ne sert plus qu'au chibi et aux PNJ.
 
 - **Gabarit aventurier** (personnage 2.0, d'après les planches de l'utilisateur,
   `docs/personnage-2/plan.md` § 4) : ≈ 4 têtes, 1,50 m au crâne (1,66 m coiffé), crâne ovale de manga
@@ -78,6 +91,12 @@ Règles communes : `docs/DA.md`.
 
 ## Écarts restants
 
+- Planche du 06/12/2026 : jambes moins écartées (pose du jeu), étiquette de cuir de l'écharpe non faite, coupe de
+  cheveux du jeu gardée (choix de l'utilisateur), épée au dos gardée (idem).
+- Triangles (06/12/2026) : 38 441 sur 40 000 ; les lignes plus bas à 9 137 sont celles d'avant.
+- Autres tenues (t-shirt, robe, jupe, short…) : construites et testées (`tests/corps-sculpte.test.js`), pas encore
+  revues à l'œil en jeu avec ce corps.
+
 - Triangles (`mesure.mjs`, 21/11/2026) : 9 137 par défaut, pire cas 9 321 (PER-022) ; budget propre des
   fiches de l'avatar 9 500 (`../fiche.js`, hausse accordée par l'utilisateur le 21/11/2026 ; catégorie
   personnage 9 000). Le matin 8 688 : mèches en lame −504, visage sculpté +440, crâne caché −267, plis des
@@ -98,6 +117,8 @@ Règles communes : `docs/DA.md`.
 ## Historique
 
 - 18/10/2026 : fiche créée.
+- 06/12/2026 : corps, vêtements et tête sculptés dans Blender d'après la planche quatre vues ; visage peint propre au
+  joueur ; budget 40 000 accordé (`captures/per2.png`).
 - 21/11/2026 : visage sculpté (nez, arcades, pommettes, lèvres, menton), visage moins poupon, crâne caché
   retiré ; yeux peints en amande, grands mais sobres ; sourcils fins ; bouche plus bas. Essai d'yeux en
   volume (globes, paupières sur os) retiré à la demande de l'utilisateur. Captures

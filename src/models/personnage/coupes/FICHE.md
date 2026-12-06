@@ -120,6 +120,8 @@ Règles communes : `docs/DA.md`.
 
 ## Historique
 
+- 06/12/2026 : coupe inchangée, rendue en filaments (`entities/character/filaments.js`, `render/shaders/fils.js`) et
+  simulée mèche par mèche (`mechesSim.js`, `cheveuxVivants.js`) ; `tests/meches-sim.test.js`.
 - 18/10/2026 : fiche créée.
 - 21/10/2026 : six coupes remplacées par une seule coupe en pics (PER-026) ; PER-002 à PER-007 retirées ;
   anciennes sauvegardes migrées (`captures/pics-v7-*.png`).

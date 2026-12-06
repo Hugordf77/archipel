@@ -8,14 +8,16 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { installCanvasStub } from './helpers/canvas.js';
 import { defaultAvatar } from '../src/entities/character/avatar.js';
-import { buildAvatarGeometry, versReel } from '../src/models/personnage/index.js';
+import { buildAvatarGeometry, versReel, GABARIT } from '../src/models/personnage/index.js';
 import { MECHES_LISTE, GROUPES_MECHES, MECHE_CODE, MECHES, ZONES, LAME, mechePoint, mecheTangente, donneesMeches, largeur } from '../src/models/personnage/coupes/index.js';
 import { NB_MECHES, CHEVEUX_VERT } from '../src/render/shaders/cheveux.js';
 import { PERSO, DEFAUT_PERSO, reglerPerso } from '../src/entities/character/reglagesPerso.js';
 
 installCanvasStub();
 
-// boîtes des groupes de mèches au repos (pose de liaison, m), relevées à l'état des lieux du 28/11/2026
+// boîtes des groupes de mèches au repos (pose de liaison, m), relevées à l'état des lieux du 28/11/2026, quand le
+// corps était à l'échelle 0,88 ; plus grand (planche du 06/12/2026), il monte la tête, coupe inchangée
+const MONTE = GABARIT.REST[2][1] * (1 - 0.88 / GABARIT.corps);
 const ENVELOPPE = {
   frange: { min: [-0.209, 1.173, 0.024], max: [0.219, 1.389, 0.227] },
   cotes: { min: [-0.327, 1.1, -0.193], max: [0.331, 1.363, 0.063] },
@@ -87,7 +89,7 @@ describe('mèches guides : place des sommets', () => {
     }
     expect(Object.keys(out).sort()).toEqual([...GROUPES_MECHES].sort());
     for (const [grp, ref] of Object.entries(ENVELOPPE)) {
-      for (const m of ['min', 'max']) for (let k = 0; k < 3; k++) expect(Math.abs(out[grp][m][k] - ref[m][k]), `${grp}.${m}[${k}]`).toBeLessThanOrEqual(0.01);
+      for (const m of ['min', 'max']) for (let k = 0; k < 3; k++) expect(Math.abs(out[grp][m][k] - ref[m][k] - (k === 1 ? MONTE : 0)), `${grp}.${m}[${k}]`).toBeLessThanOrEqual(0.01);
     }
   });
 });

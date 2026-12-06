@@ -7,7 +7,7 @@ import { IslandFauna } from '../entities/fauna/islandFauna.js';
 import { Habitants } from '../world/pnj/Habitants.js';
 import { Habillage } from '../world/decor/Habillage.js';
 import { ILES, ILE_BY_ID, zoneAt } from '../world/islands/regions.js';
-import { couleurRebond } from '../world/islands/biomes.js';
+import { rebondSol } from '../world/islands/biomes.js';
 import { IlesCelestes } from '../world/ciel/IlesCelestes.js';
 import { IlesPosees } from '../world/ciel/IlesPosees.js';
 import { POI_LABELS } from '../world/islands/gen/pois.js';
@@ -1177,7 +1177,9 @@ export class Game {
     const P = this.player.pos;
     const zn = zoneAt(P.x, P.z);
     // lumière rebondie : couleur du sol du biome sous le joueur (île de départ : prairie)
-    this.pipeline.rebondCible.setRGB(...couleurRebond(zn ? zn.biome || 'prairie' : null));
+    // en ville, celle des pavés (rebondSol)
+    this.pipeline.rebondCible.setRGB(...rebondSol(zn ? zn.biome || 'prairie' : null, (x, z) => this.chemins.couvre(x, z), P.x, P.z));
+    if (this.player.motor.grounded) this.pipeline.solCible = P.y;
     const id = zn?.id || null;
     if (id !== this.zoneCandidate) {
       this.zoneCandidate = id;

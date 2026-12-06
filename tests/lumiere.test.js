@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { GRADE_KEYS } from '../src/world/env/daycycle.js';
-import { BIOMES, couleurRebond } from '../src/world/islands/biomes.js';
+import { BIOMES, couleurRebond, rebondSol, REBOND_PAVE } from '../src/world/islands/biomes.js';
 
 // comme en jeu (src/app/setup.js) : les couleurs hexadécimales sont prises telles quelles
 THREE.ColorManagement.enabled = false;
@@ -91,5 +91,14 @@ describe('lumière rebondie (biomes.js)', () => {
       }
       expect(lum(c), String(b)).toBeGreaterThan(0.25);
     }
+  });
+
+  it('en ville, la couleur des pavés ; dans la nature, celle du biome ; au bord, entre les deux', () => {
+    const herbe = couleurRebond('prairie');
+    rebondSol('prairie', () => true, 0, 0).forEach((v, i) => expect(v).toBeCloseTo(REBOND_PAVE[i], 6));
+    expect(rebondSol('prairie', () => false, 0, 0)).toEqual(herbe);
+    const bord = rebondSol('prairie', (x) => x > 8, 0, 0);
+    expect(bord[0]).toBeGreaterThan(Math.min(herbe[0], REBOND_PAVE[0]));
+    expect(bord[0]).toBeLessThan(Math.max(herbe[0], REBOND_PAVE[0]));
   });
 });

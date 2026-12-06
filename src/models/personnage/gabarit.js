@@ -72,20 +72,20 @@ const AVENTURIER_DESSIN = {
     [-0.1, 0.62, 0], [-0.1, 0.35, 0], [0.1, 0.62, 0], [0.1, 0.35, 0],
     [0, 1.436, -0.136], [0, 1.436, -0.136],
     [0, 1.07, 0], [-0.165, 0.6, 0], [0.165, 0.6, 0], [-0.1, 0.085, 0.03], [0.1, 0.085, 0.03],
-    [0, 0.66, 0], [0.118, 1.08, -0.022], [0, 1.436, -0.136],
+    [0, 0.66, 0], [0.11, 1.064, -0.031], [0, 1.436, -0.136],
     // pans de l'écharpe (SCARF, SCARF_B) : pivots dans le nœud, sur le côté gauche du cou ; sac (BAG) :
     // pivot au haut du sac, dans son volume (corps/index.js, NOEUD et SAC)
-    [0.124, 1.072, -0.018], [0, 1.0, -0.218],
+    [0.112, 1.056, -0.028], [0, 1.0, -0.218],
     // frange (HAIR_D) : posée par la coupe (coupes/, HAIR_STYLES[…].d), comme les autres os des cheveux
     [0, 1.436, -0.136],
   ],
   main: 0.06 * 1.05,
   visee: 0.85,
-  epee: { p: [0.012, 0.2, -0.15], rz: 0.16 },
+  epee: { p: [0.012, 0.15, -0.138], rz: 0.16 },
   // épée de dos quand le sac est porté : debout sur la droite du sac (repère de l'os BAG, pivot au haut du
   // sac), à plat sur sa face arrière, penchée comme lui (rx) ; garde au-dessus du sac, lame à côté de la
   // poche (corps/index.js, SAC). Les mains qui balancent n'y vont pas (|x| < 0,14).
-  epeeSac: { p: [-0.1, 0.024, -0.105], rx: 0.08, ry: -0.9, rz: 0 },
+  epeeSac: { p: [-0.1, 0.024, -0.079], rx: 0.08, ry: -0.9, rz: 0 },
   apercu: { cam: 1.1, vise: 0.8 },
   // Bras au repos : les poses au sol écartent déjà les bras de 0,2 rad ; avec l'avant-bras à peine plié,
   // le centre du poing est à x ±0,236, à 6 mm du bassin (r 0,172 à y 0,63, aplati 0,72). La planche
@@ -135,9 +135,17 @@ function reduit(g, k) {
   };
 }
 
-// Aventurier : corps réduit de 12 % sous le cou (demande de l'utilisateur, 03/11) : ≈ 1,53 m avec les
-// cheveux, tête ≈ 33 % de la hauteur
-const AVENTURIER = reduit(AVENTURIER_DESSIN, 0.88);
+// Aventurier : proportions de la planche du 06/12/2026 (docs/personnage-2/references/planche-2026-12-06.webp),
+// mesurées sur la vue de face : menton à 69 % de la hauteur (coiffé), visage plus étroit. Le corps passe de
+// 0,88 (03/11) à 0,955, et la tête entière (crâne, visage, coupe, filaments) se réduit par l'échelle de l'os
+// HEAD (`tete`, largeur, hauteur, profondeur ; Character.js) : ses pièces et sa simulation gardent leurs mesures
+// de dessin. ≈ 1,53 m avec les cheveux, comme avant.
+const AVENTURIER = { ...reduit(AVENTURIER_DESSIN, 0.955), tete: [0.77, 0.83, 0.83] };
+
+// Habitants (PNJ) : ils partagent le squelette de dessin, mais gardent la taille d'avant la planche (corps à
+// 0,88, tête entière) ; leur hauteur d'adulte, au sommet du crâne (entities/pnj/ossature.js)
+export const CORPS_ADULTE = 0.88;
+export const HAUTEUR_ADULTE = AVENTURIER_DESSIN.REST[2][1] * CORPS_ADULTE + (AVENTURIER_DESSIN.HC - AVENTURIER_DESSIN.REST[2][1]) + AVENTURIER_DESSIN.FACE.R * AVENTURIER_DESSIN.FACE.SY;
 
 export const GABARITS = { aventurier: AVENTURIER, chibi: reduit(CHIBI, 1) };
 
@@ -170,7 +178,10 @@ export const TETE_K = GABARIT.FACE.R / CHIBI.FACE.R;
 
 // ligne d'eau à la nage : la racine (pieds) descend de tant sous la surface. Brasse penchée de 0,55 rad,
 // tête hors de l'eau de 0,29 m (le chibi : 1,12 · cos 0,55 − 0,29 ≈ 0,66, la valeur d'origine)
-export const NAGE = GABARIT.HC * Math.cos(0.55) - 0.29;
+// (centre du crâne affiché : l'os de la tête est à l'échelle `tete`)
+const TETE = GABARIT.REST[2][1];
+export const HC_REEL = TETE + (GABARIT.HC - TETE) * (GABARIT.tete?.[1] ?? 1);
+export const NAGE = HC_REEL * Math.cos(0.55) - 0.29;
 
 // Les décalages verticaux des poses (bodyY : assis, accroupi, réception, rebond de la foulée…) sont réglés
 // sur le chibi (bassin à 0,46 m) ; ils suivent la longueur des jambes du gabarit. Échelle prise pour que le

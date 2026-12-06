@@ -41,6 +41,11 @@ vec3 herbeReel(vec3 c) {
   return mix(c, r, uStyle);
 }
 float gLineaire = 0.0;
+// part de la lumière du pixel venue du ciel et du sol (0 à 1, posée par eclaire) : rangée dans l'alpha du tampon
+// couleur (1 - part) pour que l'occlusion ambiante d'écran (contact.js) n'assombrisse que cette lumière-là
+float gAmbiant = 0.0;
+// hauteur du point au-dessus du sol du joueur (m), posée par les matériaux avant l'éclairage ; sert au rebond
+float gHaut = 0.0;
 // sRGB (affichage) → linéaire
 vec3 versLin(vec3 c) {
   c = max(c, vec3(0.0));
@@ -57,7 +62,7 @@ ${STYLE}
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 void writeGBuffer(vec3 color, vec3 worldNormal, float id, float outlineStyle) {
-  outColor = vec4(sortieStyle(color), 1.0);
+  outColor = vec4(sortieStyle(color), 1.0 - gAmbiant);
   vec3 vn = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
   outNormal = vec4(vn.xy * 0.5 + 0.5, id, outlineStyle);
 }
@@ -318,11 +323,14 @@ uniform vec3 uEclairPos;
 uniform vec3 uSkyTop;
 uniform float uSunI;
 uniform float uSkyI;
+uniform float uSolI;
+uniform float uSolRef;
 uniform float uEmisI;
 uniform float uRough;
 float matRough = -1.0;
 float matMetal = 0.0;
 float matSpec = 1.0;
+float matNeige = 1.0; // part de la neige de saison reçue (0 : le joueur, vivant, n'en porte pas)
 
 // ---- ÉCLAIRAGE RÉALISTE (étape 1 du rendu réaliste, 28/11/2026) ----
 // Albédo peint passé en linéaire ; soleil : diffus de Lambert et reflet GGX (Fresnel de Schlick, visibilité
@@ -355,7 +363,7 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   // les palettes peintes (pastel, 70 à 85 % de réflexion) sont trop claires pour une lumière physique : un
   // mur, un sol ou une herbe réels renvoient 10 à 40 % ; on comprime les clairs, les sombres restent
   a = albedoReel(a);
-  a = mix(a, vec3(0.86, 0.88, 0.92), uSnow * smoothstep(0.55, 0.85, N.y));
+  a = mix(a, vec3(0.86, 0.88, 0.92), uSnow * matNeige * smoothstep(0.55, 0.85, N.y));
   float rough = clamp(matRough >= 0.0 ? matRough : uRough, 0.05, 1.0);
   vec3 F0 = mix(vec3(0.04), a, matMetal);
   vec3 dif = a * (1.0 - matMetal);
@@ -375,11 +383,24 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   vec3 soleil = versLin(uSunColor) * uSunI;
   vec3 col = (dif * (1.0 - F) + PI_R * D * Vis * F * matSpec) * soleil * NoL * shadow;
   // ciel et sol ; sous un couvert (ombre portée sur une face tournée vers l'astre), moins de ciel
-  vec3 ciel = versLin(uSkyAmbient) * uSkyI;
-  vec3 sol = (versLin(uGroundAmbient) * 0.3 + versLin(uBounceColor) * 0.25 * uBounce) * uSkyI;
+  // lumière du ciel selon l'azimut (06/12/2026) : plus vive et chaude du côté de l'astre, bleue à l'opposé ;
+  // une façade à l'ombre n'a plus la même teinte que sa voisine
+  float azimut = dot(N.xz, uSunDir.xz) / max(length(uSunDir.xz), 0.2);
+  float jourR = 1.0 - uNight;
+  vec3 ciel = versLin(uSkyAmbient);
+  // bleu du zénith à demi désaturé : à pleine teinte, un enduit crème à l'ombre virait au vert
+  vec3 zenith = versLin(uSkyTop);
+  zenith = mix(vec3(dot(zenith, vec3(0.2126, 0.7152, 0.0722))), zenith, 0.55) * 2.0;
+  ciel = mix(ciel, zenith, clamp(0.15 - 0.25 * azimut, 0.0, 0.4) * jourR);
+  ciel *= uSkyI * (1.0 + 0.25 * azimut * jourR);
+  // sol éclairé : sa propre intensité (uSolI, 06/12/2026) ; une place claire au soleil renvoie sur les façades à
+  // l'ombre bien plus de lumière que le seul ciel, et une lumière chaude
+  vec3 sol = (versLin(uGroundAmbient) * 0.3 + versLin(uBounceColor) * 0.25 * uBounce) * uSolI;
+  // le sol éclaire surtout le bas des murs, un peu moins les étages
+  sol *= mix(1.0, 0.7 + 0.5 * exp(-max(gHaut, 0.0) / 6.0), jourR);
   vec3 irr = mix(sol, ciel, N.y * 0.5 + 0.5);
-  float vis = mix(0.65, 1.0, max(shadow, 1.0 - smoothstep(0.0, 0.25, NoL)));
-  col += dif * irr * vis;
+  float vis = mix(0.8, 1.0, max(shadow, 1.0 - smoothstep(0.0, 0.25, NoL)));
+  vec3 amb = dif * irr * vis;
   vec3 Rv = reflect(-V, N);
   vec3 envC = cielDir(Rv);
   // métal (06/12/2026) : un métal poli reflète le ciel tel qu'il s'affiche (versHDR, un miroir ne l'assombrit
@@ -390,7 +411,10 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   vec3 envM = mix(solM, cielM, smoothstep(-0.15, 0.05, Rv.y));
   envC = mix(envC, envM, matMetal * (1.0 - rough));
   vec3 env = mix(envC, irr, rough * rough);
-  col += env * envBRDFApprox(F0, rough, NoV) * vis * matSpec;
+  amb += env * envBRDFApprox(F0, rough, NoV) * vis * matSpec;
+  col += amb;
+  const vec3 LR = vec3(0.2126, 0.7152, 0.0722);
+  gAmbiant = clamp(dot(amb, LR) / max(dot(col, LR), 1e-5), 0.0, 1.0);
   return col;
 }
 
@@ -408,7 +432,7 @@ vec3 toonShade(vec3 albedo, vec3 N, vec3 V, float shadow, float rimAmount) {
   // rendu réaliste : lumière physique (eclaire), sans paliers ni teintes peintes
   if (uStyle > 0.5) return eclaire(albedo, N, V, shadow);
   // neige : les faces tournées vers le ciel blanchissent
-  albedo = mix(albedo, vec3(0.96, 0.97, 1.0), uSnow * smoothstep(0.55, 0.85, N.y));
+  albedo = mix(albedo, vec3(0.96, 0.97, 1.0), uSnow * matNeige * smoothstep(0.55, 0.85, N.y));
   float ndl = dot(N, uSunDir);
   float x = ndl * 0.5 + 0.5;
   x *= mix(0.42, 1.0, shadow);
@@ -511,7 +535,8 @@ vec3 applyFog(vec3 col, float dist, vec3 wp) {
     // clair : les sommets gardent leur silhouette. Plans : premier plan net, forêts du milieu voilées,
     // collines puis montagnes de plus en plus dans l'air
     float altF = exp(-max(wp.y, 0.0) / 150.0);
-    float pa = (1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.4, 1.0, altF) * uAerial;
+    // réaliste : l'air se voit dès 35 m, d'un pâté de maisons à l'autre
+    float pa = (lin ? 1.0 - exp(-max(dist - 35.0, 0.0) / 520.0) : 1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.4, 1.0, altF) * uAerial;
     float lA = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(lA), col, 1.0 - 0.3 * pa);
     col = mix(col, mix(horizon, fogCol, 0.45), pa * 0.45);

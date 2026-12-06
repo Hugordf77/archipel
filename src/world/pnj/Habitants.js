@@ -367,7 +367,7 @@ export class Habitants {
     h.cap += angle(voulu - h.cap) * damp(MARCHE.virage, dt);
     // on avance dans l'axe du corps (pas en crabe), plus doucement tant qu'on n'est pas tourné
     const v = MARCHE.vitesse * Math.max(0, Math.cos(angle(voulu - h.cap)));
-    const pas = v * h.genome.demarche.allure * ((h.pnj || h.loin)?.prop.kc ?? 1) * dt;
+    const pas = v * h.genome.demarche.allure * ((h.pnj || h.loin)?.prop.foulee ?? 1) * dt;
     const nx = h.x + Math.sin(h.cap) * pas;
     const nz = h.z + Math.cos(h.cap) * pas;
     const sx = h.x + Math.sin(h.cap) * MARCHE.prochain;

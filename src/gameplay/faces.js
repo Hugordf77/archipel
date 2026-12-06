@@ -128,6 +128,7 @@ export function appliquerFaces(obj, faces, { leger = false } = {}) {
     if (!mesh) continue;
     if (!clones.has(mesh)) {
       const g = mesh.geometry.clone();
+      g.userData = {}; // clone() partage l'objet userData de l'original
       TOPO.set(g, topologie(mesh.geometry));
       mesh.geometry = g;
       clones.set(mesh, g);
@@ -138,9 +139,13 @@ export function appliquerFaces(obj, faces, { leger = false } = {}) {
     const M = f.v >= 0 ? matPerso({ v: f.v, cb: f.cb, cj: f.cj }) : null;
     const col = M ? adoucir(f.cj) || M.joint : adoucir(f.c);
     if (col) peindre(geo, tris, col);
+    let vue = col ? teinte(col, 0.5, 0) : null;
     if (M && !leger) {
       const blocs = habiller(geo, tris, M, occ, mesh);
       if (blocs) {
+        // vue de loin : aux quatre cinquièmes la couleur moyenne des blocs posés, le reste en joints
+        const m = couleurMoyenne(blocs);
+        vue = vue.map((x, i) => x * 0.2 + m[i] * 0.8);
         const b = new THREE.Mesh(blocs, mesh.material);
         b.userData.faces = true;
         b.castShadow = mesh.castShadow;
@@ -148,15 +153,134 @@ export function appliquerFaces(obj, faces, { leger = false } = {}) {
         mesh.add(b);
       }
     }
+    // teinte vue de loin, pour la variante allégée (reporterFaces)
+    if (vue) {
+      const loin = (geo.userData.loin ||= new Map());
+      for (const t of tris) loin.set(t, vue);
+      // étendue « toute la couleur » : la même couleur d'origine, où qu'elle soit sur la variante allégée
+      if ((f.m | 0) === 2) {
+        const T = topologie(geo);
+        (geo.userData.loinCouleurs ||= []).push({ de: [...T.couleurs.slice((f.t | 0) * 3, (f.t | 0) * 3 + 3)], vers: vue });
+      }
+    }
   }
   for (const g of clones.values()) g.attributes.color.needsUpdate = true;
   return obj;
+}
+
+// couleur moyenne d'un maillage non indexé, pesée par l'aire de ses triangles
+function couleurMoyenne(geo) {
+  const P = geo.attributes.position.array;
+  const C = geo.attributes.color.array;
+  const m = [0, 0, 0];
+  let total = 0;
+  for (let i = 0; i + 8 < P.length; i += 9) {
+    const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2];
+    const vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+    const aire = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    total += aire;
+    for (let k = 0; k < 3; k++) m[k] += ((C[i + k] + C[i + 3 + k] + C[i + 6 + k]) / 3) * aire;
+  }
+  return total > 0 ? m.map((x) => x / total) : m;
 }
 
 function peindre(geo, tris, hex) {
   const C = geo.attributes.color.array;
   const c = teinte(hex, 0.5, 0);
   for (const t of tris) for (let v = 0; v < 3; v++) C.set(c, (t * 3 + v) * 3);
+}
+
+// Couleurs des faces personnalisées reportées sur la variante allégée d'un bâtiment (06/12/2026) : les repères
+// (o, t) ne valent que pour la version fine, et sans ce report un manoir recoloré restait en version fine
+// (140 000 triangles) à toute distance. Chaque triangle de la version fine donne un point par PAS_REPORT m
+// environ (couleur d'origine ou repeinte, normale) ; chaque triangle allégé prend l'avis des points les plus
+// proches de même orientation, en trois endroits, et se repeint si la majorité l'est. fin : modèle fin déjà
+// passé par appliquerFaces ; leger : variante allégée, même repère
+const PAS_REPORT = 0.35;
+const CASE_REPORT = 0.5;
+export function reporterFaces(fin, leger) {
+  const grille = new Map();
+  const cle = (x, y, z) => (Math.floor(x / CASE_REPORT) + 512) * 1048576 + (Math.floor(y / CASE_REPORT) + 512) * 1024 + Math.floor(z / CASE_REPORT) + 512;
+  let repeints = 0;
+  const couleurs = [];
+  for (const mesh of maillages(fin)) {
+    const loin = mesh.geometry.userData.loin;
+    couleurs.push(...(mesh.geometry.userData.loinCouleurs || []));
+    const P = mesh.geometry.attributes.position.array;
+    const N = P.length / 9;
+    for (let t = 0; t < N; t++) {
+      const i = t * 9;
+      const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2];
+      const vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-8) continue;
+      nx /= l; ny /= l; nz /= l;
+      const c = loin?.get(t) || null;
+      if (c) repeints++;
+      const e = { n: [nx, ny, nz], c };
+      const k = Math.min(24, Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz)) / PAS_REPORT)));
+      for (let a = 0; a < k; a++) {
+        for (let b = 0; b < k - a; b++) {
+          const s = (a + 1 / 3) / k;
+          const q = (b + 1 / 3) / k;
+          const x = P[i] + ux * s + vx * q, y = P[i + 1] + uy * s + vy * q, z = P[i + 2] + uz * s + vz * q;
+          const h = cle(x, y, z);
+          let liste = grille.get(h);
+          if (!liste) grille.set(h, (liste = []));
+          liste.push(x, y, z, e);
+        }
+      }
+    }
+  }
+  if (!repeints) return leger;
+  const avis = (x, y, z, nx, ny, nz) => {
+    let best = null;
+    let bd = 0.36;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      const liste = grille.get(cle(x + a * CASE_REPORT, y + b * CASE_REPORT, z + c * CASE_REPORT));
+      if (!liste) continue;
+      for (let j = 0; j < liste.length; j += 4) {
+        const d = (liste[j] - x) ** 2 + (liste[j + 1] - y) ** 2 + (liste[j + 2] - z) ** 2;
+        if (d >= bd) continue;
+        const e = liste[j + 3];
+        if (e.n[0] * nx + e.n[1] * ny + e.n[2] * nz < 0.7) continue;
+        bd = d;
+        best = e;
+      }
+    }
+    return best?.c || null;
+  };
+  for (const mesh of maillages(leger)) {
+    const g = (mesh.geometry = mesh.geometry.clone());
+    const P = g.attributes.position.array;
+    const C = g.attributes.color.array;
+    for (let t = 0; t < P.length / 9; t++) {
+      const i = t * 9;
+      const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2];
+      const vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-8) continue;
+      nx /= l; ny /= l; nz /= l;
+      let oui = 0;
+      let col = null;
+      for (const [s, q] of [[1 / 3, 1 / 3], [0.6, 0.2], [0.2, 0.6]]) {
+        const c = avis(P[i] + ux * s + vx * q, P[i + 1] + uy * s + vy * q, P[i + 2] + uz * s + vz * q, nx, ny, nz);
+        if (c) {
+          oui++;
+          col = c;
+        }
+      }
+      if (oui < 2) {
+        col = null;
+        for (const r of couleurs) if (Math.abs(C[i] - r.de[0]) + Math.abs(C[i + 1] - r.de[1]) + Math.abs(C[i + 2] - r.de[2]) < TOL_COULEUR) col = r.vers;
+      }
+      if (col) for (let v = 0; v < 3; v++) C.set(col, i + v * 3);
+    }
+    g.attributes.color.needsUpdate = true;
+  }
+  return leger;
 }
 
 // Triangles de tout le modèle (tous ses maillages, verres et pièces animées compris), dans son repère :
