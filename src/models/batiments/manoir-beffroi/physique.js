@@ -60,6 +60,17 @@ export const SALLE = {
 // rayon des cercles de l'enceinte et de la porte fermée
 export const RMUR = 0.3;
 
+// atelier de l'horloger (meubles de la salle, index.js) : établi sous la fenêtre nord (milieu x, z, longueur,
+// profondeur), étagère du mur ouest (de z0 à z1, profondeur), comtoise (z), vitrine du mur est (milieu z,
+// longueur, profondeur), tabouret ; les deux coins du fond restent atteignables (tests/interieurs.test.js)
+export const ATELIER = {
+  etabli: { x: 3.95, z: SALLE.z0 + 0.28, l: 1.9, p: 0.56 },
+  etagere: { z0: -2.25, z1: -0.97, p: 0.3 },
+  comtoise: { z: -0.64 },
+  vitrine: { z: 0.35, l: 1.6, p: 0.42 },
+  tabouret: [3.6, -1.95],
+};
+
 const r2 = (v) => Math.round(v * 100) / 100;
 // chaîne de cercles de rayon r de (x0, z0) à (x1, z1), espacés de pas au plus (sans trou si pas < r √2)
 function chaine(x0, z0, x1, z1, r, pas) {
@@ -89,10 +100,11 @@ function murs() {
 export default {
   salle: SALLE,
   // planchers : salle et passage de la porte (kit/salle.js) ; perron : ses quatre marches de 14 cm, qui se
-  // chevauchent de quelques centimètres (aucun trou entre deux marches)
+  // chevauchent de quelques centimètres (aucun trou entre deux marches) ; la troisième commence à 3,39 m, au
+  // droit de sa contremarche (avant le 05/12/2026, à 3,31 m, son bout frôlait le pied de la porte)
   decks: () => [
     ...planchersSalle(SALLE),
-    ...[[1.5, 4.03, 4.44], [1.42, 3.67, 4.1], [1.34, 3.31, 3.74], [1.26, 2.95, 3.38]].map(([w, za, zb], k) => ({
+    ...[[1.5, 4.03, 4.44], [1.42, 3.67, 4.1], [1.34, 3.39, 3.74], [1.26, 2.95, 3.41]].map(([w, za, zb], k) => ({
       x0: PERRON.x, z0: zb, x1: PERRON.x, z1: za, w, y0: (CORPS.Y0 / 4) * (k + 1), y1: (CORPS.Y0 / 4) * (k + 1),
     })),
   ],
@@ -108,8 +120,15 @@ export default {
       // murets du perron (ses quatre marches de 14 cm se montent)
       [xp - larg / 2 - 0.12, zP + 0.3, 0.16], [xp - larg / 2 - 0.12, zP + dP - 0.25, 0.16],
       [xp + larg / 2 + 0.12, zP + 0.3, 0.16], [xp + larg / 2 + 0.12, zP + dP - 0.25, 0.16],
-      // abords : tonneaux, caisses, bûcher
-      [-4.6, zP + 0.55, 0.33], [-3.95, zP + 0.5, 0.33], [1.15, -zP - 0.5, 0.42], [-6.0, -1.15, 0.36], [-6.0, -0.8, 0.36], [-5.85, 1.05, 0.33],
+      // abords : tonneaux, caisses, bûcher, banc sous la galerie
+      [-4.6, zP + 0.55, 0.33], [-3.95, zP + 0.5, 0.33], [1.15, -zP - 0.5, 0.42], [-5.98, -1.2, 0.32], [-5.98, -0.8, 0.32], [-5.85, 1.05, 0.33],
+      [-3.08, zP + 0.28, 0.22], [-2.42, zP + 0.28, 0.22],
+      // atelier : établi, étagère, comtoise, vitrine, tabouret
+      ...[3.25, 3.7, 4.2, 4.65].map((x) => [x, ATELIER.etabli.z, 0.27]),
+      ...chaine(SALLE.x0 + 0.15, ATELIER.etagere.z0 + 0.12, SALLE.x0 + 0.15, ATELIER.etagere.z1 - 0.1, 0.17, 0.22),
+      [SALLE.x0 + 0.17, ATELIER.comtoise.z, 0.2],
+      ...chaine(SALLE.x1 - 0.21, ATELIER.vitrine.z - ATELIER.vitrine.l / 2 + 0.12, SALLE.x1 - 0.21, ATELIER.vitrine.z + ATELIER.vitrine.l / 2 - 0.12, 0.24, 0.3),
+      [...ATELIER.tabouret, 0.16],
     ];
   },
 };

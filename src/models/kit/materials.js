@@ -11,8 +11,8 @@ export const MAT = Object.freeze({
   flower: { vertexColors: true, aId: true, tintMask: true, wind: 0.12, sway: true, outline: 0.5, rim: 0.5 },
   // lieux et structures des îles (géométrie fusionnée par île)
   // vitres : les verres marqués (kit/interieur.js marquerVitres) montrent une pièce derrière la vitre
-  struct: { vertexColors: true, aId: true, rim: 0.8, wind: 0.05, sway: true, vitres: true },
-  structGlow: { vertexColors: true, aId: true, emissiveVColor: 0.9, emissiveNight: true, vitres: true },
+  struct: { vertexColors: true, aId: true, rim: 0.8, wind: 0.05, sway: true, vitres: true, matieres: true },
+  structGlow: { vertexColors: true, aId: true, emissiveVColor: 0.9, emissiveNight: true, vitres: true, matieres: true },
   // île de départ : pièces fusionnées et vitres qui s'allument le soir
   home: { vertexColors: true, aId: true },
   homeGlass: { vertexColors: true, aId: true, emissive: 0xffa94a, emissiveNight: true, rim: 0.2 },

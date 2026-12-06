@@ -15,6 +15,31 @@ export const STYLE = /* glsl */ `
 #define ARCHIPEL_STYLE
 uniform float uStyle;
 uniform float uHdrCiel;
+// albédo physique (audit du 06/12/2026, docs/direction/AUDIT-GRAPHISME-2026-12-06.md) : x gain, y compression
+// de la luminance des couleurs claires (L' = L·x / (1 + y·L), en linéaire), z saturation rendue aux pastels ;
+// (1, 0, 1) = albédo peint tel quel
+uniform vec3 uAlbedoReel;
+vec3 albedoReel(vec3 a) {
+  float L = max(dot(a, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+  float Lc = L * uAlbedoReel.x / (1.0 + uAlbedoReel.y * L);
+  // les palettes pastel (claires et lavées : sol menthe, enduits crème) retrouvent leur couleur ; les
+  // couleurs sombres ou déjà franches gardent la leur
+  float s = mix(1.0, uAlbedoReel.z, smoothstep(0.2, 0.6, L));
+  return max(Lc + (a - L) * (Lc / L) * s, vec3(0.002));
+}
+// herbe en réaliste (06/12/2026, retour de l'utilisateur : « herbe désaturée, pastel clair ») : un pré vu
+// au soleil est d'un vert dense, plus saturé et plus sombre que la palette peinte, tiré vers le jaune-vert
+// (moins de bleu) ; c en couleur affichée (avant versLin) ; peint : inchangé
+vec3 herbeReel(vec3 c) {
+  const vec3 LUM = vec3(0.299, 0.587, 0.114);
+  float L = dot(c, LUM);
+  vec3 r = max(mix(vec3(L), c, 1.6), vec3(0.0)) * vec3(0.9, 0.95, 0.6);
+  // valeur visée : celle d'un pré (0,42 affiché pour une palette à 0,6), l'écart des plaques gardé en
+  // racine ; une palette pâle (sol menthe à 0,82) descend, une herbe déjà sombre ne remonte pas
+  float Lr = max(dot(r, LUM), 1e-3);
+  r *= min(1.0, 0.42 * sqrt(L / 0.6) / Lr);
+  return mix(c, r, uStyle);
+}
 float gLineaire = 0.0;
 // sRGB (affichage) → linéaire
 vec3 versLin(vec3 c) {
@@ -91,6 +116,7 @@ vec3 grassTouches(vec3 albedo, vec3 wA, float grassMask) {
 // pinceau en aplats et voile pastel. Les brins et le sol (terrain) lisent les mêmes : le lointain
 // raccorde au tapis. p : position absolue (xz).
 export const HERBE = /* glsl */ `
+${STYLE}
 vec3 hueRot(vec3 c, float a) {
   const vec3 k = vec3(0.57735);
   float ca = cos(a);
@@ -139,9 +165,10 @@ float herbePinceau(vec2 p) {
   float a = vnoise(vec2(q.x / 3.6, q.y / 0.7)) * 0.65 + vnoise(vec2(q.x / 2.2 + 13.1, q.y / 0.45 - 7.7)) * 0.35;
   return 1.0 + 0.09 * floor((a * 2.0 - 1.0) * 2.0 + 0.5) * 0.5;
 }
-// voile pastel : un lavis de gouache crème par-dessus la couleur (k : 0 à 1)
+// voile pastel : un lavis de gouache crème par-dessus la couleur (k : 0 à 1) ; style peint seulement : en
+// réaliste, il blanchissait le sol et l'herbe (audit du 06/12/2026 : médiane de l'image à 0,77)
 vec3 herbePastel(vec3 c, float k) {
-  return mix(c, vec3(0.97, 0.95, 0.86), k);
+  return mix(c, vec3(0.97, 0.95, 0.86), k * (1.0 - uStyle));
 }
 `;
 
@@ -325,6 +352,9 @@ vec3 lumiereStyle(vec3 c) { return gLineaire > 0.5 ? versLin(c) * uEmisI : c; }
 vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   gLineaire = 1.0;
   vec3 a = versLin(albedoAff);
+  // les palettes peintes (pastel, 70 à 85 % de réflexion) sont trop claires pour une lumière physique : un
+  // mur, un sol ou une herbe réels renvoient 10 à 40 % ; on comprime les clairs, les sombres restent
+  a = albedoReel(a);
   a = mix(a, vec3(0.86, 0.88, 0.92), uSnow * smoothstep(0.55, 0.85, N.y));
   float rough = clamp(matRough >= 0.0 ? matRough : uRough, 0.05, 1.0);
   vec3 F0 = mix(vec3(0.04), a, matMetal);
@@ -350,7 +380,16 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   vec3 irr = mix(sol, ciel, N.y * 0.5 + 0.5);
   float vis = mix(0.65, 1.0, max(shadow, 1.0 - smoothstep(0.0, 0.25, NoL)));
   col += dif * irr * vis;
-  vec3 env = mix(cielDir(reflect(-V, N)), irr, rough * rough);
+  vec3 Rv = reflect(-V, N);
+  vec3 envC = cielDir(Rv);
+  // métal (06/12/2026) : un métal poli reflète le ciel tel qu'il s'affiche (versHDR, un miroir ne l'assombrit
+  // pas) et, sous l'horizon, le sol au soleil ; les autres matières gardent cielDir (4 % de reflet : à pleine
+  // force, le ciel voilerait tout de blanc)
+  vec3 cielM = mix(versHDR(uSkyHorizon), versHDR(uSkyTop), smoothstep(0.0, 0.7, Rv.y));
+  vec3 solM = versLin(uBounceColor) * (versLin(uSunColor) * uSunI * 0.35 + versLin(uSkyAmbient) * uSkyI);
+  vec3 envM = mix(solM, cielM, smoothstep(-0.15, 0.05, Rv.y));
+  envC = mix(envC, envM, matMetal * (1.0 - rough));
+  vec3 env = mix(envC, irr, rough * rough);
   col += env * envBRDFApprox(F0, rough, NoV) * vis * matSpec;
   return col;
 }

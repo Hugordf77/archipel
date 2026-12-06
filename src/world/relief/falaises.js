@@ -222,6 +222,7 @@ export class Falaises {
       if (!liste.length) continue;
       for (const [geo, out] of [[bancFalaiseGeo(v), fin], [bancFalaiseGeo(v, { lod: true }), lod]]) {
         const im = new THREE.InstancedMesh(geo, this.islands.mats.tile, liste.length);
+        im.matrixAutoUpdate = false; // fixe : positions dans instanceMatrix
         liste.forEach((c, i) => {
           q.setFromAxisAngle(up, Math.atan2(c.dx, c.dz));
           // enfoncé de 0,8 m (à l'échelle) dans la paroi : le bloc ressort d'environ 1,2 × e

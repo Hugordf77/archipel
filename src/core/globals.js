@@ -100,9 +100,12 @@ export const U = {
   // ciel et des lueurs ; gain des couleurs peintes passées telles quelles en HDR (ciel, eau, nuages :
   // versHDR, chunks.js) ; rugosité par défaut (un matériau la remplace par son uniforme ou matRough)
   uStyle: { value: 0 },
-  uSunI: { value: 2.4 },
-  uSkyI: { value: 0.45 },
+  // matières réalistes des bâtiments (photos CC0, shaders/materials.js MATIERES) : 0 = coupées, 1 = pleines
+  uMatieres: { value: 1 },
+  uSunI: { value: 1.0 },
+  uSkyI: { value: 0.28 },
   uHdrCiel: { value: 1.55 },
+  uAlbedoReel: { value: new THREE.Vector3(1, 0, 1) },
   uEmisI: { value: 2 },
   uRough: { value: 0.8 },
 };

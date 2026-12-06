@@ -34,6 +34,11 @@ export const VUE = { distance: 9, demiAngle: 1.9, perdu: 12, apres: 1.6 };
 // Distances (m) : au-delà de detail, version allégée ; au-delà de visible, rien ; au-delà de simulation, une
 // image sur trois ; au-delà de apparition, le bourg se défait (il se refait à moins de apparition − 40 m)
 export const DISTANCES = { detail: 20, visible: 150, simulation: 60, apparition: 260 };
+// FOULE (06/12/2026, « densité de PNJ réglable et vraiment grosse », sans lag) : densité = multiplicateur
+// des villageois de chaque bourg (réglage « Habitants », state.settings.pnj, de 0,5 à 12) ; au plus
+// affiches PNJ dessinés (les plus proches, revu toutes les 0,5 s), constructions de PNJ limitées à
+// budgetMs par image (la version lointaine d'abord, la détaillée en approchant)
+export const FOULE = { densiteMax: 12, affiches: 90, budgetMs: 3 };
 // Marche : vitesse d'un adulte (m/s, × allure du génome × échelle du corps), virage (1/s), rayon du corps,
 // distance du pas regardé devant soi, pas d'une balade (m, au plus)
 export const MARCHE = { vitesse: 1.1, virage: 4, rayon: 0.35, prochain: 0.6, balade: 12 };
@@ -60,24 +65,17 @@ const arrondi = (v) => Math.round(v * 10) / 10;
 export const bornerRayon = (r) => THREE.MathUtils.clamp(Number(r) || RAYON.min, RAYON.min, RAYON.max);
 
 export class Habitants {
-  constructor(game, { bourgs = BOURGS, reglages = REGLAGES_FICHIER } = {}) {
+  constructor(game, { bourgs = BOURGS, reglages = REGLAGES_FICHIER, densite = 1 } = {}) {
     this.game = game;
     this.root = game.world?.root ?? game.root;
     this.bourgs = bourgs.map((b) => {
       const zn = b.zone ? ZONE_BY_ID.get(b.zone) : null;
-      const genomes = [
-        ...(b.id === 'depart' ? [] : GENOMES_NOMMES.filter((g) => g.ile === b.ile)),
-        ...Array.from({ length: b.villageois }, (_, i) => genererGenome(hashString(`${b.id}:${i}`), { ile: b.ile })),
-      ];
       const x = zn ? zn.lx : b.x;
       const z = zn ? zn.lz : b.z;
-      return { ...b, x, z, defaut: { x, z, rayon: b.rayon }, genomes, noms: [], liste: null, attente: 0 };
+      return { ...b, x, z, defaut: { x, z, rayon: b.rayon }, genomes: [], noms: [], liste: null, attente: 0 };
     });
-    // noms : celui du PNJ nommé, sinon un prénom tiré sur la graine du villageois (uniques dans l'archipel)
-    const anonymes = this.bourgs.flatMap((b) => b.genomes.filter((g) => !g.nom));
-    const prenoms = nomsVillageois(anonymes.map((g) => g.graine), GENOMES_NOMMES.map((g) => g.nom));
-    const noms = new Map(anonymes.map((g, i) => [g, prenoms[i]]));
-    for (const b of this.bourgs) b.noms = b.genomes.map((g) => g.nom || noms.get(g));
+    this.densite = null;
+    this.reglerDensite(densite);
     this.appliquerReglages(reglages);
     this.liste = [];
     this.conversation = null;
@@ -169,19 +167,43 @@ export class Habitants {
     return !obstacleAt(x, z, MARCHE.rayon);
   }
 
+  // Densité de la foule : villageois de chaque bourg × k (les PNJ nommés restent seuls de leur nom) ; les
+  // bourgs déjà peuplés se défont et se refont à la nouvelle densité
+  reglerDensite(k = 1) {
+    k = THREE.MathUtils.clamp(Number(k) || 1, 0.5, FOULE.densiteMax);
+    if (k === this.densite) return;
+    this.densite = k;
+    for (const b of this.bourgs) {
+      if (b.liste) this.defaire(b);
+      const n = Math.max(1, Math.round(b.villageois * k));
+      b.genomes = [
+        ...(b.id === 'depart' ? [] : GENOMES_NOMMES.filter((g) => g.ile === b.ile)),
+        ...Array.from({ length: n }, (_, i) => genererGenome(hashString(`${b.id}:${i}`), { ile: b.ile })),
+      ];
+      b.attente = 0;
+    }
+    // noms : celui du PNJ nommé, sinon un prénom tiré sur la graine du villageois (uniques dans l'archipel)
+    const anonymes = this.bourgs.flatMap((b) => b.genomes.filter((g) => !g.nom));
+    const prenoms = nomsVillageois(anonymes.map((g) => g.graine), GENOMES_NOMMES.map((g) => g.nom));
+    const noms = new Map(anonymes.map((g, i) => [g, prenoms[i]]));
+    for (const b of this.bourgs) b.noms = b.genomes.map((g) => g.nom || noms.get(g));
+  }
+
   // dans le périmètre du bourg
   dedans(b, x, z, marge = 0) {
     return Math.hypot(x - b.x, z - b.z) <= b.rayon + marge;
   }
 
-  // fait apparaître les PNJ d'un bourg, en spirale autour de son centre, sur des places libres du périmètre
+  // fait apparaître les PNJ d'un bourg, en spirale autour de son centre, sur des places libres du périmètre ;
+  // les maillages viennent ensuite, quelques-uns par image (afficher, FOULE.budgetMs)
   peupler(b) {
     const r = mulberry32(hashString(b.id));
     const liste = [];
     let essai = 0;
+    const essais = 400 + b.genomes.length * 40;
     b.genomes.forEach((g, n) => {
       let place = null;
-      for (; essai < 400 && !place; essai++) {
+      for (; essai < essais && !place; essai++) {
         const a = essai * 2.39996 + r() * 0.4;
         const d = Math.min(b.rayon * 0.95, 2 + Math.sqrt(essai) * b.rayon * 0.16);
         const x = b.x + Math.cos(a) * d;
@@ -189,16 +211,12 @@ export class Habitants {
         if (this.libre(x, z)) place = { x, z };
       }
       if (!place) return;
-      const pnj = new Pnj(g);
       const h = {
-        id: `${b.id}:${n}`, bourg: b, genome: g, nom: b.noms[n], metier: metierDe(g), pnj, loin: null,
+        id: `${b.id}:${n}`, bourg: b, genome: g, nom: b.noms[n], metier: metierDe(g), pnj: null, loin: null,
         x: place.x, z: place.z, y: groundAt(place.x, place.z).y, cap: r() * Math.PI * 2,
         foyer: { x: place.x, z: place.z, r: b.rayon },
-        etat: 'repos', t: 1 + r() * 4, but: null, vitesse: 0, vu: 0, visites: 0,
+        etat: 'repos', t: 1 + r() * 4, but: null, vitesse: 0, vu: 0, visites: 0, pas: n % 3,
       };
-      pnj.root.position.set(h.x, h.y, h.z);
-      pnj.root.rotation.y = h.cap;
-      this.root.add(pnj.root);
       liste.push(h);
     });
     b.liste = liste;
@@ -238,18 +256,47 @@ export class Habitants {
     // tête du joueur, en coordonnées de scène (le groupe du monde porte l'origine flottante)
     this.root.updateMatrixWorld();
     const tete = this.root.localToWorld(this._tete.set(P.x, P.y + 1.25, P.z));
+    // foule : distance du FOULE.affiches-ième PNJ le plus proche, revue toutes les 0,5 s
+    this.revue = (this.revue ?? 0) - dt;
+    if (this.revue <= 0) {
+      this.revue = 0.5;
+      this.portee = DISTANCES.visible;
+      if (this.liste.length > FOULE.affiches) {
+        const ds = this.liste.map((h) => Math.hypot(P.x - h.x, P.z - h.z)).sort((a, b) => a - b);
+        this.portee = Math.min(DISTANCES.visible, ds[FOULE.affiches - 1]);
+      }
+    }
+    this.budget = FOULE.budgetMs;
+    this.image = ((this.image ?? 0) + 1) % 3;
     for (const h of this.liste) {
       const dx = P.x - h.x;
       const dz = P.z - h.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > DISTANCES.visible) {
-        h.pnj.root.visible = false;
+      if (dist > this.portee) {
+        if (h.pnj) h.pnj.root.visible = false;
         if (h.loin) h.loin.root.visible = false;
         continue;
       }
-      this.comporter(h, dt, dist, dx, dz, P);
+      // au-delà de la simulation complète, comportement une image sur trois (chacun la sienne)
+      const pres = dist < DISTANCES.simulation;
+      if (pres || h.pas === this.image) this.comporter(h, pres ? dt : dt * 3, dist, dx, dz, P);
       this.afficher(h, dt, dist, tete);
     }
+  }
+
+  // maillage d'un PNJ (0 détaillé, 1 lointain), construit si le budget de l'image le permet
+  maillage(h, lod) {
+    const cle = lod ? 'loin' : 'pnj';
+    if (h[cle]) return h[cle];
+    if (this.budget <= 0) return null;
+    const t0 = performance.now();
+    const p = new Pnj(h.genome, lod ? { lod: 1 } : {});
+    p.root.position.set(h.x, h.y, h.z);
+    p.root.rotation.y = h.cap;
+    this.root.add(p.root);
+    h[cle] = p;
+    this.budget -= performance.now() - t0;
+    return p;
   }
 
   // le joueur est-il dans le champ de vision du PNJ ?
@@ -320,7 +367,7 @@ export class Habitants {
     h.cap += angle(voulu - h.cap) * damp(MARCHE.virage, dt);
     // on avance dans l'axe du corps (pas en crabe), plus doucement tant qu'on n'est pas tourné
     const v = MARCHE.vitesse * Math.max(0, Math.cos(angle(voulu - h.cap)));
-    const pas = v * h.genome.demarche.allure * h.pnj.prop.kc * dt;
+    const pas = v * h.genome.demarche.allure * ((h.pnj || h.loin)?.prop.kc ?? 1) * dt;
     const nx = h.x + Math.sin(h.cap) * pas;
     const nz = h.z + Math.cos(h.cap) * pas;
     const sx = h.x + Math.sin(h.cap) * MARCHE.prochain;
@@ -337,14 +384,13 @@ export class Habitants {
   }
 
   afficher(h, dt, dist, tete) {
-    const loin = dist > DISTANCES.detail;
-    if (loin && !h.loin) {
-      h.loin = new Pnj(h.genome, { lod: 1 });
-      this.root.add(h.loin.root);
-    }
-    const p = loin ? h.loin : h.pnj;
-    h.pnj.root.visible = !loin;
-    if (h.loin) h.loin.root.visible = loin;
+    // version voulue, sinon l'autre si elle existe déjà (le temps que la voulue se construise)
+    const voulu = dist > DISTANCES.detail ? 1 : 0;
+    const p = this.maillage(h, voulu) || (voulu ? h.pnj : h.loin) || this.maillage(h, 1);
+    if (h.pnj) h.pnj.root.visible = p === h.pnj;
+    if (h.loin) h.loin.root.visible = p === h.loin;
+    if (!p) return;
+    const loin = p === h.loin;
     p.root.position.set(h.x, h.y, h.z);
     p.root.rotation.y = h.cap;
     // regard : de près seulement ; quand la tête ne suffit plus, le corps se tourne vers le joueur
@@ -429,7 +475,7 @@ export class Habitants {
       // l'œil de la caméra, en absolu : les noms suivent la distance à l'œil (vol de la Création compris)
       const oeil = this._oeil.copy(camera.position).sub(this.root.position);
       for (const h of this.liste) {
-        if (!h.pnj.root.visible) continue;
+        if (!h.pnj?.root.visible) continue;
         const d = Math.hypot(h.x - oeil.x, h.z - oeil.z);
         if (d > PAROLE.noms && c?.h !== h) continue;
         const haut = h.y + h.pnj.prop.hauteur + 0.28;

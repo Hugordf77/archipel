@@ -512,28 +512,39 @@ export class IslandManager {
     group.name = 'ile-4m';
     group.visible = false;
     const L = { group, terrain: null, far: null, pois: null };
-    this.job('lod1-relief', () => {
+    // relief et végétation lointaine découpés en morceaux de 160 m (cellules.js, decouperMaillage) : trois
+    // n'en dessine que ce qui est dans le champ ; material porté par le groupe (applyHole)
+    const morceaux = (geo, mt, nom) => {
+      const G = new THREE.Group();
+      G.name = nom;
+      G.material = mt;
+      for (const gm of decouperMaillage(geo)) {
+        const me = new THREE.Mesh(gm, mt);
+        me.name = nom;
+        G.add(me);
+      }
+      return G;
+    };
+    // découpé en quatre travaux (06/12/2026, lag en ville : « lod1-relief » d'un bloc prenait jusqu'à 290 ms) :
+    // surface, ponts et planchers, relief, végétation lointaine ; un par image au pire
+    this.job('lod1-surface', () => {
       if (!this.entries.has(e.desc.id)) return;
       e.plan = plan;
       e.surf = new Surface(plan, this.terraDiffs?.(e.desc.id) || null);
       e.surf.aplat = e.aplat = this.aplatDe?.(e) || null;
+    });
+    this.job('lod1-planchers', () => {
+      if (!this.entries.has(e.desc.id)) return;
       e.decks = this.collectDecks(e, plan);
+    });
+    this.job('lod1-relief', () => {
+      if (!this.entries.has(e.desc.id)) return;
       const mat = toonMaterial({ vertexColors: true, terrain: true, paths: false, id: this.terrainId, rim: 0.6, hole: true });
-      // relief et végétation lointaine découpés en morceaux de 160 m (cellules.js, decouperMaillage) : trois
-      // n'en dessine que ce qui est dans le champ ; material porté par le groupe (applyHole)
-      const morceaux = (geo, mt, nom) => {
-        const G = new THREE.Group();
-        G.name = nom;
-        G.material = mt;
-        for (const gm of decouperMaillage(geo)) {
-          const me = new THREE.Mesh(gm, mt);
-          me.name = nom;
-          G.add(me);
-        }
-        return G;
-      };
       L.terrain = morceaux(meshGeometry(m.mesh), mat, 'relief-4m');
       group.add(L.terrain);
+    });
+    this.job('lod1-loin', () => {
+      if (!this.entries.has(e.desc.id)) return;
       if (m.far && m.far.index.length) {
         L.far = morceaux(meshGeometry(m.far), this.mats.far, 'vegetation-lointaine');
         group.add(L.far);
@@ -771,6 +782,9 @@ export class IslandManager {
     const add = (geo, mat, shadow = false) => {
       if (!first) return meshes[st.slot++];
       const im = new THREE.InstancedMesh(geo, mat, count);
+      // fixe : positions dans instanceMatrix, transformation locale identité (pas de matrice recomposée à
+      // chaque image : 6 500 objets dans la scène, audit du 06/12/2026)
+      im.matrixAutoUpdate = false;
       im.name = kind;
       if (shadow) im.layers.enable(LAYER_SHADOW);
       meshes.push(im);
@@ -961,6 +975,7 @@ export class IslandManager {
       if (!geo) continue;
       const mat = model.grassGeo ? this.grassMat(e.desc.biome) : model.flowerGeo ? this.mats.flower : this.mats.solid;
       const im = new THREE.InstancedMesh(geo, mat, 0);
+      im.matrixAutoUpdate = false; // fixe (voir plus haut)
       im.instanceMatrix = new THREE.InstancedBufferAttribute(gq.mats, 16);
       im.instanceColor = new THREE.InstancedBufferAttribute(gq.cols, 3);
       im.count = gq.offs.length;

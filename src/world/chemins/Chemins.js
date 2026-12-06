@@ -5,7 +5,8 @@
 // Fichier : { version: 1, calques: [{ style, taille, cases: [[i, j], …] }] } ; un calque par couple
 // (style, taille de case en m). Une case n'appartient qu'à un calque : peindre une case retire celles des
 // autres calques qu'elle recouvre. La forme de chaque case (autotile) se lit dans son seul calque.
-// Rendu : géométrie fusionnée par morceau, posée sur le relief (groundAt + surélévation), trois niveaux
+// Rendu : géométrie fusionnée par morceau, posée sur le relief (groundAt + surélévation), trois niveaux, bâtis
+// en étapes de quelques millisecondes par image et gardés (un niveau déjà construit revient sans rien refaire)
 // (blocs chanfreinés des styles en relief à moins de LOD[0] m, détail à dessus plats jusqu'à LOD[1] m,
 // fond uni et bordure plate jusqu'à LOD[2] m, rien au-delà).
 // En dev, chaque changement est écrit par le serveur (POST /__chemins, vite.config.js).
@@ -17,9 +18,17 @@ import { aplanir, coeurDeCases, RAYON, BORD } from './aplat.js';
 import CHEMINS_FICHIER from '../chemins.json';
 
 const MORCEAU = 16;
-const LOD = [80, 180, 420];
-// reconstructions au plus par passe (une passe toutes les 0,2 s)
-const PAR_PASSE = 3;
+// distances des niveaux (relief, détail, simple) ; relief ramené de 80 à 52 m le 06/12/2026 (lag en ville :
+// 47 morceaux en relief, 650 000 triangles, reconstruits à chaque pas de 16 m)
+const LOD = [52, 170, 420];
+const NIVEAUX = ['relief', 'detail', 'simple'];
+// marge autour du niveau affiché avant d'en changer (m)
+const MARGE = 10;
+// temps de construction par image (ms) : un morceau se bâtit en étapes sur plusieurs images
+const BUDGET_MS = 4;
+// un morceau sans aucun maillage à moins de PRES m (arrivée, téléportation) se bâtit tout de suite : jamais
+// de trou sous les pieds ; en marchant, un morceau change de niveau depuis un niveau déjà affiché
+const PRES = 60;
 
 const cleCalque = (style, taille) => `${style}@${taille}`;
 const cleMorceau = (mx, mz) => `${mx},${mz}`;
@@ -267,14 +276,17 @@ export class Chemins {
     return !isl?.heightAt || isl.heightAt(x, z) !== null;
   }
 
-  construire(m, lod) {
+  // construction d'un morceau au niveau lod, en étapes (générateur : une case par étape) ; rend le maillage
+  // (hors scène). Le lag en ville (06/12/2026) : un morceau « relief » coûte jusqu'à 150 ms d'un bloc ;
+  // update() n'en avance qu'environ BUDGET_MS par image, l'ancien maillage reste affiché en attendant
+  *etapes(m, lod) {
     const [mx, mz] = m.cle.split(',').map(Number);
     const ox = mx * MORCEAU;
     const oz = mz * MORCEAU;
     const pos = [];
     const col = [];
     const idx = [];
-    for (const ck of m.cases) {
+    for (const ck of [...m.cases]) {
       const [cc, k] = ck.split('|');
       const c = this.calques.get(cc);
       if (!c) continue;
@@ -288,32 +300,81 @@ export class Chemins {
         const z = g.pos[v + 1];
         pos.push(x - ox, groundAt(x, z).y + g.pos[v + 2], z - oz);
       }
-      for (const n of g.col) col.push(n);
-      for (const n of g.idx) idx.push(base + n);
+      for (let n = 0; n < g.col.length; n++) col.push(g.col[n]);
+      for (let n = 0; n < g.idx.length; n++) idx.push(base + g.idx[n]);
+      yield;
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+    geo.setIndex(pos.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1));
+    yield;
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
-    this.jeter(m);
     const mesh = new THREE.Mesh(geo, this.mat);
     mesh.name = `chemin-${m.cle}`;
     mesh.position.set(ox, 0, oz);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    mesh.userData.tris = idx.length / 3;
+    return mesh;
+  }
+
+  // début d'une construction : un morceau sali perd ses niveaux gardés (l'affiché reste jusqu'au suivant)
+  ouvrir(m, lod) {
+    if (m.sale) {
+      for (const mesh of m.caches?.values() || []) if (mesh !== m.mesh) mesh.geometry.dispose();
+      m.caches?.clear();
+      m.sale = false;
+    }
+    return this.etapes(m, lod);
+  }
+
+  // fin d'une construction : niveau gardé (retour sans reconstruire), affiché s'il est toujours voulu
+  ranger(m, lod, mesh) {
+    if (!this.morceaux.has(m.cle) || this.morceaux.get(m.cle) !== m) {
+      mesh.geometry.dispose();
+      return;
+    }
+    m.caches ||= new Map();
+    const ancien = m.caches.get(lod);
+    if (ancien && ancien !== m.mesh) ancien.geometry.dispose();
+    m.caches.set(lod, mesh);
+    if (!m.mesh || m.voulu === lod) this.montrer(m, mesh, lod);
+  }
+
+  montrer(m, mesh, lod) {
+    if (m.mesh === mesh) return;
+    if (m.mesh) {
+      this.group.remove(m.mesh);
+      // un maillage périmé (hors des niveaux gardés) est libéré
+      if (![...(m.caches?.values() || [])].includes(m.mesh)) m.mesh.geometry.dispose();
+    }
     this.group.add(mesh);
     m.mesh = mesh;
     m.lod = lod;
-    m.sale = false;
-    m.tris = idx.length / 3;
+    m.tris = mesh.userData.tris;
+  }
+
+  // construction immédiate (éditeur, tests)
+  construire(m, lod) {
+    const it = this.ouvrir(m, lod);
+    let r = it.next();
+    while (!r.done) r = it.next();
+    m.voulu = lod;
+    this.ranger(m, lod, r.value);
   }
 
   jeter(m) {
-    if (!m.mesh) return;
-    this.group.remove(m.mesh);
-    m.mesh.geometry.dispose();
+    if (this.chantier?.m === m) this.chantier = null;
+    if (m.mesh) this.group.remove(m.mesh);
+    for (const mesh of m.caches?.values() || []) mesh.geometry.dispose();
+    if (m.mesh && !m.caches?.size) m.mesh.geometry.dispose();
+    else if (m.mesh && ![...m.caches.values()].includes(m.mesh)) m.mesh.geometry.dispose();
+    m.caches?.clear();
     m.mesh = null;
     m.lod = null;
+    m.voulu = null;
   }
 
   // reconstruit tout de suite les morceaux salis proches (après un coup de pinceau, sous les yeux)
@@ -321,33 +382,67 @@ export class Chemins {
     this.passe(fx, fz, Infinity);
   }
 
-  passe(fx, fz, max = PAR_PASSE) {
+  // niveau voulu à la distance d, avec une marge (MARGE m) autour du niveau affiché : pas d'aller-retour
+  // quand on marche le long d'une limite
+  niveau(m, d) {
+    const cible = d < LOD[0] ? 'relief' : d < LOD[1] ? 'detail' : d < LOD[2] ? 'simple' : null;
+    const k = NIVEAUX.indexOf(m.lod);
+    if (k < 0 || cible === m.lod) return cible;
+    const bas = k ? LOD[k - 1] : -Infinity;
+    return d >= bas - MARGE && d < LOD[k] + MARGE ? m.lod : cible;
+  }
+
+  // max : constructions immédiates (Infinity : éditeur) ; sinon une seule, lancée en étapes (update)
+  passe(fx, fz, max = 0) {
     const todo = [];
     for (const m of this.morceaux.values()) {
       const [mx, mz] = m.cle.split(',').map(Number);
       const d = Math.hypot((mx + 0.5) * MORCEAU - fx, (mz + 0.5) * MORCEAU - fz);
-      const lod = d < LOD[0] ? 'relief' : d < LOD[1] ? 'detail' : d < LOD[2] ? 'simple' : null;
+      const lod = this.niveau(m, d);
       if (!lod) {
         this.jeter(m);
         continue;
       }
+      m.voulu = lod;
       if (m.lod === lod && !m.sale) continue;
+      // niveau déjà construit : on l'affiche, sans rien reconstruire
+      const garde = !m.sale && m.caches?.get(lod);
+      if (garde) {
+        this.montrer(m, garde, lod);
+        continue;
+      }
       todo.push({ m, lod, d });
     }
     todo.sort((a, b) => a.d - b.d);
     let n = 0;
-    for (const { m, lod } of todo) {
-      if (n >= max) break;
+    for (const { m, lod, d } of todo) {
       if (!this.pret(m)) continue;
-      this.construire(m, lod);
-      n++;
+      if (n < max || (!m.mesh && d < PRES)) {
+        this.construire(m, lod);
+        n++;
+        continue;
+      }
+      if (!this.chantier) this.chantier = { m, lod, it: this.ouvrir(m, lod) };
+      break;
     }
   }
 
   update(dt, focus) {
+    // chantier en cours : quelques millisecondes par image
+    if (this.chantier) {
+      const t0 = performance.now();
+      const c = this.chantier;
+      let r;
+      do r = c.it.next();
+      while (!r.done && performance.now() - t0 < BUDGET_MS);
+      if (r.done) {
+        this.chantier = null;
+        this.ranger(c.m, c.lod, r.value);
+      }
+    }
     this.t -= dt;
     if (this.t > 0 || !this.morceaux.size) return;
-    this.t = 0.2;
+    this.t = this.chantier ? 0.1 : 0.05;
     this.passe(focus.x, focus.z);
   }
 

@@ -115,6 +115,8 @@ export class IlesCelestes {
       if (model.solid) parts.push(['solid', new THREE.InstancedMesh(model.solid, model.glow ? this.mats.glow : typeof model.detail === 'function' ? this.ecorceMat : this.mats.solid, list.length)]);
       if (model.clumpGeo) parts.push(['leaves', new THREE.InstancedMesh(model.clumpGeo, this.mats.foliage, list.length)]);
       if (model.flowerGeo) parts.push(['flower', new THREE.InstancedMesh(model.flowerGeo, this.mats.flower, list.length)]);
+      // fixes : positions dans instanceMatrix, transformation locale identité
+      for (const [, im] of parts) im.matrixAutoUpdate = false;
       list.forEach((k, i) => {
         const sc = items[k + 5];
         _p.set(items[k + 1], items[k + 2] - 0.04, items[k + 3]);

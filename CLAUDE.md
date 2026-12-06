@@ -19,6 +19,10 @@ documents sont en français.
    `npm run prod`, carte de chantier `/dashboard.html#chantier`).
    Rendu : `docs/RENDU.md` (banc de captures, métriques, portes, machine à états des chantiers de rendu,
    `/dashboard.html#rendu`).
+4. Quand tu diriges l'équipe (tu es alors le **directeur général**) : `docs/direction/SOCLE.md` (méthodes de
+   créateurs reconnus traduites en critères, ordre de priorité, fiche de brief type) ; pour un bâtiment, une rue,
+   une place ou un intérieur, `docs/direction/DETAILS-ENVIRONNEMENT.md` (sept couches de détail, grille de revue,
+   références dans `docs/direction/references/`).
 
 ## Règles essentielles
 

@@ -73,17 +73,24 @@ export function openSettingsPanel(game, tab = 'image') {
       }),
       h('p', { class: 'muted' }, 'Prés denses : des milliers de brins autour de toi, qui ondulent au vent, se couchent sur ton passage et se fauchent à l’épée ; leur densité suit la qualité et baisse d’elle-même si le jeu ralentit.'),
       h('div', { class: 'section-label' }, 'Style'),
-      choice([['peint', 'Peint'], ['realiste', 'Réaliste (essai)']], s.style === 'realiste' ? 'realiste' : 'peint', (v) => {
+      choice([['realiste', 'Réaliste'], ['peint', 'Peint (ancien)']], s.style === 'peint' ? 'peint' : 'realiste', (v) => {
         s.style = v;
         game.applySettings();
         save();
       }),
-      h('p', { class: 'muted' }, 'Peint : peinture, contours encrés et papier. Réaliste : lumière physique, reflets, tonemapping, sans peinture ni encre (en cours : ombres douces, occlusion et post-traitement viendront ensuite). Les réglages du rendu peint ci-dessous ne comptent qu’en style peint.'),
+      h('p', { class: 'muted' }, 'Réaliste (par défaut) : lumière physique, reflets, tonemapping, sans peinture ni encre (en cours : ombres douces, occlusion et post-traitement viendront ensuite). Peint : l’ancien style, peinture, contours encrés et papier ; les réglages du rendu peint ci-dessous ne comptent qu’en style peint.'),
       h('div', { class: 'section-label' }, 'Rendu peint'),
       slider('Effet peinture', s.paint, { min: 0, max: 1.6, onInput: (v) => { s.paint = v; game.applySettings(); save(); }, fmt: (v) => (v === 0 ? 'désactivé' : `${Math.round(v * 100)} %`) }),
       slider('Contours encrés', s.outline, { min: 0, max: 1.5, onInput: (v) => { s.outline = v; game.applySettings(); save(); } }),
       slider('Grain du papier', s.paper, { min: 0, max: 1.5, onInput: (v) => { s.paper = v; game.applySettings(); save(); } }),
       slider('Courbure du monde', s.curvature, { min: 0, max: 2, onInput: (v) => { s.curvature = v; game.applySettings(); save(); } }),
+      h('div', { class: 'section-label' }, 'Monde'),
+      choice([['oui', 'Décor des bourgs'], ['non', 'Sans décor']], s.habillage === false ? 'non' : 'oui', (v) => {
+        s.habillage = v === 'oui';
+        game.applySettings();
+        save();
+      }),
+      slider('Habitants', s.pnj ?? 1, { min: 0.5, max: 12, step: 0.5, fmt: (v) => `× ${v}`, onInput: (v) => { s.pnj = v; game.applySettings(); save(); } }),
     ];
   };
 

@@ -44,3 +44,9 @@ Dans le suivi de production (`docs/PRODUCTION.md`), tu tiens le rôle fonctionne
 - Tu rends le rapport d'exécution commun dans `production/rapports/TASK-….json` (modèle dans le brief), puis `npm run prod -- rapport production/rapports/TASK-….json` : livrables et rapport sont enregistrés, les contrôles automatiques se lancent.
 - Un livrable n'est « fourni » que s'il existe sur le disque ; une spécification reste une spécification. Un test non lancé est `non_execute`.
 - Tu n'approuves jamais ton propre livrable : la revue indépendante revient à Archipel-Critique ou à un humain.
+
+## Rues, places et abords
+
+Pour un bourg, une rue, une place, un bord d'eau ou un sous-bois, applique les sections 2 et 3 de `docs/direction/DETAILS-ENVIRONNEMENT.md`
+(repère au bout de la rue, place-nœud, seuils habités, étagement, bordures végétales) et les principes de
+level design de `docs/direction/SOCLE.md` §2 que le brief retient.

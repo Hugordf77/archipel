@@ -45,8 +45,10 @@ export function createDefaultState() {
     shellsEarned: 10,
     settings: {
       quality: 'medium',
-      // style de rendu : 'peint' ou 'realiste' (Pipeline.settings.style)
-      style: 'peint',
+      // style de rendu : 'realiste' (par défaut depuis le 05/12/2026) ou 'peint' (ancien style)
+      // (Pipeline.settings.style) ; styleV : version du choix par défaut, voir migrate()
+      style: 'realiste',
+      styleV: 2,
       curvature: 1,
       paint: 1,
       outline: 1,
@@ -60,6 +62,10 @@ export function createDefaultState() {
       motion: { profile: 'realiste', shake: true },
       // interface en jeu : 'epure' (le monde et les cœurs) ou 'complet' (ancien HUD) ; ui/UI.js setHud
       hud: 'epure',
+      // densité des habitants des bourgs (× villageois de bourgs.json, de 0,5 à 12) ; world/pnj/Habitants.js
+      pnj: 1,
+      // habillage des bourgs (lierre, fleurs, fanions, rigoles) ; world/decor/Habillage.js
+      habillage: true,
     },
     // vie du joueur en demi-cœurs (gameplay/Vie.js)
     vie: { coeurs: 5, pv: 10 },
@@ -118,6 +124,10 @@ export function migrate(raw) {
   s.settings.volumes = { ...base.settings.volumes, ...((raw.settings || {}).volumes || {}) };
   s.settings.pad = { ...base.settings.pad, ...((raw.settings || {}).pad || {}) };
   s.settings.motion = { ...base.settings.motion, ...((raw.settings || {}).motion || {}) };
+  // 05/12/2026 : le réaliste devient le style par défaut ; une sauvegarde d'avant y passe une seule fois,
+  // ensuite le choix du joueur (Options › Style) est gardé
+  if (!(raw.settings && raw.settings.styleV >= 2)) s.settings.style = 'realiste';
+  s.settings.styleV = 2;
   s.world = raw.world && typeof raw.world.seed === 'string' ? { ...base.world, ...raw.world } : base.world;
   // un monde existant garde sa version de générateur (1 si absente) : le jeu rattache ensuite le journal
   if (raw.world && typeof raw.world.seed === 'string') s.world.genVersion = raw.world.genVersion || 1;

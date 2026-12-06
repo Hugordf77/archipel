@@ -67,6 +67,21 @@ function riverMaterial() {
   return riverMat;
 }
 
+// rigoles des rues (world/decor/Habillage.js) : la même eau qui court, teintes d'eau de ruelle (grise,
+// un peu verte, plus sombre au fond)
+let rigoleMat = null;
+export function rigoleMaterial() {
+  rigoleMat ||= new THREE.ShaderMaterial({
+    name: 'rigole',
+    glslVersion: THREE.GLSL3,
+    uniforms: { ...U, uWaterShallow: { value: new THREE.Color('#8a968a') }, uWaterDeep: { value: new THREE.Color('#3f4c45') } },
+    vertexShader: riverVert,
+    fragmentShader: riverFrag,
+    side: THREE.DoubleSide,
+  });
+  return rigoleMat;
+}
+
 // rubans de toutes les rivières d'une île (coordonnées locales à l'île)
 export function buildRivers(rivers) {
   const pos = [];

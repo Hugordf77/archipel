@@ -5,6 +5,7 @@ import { U, ORIGIN } from '../core/globals.js';
 import { IslandManager } from '../world/islands/IslandManager.js';
 import { IslandFauna } from '../entities/fauna/islandFauna.js';
 import { Habitants } from '../world/pnj/Habitants.js';
+import { Habillage } from '../world/decor/Habillage.js';
 import { ILES, ILE_BY_ID, zoneAt } from '../world/islands/regions.js';
 import { couleurRebond } from '../world/islands/biomes.js';
 import { IlesCelestes } from '../world/ciel/IlesCelestes.js';
@@ -27,6 +28,7 @@ import { champsMaison } from '../render/grass.js';
 import { Character } from '../entities/character/Character.js';
 import { Player } from '../entities/Player.js';
 import { Owl } from '../entities/Owl.js';
+import { Cheval } from '../entities/cheval/Cheval.js';
 import { Interactions } from '../gameplay/Interactions.js';
 import { Collectibles, KINDS } from '../gameplay/collectibles.js';
 import { Inventory } from '../gameplay/Inventory.js';
@@ -198,6 +200,27 @@ export class Game {
     this.habitants = new Habitants(this);
     // périmètres réglés en mode Création (src/world/bourgs.json, relu sur le disque en dev)
     this.habitants.charger().catch((e) => console.warn('[bourgs]', e));
+    // cheval d'essai (modèle Meshy, rig repris : scripts/modeles/cheval/preparer.py) : erre dans un pré près
+    // du départ ; chargé à part, le jeu tourne sans lui si le fichier manque
+    this.cheval = new Cheval({ root: this.world.root });
+    const pre = Cheval.prePres(LAYOUT.spawn.x, LAYOUT.spawn.z);
+    if (pre) {
+      this.cheval.placer(pre.x, pre.z, Math.atan2(LAYOUT.spawn.x - pre.x, LAYOUT.spawn.z - pre.z));
+      this.cheval.pre.r = pre.r;
+      this.interactions.add({
+        id: 'cheval',
+        pos: this.cheval.ancre,
+        approach: this.cheval.approche,
+        radius: 2.6,
+        label: 'Caresser le cheval',
+        enabled: () => this.cheval.charge && this.cheval.etat !== 'fuite',
+        action: () => {
+          this.cheval.caresser(this.player);
+          this.ui.toast('Le cheval souffle doucement dans ta main.', { icon: 'leaf' });
+        },
+      });
+      this.cheval.charger().catch((e) => console.warn('[cheval]', e));
+    }
     this.fade = h('div', { class: 'paper-fade' });
     document.body.append(this.fade);
 
@@ -210,6 +233,8 @@ export class Game {
     this.poses.charger().catch((e) => console.warn('[poses]', e));
     this.chemins = new Chemins(this);
     this.chemins.charger().catch((e) => console.warn('[chemins]', e));
+    // habillage des bourgs : lierre, fleurs, cordes à fanions, rigoles (world/decor/Habillage.js)
+    this.habillage = new Habillage(this);
     // mode Création (dev, touche K) : vol libre et outils d'édition du monde, sauvegarde verrouillée
     this.creation = new Creation(this);
     this.weather = new Weather(this.overlayScene);
@@ -456,6 +481,7 @@ export class Game {
     if (!this.creation?.actif) this.gather?.update(dt);
     this.islands.fauna?.update(dt, this.player);
     this.habitants?.update(dt, this.player);
+    this.cheval?.update(dt, this.player);
     if (this.player.swimming && !this.creation?.actif) this.swimCurrent(dt);
     this.vie?.update(dt);
 
@@ -510,6 +536,7 @@ export class Game {
     this.decor.update(dt, this.input.pointer, this.camera);
     this.poses?.update(dt);
     this.chemins?.update(dt, this.player.pos);
+    this.habillage?.update(dt, this.player.pos);
     this.creation?.update(dt);
     this.updateClickMarker(dt);
     this.updateHooks?.forEach((fn) => fn(dt));
@@ -605,7 +632,7 @@ export class Game {
       const r = this.habitants.replique();
       const label = r?.h === h ? (r.derniere ? 'Au revoir' : 'Suite') : `Parler à ${h.nom}`;
       // pendant la conversation, l'invite passe sous le PNJ (la bulle est au-dessus de son nom)
-      const y = r?.h === h ? h.y + 0.2 : h.y + h.pnj.prop.hauteur + 0.95;
+      const y = r?.h === h ? h.y + 0.2 : h.y + ((h.pnj || h.loin)?.prop.hauteur ?? 1.7) + 0.95;
       const p = projectCurved(this._v2.set(h.x, y, h.z), this.camera, window.innerWidth, window.innerHeight, this._v);
       if (p.visible) {
         this.ui.showPrompt(label, p.x, r?.h === h ? p.y + 40 : p.y - 8);
@@ -1527,6 +1554,10 @@ export class Game {
       if (this.weather) this.weather.baseSnow = seasonSnow(season);
     }
     this.world.dayCycle.override = s.timeMode === 'real' ? null : s.timeOverride;
+    // foule des bourgs : densité réglable (Habitants.reglerDensite, au plus FOULE.affiches dessinés)
+    this.habitants?.reglerDensite(s.pnj ?? 1);
+    // habillage des bourgs : réglage « Décor des bourgs », rien en qualité basse
+    if (this.habillage) this.habillage.actif = s.habillage !== false && s.quality !== 'low';
     const t = new URLSearchParams(location.search).get('t');
     if (t !== null) this.world.dayCycle.override = parseFloat(t);
   }
@@ -1568,6 +1599,23 @@ export class Game {
       passerTitre: passer,
       // navigation du jeu (même instance que le joueur : relief des îles, obstacles)
       nav: { groundAt, obstacleAt, waterDepth },
+      // cheval d'essai : __ile.cheval.allure('galop'), __ile.cheval.ici()
+      cheval: game.cheval && {
+        objet: game.cheval,
+        allure(nom) {
+          const c = game.cheval;
+          if (nom === 'repos' || nom === 'broute') return c.decider(nom);
+          c.decider('aller');
+          c.allure = nom;
+          c.cible = c.pointDuPre(nom === 'galop' ? c.pre.r * 0.8 : 5);
+        },
+        ici(d = 6) {
+          const P = game.player.pos;
+          const c = game.cheval;
+          const f = game.player.facing ?? 0;
+          c.placer(P.x + Math.sin(f) * d, P.z + Math.cos(f) * d, f + Math.PI);
+        },
+      },
       setHour(h) {
         game.world.dayCycle.override = h;
       },

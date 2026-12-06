@@ -419,3 +419,54 @@ export function paperTexture() {
   tex.generateMipmaps = false;
   return tex;
 }
+
+// MATIÈRES RÉALISTES (05/12/2026) : photos de matières CC0 (Poly Haven, public/textures/matieres/SOURCES.md),
+// deux piles de 6 couches de 1024 px (pierre, enduit, bois, ardoise, fer, mousse) : couleur (détail autour de
+// la couleur des sommets, la mousse en couleur réelle) et relief (R, G : normale OpenGL ; B : rugosité).
+// Les deux textures existent tout de suite (une couche neutre de 1 px) et reçoivent les photos une fois
+// chargées : rien n'attend le réseau. Le shader des lieux s'en sert pour les pièces marquées d'une matière
+// (Builder.add, options mat et mousse ; codes MATIERES de render/builder.js ; shaders/materials.js, MATIERES).
+let _matieres = null;
+export function matieresTextures() {
+  if (_matieres) return _matieres;
+  const pile = (neutre) => {
+    const data = new Uint8Array(6 * 4);
+    for (let i = 0; i < 6; i++) data.set(neutre, i * 4);
+    const t = new THREE.DataArrayTexture(data, 1, 1, 6);
+    t.colorSpace = THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  };
+  _matieres = { couleur: pile([186, 186, 186, 255]), relief: pile([128, 128, 200, 255]), pret: false };
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return _matieres;
+  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
+  const charge = (nom, tex) => new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.width;
+      const h = img.height;
+      const c = canvas(w, h);
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, w, h).data;
+      // la taille change (1 px → 1024 px) : Three garde la place allouée tant que la texture n'est pas
+      // libérée ; dispose() la fait réallouer à la bonne taille au prochain rendu (sinon la couche neutre
+      // de 1 px reste, ou la photo s'étire en traînées)
+      tex.dispose();
+      tex.image = { data: new Uint8Array(px.buffer), width: w, height: h / 6, depth: 6 };
+      tex.needsUpdate = true;
+      ok(true);
+    };
+    img.onerror = () => ok(false);
+    img.src = `${base}textures/matieres/${nom}.jpg`;
+  });
+  Promise.all([charge('couleur', _matieres.couleur), charge('relief', _matieres.relief)]).then((r) => {
+    _matieres.pret = r.every(Boolean);
+  });
+  return _matieres;
+}

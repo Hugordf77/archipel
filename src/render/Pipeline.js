@@ -3,7 +3,7 @@ import { U, LAYER_SHADOW, CHAR_ID } from '../core/globals.js';
 import { paperTexture } from './textures.js';
 import {
   FS_VERT, TENSOR_FRAG, BLUR_FRAG, KUWAHARA_ANISO_FRAG, KUWAHARA_SIMPLE_FRAG, COMPOSITE_FRAG, ASTRE_FRAG,
-  COMPOSITE_REEL_FRAG,
+  COMPOSITE_REEL_FRAG, HALO_PRE_FRAG, HALO_BAS_FRAG, HALO_HAUT_FRAG,
 } from './shaders/post.js';
 import { PERSO, reglerPerso } from '../entities/character/reglagesPerso.js';
 
@@ -14,20 +14,38 @@ import { PERSO, reglerPerso } from '../entities/character/reglagesPerso.js';
 // le rende à sa valeur peinte), lueurs ; exposition par moment (jour → nuit).
 export const STYLES = ['peint', 'realiste'];
 export const REALISTE = {
-  soleil: [2.4, 1.1], // jour, nuit (lune)
-  ciel: [0.45, 0.8],
+  // lumière de la scène, jour et nuit (lune) ; normalisée le 06/12/2026 (audit, séries p0-* du banc) : avec
+  // 2,4 et 0,45, soleil et ciel éclairaient 2 à 3 diaphragmes trop fort pour l'exposition (médiane de l'image
+  // à 0,77, sol blanc) ; le ciel affiché (hdrCiel) et les lueurs ne changent pas
+  // le 06/12 (soir, séries c-* et d-* du banc) : soleil franc (2) et ciel plus bas (0,2) : les faces au soleil
+  // tapent, les ombres se creusent ; le contraste vient de la lumière et non plus d'albédos assombris
+  soleil: [2.0, 0.55],
+  ciel: [0.2, 0.42],
   hdrCiel: 1.55,
   lueurs: 2,
+  // albédo physique (audit du 06/12/2026) : gain, compression de la luminance des clairs, saturation rendue
+  // aux pastels (chunks.js, albedoReel) ; saturation à 1 depuis le 06/12 : à 1,7, les enduits crème viraient
+  // au jaune moutarde et la peau au marron (retour de l'utilisateur) ; compression ramenée de 1,5 à 0,35 le
+  // même soir : assombri à 0,3, un crème devient kaki et une peau claire, brune
+  albedo: [0.95, 0.35, 1.0],
   exposition: [0.85, 1.4],
+  // halo (bloom HDR, 06/12/2026 : « effet tapant du soleil ») : seuil (canal le plus fort, après exposition),
+  // force, voile de tout le reste ; réglage settings.halo (0 = coupé, nombre = force relative, null = 1)
+  halo: [1.0, 0.7, 0.06],
   // look de base de la composition (contraste en espace log autour de 0,18, saturation) ; calibré au banc
   // le 28/11 (séries rea1-cal*) : AgX de base délave les couleurs peintes, ACES aussi ; neutre les pousse au
   // fluo ; AgX avec look 0,8, contraste 1,1 et saturation 1,15 garde les familles d'automne et les verts
   // sans pousser le ciel et la mer peints au cyan
   contraste: 1.1,
-  saturation: 1.15,
+  // 1 depuis le 06/12/2026 au soir, avec l'opérateur neutre (qui garde déjà les couleurs) : à 1,25 sur AgX,
+  // enduits jaunes et peau marron
+  saturation: 1.0,
   // tonemapping : code du shader, exposition relative (même ciel à l'écran quel que soit l'opérateur)
   tonemaps: { agx: [0, 1], aces: [1, 0.55], neutre: [2, 0.71] },
 };
+
+// halo : niveaux du filtre double (le premier au quart de la résolution)
+const HALO_NIVEAUX = 5;
 
 // Lot « lumière » (0 à 1, presque gratuit : calcul dans les shaders existants) : relief (paliers,
 // ombre profonde, terminateur), rebond (lumière du sol), rim (contre-jour), brume (de hauteur et
@@ -59,6 +77,10 @@ export const PASSES = {
   // coupé = état d'origine, null = valeur par défaut (entities/character/reglagesPerso.js)
   cheveux: { reglage: 'cheveux', coupe: 0, active: null },
   tissus: { reglage: 'tissus', coupe: 0, active: null },
+  // albédo physique du rendu réaliste (REALISTE.albedo) : coupé = palettes peintes telles quelles
+  albedo: { reglage: 'albedoReel', coupe: 0, active: null },
+  // halo du rendu réaliste (bloom, REALISTE.halo)
+  halo: { reglage: 'halo', coupe: 0, active: null },
   // style de rendu : peint (coupé) | réaliste (actif)
   style: { reglage: 'style', coupe: 'peint', active: 'realiste' },
   ...Object.fromEntries([...LUMIERE, ...CIEL].map((k) => [k, { reglage: k, coupe: 0, active: null }])),
@@ -133,6 +155,23 @@ class SunShadow {
     renderer.setClearColor(0xffffff, 1);
     renderer.clear();
     renderer.render(scene, cam);
+  }
+
+  // carte large à refaire ? (06/12/2026, phase 1 de l'audit : 9 ms de processeur par tracé, une image sur
+  // deux) : seulement quand son centre a bougé de plus de 12 m, que l'astre a tourné de plus de 0,3°, ou au
+  // plus tard toutes les 120 images (ombres lointaines des PNJ et des bateaux ; 4 m et 30 images jusqu'au
+  // 06/12/2026 : en courant dans le bourg, toute la ville repassait dans la carte deux fois par seconde) ; son centre étant calé sur
+  // ses texels et sa matrice gardée, l'ombre reste juste entre deux tracés
+  largeAFaire(center) {
+    const d = U.uSunDir.value;
+    const l = this.derniereLarge;
+    const ok = l && l.age < 120 && l.c.distanceToSquared(center) < 144 && l.d.dot(d) > 0.99998;
+    if (ok) {
+      l.age++;
+      return false;
+    }
+    this.derniereLarge = { c: center.clone(), d: d.clone(), age: 0 };
+    return true;
   }
 
   // quelles : 1 = carte fine, 2 = carte large, 3 = les deux
@@ -229,11 +268,15 @@ export class Pipeline {
       falaises: null,
       // style de rendu ('peint' | 'realiste', STYLES) ; réaliste : opérateur de tonemapping ('agx' | 'aces'
       // | 'neutre'), exposition (null = par moment, sinon multiplicateur), look d'AgX (0 à 1), vignette (0 à 1)
-      style: 'peint',
-      tonemap: 'agx',
+      style: 'realiste', // par défaut depuis le 05/12/2026 (docs/DA.md §1)
+      tonemap: 'neutre', // depuis le 06/12/2026 au soir (banc d-neutre-b) : AgX ternissait crèmes et peaux
       exposition: null,
       punch: 0.8,
       vignette: 1,
+      // halo (bloom) du rendu réaliste : null = REALISTE.halo, 0 = coupé, nombre = force relative
+      halo: null,
+      // albédo physique du rendu réaliste (REALISTE.albedo) : null = 1, 0 = palettes peintes telles quelles
+      albedoReel: null,
       // look de base : null = valeur de REALISTE
       contraste: null,
       saturation: null,
@@ -328,7 +371,15 @@ export class Pipeline {
       uFocusDim: { value: 0 },
       uContraste: { value: 1 },
       uSaturation: { value: 1 },
+      tHalo: { value: null },
+      uHalo: { value: 0 },
     });
+    // halo : pré-filtre, descentes, remontées (shaders/post.js, HALO_*) ; cibles dans setSize
+    this.haloPre = new FSPass(HALO_PRE_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uExposure: { value: 1 }, uSeuil: { value: 1 }, uVoile: { value: 0 } });
+    this.haloBas = new FSPass(HALO_BAS_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    this.haloHaut = new FSPass(HALO_HAUT_FRAG, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    this.haloBasRT = [];
+    this.haloHautRT = [];
     this.setSize(window.innerWidth, window.innerHeight);
   }
 
@@ -402,6 +453,17 @@ export class Pipeline {
     this.blurRT = makeRT(pw, ph, half);
     this.blurRT2 = makeRT(pw, ph, half);
     this.paintRT = makeRT(pw, ph);
+    // halo : cinq niveaux, du quart de la résolution au 1/64 (descente), quatre de remontée ; le quart et
+    // non plus la moitié depuis le 06/12/2026 (lag en ville : quatre fois moins de pixels, même halo)
+    for (const t of [...this.haloBasRT, ...this.haloHautRT]) t.dispose();
+    this.haloBasRT = [];
+    this.haloHautRT = [];
+    for (let i = 0; i < HALO_NIVEAUX; i++) {
+      const hw = Math.max(1, Math.floor(W / 2 ** (i + 2)));
+      const hh = Math.max(1, Math.floor(H / 2 ** (i + 2)));
+      this.haloBasRT.push(makeRT(hw, hh, half));
+      if (i < HALO_NIVEAUX - 1) this.haloHautRT.push(makeRT(hw, hh, half));
+    }
     this.compPass.u.uResolution.value.set(W, H);
     this.compPass.u.uAspect.value = W / H;
     this.astrePass.u.uAspect.value = W / H;
@@ -490,13 +552,17 @@ export class Pipeline {
     if (reel !== this.hdr) this.setSize(this.width, this.height);
     U.uStyle.value = reel ? 1 : 0;
     if (!reel) return;
-    const R = REALISTE;
+    // this.R : constantes du rendu réaliste, remplaçables à chaud pour l'étalonnage au banc (copie de REALISTE)
+    const R = this.R || REALISTE;
     const n = U.uNight.value;
     U.uSunI.value = THREE.MathUtils.lerp(R.soleil[0], R.soleil[1], n);
     U.uSkyI.value = THREE.MathUtils.lerp(R.ciel[0], R.ciel[1], n);
     U.uHdrCiel.value = R.hdrCiel;
     U.uEmisI.value = R.lueurs;
     const s = this.settings;
+    // albédo physique : réglage albedoReel (0 = coupé, nombre = force, null = 1)
+    const fa = s.albedoReel ?? 1;
+    U.uAlbedoReel.value.set(THREE.MathUtils.lerp(1, R.albedo[0], fa), R.albedo[1] * fa, THREE.MathUtils.lerp(1, R.albedo[2], fa));
     const [code, relatif] = R.tonemaps[s.tonemap] || R.tonemaps.agx;
     const cu = this.compReelPass.u;
     cu.uTonemap.value = code;
@@ -506,9 +572,54 @@ export class Pipeline {
     cu.uVignette.value = s.vignette ?? 1;
     cu.uContraste.value = s.contraste ?? R.contraste;
     cu.uSaturation.value = s.saturation ?? R.saturation;
+    const fh = s.halo ?? 1;
+    cu.uHalo.value = (R.halo[1] * fh * 6) / HALO_NIVEAUX;
+    this.haloPre.u.uExposure.value = cu.uExposure.value;
+    this.haloPre.u.uSeuil.value = R.halo[0];
+    this.haloPre.u.uVoile.value = R.halo[2];
   }
 
+  // halo du rendu réaliste (bloom) : de la scène HDR à haloHautRT[0], que la composition ajoute
+  rendreHalo(r) {
+    const src = this.sceneRT.textures[0];
+    const pre = this.haloPre.u;
+    pre.tSrc.value = src;
+    pre.uTexel.value.set(1 / this.W, 1 / this.H);
+    this.haloPre.render(r, this.haloBasRT[0]);
+    const bas = this.haloBas.u;
+    for (let i = 1; i < HALO_NIVEAUX; i++) {
+      const t = this.haloBasRT[i - 1];
+      bas.tSrc.value = t.texture;
+      bas.uTexel.value.set(1 / t.width, 1 / t.height);
+      this.haloBas.render(r, this.haloBasRT[i]);
+    }
+    const haut = this.haloHaut.u;
+    let petit = this.haloBasRT[HALO_NIVEAUX - 1];
+    for (let i = HALO_NIVEAUX - 2; i >= 0; i--) {
+      haut.tSrc.value = petit.texture;
+      haut.tBase.value = this.haloBasRT[i].texture;
+      haut.uTexel.value.set(0.5 / petit.width, 0.5 / petit.height);
+      this.haloHaut.render(r, this.haloHautRT[i]);
+      petit = this.haloHautRT[i];
+    }
+    return this.haloHautRT[0].texture;
+  }
+
+  // Matrices du monde une seule fois par image (06/12/2026, phase 1 de l'audit) : sinon chaque
+  // renderer.render (carte d'ombre fine, carte large, G-buffer) recalcule celles de toute la scène, environ
+  // 6 500 objets et 3 ms par appel sur un M2 ; aucun objet ne bouge entre ces appels.
   render(scene, camera, overlayScene = null) {
+    const auto = scene.matrixWorldAutoUpdate;
+    if (auto) scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false;
+    try {
+      this.rendre(scene, camera, overlayScene);
+    } finally {
+      scene.matrixWorldAutoUpdate = auto;
+    }
+  }
+
+  rendre(scene, camera, overlayScene) {
     const r = this.renderer;
     const s = this.settings;
     r.autoClear = false;
@@ -519,10 +630,19 @@ export class Pipeline {
     this.frameNo = (this.frameNo || 0) + 1;
     const every = this.q.shadowEvery || 1;
     let quelles = this.frameNo % every === 0 ? 1 : 0;
-    if (this.frameNo % (every * 2) === (every > 1 ? 1 : 0)) quelles |= 2;
-    if (this.forceShadow) quelles = 3;
+    // carte large : sur une autre image que la fine, et seulement si elle a changé (SunShadow.largeAFaire)
+    if (this.frameNo % (every * 2) === (every > 1 ? 1 : 0) && this.shadow.largeAFaire(this.shadowCenter)) quelles |= 2;
+    if (this.forceShadow) {
+      quelles = 3;
+      // tracé forcé : la carte large repart de cet état
+      this.shadow.derniereLarge = null;
+      this.shadow.largeAFaire(this.shadowCenter);
+    }
     U.uShadowOn.value = s.ombres === 0 ? 0 : 1;
-    if (s.ombres === 0) quelles = 0;
+    if (s.ombres === 0) {
+      quelles = 0;
+      this.shadow.derniereLarge = null;
+    }
     if (quelles) {
       this.shadow.render(r, scene, this.shadowCenter, quelles);
       this.forceShadow = false;
@@ -551,6 +671,7 @@ export class Pipeline {
       const c = this.compPass.u.uAstreCol.value;
       cr.uAstreCol.value.setRGB(lin(c.r), lin(c.g), lin(c.b)).multiplyScalar(REALISTE.hdrCiel * 0.6);
       cr.uFocusDim.value = this.focusDim;
+      cr.tHalo.value = cr.uHalo.value > 0 ? this.rendreHalo(r) : null;
       r.setRenderTarget(null);
       r.clear(true, true, true);
       this.compReelPass.render(r, null);

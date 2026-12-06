@@ -7,9 +7,26 @@ Une règle qu'on ne tient pas s'écrit dans les « écarts restants » du `FICHE
 
 ## 1. Style
 
-- **Jouet peint.** Volumes simples et ronds, comme taillés dans du bois tendre puis peints à la gouache.
-  Le rendu du jeu fait le reste : toon à 4 paliers, peinture Kuwahara, encre teintée par la couleur de
-  l'objet. On ne peint pas d'ombre, de reflet ni de texture dans les couleurs des sommets.
+- **Réaliste coloré, bourré de détail** (décision de l'utilisateur du 05/12/2026, qui remplace le « jouet
+  peint »). Des matières crédibles à leur vraie échelle (une pierre de 20 à 40 cm, une ardoise de 25 × 15 cm,
+  une planche de 12 à 20 cm), un détail construit en géométrie à toutes les échelles (`docs/direction/
+  DETAILS-ENVIRONNEMENT.md`), et des couleurs franches et gaies : ardoises bleues, volets corail, fleurs,
+  enseignes. Le rendu par défaut est le style `realiste` (`docs/RENDU.md`) : lumière physique, sans peinture
+  ni encre. Le style `peint` reste choisissable dans les Options tant que le chantier du réaliste n'est pas
+  fini, mais on ne conçoit plus pour lui.
+- **Couleurs des sommets** : chaque élément d'un ensemble a sa nuance (une pierre, une ardoise, une planche
+  varie dans sa famille de teinte) ; salissures, mousse, coulures et usure s'y peignent **là où une cause
+  les explique** (pied de mur, seuil, dessous d'appui, côté ombre). On n'y peint toujours **ni ombre ni
+  reflet** : la lumière vient du rendu.
+- **Arêtes adoucies** : chanfreins et arrondis plutôt qu'angles vifs, sans retomber dans le jouet en boule.
+- **Matières en photo** (05/12/2026) : chaque pièce de matière dure se marque d'une matière (`b.add(…, { mat,
+  mousse })` : `pierre`, `enduit`, `bois` à fil vertical, `boisH` à fil couché, `ardoise`, `fer`, `mousse` ;
+  `render/builder.js`, `MATIERES`). Le shader des lieux y pose une photo CC0 de Poly Haven
+  (`public/textures/matieres/`, `SOURCES.md`) en projection triplanaire : la couleur des sommets reste la base,
+  la photo apporte le grain, le relief et la rugosité, et la mousse pousse là où la pièce la demande. Le
+  verre, les fleurs, le tissu et la terre cuite restent sans matière.
+- **Lierre et mousse** : `src/models/kit/lierre.js` (`lierre` : tiges ramifiées, feuilles à cinq lobes qui
+  contournent les baies ; `mousseTouffes` : coussins de mousse), dans la version détaillée seulement.
 - **Esprit des jeux cosy, design original.** Aucun asset, personnage ou silhouette repris d'un jeu ou d'un
   film existant ; une planche de référence sert de cible de proportions et d'ambiance, pas de modèle à
   copier trait pour trait.
@@ -56,7 +73,7 @@ S'applique aux créatures, au personnage, au décor et à tout ce qu'on regarde 
 
 ## 5. Encre (contours)
 
-Les contours sont tracés aux changements d'identifiant de contour (`aId`, un par `Builder`).
+Ne concerne que le style `peint` (hérité) : en `realiste`, aucune encre n'est tracée. Les contours sont tracés aux changements d'identifiant de contour (`aId`, un par `Builder`).
 
 - **Les pattes sortent du dessous du corps** : la jonction visible patte-corps est à moins de 3 cm sous le
   ventre, jamais sur le flanc (`mesure.mjs` : « jonctions patte-corps »).
@@ -107,7 +124,8 @@ Plafonds de triangles de la version fine, par catégorie (`src/models/kit/budget
   animations, parents), vue au-delà de 20 m.
 - **Toute hausse de budget se demande à l'utilisateur** ; une fiche peut alors porter son propre budget
   (`budget: { triangles, lod }`, comme le mouton : 10 000 et 3 400 ; les fiches de l'avatar : 9 500,
-  accordé le 21/11/2026, `src/models/personnage/fiche.js`).
+  accordé le 21/11/2026, `src/models/personnage/fiche.js` ; les manoirs BAT-024 et BAT-025 : 30 000 et
+  4 000, accordé le 05/12/2026 pour le style réaliste détaillé).
 - **Écarts connus** (relevés le 18/10/2026, liste `ECARTS`) : 18 modèles, surtout les pièces uniques de
   l'île de départ (ponton : 20 428 triangles). Un modèle repris doit sortir de la liste.
 

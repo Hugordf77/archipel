@@ -15,3 +15,9 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/www/
 android/signature.p12
+
+# clés éventuelles
+.env.local
+
+# références visuelles (captures d'autres jeux) : à regarder, pas à versionner
+docs/direction/references/

@@ -27,3 +27,9 @@ Dans le suivi de production (`docs/PRODUCTION.md`), tu tiens le rôle fonctionne
 - Tu rends le rapport d'exécution commun dans `production/rapports/TASK-….json` (modèle dans le brief), puis `npm run prod -- rapport production/rapports/TASK-….json` : livrables et rapport sont enregistrés, les contrôles automatiques se lancent.
 - Un livrable n'est « fourni » que s'il existe sur le disque ; une spécification reste une spécification. Un test non lancé est `non_execute`.
 - Tu n'approuves jamais ton propre livrable : la revue indépendante revient à Evis-critique ou à un humain.
+
+## Bâtiments, décor et intérieurs
+
+Pour un bâtiment, un ouvrage, un décor de rue ou un intérieur, lis `docs/direction/DETAILS-ENVIRONNEMENT.md` : annonce dans ton compte rendu les
+couches de détail traitées (1 à 7) et leur note visée sur la grille. Les références de `docs/direction/references/`
+se regardent pour la méthode, jamais pour copier une forme.

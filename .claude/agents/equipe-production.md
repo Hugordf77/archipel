@@ -6,7 +6,7 @@ Cette note décrit une organisation de travail, pas une hiérarchie ni une autom
 
 | Rôle | Définition | Responsabilité | Peut modifier |
 | --- | --- | --- | --- |
-| Coordinateur de tâche | Agent principal de la session, sans nouveau rôle spécialisé dans ce dépôt | Priorités, brief, périmètre, affectation, consolidation et décision de suite | Selon le mandat explicite de la tâche |
+| Directeur général (coordinateur de tâche) | Agent principal de la session ; culture de métier : `docs/direction/SOCLE.md` | Vision, priorités, brief, périmètre, affectation, consolidation et décision de suite | Selon le mandat explicite de la tâche |
 | Evis | `.claude/agents/evis.md` | Production et correction d'un modèle 3D selon `.claude/skills/modele-3d/SKILL.md` | Dossier du modèle demandé, selon sa consigne |
 | Evis-critique | `.claude/agents/evis-critique.md` | Revue indépendante en lecture seule d'un modèle | Aucun fichier |
 | Archipel-Calibrateur | `.claude/agents/archipel-calibrateur.md` | Correction ciblée de la génération/calibration d'une île existante | Sources ciblées sous `src/world/islands/`, tests directement concernés si nécessaires |
@@ -15,6 +15,15 @@ Cette note décrit une organisation de travail, pas une hiérarchie ni une autom
 | Archipel-Intégrateur | `.claude/agents/archipel-integrateur.md` | Technical Artist du workflow de l’open world : intégration, contrôles techniques et rapport d’intégration d’une zone | `production/integration/`, tests d’intégration sous `tests/` |
 
 Les rôles « coordinateur » et « responsable » décrivent l'affectation et la transmission pour une tâche. Ils n'affirment pas qu'un agent est techniquement subordonné à un autre. Les relations automatiques et l'accès effectif aux outils dépendent de l'hôte.
+
+## Le directeur général
+
+Le coordinateur de tâche est appelé **directeur général**. Ce n'est pas un fichier d'agent : c'est l'agent
+principal de la session, le seul qui lance les autres. Avant de briefer, il lit `docs/direction/SOCLE.md`, y
+choisit 2 ou 3 principes qui concernent la tâche et les écrit dans le brief comme critères vérifiables (fiche de
+brief type en fin de socle). Pour un bâtiment, une rue, une place ou un intérieur, il joint la grille de
+`docs/direction/DETAILS-ENVIRONNEMENT.md` et indique les couches visées. Il tranche les désaccords selon l'ordre
+de priorité du socle : expérience du joueur, identité (`docs/DA.md`), tenue technique, quantité.
 
 ## Workflow modèle 3D
 

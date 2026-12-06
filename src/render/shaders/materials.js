@@ -3,6 +3,7 @@ import { U, nextId } from '../../core/globals.js';
 import { NOISE, PAINT, HERBE, FAMILLE, CURVE, WIND, SHADOW, TOON, MRT_OUT, STYLE } from './chunks.js';
 import { ROCHE_FALAISE } from './roche.js';
 import { CHEVEUX_VERT, CHEVEUX_FRAG } from './cheveux.js';
+import { matieresTextures } from '../textures.js';
 
 // ---------------------------------------------------------------------------
 // Matériau toon générique (décors, terrain, personnages)
@@ -48,6 +49,11 @@ varying vec3 vNorP;
 varying vec3 vOrig;
 varying vec3 vPosR;
 varying float vSc;
+#endif
+#ifdef MATIERES
+// matières réalistes : code de matière et part de mousse (render/builder.js, MATIERES)
+attribute float aMat;
+varying float vMat;
 #endif
 #ifdef ECORCE
 // écorce peinte : position et normale dans le repère du modèle (projection sur deux plans verticaux)
@@ -238,6 +244,9 @@ void main() {
   #ifdef USE_AID
   vId = aId;
   #endif
+  #ifdef MATIERES
+  vMat = aMat;
+  #endif
   vec4 cp = applyCurve(wp);
   vec4 mv = viewMatrix * cp;
   vViewDist = -mv.z;
@@ -254,7 +263,7 @@ const VITRES_GLSL = /* glsl */ `
 float hashV(vec3 p) {
   return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
-vec3 vitre(vec3 P, vec3 No, vec3 C, vec3 Nw, vec3 Vw, float nuit) {
+vec3 vitre(vec3 P, vec3 No, vec3 C, vec3 Nw, vec3 Vw, float nuit, out vec3 piece) {
   const float W = 3.2;
   const float H = 2.6;
   const float D = 3.0;
@@ -311,12 +320,53 @@ vec3 vitre(vec3 P, vec3 No, vec3 C, vec3 Nw, vec3 Vw, float nuit) {
   vec3 Lp = vec3(u0 + W * 0.5, v0 + H - 0.35, o.z + D * 0.55);
   float dl = length(h - Lp);
   vec3 soir = mix(vec3(0.05, 0.06, 0.12), vec3(1.0, 0.72, 0.45) * (1.1 / (1.0 + 0.7 * dl * dl)) + vec3(0.05, 0.035, 0.03), lampe);
-  vec3 piece = c * mix(jour, soir, nuit);
+  piece = c * mix(jour, soir, nuit);
   // verre : reflet du ciel, plus fort en incidence rasante, et un reflet en biais
   float fres = pow(1.0 - clamp(dot(Nw, Vw), 0.0, 1.0), 3.0);
   vec3 ciel = mix(uSkyHorizon, uSkyTop, 0.45) * mix(1.0, 0.2, nuit);
   float lustre = smoothstep(0.92, 0.97, fract((o.x + o.y) * 0.9)) * 0.08 * (1.0 - nuit);
   return mix(piece, ciel, 0.04 + 0.45 * fres) + lustre;
+}
+// RÉALISTE (06/12/2026, « reflection vitre très travaillée ») : verre ancien, en linéaire. La pièce (couleur
+// de vitre(), éclairée par le jour diffus, ou ses lampes la nuit) passe à travers ; le verre la reflète à la
+// Fresnel (Schlick, F0 = 0,04 : 4 % de face, presque tout en rasant). Ce qu'il reflète : le ciel tel qu'il
+// s'affiche (versHDR, un miroir n'assombrit pas le ciel), et sous 15° la rue d'en face (façades et arbres
+// sombres, chauds), qui coupe chaque vitre en un haut clair et un bas sombre. Chaque carreau (45 cm) penche
+// un peu (verre soufflé) : les reflets se cassent d'un carreau à l'autre et ondulent dans le carreau. Le
+// soleil y fait un éclat net (GGX, rugosité 0,04), en HDR : il passe dans le halo de la composition.
+// Po : position (repère du modèle), N et V : normale et vue (monde), sh : ombre portée
+vec3 vitreReel(vec3 piece, vec3 Po, vec3 No, vec3 N, vec3 V, float sh, float nuit) {
+  vec3 n = normalize(vec3(No.x, 0.0, No.z) + vec3(1e-5, 0.0, 0.0));
+  vec2 uv = vec2(dot(Po, vec3(-n.z, 0.0, n.x)), Po.y);
+  vec2 cel = floor(uv / 0.45);
+  vec2 j = vec2(hashV(vec3(cel, 1.3)), hashV(vec3(cel, 7.1))) - 0.5;
+  // ondulation dans le carreau (deux bosses lentes)
+  vec2 f = fract(uv / 0.45) - 0.5;
+  j += vec2(sin(f.y * 6.3 + j.x * 9.0), sin(f.x * 6.3 + j.y * 9.0)) * 0.18;
+  vec3 tw = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-5, 0.0, 0.0));
+  vec3 bw = cross(N, tw);
+  vec3 Nv = normalize(N + (tw * j.x + bw * j.y) * 0.06);
+  float NoV = clamp(dot(Nv, V), 1e-3, 1.0);
+  float F = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
+  vec3 R = reflect(-V, Nv);
+  vec3 cielV = mix(versHDR(uSkyHorizon), versHDR(uSkyTop), smoothstep(0.0, 0.7, R.y)) * mix(1.0, 0.08, nuit);
+  // la rue d'en face : façades à la lumière du ciel, plus sombres en bas
+  vec3 rue = versLin(vec3(0.46, 0.4, 0.34)) * (versLin(uSkyAmbient) * uSkyI * 2.2 + versLin(uSunColor) * uSunI * 0.12) * (0.6 + 0.4 * smoothstep(-0.4, 0.25, R.y));
+  float bas = smoothstep(0.26, 0.04, R.y + (hashV(vec3(floor(uv.x / 1.7), 3.3, 0.0)) - 0.5) * 0.16);
+  vec3 refl = mix(cielV, rue * mix(1.0, 0.1, nuit), bas);
+  // la pièce : jour diffus par la fenêtre (assez sombre vue du dehors), lampes la nuit
+  vec3 dedans = versLin(piece) * mix(uSkyI * 0.55, uEmisI * 0.8, nuit);
+  // éclat du soleil
+  vec3 L = uSunDir;
+  vec3 H = normalize(L + V);
+  float NoH = clamp(dot(Nv, H), 0.0, 1.0);
+  float NoL = clamp(dot(Nv, L), 0.0, 1.0);
+  const float a2 = 0.04 * 0.04 * 0.04 * 0.04;
+  float dd = NoH * NoH * (a2 - 1.0) + 1.0;
+  float D = min(a2 / (PI_R * dd * dd), 400.0);
+  float Fs = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
+  vec3 eclat = versLin(uSunColor) * uSunI * D * Fs * 0.25 * NoL * sh * (1.0 - nuit);
+  return mix(dedans, refl, F) + eclat;
 }
 `;
 
@@ -455,6 +505,47 @@ float ecorceRelief(vec2 p, float bouleau, out float sillon) {
   h = mix(h, 0.7 - len * 0.5 + (fib - 0.5) * 0.05, bouleau);
   sillon = mix(sillon, len, bouleau);
   return h;
+}
+#endif
+#ifdef MATIERES
+// MATIÈRES RÉALISTES (05/12/2026) : photos CC0 (render/textures.js, matieresTextures) posées en projection
+// sur trois plans du monde (pas de coordonnées de texture dans les modèles), mêlées selon la normale ;
+// couleur : détail autour de la couleur des sommets (la palette du modèle garde la main) ; relief : normale
+// mêlée en « whiteout » ; rugosité de la photo. Mousse : part portée par le sommet (aMat), plus une mousse
+// naturelle en taches sur les dessus de pierre, bord frangé par la photo elle-même.
+uniform highp sampler2DArray uMatCouleur;
+uniform highp sampler2DArray uMatRelief;
+uniform float uMatieres;
+varying float vMat;
+// par couche (pierre, enduit, bois, ardoise, fer, mousse) : mètres par répétition et force du relief
+const float MAT_ECH[6] = float[6](0.9, 1.6, 1.3, 0.75, 0.6, 1.1);
+const float MAT_REL[6] = float[6](1.0, 0.7, 1.1, 0.9, 0.8, 1.0);
+// trois projections d'une couche ; hor : fil couché (uv permutés sur les plans verticaux)
+void matTri(float c, vec3 p, bool hor, out vec4 cx, out vec4 cy, out vec4 cz, out vec4 rx, out vec4 ry, out vec4 rz) {
+  vec2 ux = hor ? p.yz : p.zy;
+  vec2 uy = p.xz;
+  vec2 uz = hor ? p.yx : p.xy;
+  cx = texture(uMatCouleur, vec3(ux, c));
+  cy = texture(uMatCouleur, vec3(uy, c));
+  cz = texture(uMatCouleur, vec3(uz, c));
+  rx = texture(uMatRelief, vec3(ux, c));
+  ry = texture(uMatRelief, vec3(uy, c));
+  rz = texture(uMatRelief, vec3(uz, c));
+  if (hor) { rx.xy = rx.yx; rz.xy = rz.yx; }
+}
+vec3 matTn(vec2 rg, float k) {
+  vec2 xy = (rg * 2.0 - 1.0) * k;
+  return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+}
+// normale mêlée des trois plans (whiteout, B. Golus) ; w : poids des plans
+vec3 matNormale(vec3 N, vec3 w, vec4 rx, vec4 ry, vec4 rz, float k) {
+  vec3 tx = matTn(rx.xy, k);
+  vec3 ty = matTn(ry.xy, k);
+  vec3 tz = matTn(rz.xy, k);
+  tx = vec3(tx.xy + N.zy, abs(tx.z) * N.x);
+  ty = vec3(ty.xy + N.xz, abs(ty.z) * N.y);
+  tz = vec3(tz.xy + N.xy, abs(tz.z) * N.z);
+  return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
 }
 #endif
 varying vec3 vWorldPos;
@@ -609,6 +700,81 @@ void main() {
     albedo *= mix(vec3(1.0), vec3(0.84, 0.85, 0.92), pied * 0.45);
   }
   #endif
+  #ifdef MATIERES
+  float matRoughP = -1.0;
+  float matMetalP = -1.0;
+  float codeM = floor(vMat + 0.02);
+  if (codeM > 1.5 && uMatieres > 0.0) {
+    bool hor = abs(codeM - 8.0) < 0.5;
+    bool laiton = abs(codeM - 9.0) < 0.5;
+    bool brique = abs(codeM - 10.0) < 0.5;
+    // couches de la pile : boisH lit le bois, le laiton le fer, la brique la pierre (relief seulement)
+    float couche = hor ? 2.0 : laiton ? 4.0 : brique ? 0.0 : codeM - 2.0;
+    int ci = int(couche + 0.5);
+    float partMousse = codeM > 6.5 && codeM < 7.5 ? 1.0 : clamp((vMat - codeM) / 0.9, 0.0, 1.0);
+    vec3 p = wA / (brique ? 0.45 : MAT_ECH[ci]);
+    vec3 w = pow(abs(N), vec3(4.0));
+    w /= w.x + w.y + w.z;
+    vec4 cx; vec4 cy; vec4 cz; vec4 rx; vec4 ry; vec4 rz;
+    matTri(couche, p, hor, cx, cy, cz, rx, ry, rz);
+    vec3 detail = (cx.rgb * w.x + cy.rgb * w.y + cz.rgb * w.z) * 1.3703;
+    float rgM = rx.b * w.x + ry.b * w.y + rz.b * w.z;
+    // de près : relief entier ; au loin (au-delà de 60 m) la couleur seule, sans scintillement
+    float presM = 1.0 - smoothstep(45.0, 90.0, vViewDist);
+    float kM = uMatieres * mix(0.6, 1.0, uStyle);
+    vec3 Nm = matNormale(N, w, rx, ry, rz, MAT_REL[ci]);
+    vec3 albM = albedo * mix(vec3(1.0), detail, kM);
+    // mousse : part portée par la pièce, et mousse naturelle sur les dessus de pierre et d'ardoise
+    vec3 pm = wA / MAT_ECH[5];
+    vec4 mx; vec4 my; vec4 mz; vec4 nx; vec4 ny; vec4 nz;
+    matTri(5.0, pm, false, mx, my, mz, nx, ny, nz);
+    vec3 mCol = mx.rgb * w.x + my.rgb * w.y + mz.rgb * w.z;
+    float mLum = dot(mCol, vec3(0.299, 0.587, 0.114));
+    // mousse naturelle : dessus presque plats de la pierre seulement (chaperons, marches), en taches ; les
+    // toits (même peu pentus) n'en reçoivent que si la pièce le demande
+    float pierreuse = ci == 0 ? 1.0 : 0.0;
+    float dessus = smoothstep(0.8, 0.97, N.y) * pierreuse * smoothstep(0.55, 0.85, vnoise(wA.xz * 0.7 + 3.1)) * 0.4;
+    float mo = max(partMousse, dessus);
+    // bord frangé : la mousse gagne d'abord les creux clairs de la photo de mousse
+    float couvre = smoothstep(1.0 - mo, 1.0 - mo + 0.25, mLum * 1.6 + vnoise(wA.xz * 9.0 + wA.y * 3.0) * 0.35) * step(0.001, mo);
+    couvre = max(couvre, step(0.999, mo));
+    albM = mix(albM, mCol * vec3(0.95, 1.0, 0.85), couvre * kM);
+    Nm = normalize(mix(Nm, matNormale(N, w, nx, ny, nz, MAT_REL[5]), couvre));
+    float rM = mix(rgM, nx.b * w.x + ny.b * w.y + nz.b * w.z, couvre);
+    if (brique) {
+      // TERRE CUITE (06/12/2026) : la couleur de la brique (sommets) garde la main ; la photo de la pierre
+      // ne donne que le relief (atténué) ; grain de sable et pores sombres de 2 à 5 mm, nuages de cuisson
+      // (coups de feu plus sombres et plus rouges, de 20 à 40 cm), salpêtre blanchâtre en taches ; mate (0,72 à 0,92), quelques briques vernissées plus lisses (reflets du soleil)
+      float grainB = vnoise(wA.xz * 90.0 + wA.y * 77.0) * 0.6 + vnoise(wA.xy * 210.0 + wA.z * 150.0) * 0.4;
+      float pores = smoothstep(0.78, 0.9, vnoise(wA.xz * 160.0 + wA.yx * 140.0));
+      float feu = smoothstep(0.45, 0.85, vnoise(wA.xz * 3.1 + wA.y * 4.3 + 11.0));
+      vec3 cuite = albedo * (0.9 + 0.2 * grainB) * mix(vec3(1.0), vec3(0.78, 0.62, 0.58), feu * 0.6);
+      cuite *= 1.0 - pores * 0.28;
+      float salpetre = smoothstep(0.62, 0.86, vnoise(wA.xz * 1.7 + wA.y * 0.9 + 4.0));
+      cuite = mix(cuite, vec3(0.9, 0.87, 0.8), salpetre * 0.22 * (0.5 + 0.5 * grainB));
+      albM = mix(albedo, cuite, kM);
+      // cellule d'une brique de 33 × 15 cm (murs alignés sur les axes) : une sur douze vernissée
+      vec3 cel = floor(wA / vec3(0.333, 0.15, 0.333));
+      float vernie = step(0.92, fract(sin(dot(cel, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
+      rM = mix(mix(0.92, 0.72, grainB), 0.32, vernie) + pores * 0.06;
+      Nm = normalize(mix(N, Nm, 0.55));
+    }
+    if (laiton) {
+      // laiton : sa couleur, la photo du fer ne fait que le ternir par plaques ; poli, rugosité 0,2 à 0,45
+      albM = mix(albedo, albM, 0.3);
+      rM = 0.2 + 0.25 * rgM;
+      matMetalP = mix(-1.0, 1.0, kM);
+    }
+    if (codeM > 5.5 && codeM < 6.5) {
+      // fer (fonte peinte, ferrures) : métal un peu terni, la rouille de la photo plus rugueuse
+      rM = mix(0.32, 0.7, smoothstep(0.4, 0.9, rgM));
+      matMetalP = mix(-1.0, 0.85, kM);
+    }
+    albedo = albM;
+    N = normalize(mix(N, Nm, presM * kM));
+    matRoughP = mix(-1.0, clamp(rM, laiton ? 0.15 : 0.3, 1.0), kM);
+  }
+  #endif
   #ifdef FACE
   // visage peint : bouche puis yeux (atlas prémultiplié), sur la couleur de peau
   vec4 fm = texture(uFaceTex, uMouthCell.xy + vUv * uMouthCell.zw);
@@ -646,10 +812,16 @@ void main() {
   float grassMask = smoothstep(0.75, 0.9, N.y) * smoothstep(0.75, 0.95, vWorldPos.y);
   albedo = grassTouches(albedo, wA, grassMask);
   // sol herbeux (vert) : mêmes plaques et mêmes ondes de vent que les brins du tapis
-  float herbeuse = grassMask * smoothstep(0.03, 0.1, albedo.g - max(albedo.r, albedo.b));
+  // (réaliste : seuil plus bas, les sols vert-de-gris des zones comptent aussi pour de l'herbe)
+  float herbeuse = grassMask * smoothstep(mix(0.03, 0.005, uStyle), mix(0.1, 0.05, uStyle), albedo.g - max(albedo.r, albedo.b));
   albedo = mix(albedo, herbeVarie(albedo, herbePlaque(wA.xz)), herbeuse);
   albedo *= 1.0 + 0.1 * herbeOnde(wA.xz) * herbeuse;
   albedo = mix(albedo, herbePastel(albedo * herbePinceau(wA.xz), 0.2), herbeuse);
+  // réaliste : le sol sous l'herbe prend la couleur du tapis du biome (uBounceColor : paletteHerbe.sol,
+  // biomes.js), à la valeur relative de la couleur peinte (plaques et zones gardées), puis le vert dense des
+  // brins (herbeReel) ; vu de haut, le pré n'est plus le vert-de-gris pâle de la palette peinte
+  vec3 pre = mix(albedo, uBounceColor * clamp(dot(albedo, LT) / 0.72, 0.75, 1.2), 0.75 * uStyle);
+  albedo = mix(albedo, herbeReel(pre), herbeuse);
   // couleur avant les retouches de falaise (roche stratifiée, shaders/roche.js)
   vec3 albedoFal = albedo;
   float cliff = 1.0 - smoothstep(0.55, 0.8, N.y);
@@ -773,6 +945,11 @@ void main() {
   #ifdef CHARACTER
   matRough = 0.7;
   #endif
+  #ifdef MATIERES
+  if (matRoughP >= 0.0) matRough = matRoughP;
+  // fer et laiton : métal en réaliste seulement (le style peint garde sa fonte mate)
+  if (matMetalP >= 0.0) matMetal = mix(matMetal, matMetalP, uStyle);
+  #endif
   #ifdef CHEVEUX
   // mèches guides détaillées : le reflet isotrope s'efface devant celui des brins (cheveuxReel)
   if (cheveuDetail > 0.0) {
@@ -839,7 +1016,12 @@ void main() {
   #ifdef VITRES
   // vitre : la pièce derrière le verre (sa lumière de jour, ses lampes la nuit), un reflet du ciel qui
   // monte en incidence rasante
-  if (vVitre < -0.5) col = vitre(vPosO, vNorO, vCamO, N, V, uNight);
+  if (vVitre < -0.5) {
+    vec3 piece;
+    col = vitre(vPosO, vNorO, vCamO, N, V, uNight, piece);
+    // réaliste : verre ancien, reflets de Fresnel, éclat du soleil (vitreReel)
+    if (uStyle > 0.5) col = vitreReel(piece, vPosO, vNorO, N, V, sh, uNight);
+  }
   #endif
   col = applyFog(col, vViewDist, vWorldPos);
   float id = uId;
@@ -887,6 +1069,8 @@ export function toonMaterial(opts = {}) {
     metal = 0,
     // vitres des bâtiments (sommets marqués aTint −1, kit/interieur.js marquerVitres) : pièce simulée
     vitres = false,
+    // matières réalistes (attribut aMat, render/builder.js MATIERES ; photos de render/textures.js)
+    matieres = false,
   } = opts;
   const defines = {};
   if (wind > 0) defines.USE_WIND = '';
@@ -907,7 +1091,9 @@ export function toonMaterial(opts = {}) {
   if (roche) defines.ROCHE = '';
   if (roche === 'mousse') defines.MOUSSU = '';
   if (vitres) defines.VITRES = '';
-  return new THREE.ShaderMaterial({
+  if (matieres) defines.MATIERES = '';
+  const texM = matieres ? matieresTextures() : null;
+  const mat = new THREE.ShaderMaterial({
     name: 'toon',
     glslVersion: THREE.GLSL3,
     defines,
@@ -947,6 +1133,13 @@ export function toonMaterial(opts = {}) {
     vertexColors,
     side,
   });
+  if (texM) {
+    mat.uniforms.uMatCouleur = { value: texM.couleur };
+    mat.uniforms.uMatRelief = { value: texM.relief };
+    // les géométries sans matière n'ont pas l'attribut : il vaut alors 0 (aucune matière)
+    mat.defaultAttributeValues = { ...mat.defaultAttributeValues, aMat: [0] };
+  }
+  return mat;
 }
 
 // ---------------------------------------------------------------------------
@@ -1414,11 +1607,12 @@ void main() {
   float hh = smoothstep(0.0, 1.0, vH);
   vec3 albedo = (hh < 0.5 ? mix(uPied, uMilieu, hh * 2.0) : mix(uMilieu, uPointe, hh * 2.0 - 1.0)) * tint;
   albedo *= mix(0.65, 1.0, smoothstep(0.0, 0.7, vH));
-  // voile pastel, comme le tapis
-  albedo = mix(albedo, vec3(0.97, 0.95, 0.86), 0.2);
+  // voile pastel, comme le tapis (style peint seulement, comme herbePastel)
+  albedo = mix(albedo, vec3(0.97, 0.95, 0.86), 0.2 * (1.0 - uStyle));
   #else
   vec3 albedo = mix(vColor * 0.86, mix(vColor, uTipColor, 0.55) * 1.08, smoothstep(0.0, 1.0, vH));
   #endif
+  albedo = herbeReel(albedo);
   float sh = sampleShadow(vWorldPos, N);
   matRough = 0.85;
   matSpec = 0.4;

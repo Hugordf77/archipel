@@ -269,6 +269,8 @@ void main() {
   vAlbedo *= mix(1.0 - 0.28 * detail, 1.0, smoothstep(0.0, 0.7, t));
   // peint : touches de pinceau en aplats, puis voile pastel (comme le sol sous l'herbe)
   vAlbedo = herbePastel(vAlbedo * herbePinceau(wA.xz), 0.2);
+  // réaliste : vert de pré dense (HERBE, herbeReel)
+  vAlbedo = herbeReel(vAlbedo);
   vT = t;
   // normale proche de celle du sol (sinon le contour dessine des plis d'encre sur le terrain)
   vec3 bn = vec3(bendDir.x, 0.0, bendDir.y);

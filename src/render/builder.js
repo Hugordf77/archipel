@@ -41,6 +41,16 @@ export const G = {
   },
 };
 
+// MATIÈRES RÉALISTES (05/12/2026) : code de matière par sommet (attribut aMat), lu par le shader des lieux
+// (shaders/materials.js, MATIERES) qui y pose la photo de la matière (render/textures.js, matieresTextures).
+// Couches : pierre, enduit, bois (fil vertical), ardoise, fer, mousse, et boisH (le bois, fil horizontal).
+// Depuis le 06/12/2026 : laiton (métal poli, grain de la photo du fer) et brique (terre cuite : grain, pores,
+// coups de feu et salpêtre tirés dans le shader, relief de la photo de la pierre) ; en réaliste, fer et laiton
+// sont des métaux (reflets du ciel, éclat du soleil).
+// aMat = code + 0,9 × mousse (0 à 1 : part de mousse posée sur la matière). Seules les géométries qui
+// déclarent une matière portent l'attribut : les autres modèles (et leurs empreintes) ne changent pas.
+export const MATIERES = Object.freeze({ pierre: 2, enduit: 3, bois: 4, ardoise: 5, fer: 6, mousse: 7, boisH: 8, laiton: 9, brique: 10 });
+
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -56,6 +66,8 @@ export class Builder {
 
   add(geo, color, opts = {}) {
     const { p = [0, 0, 0], r = [0, 0, 0], s = 1, id = this.defaultId, colorFn = null, tint = 1, sway = 0 } = opts;
+    // matière réaliste (nom de MATIERES) et mousse (0 à 1, ou fonction (x, y, z) → 0 à 1, repère du modèle)
+    const { mat = null, mousse = 0 } = opts;
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const name of Object.keys(g.attributes)) {
       if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
@@ -89,6 +101,16 @@ export class Builder {
     g.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(n).fill(tint), 1));
     // poids de balancement au vent (indépendant de l'altitude de l'objet)
     g.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(n).fill(sway), 1));
+    if (mat) {
+      const code = MATIERES[mat];
+      if (!code) throw new Error(`matière inconnue : ${mat}`);
+      const am = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const mo = typeof mousse === 'function' ? mousse(pos.getX(i), pos.getY(i), pos.getZ(i)) : mousse;
+        am[i] = code + 0.9 * Math.min(1, Math.max(0, mo || 0));
+      }
+      g.setAttribute('aMat', new THREE.BufferAttribute(am, 1));
+    }
     this.parts.push(g);
     return this;
   }
@@ -108,6 +130,12 @@ export class Builder {
 
   build() {
     if (!this.parts.length) return new THREE.BufferGeometry();
+    // une pièce marquée d'une matière : les autres reçoivent la matière « aucune » (0) pour la fusion
+    if (this.parts.some((q) => q.attributes.aMat)) {
+      for (const q of this.parts) {
+        if (!q.attributes.aMat) q.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count), 1));
+      }
+    }
     const g = mergeGeometries(this.parts, false);
     g.computeBoundingSphere();
     return g;

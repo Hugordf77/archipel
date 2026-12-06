@@ -35,3 +35,8 @@ Verdict « acceptable » uniquement si les contrôles pertinents passent et si l
 - Pour réaliser une correction : transmets les constats à Archipel-Calibrateur avec les preuves ciblées.
 - Pour une critique de modèle 3D : appelle Evis-critique.
 - Pour une validation entièrement déterministe déjà couverte par des scripts/tests : exécute directement ces contrôles au lieu de dupliquer l'analyse.
+
+## Rues, places et abords
+
+Pour un bourg, une rue, une place ou un sous-bois, confronte les captures aux sections 2 et 3 de `docs/direction/DETAILS-ENVIRONNEMENT.md` et
+aux questions de contrôle de `docs/direction/SOCLE.md` §2 et §3 retenues par le brief.

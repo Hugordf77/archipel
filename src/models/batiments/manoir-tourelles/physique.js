@@ -83,6 +83,11 @@ export const ABORDS = [
   ['pot', 5.35, -1.3, 0.2], ['tonneau', 3.95, -4.0, 0.33], ['caisse', -3.4, -3.85, 0.36],
 ];
 
+// banc des ruches devant l'aile (05/12/2026) : planche sur deux dés de pierre, deux ruches de paille et un
+// pot de miel ; descente d'eau de l'aile (pignon ouest), à z = DESCENTE
+export const BANC = { x0: -5.75, x1: -4.45, z: 4.62 };
+export const DESCENTE = 1.2;
+
 const r2 = (v) => Math.round(v * 100) / 100;
 // chaîne de cercles de rayon r de (x0, z0) à (x1, z1), espacés de pas au plus (sans trou si pas < r √2)
 function chaine(x0, z0, x1, z1, r, pas) {
@@ -96,14 +101,16 @@ export const CONTOUR = [
   [NEF.x0, NEF.z1], [NEF.x0, AILE.z1], [AILE.x0, AILE.z1],
 ];
 
-// murs : une enceinte de cercles de 0,2 m tous les 0,27 m, centrés dans l'épaisseur des moellons du rez
-// (l'intérieur, sans géométrie, est fermé par la chaîne) ; aucun dans le pied des tourelles
+// murs : une enceinte de cercles de 0,23 m tous les 0,27 m, centrés dans l'épaisseur des moellons du rez
+// (l'intérieur, sans géométrie, est fermé par la chaîne) ; aucun dans le pied des tourelles ;
+// 0,23 depuis le 05/12/2026 : le tapis de lierre plaqué au rez déborde du mur de 10 à 15 cm
+
 const dansTour = ([x, z]) => [TOUR, TOURELLE].some((T) => Math.hypot(x - T.x, z - T.z) < T.r + FRUIT - 0.05);
 function murs() {
   const o = [];
   for (let i = 0; i < CONTOUR.length; i++) {
     const [a, b] = [CONTOUR[i], CONTOUR[(i + 1) % CONTOUR.length]];
-    o.push(...chaine(a[0], a[1], b[0], b[1], 0.2, 0.27).slice(0, -1).filter((c) => !dansTour(c)));
+    o.push(...chaine(a[0], a[1], b[0], b[1], 0.23, 0.27).slice(0, -1).filter((c) => !dansTour(c)));
   }
   return o;
 }
@@ -123,6 +130,8 @@ export default {
     for (const ap of Object.values(APPENTIS)) o.push(...poteauxAppentis(ap).map(([x, z]) => [r2(x), r2(z), 0.17]));
     // abords : tonneaux, caisses, piles de bûches, pots
     o.push(...ABORDS.map(([, x, z, r]) => [x, z, r]));
+    // banc des ruches : deux cercles le long de la planche
+    for (const t of [0.25, 0.75]) o.push([r2(BANC.x0 + (BANC.x1 - BANC.x0) * t), BANC.z, 0.36]);
     return o;
   },
 };

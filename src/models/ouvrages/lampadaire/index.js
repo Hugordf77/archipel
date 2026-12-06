@@ -31,8 +31,18 @@ function plat(pts, s) {
   return g;
 }
 
+// matières réalistes (06/12/2026, « lampadaire en métal ») : la fonte en fer (métal un peu terni), bagues,
+// cônes et épi en laiton poli, le socle en pierre ; le style peint n'en prend que le grain
+const MAT = { [FONTE]: 'fer', [FONTE_C]: 'fer', [LAITON]: 'laiton', [PIERRE]: 'pierre', [PIERRE_F]: 'pierre' };
+class BuilderMat extends Builder {
+  add(geo, color, opts = {}) {
+    const mat = MAT[color];
+    return super.add(geo, color, mat && !opts.mat ? { ...opts, mat } : opts);
+  }
+}
+
 export function lampadaire() {
-  const b = new Builder();
+  const b = new BuilderMat();
   const g = new Builder();
   const { y0, y1, rb, rh, y2 } = LANTERNE;
 

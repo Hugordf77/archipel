@@ -1,0 +1,75 @@
+{
+  "source": "Meshy_AI_Golden_Prairie_Steed_20261130_animated_horse_Sprint_Right.fbx",
+  "fps": 30,
+  "sol": -0.778,
+  "garrot": 0.9492,
+  "longueur": 1.6699,
+  "vitesses": {
+    "pas": 0.8527,
+    "trot": 2.0805,
+    "galop": 7.4214
+  },
+  "durees": {
+    "repos": 4.0,
+    "broute": 6.0,
+    "pas": 1.2,
+    "trot": 0.6333,
+    "galop": 0.4667
+  },
+  "appuis_galop": {
+    "AvG": [
+      0.5,
+      0.214
+    ],
+    "AvD": [
+      0.429,
+      0.143
+    ],
+    "ArG": [
+      0.0,
+      0.357
+    ],
+    "ArD": [
+      0.929,
+      0.214
+    ]
+  },
+  "poids": {
+    "tronc": 4041,
+    "croises": 2330
+  },
+  "nez_broute": 0.4958,
+  "lacets_retires": {
+    "root": 0.175,
+    "hips": 0.251,
+    "chest": 0.506,
+    "neck_01": 0.1,
+    "neck_02": 0.163,
+    "neck1": 0.181,
+    "neck2": 0.205,
+    "neck_05": 0.079,
+    "head": 0.058,
+    "ear.R_01": 0.051,
+    "ear.R_02": 0.082,
+    "clavicle.L": 0.662,
+    "frontUpr.L": 0.267,
+    "frontLwr.L": 0.163,
+    "frontLeg.L_04": 0.057,
+    "frontFoot.L": 0.112,
+    "clavicle.R": 0.51,
+    "frontUpr.R": 0.239,
+    "frontLwr.R": 0.111,
+    "frontLeg.R_04": 0.061,
+    "frontHorselink.R": 0.081,
+    "frontFoot.R": 0.059,
+    "tail_01": 0.13,
+    "rearUpr.R": 0.129,
+    "rearHorselink.R": 0.092,
+    "rearLeg.R_04": 0.08,
+    "rearFoot.R": 0.066,
+    "rearUpr.L": 0.112,
+    "rearLwr.L": 0.084,
+    "rearHorselink.L": 0.084,
+    "rearLeg.L_04": 0.099
+  }
+}

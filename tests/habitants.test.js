@@ -6,7 +6,7 @@ import { installCanvasStub } from './helpers/canvas.js';
 
 installCanvasStub();
 
-const { Habitants, VUE, BOURGS, PAROLE, RAYON } = await import('../src/world/pnj/Habitants.js');
+const { Habitants, VUE, BOURGS, PAROLE, RAYON, FOULE } = await import('../src/world/pnj/Habitants.js');
 const { repliques, nomsVillageois, PRENOMS } = await import('../src/world/pnj/dialogues.js');
 const { PNJ_NOMMES } = await import('../src/world/pnj/nommes.js');
 const { Pnj, REGARD } = await import('../src/entities/pnj/Pnj.js');
@@ -94,6 +94,25 @@ describe('PNJ : habitants', () => {
     joueur.pos.set(10, 1, 10);
     simuler(H, joueur, 1.5);
     expect(H.liste.length).toBeGreaterThan(0);
+  });
+  it('densité réglable : la foule grossit, seuls les plus proches sont dessinés, maillages construits au budget', () => {
+    const H = habitants();
+    const depart = BOURGS.find((b) => b.id === 'depart');
+    const joueur = { pos: new THREE.Vector3(30, 1, 30) };
+    simuler(H, joueur, 1);
+    expect(H.liste.length).toBe(depart.villageois);
+    H.reglerDensite(20); // borné à FOULE.densiteMax
+    expect(H.densite).toBe(FOULE.densiteMax);
+    expect(H.liste.length).toBe(0); // le bourg se refait à la nouvelle densité
+    simuler(H, joueur, 4);
+    expect(H.liste.length).toBeGreaterThan(depart.villageois * 6);
+    const vus = H.liste.filter((h) => h.pnj?.root.visible || h.loin?.root.visible).length;
+    expect(vus).toBeGreaterThan(0);
+    expect(vus).toBeLessThanOrEqual(FOULE.affiches);
+    for (const h of H.liste) expect(Math.hypot(h.x - h.bourg.x, h.z - h.bourg.z)).toBeLessThan(h.bourg.rayon + 1);
+    H.reglerDensite(1);
+    simuler(H, joueur, 1);
+    expect(H.liste.length).toBe(depart.villageois);
   });
 });
 

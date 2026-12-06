@@ -15,3 +15,8 @@ Suis `.claude/skills/modele-3d/SKILL.md` pour constituer le contexte minimal, in
 ## Format de réponse
 
 Rends uniquement le format défini par la skill : verdict, défauts prioritaires (trois au maximum), mesures/échecs pertinents, vues consultées ou raison de l'absence de vues. Pour chaque défaut, donne la cause `fichier:ligne` et une correction. Verdict « valide » uniquement si les règles mesurables applicables passent et si tout changement visuel a été contrôlé ; sinon « à reprendre ».
+
+## Bâtiments, décor et intérieurs
+
+Pour un bâtiment, un ouvrage, un décor de rue ou un intérieur, note chaque couche de la grille de `docs/direction/DETAILS-ENVIRONNEMENT.md`
+(0, 1 ou 2) et signale toute forme trop proche d'une référence de `docs/direction/references/`.

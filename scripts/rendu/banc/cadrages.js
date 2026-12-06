@@ -67,6 +67,32 @@ export const CADRAGES = {
     joueur: [-120, -1250], cam: [-120, 380, -1250], vise: [-280, 140, -1820],
     heure: 10, exige: { decor: 0.3, herbe: 0.0, ecart: 0.03 },
   },
+  // bourg du Plateau venté (06/12/2026) : place, maisons à colombages, moulins ; couleurs des enduits, des
+  // toits et de la peau, reflets des vitres et du métal
+  bourg: {
+    titre: 'Place du bourg, Plateau venté',
+    joueur: [10.6, -750.2], cam: [13, 29.5, -733], vise: [4, 24.5, -790],
+    heure: 11, exige: { decor: 0.5, herbe: 0.0, ecart: 0.05 },
+  },
+  // façade du manoir BAT-024 sur la place (06/12/2026) : enduits, pierre, verre ancien, lierre
+  facade: {
+    titre: 'Façade du manoir aux tourelles, bourg',
+    joueur: [10.6, -750.2], cam: [7, 24.6, -750], vise: [-5, 26.5, -762],
+    heure: 11, exige: { decor: 0.5, herbe: 0.0, ecart: 0.05 },
+  },
+  // lampadaire STR-028 en contre-jour d'après-midi (06/12/2026) : fonte et laiton métalliques
+  lampe: {
+    titre: 'Lampadaire de la place, après-midi',
+    joueur: [10.6, -750.2], cam: [4.2, 24.0, -765.2], vise: [1.16, 24.9, -768.4],
+    heure: 16, exige: { decor: 0.3, herbe: 0.0, ecart: 0.03 },
+  },
+  // ruelle du bourg (06/12/2026) : habillage des bourgs (world/decor/Habillage.js), corde à fanions entre
+  // deux maisons, lierre, jardinières, rigole d'eau
+  ruelle: {
+    titre: 'Ruelle habillée du bourg : fanions, lierre, rigole',
+    joueur: [-15, -806], cam: [-15.5, 24.2, -806], vise: [-15, 26.4, -824],
+    heure: 11, exige: { decor: 0.5, herbe: 0.0, ecart: 0.05 },
+  },
 };
 
 export const NOMS = Object.keys(CADRAGES);

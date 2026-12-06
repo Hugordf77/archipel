@@ -36,6 +36,8 @@ export function decouper(im, parent) {
   const fermer = (fin) => {
     const n = fin - debut;
     const cel = new THREE.InstancedMesh(im.geometry, im.material, n);
+    // fixe comme le maillage d'origine (transformation locale identité) : pas de matrice recomposée
+    cel.matrixAutoUpdate = false;
     // même mémoire que le maillage d'origine : une écriture dans l'un se voit dans l'autre
     cel.instanceMatrix = new THREE.InstancedBufferAttribute(a.subarray(debut * 16, fin * 16), 16);
     if (c) cel.instanceColor = new THREE.InstancedBufferAttribute(c.subarray(debut * 3, fin * 3), 3);

@@ -428,6 +428,54 @@ void main() {
 // ni papier. Les constantes d'AgX et d'ACES sont celles du cœur de three r170
 // (ShaderChunk.tonemapping_pars_fragment) ; AgX y gagne un « look » réglable (uPunch : puissance et
 // saturation, comme le look « Punchy » de Blender), appliqué dans l'espace logarithmique d'AgX.
+// HALO (06/12/2026, « effet tapant du soleil, saturation de lumière ») : bloom HDR du rendu réaliste, en filtre
+// double (dual Kawase, M. Bjørge, SIGGRAPH 2015). Pré-filtre à la demi-résolution : quatre lectures (moyenne
+// de seize texels, pas de scintillement des petits éclats), exposition, seuil doux sur le canal le plus fort
+// (pré-filtre au quart de la résolution depuis le 06/12/2026 ; seul ce qui dépasse le blanc s'épanche : éclats du soleil sur le verre et le métal, ciel autour de l'astre,
+// murs en plein soleil) et un voile léger de tout le reste (l'air lumineux d'un jour clair) ; puis cinq
+// descentes de moitié et des remontées en tente qui ajoutent chaque niveau (halo serré et halo large).
+export const HALO_PRE_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uExposure;
+uniform float uSeuil;
+uniform float uVoile;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb;
+  c += texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
+  c = clamp(c * 0.25 * uExposure, vec3(0.0), vec3(48.0));
+  float l = max(c.r, max(c.g, c.b));
+  float k = smoothstep(uSeuil * 0.7, uSeuil * 1.6, l);
+  gl_FragColor = vec4(c * (k + uVoile), 1.0);
+}
+`;
+export const HALO_BAS_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tSrc, vUv).rgb * 4.0;
+  c += texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb;
+  c += texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
+  gl_FragColor = vec4(c / 8.0, 1.0);
+}
+`;
+// remontée : tente sur le niveau plus petit (tSrc, uTexel : demi-texel de ce niveau), plus le niveau courant
+export const HALO_HAUT_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+uniform sampler2D tBase;
+uniform vec2 uTexel;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tSrc, vUv + uTexel * vec2(-2.0, 0.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(2.0, 0.0)).rgb;
+  c += texture2D(tSrc, vUv + uTexel * vec2(0.0, -2.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(0.0, 2.0)).rgb;
+  c += (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb) * 2.0;
+  c += (texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb) * 2.0;
+  gl_FragColor = vec4(c / 12.0 + texture2D(tBase, vUv).rgb, 1.0);
+}
+`;
+
 export const COMPOSITE_REEL_FRAG = /* glsl */ `
 ${NOISE}
 uniform sampler2D tScene;
@@ -441,6 +489,9 @@ uniform float uTonemap;
 uniform float uPunch;
 uniform float uVignette;
 uniform float uFocusDim;
+// halo (HALO_*) : somme des niveaux, déjà exposée, divisée par six ; uHalo : force (0 : coupé)
+uniform sampler2D tHalo;
+uniform float uHalo;
 // look de base (avant le tonemapping, en lumière) : contraste autour du gris moyen (0,18, en espace
 // logarithmique) et saturation à luminance constante ; l'étalonnage complet vient à l'étape 3
 uniform float uContraste;
@@ -527,6 +578,7 @@ void main() {
     col += uAstreCol * (a.r * uAstre.x + voile * uAstre.y) * mix(1.0, 0.3, a.b);
   }
   col = max(col * uExposure, vec3(0.0));
+  if (uHalo > 0.0) col += texture2D(tHalo, vUv).rgb * (uHalo / 6.0);
   col = 0.18 * pow(col / 0.18 + 1e-6, vec3(uContraste));
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = max(lum + (col - lum) * uSaturation, vec3(0.0));

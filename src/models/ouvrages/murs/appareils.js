@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { decouper, decaler, hash } from './polygones.js';
 import { EPAISSEUR, FONDATION, SOCLE } from './physique.js';
+import { MATIERES } from '../../../render/builder.js';
 
 const fract = (x) => x - Math.floor(x);
 
@@ -30,6 +31,9 @@ export class Maille {
     this.pos = [];
     this.col = [];
     this.ids = [];
+    // matière réaliste des triangles suivants (code de MATIERES, render/builder.js ; 0 = aucune)
+    this.mat = 0;
+    this.mats = [];
   }
 
   tri(a, b, c, col, id) {
@@ -37,6 +41,7 @@ export class Maille {
     for (let k = 0; k < 3; k++) {
       this.col.push(col[0], col[1], col[2]);
       this.ids.push(id);
+      this.mats.push(this.mat);
     }
   }
 
@@ -64,6 +69,8 @@ export class Maille {
     g.setAttribute('aId', new THREE.Float32BufferAttribute(this.ids, 1));
     g.setAttribute('aTint', new THREE.Float32BufferAttribute(new Float32Array(n).fill(0), 1));
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+    // attribut posé seulement si une matière a été déclarée (les autres géométries ne changent pas)
+    if (this.mats.some((v) => v > 0)) g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mats, 1));
     return g;
   }
 }
@@ -431,15 +438,15 @@ function pise(M, x0, y0, x1, y1, ctx) {
 
 export const MATERIAUX = [
   {
-    nom: 'Brique', motif: briques, r: 0.022, ch: 0.012, joint: '#e4d5c4', embrasure: '#d79a80',
+    nom: 'Brique', motif: briques, mat: 'brique', r: 0.022, ch: 0.012, joint: '#e4d5c4', embrasure: '#d79a80',
     pierres: ['#d9967a', '#e0a585', '#cf8c74', '#e6b394', '#d49a86', '#dc9070'], chaperon: 1, volet: '#9fc0a9',
   },
   {
-    nom: 'Pierre de taille', motif: taille, r: 0.03, ch: 0.026, joint: '#d8ccba', embrasure: '#e3d7c4',
+    nom: 'Pierre de taille', motif: taille, mat: 'pierre', r: 0.03, ch: 0.026, joint: '#d8ccba', embrasure: '#e3d7c4',
     pierres: ['#eadfcd', '#e3d6c2', '#efe5d6', '#ddd0bd', '#e8dbc4'], chaperon: 2, volet: '#93abc6',
   },
   {
-    nom: 'Moellons', motif: moellons, r: 0.045, ch: 0.034, joint: '#e2d9ca', embrasure: '#d6ccbd',
+    nom: 'Moellons', motif: moellons, mat: 'pierre', r: 0.045, ch: 0.034, joint: '#e2d9ca', embrasure: '#d6ccbd',
     pierres: ['#cfc6b8', '#c2b9ab', '#d9cfc0', '#c4bac2', '#d6c6b1', '#cbc2b2'], chaperon: 2, volet: '#a9c49c',
   },
   {
@@ -558,7 +565,10 @@ export function appareil(m, F, M, rects, ctx, id) {
   for (const [x0, y0, x1, y1] of rects) {
     const clip = rect(x0, y0, x1, y1);
     plan(m, F, clip, 0, joint, id);
+    // blocs : matière réaliste du matériau (brique, pierre), le joint reste sans matière
+    m.mat = (M.mat && MATIERES[M.mat]) || 0;
     for (const b of M.motif(M, x0, y0, x1, y1, ctx)) bloc(m, F, b.poly, clip, 0, b.r ?? M.r, b.ch ?? M.ch, b.col, id);
+    m.mat = 0;
   }
 }
 

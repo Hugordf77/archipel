@@ -229,6 +229,30 @@ et domaine concerné).
   9 500) ; `npx vitest run tests/cheveux.test.js tests/echarpe-sac.test.js` ; captures `S.serie` de
   `scripts/rendu/personnage.js` (vues et expressions) et planche du catalogue.
 
+### Cheval d'essai (modèle Meshy, rig repris)
+
+- **But** : essayer un modèle externe animé (FBX auto-riggé de Meshy, « Golden Prairie Steed ») dans le jeu,
+  avec un rig propre. Premier modèle chargé d'un fichier (GLB) ; tout le reste du jeu est procédural.
+- **Préparation** : `scripts/modeles/cheval/preparer.py` (Blender 5.2, sans interface, reproductible) :
+  `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/modeles/cheval/preparer.py -- <fbx> public/modeles/cheval.glb src/entities/cheval/cheval.gen.json`.
+  Corrige les poids de peau (selle, étriers et sangles tirés par les épaules et les cuisses ; influences
+  gauche/droite croisées au poitrail ; 4 influences, somme 1), redresse le galop (la seule animation livrée
+  était un galop en virage à droite, tête déportée de 0,65 m), dérive le pas (latéral, 4 temps) et le trot
+  (diagonal) de la foulée du galop avec calage au sol, ajoute repos et broute, cuit la texture en couleurs de
+  sommets, place l'origine sous les sabots. Sorties : `public/modeles/cheval.glb` (1,5 Mo, 10 313 triangles,
+  55 os, 5 animations, sans texture) et `cheval.gen.json` (vitesses sans glissement, garrot, durées).
+- **En jeu** : `src/entities/cheval/Cheval.js` (toonMaterial à couleurs par sommet comme les PNJ, donc
+  courbure du monde, encre et brouillard ; AnimationMixer dont la vitesse de lecture suit la vitesse réelle).
+  Erre dans un pré trouvé près du départ (`Cheval.prePres`) : repos, broute, pas, trot, galop ; suit le relief
+  (tangage avant/arrière), évite eau, mer et obstacles ; détale devant un joueur qui arrive en courant ; tourne
+  la tête vers un joueur calme ; interaction « Caresser le cheval ». Échelle 1,45 (garrot 1,38 m, personnage
+  1,54 m). Branché dans `Game.js` (construction après les habitants, `update` après eux).
+- **Vérifier** : `npx vitest run tests/cheval.test.js` (GLB : 5 clips, 55 os, poids normalisés, sabots à
+  l'origine, tête vers +Z ; vitesses de lecture ; errance sans eau ni obstacle, fuite, caresse). En jeu (dev) :
+  `__ile.cheval.ici()` amène le cheval devant le joueur, `__ile.cheval.allure('galop')` force une allure.
+- **Limites** : le cou du modèle est court, le nez ne descend qu'à 0,5 unité (≈ 0,7 m) en broutant ; pas
+  monture (on ne le monte pas encore) ; un seul cheval, pré autour du départ de la Grande Île.
+
 ### PNJ (fabrication et personnalisation des habitants)
 
 - **Chantier** : peupler les villes de PNJ de la famille du héros, à partir d'un génome déterministe, avec une
@@ -552,8 +576,70 @@ et domaine concerné).
   0,5 m, 3 m de profondeur), mur du fond (rayures, buffet, cadre), murs de côté, sol de planches et tapis,
   plafond à poutre, couleurs tirées par pièce ; de jour, lumière de la fenêtre qui baisse au fond ; de nuit, une
   lampe ponctuelle au plafond (trois pièces sur quatre), les autres dans le noir ; reflet du ciel (Fresnel) et
-  lustre en biais. Marquées : BAT-001 (maison de village), BAT-022, BAT-023, BAT-025 ; les autres bâtiments
-  gardent leur verre (à marquer un par un : leur empreinte change).
+  lustre en biais. Marquées : BAT-001 (maison de village), BAT-022, BAT-023, BAT-024 (06/12), BAT-025 ; les
+  autres bâtiments gardent leur verre (à marquer un par un : leur empreinte change).
+- **Verre ancien en réaliste** (06/12/2026, `vitreReel`, même fichier) : la pièce passe en linéaire (jour diffus,
+  lampes la nuit) ; le verre la reflète à la Fresnel (F0 0,04) ; reflet du ciel tel qu'il s'affiche (`versHDR`)
+  et, sous 15°, de la rue d'en face (façades sombres), ce qui coupe chaque vitre en haut clair et bas sombre ;
+  carreaux de 45 cm légèrement penchés et ondulés (reflets cassés) ; éclat du soleil GGX (rugosité 0,04) en HDR,
+  repris par le halo.
+
+### Rendu réaliste : couleurs, soleil, halo, matières (06/12/2026)
+
+- **Audit** : `docs/direction/AUDIT-GRAPHISME-2026-12-06.md` (pourquoi le jeu n'atteint pas les 4 références :
+  mesures du banc, causes avec fichier:ligne, plan en phases 0 à 6).
+- **Couleurs** (`REALISTE`, `src/render/Pipeline.js`) : opérateur **neutre** par défaut (AgX ternissait crèmes et
+  peaux), soleil 2 et ciel 0,2 (les faces au soleil tapent, les ombres se creusent), albédo physique
+  `[0,95, 0,35, 1]` (`albedoReel`, `chunks.js` : la compression 1,5 assombrissait crèmes et peaux en kaki et
+  brun), saturation 1. Herbe : `herbeReel` (`chunks.js`, STYLE) tire sol herbeux, tapis et brins vers un vert de
+  pré (saturation 1,6, moins de bleu, valeur visée 0,42), en réaliste seulement ; voile pastel de l'herbe coupé
+  en réaliste. Séries du banc `c-*`, `d-*`, `e-*`, `f-final` (nouveau cadrage `bourg`, place du Plateau venté).
+- **Halo** (bloom HDR, filtre double de Kawase, `HALO_*` dans `post.js`, `Pipeline.rendreHalo`) : seuil doux au
+  blanc après exposition, voile léger de 6 %, cinq niveaux du quart au 1/64 de la résolution ; `REALISTE.halo`
+  `[seuil 1, force 0,7, voile 0,06]`, réglage `settings.halo` (0 = coupé), bascule A/B `halo`.
+- **Métal** : `eclaire` (`chunks.js`) donne aux métaux polis le ciel affiché (`versHDR`) et le sol au soleil en
+  reflet ; codes de matière `laiton` (9) et `brique` (10) ajoutés à `MATIERES` (`render/builder.js`) ; en
+  réaliste, `fer` est un métal terni (0,85, rugosité 0,32 à 0,7) et `laiton` un métal poli (rugosité 0,2 à 0,45,
+  grain de la photo du fer). Lampadaire STR-028 : fonte en fer, bagues et épi en laiton, socle en pierre.
+- **Brique et pierre des murs** : `Maille` (`ouvrages/murs/appareils.js`) porte un code de matière par triangle
+  (`aMat` posé seulement s'il y en a un) ; les blocs de Brique (STR-030 et variantes) prennent `brique` (terre
+  cuite : grain de sable, pores, coups de feu, salpêtre, une brique sur douze vernissée et lisse ; relief de la
+  photo de la pierre), ceux de Pierre de taille et Moellons `pierre` ; joints sans matière.
+- **Lierre** (`kit/lierre.js`, feuille à 8 triangles, tiges qui se partagent les feuilles) et BAT-024 plus
+  détaillé (budget 45 000 / 4 000 accordé, 44 462 triangles).
+- **Performances (phase 1 de l'audit)** : matrices du monde une seule fois par image (`Pipeline.render`), cascade
+  large d'ombre redessinée seulement si le centre bouge de 12 m, si le soleil tourne ou après 120 images (`SunShadow.largeAFaire`),
+  `matrixAutoUpdate = false` sur les maillages instanciés statiques (îles, cellules, falaises, îles du ciel).
+- **Empreintes** : changent pour STR-028, STR-030, STR-033, STR-034 (attribut de matière), BAT-024 et BAT-025
+  (détail, vitres) ; à réécrire (`npm run modeles:empreinte -- --ecrire`) une fois le rendu validé.
+
+### Ville : fluidité, foule réglable, habillage des bourgs (06/12/2026)
+
+- **Lag en ville** (mesuré : tâches longues de 170 à 316 ms en marchant) : chemins pavés bâtis en étapes de
+  4 ms par image et gardés par niveau (`Chemins.etapes`, `ranger`, `passe` ; relief à 52 m au lieu de 80, bascule
+  avec 10 m de marge ; un morceau sans maillage à moins de 60 m se bâtit tout de suite) ; travail `lod1` des îles
+  coupé en quatre (`IslandManager` : surface, planchers, relief, loin) ; halo calculé du quart au 1/64 de la
+  résolution ; grande cascade d'ombre redessinée tous les 12 m ou 120 images. Mesure après le
+  découpage des chemins : aucune tâche longue, 95 % des images sous 17 ms ; pas refaite depuis les derniers réglages
+  (budget de 4 ms, halo au quart) ni avec la foule et l'habillage : à refaire en jouant.
+- **Foule réglable** (`world/pnj/Habitants.js`, `FOULE`) : réglage « Habitants » (`settings.pnj`, × 0,5 à × 12 les
+  villageois de chaque bourg, `reglerDensite`) ; au plus 90 PNJ dessinés (les plus proches, revu toutes les
+  0,5 s), maillages construits à la demande sous 3 ms par image (version lointaine d'abord), comportement une
+  image sur trois au-delà de 60 m. `tests/habitants.test.js` (densité).
+- **Habillage des bourgs** (`world/decor/Habillage.js`, réglage « Décor des bourgs », coupé en qualité basse) :
+  moteur qui habille les bâtiments posés (BAT-*) et les rues pavées sans toucher aux modèles (empreintes
+  inchangées). Relevé des façades par carte de profondeur logicielle (25 cm) de chaque côté de chaque modèle,
+  une fois par modèle : plan du mur, étendue, hauteur, ouvertures (vitres `aTint < 0`, renfoncements). Sur ce
+  relevé : pans de lierre couverts (`kit/lierre.js`, environ 22 feuilles par m²) avec parfois des fleurs
+  grimpantes, jardinières fleuries sous les fenêtres, pots au pied des murs ; cordes entre façades qui se font
+  face (3 à 16 m, au-dessus du vide) garnies de fanions médiévaux (triangles ou queues d'aronde, garance, guède,
+  ocre, écru…) qui flottent au vent (`aSway` par sommet) ; rigoles au milieu des rues (ligne médiane des cases
+  pavées de 3 à 10 m de large, caniveau de pierre balayé, eau grise qui coule vers l'aval, `rigoleMaterial`
+  dans `env/rivers.js`, grille d'égout au point bas). Décor fusionné par carreau de 32 m (3 maillages au plus),
+  bâti en étapes (budget visé de 2,5 ms par image, une étape ne se coupe pas), montré à moins de 120 m ; ville du Plateau venté : 42 bâtiments, 19 cordes,
+  80 tronçons de rigole, environ 90 000 triangles. Étapes encore trop longues par moments : 6,5 ms au
+  mieux, 35 à 38 ms souvent, 125 ms (plan) et 406 ms (construction) juste après un rechargement. Cadrage `ruelle` du banc.
+  `tests/habillage.test.js`.
 
 ### Édition du monde : mode Création (dev)
 
@@ -626,6 +712,44 @@ et domaine concerné).
   5174) : K, voler, K ; outil Sélection sur le moulin BAT-013 de `grande-ile~4-4` (418 ; −786) ; outil Chemins.
 
 ## État courant (30/11/2026)
+
+- **Ville fluide, foule réglable, habillage des bourgs** (06/12 ; demande : « créer u moteur pour
+  mettre des lierres sur les batiments, fleur ect.. mais aussi des cordes accroché entre deux batiment de drapeau
+  style medievale, des courants d'eau de ruelle style égout et rend la densité de png reglable et vraiment grosse,
+  et le plus important regle le probleme de fps et lag dans la ville quand je me deplace ») : voir « Ville :
+  fluidité, foule réglable, habillage des bourgs ». Nouveaux fichiers : `src/world/decor/Habillage.js`,
+  `tests/habillage.test.js`. L'herbe pâle du monde ouvert est remise à plus tard (demande de l'utilisateur).
+  Fluidité à remesurer en jouant, foule et habillage compris. `npm test` : 565 verts, 3 échecs : deux déjà présents
+  au commit 4828b34 (empreintes 282/281, trou MON-012/013) et une **régression à corriger**, la salle de BAT-025
+  (`tests/interieurs.test.js` : un seul coin du fond atteint au lieu de deux), verte à ce commit. Graphe mis à jour.
+
+- **Directeur général et grille de détail** (05/12 ; demande : « le directeur général (agent AI) qui
+  dirige l'équipe ingurgite les données les plus puissantes de développeur ultra connu… j'ai trouvé des idées pour
+  le détail des bâtiments et de l'environnement », 7 images). Le coordinateur de session prend le nom de
+  **directeur général** (pas de fichier d'agent : c'est lui qui lance les autres). Nouveaux fichiers :
+  `docs/direction/SOCLE.md` (méthodes publiques de Miyamoto, Iwata, équipe *Breath of the Wild*, Sid Meier,
+  Sakurai, Valve, Romero, Carmack, Lynch, Smith et Worch, etc., paraphrasées et traduites en critères avec une
+  question de contrôle ; ordre de priorité ; fiche de brief type), `docs/direction/DETAILS-ENVIRONNEMENT.md`
+  (sept couches de détail d'un bâtiment, rue et place, nature, intérieur, combat ; grille de revue 0-1-2 sur 14,
+  **proposition à valider**), `docs/direction/references/` (les 7 images, hors dépôt par `.gitignore`).
+  Retouches : `CLAUDE.md` (lecture 4), `.claude/agents/equipe-production.md` (section « Le directeur général »),
+  `evis.md`, `evis-critique.md`, `archipel-calibrateur.md`, `archipel-critique.md` (renvoi à la grille).
+  Aucun code touché, tests non relancés. Limite : la grille vise un détail en géométrie et couleurs de sommets
+  (`docs/DA.md`) ; le niveau des références (textures, très haute densité) dépend du changement de DA encore à
+  décider (voir « Forge supprimée »).
+
+- **Forge supprimée** (05/12 ; demande : « bon supprime notre forge ça sert a rien », suppression définitive
+  choisie) : l'outil dessins → 3D en local (`outils/forge/`, `travail/`, `docs/FORGE.md`, `docs/forge/`, jamais
+  commités) est effacé, scripts `forge` de `package.json` et configuration « forge » de `.claude/launch.json`
+  retirés. Raison : l'utilisateur veut des assets très détaillés (niveau Meshy), hors de portée d'un outil local
+  sur un Mac M2 8 Go. Source des futurs modèles détaillés (Meshy, GPU loué, à la main) et changement de DA
+  (budgets, textures, perf de l'APK) à décider. Reste dans `.gitignore` : `.env.local`.
+
+- **Cheval d'essai** (02/12 ; demande : « essayer d'intégrer ce cheval en test… le riguer
+  parfaitement et l'intégrer en jeu ») : voir « Cheval d'essai ». Nouveaux fichiers : `scripts/modeles/cheval/`,
+  `public/modeles/cheval.glb`, `src/entities/cheval/`, `tests/cheval.test.js` ; `Game.js` modifié. `npm test` :
+  560 verts, 2 échecs connus et étrangers (empreintes 282/281, trou MON-012/013). Graphe non mis à jour.
+  `src/world/poses.json` modifié par une session du mode Création en parallèle, pas par ce travail.
 
 - **Toute la copie de travail commitée, APK 0.4.0-prototype** (30/11 ; demande : « je veux la dernière version
   où j'avais construit la ville… où je peux edit mode ») : tout le travail jusque-là « non commité » des entrées
