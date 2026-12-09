@@ -54,6 +54,8 @@ const NOMMES = {
   Léon: ['Maître Hector m\'apprend à frapper juste. Pour l\'instant je frappe surtout mes doigts.', 'Un jour je forgerai une ancre si lourde que la mer elle-même s\'arrêtera.'],
   Mira: ['Cette nuit, une étoile filante est tombée derrière le Sommet. Je la cherche.', 'Ma lunette voit jusqu\'aux îles du ciel. Elles bougent, tu sais.'],
   Jeanne: ['Des fruits du jour, pesés juste ! Ma balance ne triche jamais.', 'Les potirons du plateau, cette année, ils sont gros comme des barques.'],
+  Barnabé: ['Ma tunique a plus d\'hivers que toi, et ma barbe en a encore davantage.', 'Dans ma sacoche ? Des noix, une ficelle, et trois souvenirs que je prête volontiers.', 'La pièce au genou, c\'est le plateau qui me l\'a demandée. À force de le saluer de trop près.'],
+  Guilhem: ['Je fais le tour du village chaque soir, une lanterne à la fois. Quand toutes les fenêtres sont allumées, je peux dormir.', 'Les enfants disent que je les protège. Entre nous, ce sont eux qui me donnent du courage.', 'Ce petit cheval ? Je l\'ai taillé dans un vieux pommier. J\'en fais un pour chaque enfant d\'ici, et celui-là attend le prochain.'],
   Anselme: ['Je garde le phare du village englouti. Même sous l\'eau, quelqu\'un doit veiller.', 'Ma lanterne a guidé plus de barques que je ne compte de rides.'],
 };
 
@@ -98,7 +100,7 @@ const salut = (heure) => {
 };
 
 // libellé du métier (« Boulanger »)
-export const metierDe = (genome) => METIERS[genome?.metier] || METIERS.villageois;
+export const metierDe = (genome) => genome?.titre || METIERS[genome?.metier] || METIERS.villageois;
 
 // Répliques d'une conversation : [salutation, réplique, réplique]. visite : numéro de la conversation
 // avec ce PNJ (0, 1, 2…), heure : heure du jeu.

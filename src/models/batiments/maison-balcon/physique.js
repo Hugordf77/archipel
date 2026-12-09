@@ -5,6 +5,7 @@
 // obstacles ne divergent pas. Rez-de-chaussée visitable : murs en chaînes de cercles coupées à la porte,
 // planchers de la salle et du perron (le balcon et l'étage ne sont pas accessibles).
 import { obstaclesSalle, planchersSalle } from '../../kit/salle.js';
+import { panToit, deuxPans, jusque } from '../../kit/escalade.js';
 
 // corps de logis : longueur (X), profondeur (Z), dessus du soubassement, plancher de l'étage, sablière
 // haute (égout), pente du toit en degrés
@@ -46,10 +47,47 @@ export const SALLE = {
 // rayon des cercles des murs (axe au nu extérieur) : ils couvrent aussi le soubassement de moellons
 export const RMUR = 0.3;
 
+// --- escalade (kit/escalade.js) : cotes du constructeur (index.js), jamais dans le maillage ---------------
+const DEB = 0.45; // débord des égouts et des rives
+const XT = CORPS.L / 2 + DEB;
+const ZT = CORPS.P / 2 + DEB;
+const PENTE = Math.tan((CORPS.PENTE * Math.PI) / 180);
+const COURBE = 0.42; // bouts du faîtage relevés
+const T30 = Math.tan(Math.PI / 6);
+const LUCARNE = { y: 7.025, yb: 6.2, d: 0.735, z: 1.45 }; // au-dessus de la porte
+const dTuile = 0.06 * Math.hypot(1, PENTE);
+const yEgout = YF - ZT * PENTE + dTuile;
+const yRive = (z) => YF - Math.abs(z) * PENTE + COURBE * (1 - Math.abs(z) / ZT) + dTuile;
+const HMUR = 3.6; // murs et porte : jusque sous l'égout
+const HBAS = 2; // le reste : jusque sous le bas du porche et de l'appentis ; cheminée sans limite
+export const ESCALADE = {
+  hautPorte: HMUR,
+  // devant de la lucarne, pour qui marche sur le toit
+  obstacles: [[PORCHE.porte, LUCARNE.z - 0.45, 0.45, LUCARNE.yb, 4.5]],
+  murs: [
+    // façade arrière ; façade avant, à droite du porche
+    { a: [-2.7, -CORPS.P / 2], b: [2.7, -CORPS.P / 2], n: [0, -1], bas: 0, ya: yEgout, yb: yEgout, debord: DEB + 0.05, pente: PENTE },
+    { a: [1.85, CORPS.P / 2], b: [2.7, CORPS.P / 2], n: [0, 1], bas: 0, ya: yEgout, yb: yEgout, debord: DEB + 0.05, pente: PENTE },
+    // pignon ouest, devant l'appentis ; pignon est, derrière la cheminée
+    { a: [-CORPS.L / 2, 0.15], b: [-CORPS.L / 2, 2.1], n: [-1, 0], bas: 0, ya: yRive(0.15), yb: yRive(2.1), debord: DEB + 0.05, pente: 0, sous: 0.25 },
+    { a: [CORPS.L / 2, -2.1], b: [CORPS.L / 2, -1.5], n: [1, 0], bas: 0, ya: yRive(2.1), yb: yRive(1.5), debord: DEB + 0.05, pente: 0, sous: 0.25 },
+  ],
+  // toit principal, lucarne, porche et son petit pignon, appentis, plancher du balcon
+  toits: [
+    ...deuxPans('x', 0, -XT, XT, ZT, YF, PENTE, { courbe: { c: [0, 0], demi: XT, k: COURBE } }),
+    ...deuxPans('z', PORCHE.porte, 0.1, LUCARNE.z + 0.22, LUCARNE.d, LUCARNE.y, 1),
+    panToit((PORCHE.x0 + PORCHE.x1) / 2, CORPS.P / 2, (PORCHE.x0 + PORCHE.x1) / 2, CORPS.P / 2 + PORCHE.ext + 0.12, PORCHE.x1 - PORCHE.x0, PORCHE.haut, T30),
+    ...deuxPans('z', PORCHE.porte, CORPS.P / 2, CORPS.P / 2 + PORCHE.ext + 0.15, PORCHE.wa + 0.12, 3.4, 0.95 / PORCHE.wa),
+    panToit(-CORPS.L / 2, (APPENTIS.z0 + APPENTIS.z1) / 2, -CORPS.L / 2 - APPENTIS.ext - 0.15, (APPENTIS.z0 + APPENTIS.z1) / 2, APPENTIS.z1 - APPENTIS.z0, APPENTIS.haut, T30),
+    panToit(CORPS.L / 2, (BALCON.z0 + BALCON.z1) / 2, CORPS.L / 2 + BALCON.ext, (BALCON.z0 + BALCON.z1) / 2, BALCON.z1 - BALCON.z0, CORPS.YE + 0.1, 0, { tuile: 0 }),
+  ],
+};
+
 // murs : cercles le long de l'axe des murs (salle, kit/salle.js), coupés au droit de la porte (les
 // cercles de la porte fermée et du vantail ouvert sont ajoutés par le jeu)
 export default {
   salle: SALLE,
+  escalade: ESCALADE,
   // planchers : salle et passage de la porte (kit/salle.js) ; perron : ses trois marches de 17 cm, qui se
   // chevauchent de quelques centimètres (aucun trou entre deux marches)
   decks: () => [
@@ -63,9 +101,10 @@ export default {
     const xc = CORPS.L / 2 + CHEMINEE.d0 / 2;
     const zp = PORCHE.porte;
     return [
-      ...obstaclesSalle(SALLE, { r: RMUR }),
+      ...jusque(HMUR, obstaclesSalle(SALLE, { r: RMUR })),
       // cheminée de pierre contre le pignon est
       [xc, CHEMINEE.z - 0.38, 0.45], [xc, CHEMINEE.z + 0.38, 0.45],
+      ...jusque(HBAS, [
       // porche : poteaux, joues de pierre du perron (ses trois marches de 17 cm se montent), tonneau et seau
       ...PORCHE.poteaux.map((x) => [x, zPorche, 0.17]),
       [zp - 0.86, CORPS.P / 2 + 0.25, 0.16], [zp - 0.86, CORPS.P / 2 + 0.62, 0.16],
@@ -73,6 +112,7 @@ export default {
       [-2.72, CORPS.P / 2 + 0.48, 0.33], [-2.2, CORPS.P / 2 + 0.34, 0.2],
       // appentis ouest : poteaux, tonneau
       ...APPENTIS.poteaux.map((z) => [xo, z, 0.18]), [-3.62, -1.7, 0.33],
+      ]),
     ];
   },
 };

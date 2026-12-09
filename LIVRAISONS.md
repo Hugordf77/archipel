@@ -40,6 +40,7 @@ et domaine concerné).
   (`approachVelocity`, `normalizePlanarInput`).
 - **Raccord au monde** : `src/entities/Player.js` (sol, eau, nage, obstacles, glissement le long d'un
   obstacle) ; navigation `src/world/navigation.js` (`groundAt`, `obstacleAt`, `waterDepth`).
+- **Épée, garde et esquives** : états du même moteur, voir « Coup d'épée ».
 - **Tests** : `tests/locomotion.test.js` (cadence, allures, inertie, dérapage, roulade, saut, chute et
   rebords, pentes, clic pour aller, pose, trébucher, tête en course), `tests/player-movement.test.js`,
   `tests/water-physics.test.js`, `tests/collisions.test.js`.
@@ -78,18 +79,46 @@ et domaine concerné).
   commandes aux 3 premières accroches (`state.player.aideGrimpe`). Sur un tronc : ni épée, ni aigle, ni
   récolte, ni interaction (`Game.js`, `Gather.js`, `AirRide.js`). Tests : `tests/grimpe-pose.test.js`
   (7, sur le vrai personnage et le vrai moteur). Captures : `captures/grimpe-*.png` (non versionnées).
+- **Escalader les bâtiments** (08/12/2026, BAT-022 à BAT-025, non commité) : saut face au mur = s'accrocher, stick
+  = grimper, bord du toit, se hisser, marcher sur le toit ; saut = sauter dos au mur, roulade = lâcher ; sur le
+  toit, roulade face au vide près du bord = se suspendre. Moteur : états `WALL_CLIMB`, `LEDGE`, `MANTLE`
+  (`motor.js`, section « Murs » ; réglages `wall*`, `ledge*`, `mantle*` de `tuning.js`). Données pures :
+  `escalade = { murs, toits, obstacles }` du `physique.js` de chaque bâtiment (format et aides :
+  `models/kit/escalade.js`), passées au monde par `gameplay/poses.js` (`escaladeDePose`). `navigation.js` :
+  `groundAt(x, z, pieds)` rend la plus haute surface atteignable depuis les pieds ; sans `pieds` (habitants,
+  caméra, pose d'objets), les toits n'existent pas ; obstacles à hauteur `haut` / `bas` en option. Jamais de
+  sauvegarde ni de « dernier sol sûr » sur un mur ou un toit. Tests : `tests/escalade.test.js` (chaque pan de mur
+  est grimpé devant le vrai maillage). Limites : pans choisis à la main (pas de passage d'angle), galeries du manoir
+  et tourelles non grimpables. Captures : `captures/escalade-toit-*.jpg` (non versionnées).
 
 ### Coup d'épée
 
-- **Déclenchement** : clavier V (`src/app/Game.js`, `handleKey`, vers la ligne 568 ; refusé en action, assis,
-  à bord, en vol, à la nage ou en pose de décor) ; manette □ (`src/core/Gamepad.js`, vers la ligne 447 ;
-  l'outil de récolte reste prioritaire sur une cible).
-- **Animation** : `src/entities/character/Character.js`. L'épée est portée dans le dos (`backSword`),
-  dégainée pour la pose `swordAttack` puis rengainée (`drawSword`, `stowSword`) ; élan au-dessus de
-  l'épaule puis frappe, cycle de 0,7 s ; action de 0,82 s.
-- **Aides** : réglages (`src/ui/settingsPanel.js`), bandeau d'aide (`Game.js`), aide manette (`Gamepad.js`).
-- **Pas encore d'effet** : le rappel de fin d'action est vide (`Game.js`, `playAction('swordAttack', 0.82, () => {})`) ;
-  aucune cible n'est touchée.
+Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses clés écrites pour notre squelette
+(aucune animation, aucun son ni modèle extrait d'un jeu). L'épée est tenue par `HAND_R`, donc dans SA main gauche
+(x > 0) : « côté épée » = sa gauche.
+
+- **Commandes** : V ou □ (l'outil de récolte reste prioritaire sur □ quand une cible est visée) ; garde X ou L2
+  maintenu ; en garde, saut + côté = esquive, saut + arrière = salto, saut + attaque = saut vertical (aussi en
+  attaquant en l'air). À pied, R2 passe d'une distance de caméra à l'autre (`CameraRig.cycleZoom` : 10, 17, 25 m) ;
+  voile, vol et menus inchangés. Attaque refusée à bord, en vol, à la nage, assis, en escalade, pendant une action et en
+  pose de décor (`Game.peutCombattre`).
+- **Moteur** (`locomotion/motor.js`, pas fixe) : états `SLASH`, `LEAP` puis `SLAM`, `GUARD`, `DODGE`, `FLIP` ; durées,
+  distances et fenêtres dans `tuning.js`. Quatre coups (diagonal, latéral, inverse, ample) ; appui gardé 0,2 s à partir
+  du moment où le coup suivant est permis, donc jamais perdu pendant un coup ; saut, roulade et esquive coupent le
+  retour, pas la frappe. `player.invincible` (et `loco.invincible`) : 0,03 à 0,27 s de l'esquive, 0,05 à 0,42 s du
+  salto. Pendant ces gestes, `Player.update` sort des obstacles au même rayon que le balayage : contre un mur,
+  l'arrivée ne dépend plus de la cadence d'affichage.
+- **Poses** : `locomotion/combatPose.js` (pur : poses clés, hanches puis torse puis bras, appuis des pieds) ;
+  `character/epeeEnMain.js` (mains, lame et pieds par cinématique inverse, tirer et ranger l'épée) ; `rig.js` (bras,
+  main, jambe). L'ancienne pose `swordAttack` est retirée. Rangement après 3 s sans attaque ni garde, ou dès le sprint.
+- **Lame dans le monde** : `locomotion/arcLame.js` (pur : arc réel entre deux images, cibles traversées) et
+  `gameplay/Combat.js` (`game.combat`) : traînée (`character/traineeLame.js`), herbe fauchée sous la lame, `touches`.
+  Pas d'ennemis : un futur système inscrit ses cibles par `game.combat.cibles.add({ x, y, z, r, h, onCoup })`.
+- **Retours** : `feedback.js` et `AudioEngine` (`epee(coup)`, `impactEpee`, `toucheEpee`, `esquive`) ; arrêt sur image de
+  0,05 s et secousse seulement si un coup touche ou à l'impact du saut vertical, coupés par « Caméra stable ».
+- **Tests** : `tests/combat.test.js` (41 : durées, distances, enchaînement, appuis gardés, murs de face et en biais,
+  pentes, refus, lame hors du corps, pieds sans glisse, rangement, arc et cibles, à 30, 60 et 120 images par seconde),
+  banc `tests/helpers/combat.js` ; `tests/gamepad.test.js` (L2, R2, ✕ en garde, □).
 
 ### Sauvegarde
 
@@ -638,6 +667,23 @@ et domaine concerné).
   égale ; avec la scène à 0,65 au lieu de 0,75, 29,7 ms par image contre 30,8 sans les effets.
 - **Vérifier** : `captures/rendu-avant-apres.png` ; `tests/lumiere.test.js`, `tests/faces.test.js`.
 
+### Manoir aux tourelles BAT-024 : pièces sculptées et matières procédurales (06/12/2026)
+
+- **Modèle** (`src/models/batiments/manoir-tourelles/`, détails dans sa `FICHE.md`) : moellons, pierres de taille,
+  ardoises et poutres sculptés dans Blender (`pieces.gen.js`, posés par `pieces.js`) ; 94 292 triangles (budget
+  95 000 / 4 000 accordé). Une seule géométrie pour toutes les poses.
+- **Matières** : roche, pierre de taille, enduit, chêne, ardoise et fer calculés par des nœuds Blender, cuits sans
+  raccord (`public/textures/matieres/manoir-*.jpg`, 6 Mo). Codes 11 à 16 de `render/builder.js`, lus dans
+  `render/shaders/materials.js` selon l'attribut `aLoc` (place dans la pièce, occlusion). Les tableaux de textures
+  passent de 6 à 12 couches de 1 024 px : environ 134 Mo de mémoire graphique au lieu de 67.
+- **Refaire** : `scripts/modeles/manoir/` (`blender/matieres.py`, `blender/pieces.py`, `empile.py`).
+- **Habillage des bourgs** : un modèle peut déclarer ses portes (`geometry.userData.ouvertures`) ; ni lierre ni pot devant.
+- **Faces personnalisées** : repères de `src/world/poses.json` reportés sur le nouveau maillage (deux manoirs).
+- **Mesures** (1 280 × 960, un manoir fin à l'écran) : 13,5 ms par image contre 12,9 en version allégée, vue de face ;
+  13,6 contre 12,6 devant la porte.
+- **Vérifier** : `captures/manoir-avant-apres.jpg` ; `node scripts/modeles/mesure.mjs BAT-024 --json` ; en jeu, place du
+  Plateau venté (−6 ; −762).
+
 ### Ville : fluidité, foule réglable, habillage des bourgs (06/12/2026)
 
 - **Lag en ville** (mesuré : tâches longues de 170 à 316 ms en marchant) : chemins pavés bâtis en étapes de
@@ -738,6 +784,17 @@ et domaine concerné).
 
 ## État courant (30/11/2026)
 
+- **Épée et esquives refaites** (08/12 ; demande : « refais les attaques à l'épée et les esquives du joueur ») : voir
+  « Coup d'épée ». Non commité. Essayé en jeu dans un Chrome sans fenêtre : à l'arrêt, en course, en pente, contre les
+  murs de la ville (360 essais, aucun mur traversé, même arrivée à 30, 60 et 120 images par seconde), vraies touches et
+  manette simulée. Reste : le ressenti avec une vraie manette (vibrations comprises) et les sons à l'oreille.
+  `npm test` : les 3 échecs déjà connus, aucun nouveau.
+- **Manoir BAT-024 refait dans Blender** (06/12 ; demande : « correction poussé -> realiste sur blender avec materiaux
+  texture procedurale de roche ») : voir « Manoir aux tourelles BAT-024 ». Non commité. Reste : fleurs et pots encore
+  simples ; sur le manoir de (−19 ; −202), l'habillage en moellons posé en mode Création se superpose mal aux pierres
+  sculptées (à retirer ou à refaire). Empreinte de BAT-024 ajoutée seule. `npm test` : 3 échecs déjà connus (empreintes de
+  BAT-025, STR-028, 030, 033 et 034 ; trou MON-012/013 ; salle de BAT-025), plus l'herbe chronométrée quand la machine est
+  chargée (verte seule).
 - **Personnage sculpté d'après la planche, cheveux en filaments** (06/12) : voir « Personnage ». Reste : revue à l'œil
   des autres tenues et des animations (assis, grimpe, nage) avec ce corps.
 - **Ombres de contact, lissage, lumière indirecte** (06/12 ; demande : « Oui, le rendu d'abord ») : voir

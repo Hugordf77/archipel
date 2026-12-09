@@ -1,4 +1,4 @@
-// Trésors du jour sur les plages de l'île de départ : coquillage (OBJ-012), étoile de mer (OBJ-013), pêche
+// Trésors du jour sur la plage du port : coquillage (OBJ-012), étoile de mer (OBJ-013), pêche
 // (OBJ-014), perle (OBJ-015) et verre poli (OBJ-016) ; rnd tire la couleur et l'orientation.
 import * as THREE from 'three';
 import { Builder, G } from '../../../render/builder.js';
@@ -40,7 +40,7 @@ export function collectibleMesh(kind, rnd) {
 }
 
 // fiche d'un trésor : v tire une des six graines
-const collect = (k) => ({ ref: `collect:${k}`, usedIn: ['plages de l\'île de départ'], params: { v: [0, 5] }, build: ({ v = 0 } = {}) => assembleMesh(collectibleMesh(k, mulberry32(7 + v))) });
+const collect = (k) => ({ ref: `collect:${k}`, usedIn: ['plage du port'], params: { v: [0, 5] }, build: ({ v = 0 } = {}) => assembleMesh(collectibleMesh(k, mulberry32(7 + v))) });
 
 export default [
   fiche('OBJ-012', 'coquillage', 'Coquillage', collect('coquillage'), { tags: ['trésor du jour'] }),

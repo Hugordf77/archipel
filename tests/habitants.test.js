@@ -11,12 +11,16 @@ const { repliques, nomsVillageois, PRENOMS } = await import('../src/world/pnj/di
 const { PNJ_NOMMES } = await import('../src/world/pnj/nommes.js');
 const { Pnj, REGARD } = await import('../src/entities/pnj/Pnj.js');
 const { genererGenome } = await import('../src/entities/pnj/genome.js');
-const { waterDepth, groundAt } = await import('../src/world/navigation.js');
+const { waterDepth, groundAt, setGroundProvider } = await import('../src/world/navigation.js');
 
-// île de départ seule (sol toujours chargé) ; les bourgs des îles générées attendent leur sol
-const monde = () => ({ root: new THREE.Group(), islands: null, world: { dayCycle: { hour: 9 } } });
+// un bourg d'essai, à la place de celui du Sommet givré, sur un pré rond de 34 m au relief doux, la mer autour ; les vrais bourgs attendent leur sol
+const ESSAI = { id: 'essai', nom: 'Bourg d’essai', ile: 'sommet', x: 0, z: 0, rayon: 18, villageois: 6 };
+const PRE = 34;
+const sol = (x, z) => (Math.hypot(x, z) < PRE + 20 ? Math.min(1.4 + Math.sin(x * 0.2) * 0.2, (PRE - Math.hypot(x, z)) * 0.3) : null);
+setGroundProvider(sol);
+const monde = () => ({ root: new THREE.Group(), islands: { heightAt: sol }, world: { dayCycle: { hour: 9 } } });
 // périmètres par défaut (sans src/world/bourgs.json)
-const habitants = () => new Habitants(monde(), { reglages: null });
+const habitants = () => new Habitants(monde(), { bourgs: [ESSAI, ...BOURGS.filter((b) => b.ile !== ESSAI.ile)], reglages: null });
 const simuler = (H, player, secondes, dt = 1 / 30) => { for (let t = 0; t < secondes; t += dt) H.update(dt, player); };
 
 describe('PNJ : regard (Pnj.regarder)', () => {
@@ -40,12 +44,11 @@ describe('PNJ : regard (Pnj.regarder)', () => {
 });
 
 describe('PNJ : habitants', () => {
-  it('le bourg de l\'île de départ se peuple, ses PNJ déambulent sur la terre ferme dans son périmètre', () => {
+  it('un bourg se peuple, ses PNJ déambulent sur la terre ferme dans son périmètre', () => {
     const H = habitants();
     const loin = { pos: new THREE.Vector3(30, 1, 30) };
     simuler(H, loin, 1);
-    const depart = BOURGS.find((b) => b.id === 'depart');
-    expect(H.liste.length).toBe(depart.villageois);
+    expect(H.liste.length).toBe(H.bourg('essai').genomes.length);
     const debut = H.liste.map((h) => [h.x, h.z]);
     simuler(H, loin, 40);
     const bouge = H.liste.filter((h, i) => Math.hypot(h.x - debut[i][0], h.z - debut[i][1]) > 0.5).length;
@@ -97,22 +100,21 @@ describe('PNJ : habitants', () => {
   });
   it('densité réglable : la foule grossit, seuls les plus proches sont dessinés, maillages construits au budget', () => {
     const H = habitants();
-    const depart = BOURGS.find((b) => b.id === 'depart');
     const joueur = { pos: new THREE.Vector3(30, 1, 30) };
     simuler(H, joueur, 1);
-    expect(H.liste.length).toBe(depart.villageois);
+    expect(H.liste.length).toBe(H.bourg('essai').genomes.length);
     H.reglerDensite(20); // borné à FOULE.densiteMax
     expect(H.densite).toBe(FOULE.densiteMax);
     expect(H.liste.length).toBe(0); // le bourg se refait à la nouvelle densité
     simuler(H, joueur, 4);
-    expect(H.liste.length).toBeGreaterThan(depart.villageois * 6);
+    expect(H.liste.length).toBeGreaterThan(ESSAI.villageois * 6);
     const vus = H.liste.filter((h) => h.pnj?.root.visible || h.loin?.root.visible).length;
     expect(vus).toBeGreaterThan(0);
     expect(vus).toBeLessThanOrEqual(FOULE.affiches);
     for (const h of H.liste) expect(Math.hypot(h.x - h.bourg.x, h.z - h.bourg.z)).toBeLessThan(h.bourg.rayon + 1);
     H.reglerDensite(1);
     simuler(H, joueur, 1);
-    expect(H.liste.length).toBe(depart.villageois);
+    expect(H.liste.length).toBe(H.bourg('essai').genomes.length);
   });
 });
 
@@ -203,8 +205,8 @@ describe('PNJ : périmètre des bourgs', () => {
     const H = habitants();
     const loin = { pos: new THREE.Vector3(30, 1, 30) };
     simuler(H, loin, 1);
-    const b = H.bourg('depart');
-    const avant = H.regler('depart', { rayon: 7 });
+    const b = H.bourg('essai');
+    const avant = H.regler('essai', { rayon: 7 });
     expect(avant.rayon).toBe(18);
     expect(b.rayon).toBe(7);
     for (let k = 0; k < 200; k++) {
@@ -220,7 +222,7 @@ describe('PNJ : périmètre des bourgs', () => {
     const H = habitants();
     const joueur = { pos: new THREE.Vector3(10, 1, 10) };
     simuler(H, joueur, 1);
-    H.regler('depart', { x: 8, z: 2, rayon: 10 });
+    H.regler('essai', { x: 8, z: 2, rayon: 10 });
     expect(H.liste.length).toBe(0);
     simuler(H, joueur, 0.2);
     expect(H.liste.length).toBeGreaterThan(0);
@@ -231,7 +233,7 @@ describe('PNJ : périmètre des bourgs', () => {
     const H = new Habitants(monde(), { reglages: { version: 1, bourgs: [{ id: 'plateau', x: 20, z: -760, rayon: 500 }, { id: 'inconnu', x: 0, z: 0, rayon: 5 }] } });
     const p = H.bourg('plateau');
     expect([p.x, p.z, p.rayon]).toEqual([20, -760, RAYON.max]);
-    expect(H.bourg('depart').rayon).toBe(BOURGS.find((b) => b.id === 'depart').rayon);
+    expect(H.bourg('cote').rayon).toBe(BOURGS.find((b) => b.id === 'cote').rayon);
     const data = H.donnees();
     const D = new Habitants(monde(), { reglages: JSON.parse(JSON.stringify(data)) });
     expect(D.donnees()).toEqual(data);

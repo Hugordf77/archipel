@@ -28,7 +28,7 @@ const ecrire = (p, contenu) => {
 const tache = (id) => charger(r).etat.taches.get(id);
 const FICHE = 'production/fiches/ZONE-ILE-VERTE.json';
 const fiche = (extra = {}) => ({
-  zone_id: 'ZONE-ILE-VERTE', version: 1, perimetre: { regions: ['home'], centre: { x: 0, z: 0 }, rayon: 450 }, relief: 'collines', biomes: ['prairie'],
+  zone_id: 'ZONE-ILE-VERTE', version: 1, perimetre: { regions: ['cote-aux-villages'], centre: { x: -100, z: -400 }, rayon: 450 }, relief: 'collines', biomes: ['prairie'],
   chemins: { principaux: [], secondaires: [] }, acces: [{ nom: 'Ponton', statut: 'proposition' }], sorties: [{ nom: 'Ponton', statut: 'proposition' }],
   connexions: [{ zone: 'ZONE-PLAINES-COLOREES', moyen: 'bateau', statut: 'proposition' }], reperes: [{ nom: 'Moulin', statut: 'proposition' }],
   points_interet: [{ nom: 'Maison', statut: 'proposition' }], espaces_vides: [], narration: { fonction: 'Le souvenir du départ', statut: 'proposition' },

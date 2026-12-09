@@ -156,7 +156,7 @@ export async function calculer({ seul = null } = {}) {
       } else if (kind === 'kind') physique[m.id] = { encombrement: KIND_RADIUS[key] };
     }
     if (seul) return { fiches, modeles, physique };
-    return { fiches, modeles, physique, tables: await tables(), ileDepart: await ileDepart() };
+    return { fiches, modeles, physique, tables: await tables() };
   } finally {
     Math.random = random;
     performance.now = now;
@@ -191,16 +191,6 @@ async function tables() {
     vegetation: { ROCKY: [...V.ROCKY].sort(), CAP_COLORS: V.CAP_COLORS, KIND_RADIUS },
     fauneDepart: { GULL_PIVOTS: F.GULL_PIVOTS, BUTTERFLY_PIVOTS: F.BUTTERFLY_PIVOTS, CRAB_LEG_PIVOTS: F.CRAB_LEG_PIVOTS },
   });
-}
-
-// île de départ : obstacles posés par le jeu autour de ses bâtiments et de son mobilier
-async function ileDepart() {
-  const { buildProps } = await charge('src/world/home/props.js');
-  const { Flowers } = await charge('src/world/home/flowers.js');
-  Math.random = graine(11);
-  const p = buildProps();
-  const raretes = new Flowers([]).rares.map((r) => ({ id: r.id, obstacles: r.obstacles }));
-  return { obstacles: net(p.obstacles), lanternes: net(p.lanterns), spots: net(p.spots), raretes: net(raretes) };
 }
 
 // --- comparaison ------------------------------------------------------------------------

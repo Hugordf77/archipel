@@ -176,7 +176,8 @@ describe('PNJ, E3 : bibliothèque des pièces et fiches', () => {
   });
 
   it('50 fiches PNJ-001 à PNJ-050, sans trou, en versions détaillée et allégée dans le budget, sans noir', () => {
-    const fiches = R.MODELS.filter((m) => m.category === 'pnj');
+    // (PNJ-051 et PNJ-052, sculptés à part et de budget accordé, ont leurs tests : vieux-villageois.test.js, guilhem.test.js)
+    const fiches = R.MODELS.filter((m) => m.category === 'pnj' && !['PNJ-051', 'PNJ-052'].includes(m.id));
     expect(fiches.map((m) => m.id)).toEqual(Array.from({ length: 50 }, (_, i) => `PNJ-${String(i + 1).padStart(3, '0')}`));
     for (const m of fiches) {
       expect(m.budget).toEqual({ triangles: 3000, lod: 900 });

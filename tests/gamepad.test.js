@@ -126,6 +126,57 @@ describe('actions en jeu', () => {
     return { pad, keys, frame, game };
   };
 
+  it('à pied : R2 change la distance de la caméra, L2 tient la garde sans zoomer ; à la voile, les deux zooment', () => {
+    const { pad, frame, game } = setup();
+    const vu = [];
+    game.rig = { rotate() {}, zoom: () => vu.push('zoom'), cycleZoom: () => vu.push('distance') };
+    const gachettes = (l, r, btns) => {
+      pad.trig.l = l;
+      pad.trig.r = r;
+      frame(btns);
+    };
+    gachettes(0, 1, [BTN.R2]);
+    gachettes(0, 1, [BTN.R2]); // tenue : une seule fois
+    expect(vu).toEqual(['distance']);
+    gachettes(1, 0, [BTN.L2]);
+    expect(vu).toEqual(['distance']);
+    expect(pad.guard).toBe(true);
+    gachettes(0, 0, []);
+    expect(pad.guard).toBe(false);
+    game.sailing.aboard = true;
+    gachettes(1, 0, [BTN.L2]);
+    gachettes(0, 1, [BTN.R2]);
+    expect(vu).toEqual(['distance', 'zoom', 'zoom']);
+    game.sailing.aboard = false;
+    game.airRide.riding = true;
+    gachettes(0, 1, [BTN.R2]);
+    expect(vu).toHaveLength(3);
+    expect(pad.held.has('Space')).toBe(true);
+  });
+
+  it('en garde, ✕ saute (esquive) sans interagir ; □ reste l’outil sur une cible de récolte, sinon l’épée', () => {
+    const { pad, frame, game, keys } = setup();
+    let interactions = 0;
+    let outil = 0;
+    game.peutCombattre = () => true;
+    game.interactPrimary = () => (interactions++, true);
+    frame([BTN.L2]);
+    frame([BTN.L2, BTN.CROSS]);
+    expect(pad.consume('jump')).toBe(true);
+    expect(interactions).toBe(0);
+    frame([]);
+    frame([BTN.CROSS]);
+    expect(interactions).toBe(1);
+    frame([]);
+    frame([BTN.SQUARE]);
+    expect(keys).toEqual(['KeyV']);
+    game.gather = { target: {}, act: () => outil++ };
+    frame([]);
+    frame([BTN.SQUARE]);
+    expect(outil).toBe(1);
+    expect(keys).toEqual(['KeyV']);
+  });
+
   it('court après un clic sur le stick gauche, jusqu’à ce qu’on le lâche', () => {
     const { pad, frame } = setup();
     frame([], [0, 1]);

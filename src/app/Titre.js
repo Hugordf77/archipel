@@ -208,7 +208,6 @@ export class Titre {
     g.ciel.update(dt);
     g.marine?.update(dt, P.x, P.z, { wind: U.uWindStrength.value, storm: false });
     g.world.followOcean(lf.x, lf.z);
-    g.world.setHomeDetail(false);
     g.weather.update(dt, lf);
     g.world.rain = 0;
     g.world.update(dt, g.camera);
@@ -309,6 +308,7 @@ export class Titre {
     if (avecFondu) {
       g.fade.dataset.texte = 'L’archipel se dessine…';
       await g.islands.preload(p.x, p.z);
+      g.poserJoueur();
     }
     this.actif = false;
     this.ecran?.detruire();

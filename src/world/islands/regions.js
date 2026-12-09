@@ -60,10 +60,8 @@ export function islandsInRange(x, z, range) {
 }
 
 // Zone nommée au point (x, z) du monde : sur une île (jusqu'à 40 m au large de sa côte), la zone de
-// l'île la plus proche ; en mer, la zone dont l'aire contient le point ; près du départ, « Ton île ».
-const HOME_ZONE = { id: 'home', name: ARCHIPEL.home.name, sous: 'Ton île de départ', x: 0, z: 0, lx: 0, lz: 0 };
+// l'île la plus proche ; en mer, la zone dont l'aire contient le point.
 export function zoneAt(x, z) {
-  if (Math.hypot(x - ARCHIPEL.home.x, z - ARCHIPEL.home.z) < ARCHIPEL.home.r + 50) return HOME_ZONE;
   for (const d of ILES) {
     if (Math.abs(x - d.x) > d.r + 120 || Math.abs(z - d.z) > d.r + 120) continue;
     const c = reliefContext(d);

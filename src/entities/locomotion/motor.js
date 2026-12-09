@@ -23,6 +23,14 @@
 // brut I.stick = { x, y } (indépendant de la caméra ; absent : nul) : y monte ou descend, x tourne
 // (x > 0 : θ croît, vers la droite de l'écran caméra derrière). Le tronc quitté (trunkExit) doit être
 // ignoré par env.sweep tant que le corps n'est pas sorti de son encombrement.
+//
+// Épée et esquives (réglages : fin de tuning.js ; poses : combatPose.js) : SLASH (coups au sol, m.coup 1 à 4,
+// m.coupId change à chaque départ), LEAP puis SLAM (saut vertical), GUARD (garde : cap gardé, on se déplace
+// dans toutes les directions), DODGE (côté : m.cote, + vers le x local +) et FLIP (salto arrière).
+// I.attack : appui d'attaque ; I.guard : garde tenue ; I.armed === false : coups refusés (porter, décor…).
+// Les bonds d'esquive suivent le terrain : m.y reste au sol, m.hop est la hauteur au-dessus (rendu : y + hop) ;
+// un sol qui se dérobe rend le corps à la chute, hauteur et vitesse gardées. m.invincible : fenêtre d'esquive.
+// m.gel : arrêt sur image (s) pendant lequel rien n'avance (freezeMotor ; m.gelActif = false le coupe).
 import { tuningFor, SURFACES } from './tuning.js';
 import { trunkFrame, trunkClosest, trunkSAtY, trunkLength } from './trunk.js';
 
@@ -40,8 +48,16 @@ const GRIP = new Set(['IDLE', 'WALK', 'RUN', 'SPRINT', 'LAND', 'ROLL_RECOVER']);
 const ON_THE_SPOT = new Set(['TURN', 'PIVOT']);
 // la main ne se pose qu'au sprint
 const HAND_STATES = new Set(['SPRINT']);
+// esquives, coups : états où un geste engagé mène le corps
+export const COUPS = new Set(['SLASH', 'LEAP', 'SLAM']);
+export const ESQUIVES = new Set(['DODGE', 'FLIP']);
+// un coup au sol peut partir de là (LAND et SLASH : sous conditions, voir canSlash)
+const SLASH_FROM = new Set(['IDLE', 'WALK', 'RUN', 'SPRINT', 'GUARD', 'TURN', 'PIVOT', 'SKID', 'ROLL_RECOVER']);
+const GUARD_FROM = new Set(['IDLE', 'WALK', 'RUN', 'SPRINT', 'TURN', 'ROLL_RECOVER']);
 // sur un tronc
 export const CLIMBING = new Set(['CLIMB', 'CLIMB_TOP']);
+// accroché à un bâtiment (section « Murs », en fin de fichier)
+export const MURS = new Set(['WALL_CLIMB', 'LEDGE', 'MANTLE']);
 
 export const wrapAngle = (a) => {
   let r = (a + Math.PI) % TAU;
@@ -90,6 +106,13 @@ export function createMotor(profile = 'realiste') {
     // tronc quitté (ignoré par le balayage jusqu'à en être sorti) ; pas de nouvelle accroche à noGrab
     // pendant noGrabT, ni en l'air si noGrabAir (lâcher : jusqu'au sol)
     trunkExit: null, trunkExitT: 0, noGrab: null, noGrabT: 0, noGrabAir: false,
+    // mur : pan grimpé (ou null), abscisse le long du pan, hauteur de la racine contre le mur, passage du mur
+    // (0) au bord du toit (1), avancée du hissage (0 à 1) et son sens, temps au bord ; pan qu'on quitte
+    mur: null, murU: 0, murY: 0, murK: 0, murT: 0, murSens: 1, bordT: 0, murExit: null, murExitT: 0,
+    // épée et esquives (voir l'en-tête) : coup en cours, numéro de départ, appui gardé, reste de suite,
+    // élan de course gardé, trajet prévu et parcouru du geste, temps avant l'impact du saut vertical
+    coup: 0, coupId: 0, attBuf: 0, comboT: 0, elanV: 0, prevu: 0, fait: 0, tti: 0, leapOn: false, sursaut: false, gardeSaut: false, y0: 0,
+    cote: 0, hop: 0, pHop: 0, hopV: 0, invincible: false, gel: 0, gelActif: true,
     acc: 0,
     events: [],
   };
@@ -127,8 +150,12 @@ export function resetMotor(m, x, y, z, heading = m.heading) {
   clearClimb(m);
   m.trunkJump = null;
   m.trunkExit = m.noGrab = null;
-  m.trunkExitT = m.noGrabT = 0;
+  m.murExit = null;
+  m.trunkExitT = m.noGrabT = m.murExitT = 0;
   m.noGrabAir = false;
+  m.coup = m.attBuf = m.comboT = m.elanV = m.prevu = m.fait = m.tti = m.cote = 0;
+  m.hop = m.pHop = m.hopV = m.gel = 0;
+  m.leapOn = m.sursaut = m.gardeSaut = m.invincible = false;
   m.acc = 0;
   setState(m, 'IDLE');
 }
@@ -200,6 +227,7 @@ export function stepMotor(m, I, env, dt) {
   const T = m.T;
   if (I.jump) m.jumpBuf = T.jumpBuffer;
   if (I.roll) m.rollBuf = T.rollBuffer;
+  if (I.attack) m.attBuf = T.coupTampon;
   m.acc += Math.min(Math.max(dt, 0), 0.1);
   // marge d'arrondi : 4 pas pour une image à 30 Hz, jamais 3 puis 5
   while (m.acc >= H - 1e-7) {
@@ -213,12 +241,27 @@ export function interpolate(m, out) {
   const a = clamp(m.acc / H, 0, 1);
   out.x = m.px + (m.x - m.px) * a;
   out.y = m.py + (m.y - m.py) * a;
+  out.hop = m.pHop + (m.hop - m.pHop) * a;
   out.z = m.pz + (m.z - m.pz) * a;
   out.heading = m.pHeading + wrapAngle(m.heading - m.pHeading) * a;
   return out;
 }
 
+// Arrêt sur image : le corps et son geste se figent (les appuis continuent d'être gardés)
+export function freezeMotor(m, t = m.T.gelImpact) {
+  if (m.gelActif) m.gel = Math.max(m.gel, t);
+}
+
 function substep(m, I, env, h) {
+  if (m.gel > 1e-9) {
+    m.gel -= h;
+    m.px = m.x;
+    m.py = m.y;
+    m.pz = m.z;
+    m.pHop = m.hop;
+    m.pHeading = m.heading;
+    return;
+  }
   // vitesse monde et état au début du pas : base des accélérations mesurées
   const fx = Math.sin(m.heading);
   const fz = Math.cos(m.heading);
@@ -227,6 +270,7 @@ function substep(m, I, env, h) {
   const from = m.state;
   stateStep(m, I, env, h);
   if (m.trunkExit) exitStep(m, env, h);
+  if (m.murExit) sortieMurStep(m, env, h);
   const surf = SURFACES[env.surface] || SURFACES.grass;
   measureAccel(m, I, h, surf, vx0, vz0, from);
   bankStep(m, I, h);
@@ -239,10 +283,15 @@ function stateStep(m, I, env, h) {
   m.py = m.y;
   m.pz = m.z;
   m.pHeading = m.heading;
+  m.pHop = m.hop;
   m.t += h;
   m.sinceRoll += h;
-  if (m.jumpBuf > 0) m.jumpBuf -= h;
-  if (m.rollBuf > 0) m.rollBuf -= h;
+  // pendant un coup, les appuis attendent le moment où ils peuvent servir
+  if (m.jumpBuf > 0 && !(m.state === 'SLASH' && !slashFree(m))) m.jumpBuf -= h;
+  if (m.rollBuf > 0 && !(m.state === 'SLASH' && !slashFree(m))) m.rollBuf -= h;
+  if (m.attBuf > 0 && !((m.state === 'SLASH' || m.state === 'SLAM') && !slashOpen(m))) m.attBuf -= h;
+  if (m.comboT > 0) m.comboT -= h;
+  m.invincible = false;
   if (m.coyote > 0) m.coyote -= h;
   if (m.boostT > 0) m.boostT -= h;
   if (m.noGrabT > 0) m.noGrabT -= h;
@@ -264,16 +313,24 @@ function stateStep(m, I, env, h) {
   if (I.swim) {
     // jamais à la nage : on lâche le tronc
     if (m.trunk) leaveTrunk(m, 'interdit');
+    if (m.mur) leaveMur(m, 'interdit');
     swimStep(m, I, env, h, has, dTheta);
     m.hadInput = has;
     return;
   }
   if (m.state === 'SWIM') setState(m, 'IDLE');
 
-  // appuis mémorisés : saut (contre un tronc, il accroche directement) puis roulade
-  if (m.jumpBuf > 0 && (m.grounded || m.coyote > 0) && canJump(m)) {
-    if (!(m.grounded && tryGrab(m, I, env, true))) startJump(m);
-  } else if (m.rollBuf > 0 && m.grounded) tryRoll(m, I, has, dTheta);
+  // garde : prise et quittée au sol, hors d'un geste
+  if (I.guard && m.grounded && GUARD_FROM.has(m.state)) setState(m, 'GUARD');
+  else if (!I.guard && m.state === 'GUARD') setLoco(m, has);
+  // épée, puis appuis mémorisés : saut (contre un tronc, il accroche directement ; en garde, il esquive), roulade
+  if (m.attBuf > 0 && I.armed !== false && tryAttack(m, I)) {
+    // le coup est parti
+  } else if (m.jumpBuf > 0 && I.guard && m.grounded && tryDodge(m, I, has)) {
+    // l'esquive est partie
+  } else if (m.jumpBuf > 0 && (m.grounded || m.coyote > 0) && canJump(m)) {
+    if (!(m.grounded && (tryGrab(m, I, env, true) || tryMur(m, I, env, true)))) startJump(m);
+  } else if (m.rollBuf > 0 && m.grounded && !tryDescente(m, I, env)) tryRoll(m, I, has, dTheta);
 
   switch (m.state) {
     case 'SKID':
@@ -295,7 +352,12 @@ function stateStep(m, I, env, h) {
     case 'FALL':
       airStep(m, I, env, h, surf, has, dTheta);
       // en l'air (saut ou chute), le corps qui passe près d'un tronc s'y accroche
-      if ((m.state === 'JUMP' || m.state === 'FALL') && !m.grounded) tryGrab(m, I, env, false);
+      if ((m.state === 'JUMP' || m.state === 'FALL') && !m.grounded && !tryGrab(m, I, env, false)) tryMur(m, I, env, false);
+      break;
+    case 'WALL_CLIMB':
+    case 'LEDGE':
+    case 'MANTLE':
+      murStep(m, I, env, h);
       break;
     case 'CLIMB':
     case 'CLIMB_TOP':
@@ -303,6 +365,26 @@ function stateStep(m, I, env, h) {
       break;
     case 'SLIDE':
       slideStep(m, I, env, h, has, target);
+      break;
+    case 'SLASH':
+      slashStep(m, I, env, h, has, dTheta);
+      break;
+    case 'LEAP':
+      leapStep(m, I, env, h, has, dTheta);
+      break;
+    case 'SLAM':
+      m.v = m.vLat = m.omega = 0;
+      vertical(m, env, h);
+      if (m.state === 'SLAM' && (m.t >= T.sautRetour - 1e-9 || (has && m.t >= T.sautRetour * 0.75))) endMove(m, I, has);
+      break;
+    case 'GUARD':
+      guardStep(m, I, env, h, surf, has);
+      break;
+    case 'DODGE':
+      dodgeStep(m, I, env, h, has);
+      break;
+    case 'FLIP':
+      flipStep(m, I, env, h, has);
       break;
     case 'TRIP':
       tripStep(m, env, h);
@@ -617,6 +699,7 @@ function land(m, gy, impact) {
   // de retour au sol : le tronc lâché redevient saisissable, le saut depuis un tronc est fini
   m.noGrabAir = false;
   m.trunkJump = null;
+  m.sursaut = false;
   const airTime = m.airTime;
   m.airTime = 0;
   if (m.state === 'TRIP') {
@@ -626,6 +709,16 @@ function land(m, gy, impact) {
     return;
   }
   emit(m, 'land', { impact, airTime });
+  if (m.state === 'LEAP') {
+    // la lame frappe le sol : impact marqué, arrêt net des pieds, puis retour
+    m.v = m.vLat = m.omega = 0;
+    m.landHeavy = false;
+    m.tti = 0;
+    setState(m, 'SLAM');
+    emit(m, 'slam', { impact });
+    freezeMotor(m);
+    return;
+  }
   if (impact > T.landHeavy) {
     if (m.v > 2) {
       startRoll(m, null, false, 0, 'land');
@@ -780,6 +873,9 @@ function canJump(m) {
   if (m.state === 'BONK' || m.state === 'JUMP' || m.state === 'TRIP' || m.state === 'FALLEN' || m.state === 'GETUP') return false;
   if (m.state === 'LAND' && m.landHeavy) return false;
   if (m.state === 'FALL') return m.coyote > 0;
+  // un geste engagé ne se coupe pas, sauf le retour d'un coup
+  if (m.state === 'SLASH') return slashFree(m);
+  if (m.state === 'LEAP' || m.state === 'SLAM' || ESQUIVES.has(m.state)) return false;
   return true;
 }
 
@@ -794,6 +890,10 @@ function startJump(m) {
   m.jumpBuf = 0;
   m.jumpCutDone = false;
   m.airTime = 0;
+  // saut parti de la garde : une attaque juste après donne le saut vertical complet
+  m.gardeSaut = m.state === 'GUARD';
+  m.y0 = m.y;
+  m.coup = 0;
   setState(m, 'JUMP');
   emit(m, 'jump', { long });
 }
@@ -836,6 +936,14 @@ function tryRoll(m, I, has, dTheta) {
     case 'TRIP':
     case 'FALLEN':
     case 'GETUP':
+    case 'LEAP':
+    case 'SLAM':
+    case 'DODGE':
+    case 'FLIP':
+      return;
+    case 'SLASH':
+      // la roulade coupe le retour d'un coup, jamais sa frappe
+      if (slashFree(m)) startRoll(m, I, has, dTheta, 'fresh');
       return;
     case 'LAND':
       if (m.landHeavy) return;
@@ -989,14 +1097,329 @@ function swimStep(m, I, env, h, has, dTheta) {
     m.trunkExit = null;
     m.trunkJump = null;
     m.noGrabAir = false;
+    m.coup = 0;
+    m.sursaut = false;
+    m.hop = m.pHop = m.hopV = 0;
   }
   m.jumpBuf = 0;
   m.rollBuf = 0;
+  m.attBuf = 0;
   steer(m, dTheta, h);
   const V = has ? gaitSpeed(I, T) * (0.35 + 0.65 * Math.max(0, Math.cos(dTheta))) : 0;
   if (m.v < V) m.v = Math.min(V, m.v + T.swimAccel * h);
   else m.v = Math.max(V, m.v - T.swimDrag * h);
   move(m, env, h, T.radius);
+}
+
+// ---------------------------------------------------------------------------
+// Épée : coups au sol enchaînés, saut vertical
+// coup au sol n (1 à 4) : durées de tuning.js
+export const coupDe = (m) => m.T.coups[m.coup - 1];
+// retour d'un coup : frappe finie, une esquive, une roulade ou un saut peuvent le couper
+function slashFree(m) {
+  const C = coupDe(m);
+  return m.t >= C.elan + C.frappe - 1e-9;
+}
+// le coup suivant peut partir (après le dépassement)
+function slashOpen(m) {
+  if (m.state === 'SLAM') return m.t >= m.T.sautOuvre - 1e-9;
+  const C = coupDe(m);
+  return m.t >= C.elan + C.frappe + C.ouvre - 1e-9;
+}
+
+// part du pas (0 à 1) faite au temps t du coup : lisse, finie avec la frappe
+export function slashAdvance(t, C, T) {
+  const a = C.elan * T.coupDepart;
+  return smooth01(clamp((t - a) / (C.elan + C.frappe - a), 0, 1));
+}
+
+function tryAttack(m, I) {
+  const T = m.T;
+  const s = m.state;
+  if (m.grounded) {
+    // garde, saut et attaque ensemble : saut vertical (aussi quand le saut suit de peu l'attaque)
+    if (I.guard && m.jumpBuf > 0 && !backOrSide(m, I) && (SLASH_FROM.has(s) || (s === 'LAND' && !m.landHeavy))) return startLeap(m, true);
+    if (s === 'SLASH' || s === 'SLAM') {
+      if (!slashOpen(m)) return false;
+      return startSlash(m, I, s === 'SLASH' ? (m.coup % T.coups.length) + 1 : 1);
+    }
+    if (SLASH_FROM.has(s) || (s === 'LAND' && !m.landHeavy)) return startSlash(m, I, m.comboT > 0 ? (m.coup % T.coups.length) + 1 : 1);
+    return false;
+  }
+  if (s === 'JUMP' || s === 'FALL') return startLeap(m, m.gardeSaut && s === 'JUMP' && m.t <= T.sautFenetre);
+  return false;
+}
+
+// stick vers le côté ou l'arrière du cap : en garde, le saut esquive
+function backOrSide(m, I) {
+  return I.mag > 0.05 && Math.abs(m.inputAngle) > Math.PI / 4;
+}
+
+function startSlash(m, I, n) {
+  const T = m.T;
+  // l'élan de course passe dans le premier pas, celui d'un coup précédent est fini
+  m.elanV = m.state === 'SLASH' ? 0 : clamp(m.v * Math.cos(m.inputAngle * 0.5), 0, T.coupElanMax);
+  m.v = m.vLat = m.omega = 0;
+  m.carry = false;
+  m.coup = n;
+  m.coupId++;
+  m.attBuf = 0;
+  m.comboT = 0;
+  m.fait = 0;
+  m.prevu = T.coups[n - 1].pas + m.elanV / T.coupElanFrein;
+  m.prev = m.state;
+  m.state = 'SLASH';
+  m.t = 0;
+  emit(m, 'slash', { coup: n });
+  return true;
+}
+
+function slashStep(m, I, env, h, has, dTheta) {
+  const T = m.T;
+  const C = coupDe(m);
+  // saut juste après l'attaque, en garde : les deux comptent ensemble
+  if (I.guard && m.jumpBuf > 0 && m.t <= T.sautFenetre && m.t <= C.elan && !backOrSide(m, I)) {
+    startLeap(m, true);
+    leapStep(m, I, env, h, has, dTheta);
+    return;
+  }
+  if (m.t <= C.elan && has && !I.guard) m.heading = wrapAngle(m.heading + clamp(dTheta, -T.coupVisee * h, T.coupVisee * h));
+  if (m.t >= C.elan && m.t - h < C.elan) emit(m, 'swing', { coup: m.coup });
+  const step = C.pas * (slashAdvance(m.t, C, T) - slashAdvance(m.t - h, C, T));
+  const k = Math.exp(-T.coupElanFrein * h);
+  m.v = step / h + (m.elanV * (1 - k)) / (T.coupElanFrein * h);
+  m.elanV *= k;
+  m.vLat = 0;
+  // au bord d'un vide, on frappe sur place
+  const fx = Math.sin(m.heading);
+  const fz = Math.cos(m.heading);
+  if (m.v > 0 && env.ground(m.x + fx * T.coupBord, m.z + fz * T.coupBord) < m.y - T.snapDown) m.v = m.elanV = 0;
+  const plan = m.v * h;
+  advance(m, env, h, plan);
+  vertical(m, env, h);
+  if (m.state !== 'SLASH') return;
+  const back = m.t - C.elan - C.frappe;
+  if (back >= C.retour - 1e-9 || (has && back >= C.retour * T.coupSortie)) {
+    // l'enchaînement reste ouvert un instant
+    m.comboT = T.coupSuite;
+    endMove(m, I, has);
+  }
+}
+
+// avance le geste de plan (m) ; contre un mur, le reste prévu (m.prevu − m.fait, où se posent les pieds) fond
+function advance(m, env, h, plan) {
+  const r = move(m, env, h, m.T.radius);
+  m.fait += Math.abs(plan);
+  if (r.hit) m.prevu = m.fait + Math.max(0, m.prevu - m.fait) * r.frac;
+  return r;
+}
+
+// fin d'un geste : garde si elle est tenue, sinon allure libre
+function endMove(m, I, has) {
+  m.v = Math.max(0, m.v);
+  m.vLat = 0;
+  if (I.guard) setState(m, 'GUARD');
+  else setLoco(m, has);
+}
+
+// gravités du bond : 2 h / t² en montée et en descente
+const leapUp = (T) => (2 * T.sautHauteur) / (T.sautMontee * T.sautMontee);
+const leapDown = (T) => (2 * T.sautHauteur) / (T.sautDescente * T.sautDescente);
+
+// full : depuis la garde, hauteur et distance réglées ; sinon l'envol en cours, avec un sursaut
+function startLeap(m, full) {
+  const T = m.T;
+  const ground = m.grounded;
+  if (!full && m.sursaut) return false;
+  m.coup = 0;
+  m.coupId++;
+  m.attBuf = m.jumpBuf = m.comboT = 0;
+  m.omega = m.vLat = 0;
+  m.coyote = 0;
+  m.carry = false;
+  m.leapOn = !ground;
+  m.sursaut = true;
+  m.tti = 1;
+  if (full) {
+    m.v = T.sautDistance / (T.sautMontee + T.sautDescente);
+    // parti d'un saut de garde à peine commencé : même sommet
+    if (!ground) m.vy = Math.sqrt(2 * leapUp(T) * Math.max(0.1, T.sautHauteur - (m.y - m.y0)));
+  } else {
+    m.vy = Math.max(m.vy, T.sautSursaut);
+    m.v = Math.max(m.v, T.sautAvance);
+  }
+  setState(m, 'LEAP');
+  emit(m, 'leap', { full });
+  return true;
+}
+
+function leapStep(m, I, env, h, has, dTheta) {
+  const T = m.T;
+  if (!m.leapOn) {
+    // appel au sol, genoux fléchis
+    const v = m.v;
+    m.v = 0;
+    vertical(m, env, h);
+    if (m.state !== 'LEAP') return;
+    m.v = v;
+    if (m.grounded && m.t < T.sautAppel - 1e-9) return;
+    m.leapOn = true;
+    m.grounded = false;
+    m.airTime = 0;
+    m.vy = leapUp(T) * T.sautMontee;
+    emit(m, 'leapOff');
+  }
+  if (has && !I.guard && m.t < T.sautMontee) m.heading = wrapAngle(m.heading + clamp(dTheta, -4 * h, 4 * h));
+  if (m.v > T.sautVitesse) m.v = Math.max(T.sautVitesse, m.v - 14 * h);
+  move(m, env, h, T.radius);
+  // trapèzes : la hauteur ne dépend pas du pas
+  const g = m.vy > 0 ? leapUp(T) : leapDown(T);
+  const vy = Math.max(-T.terminal, m.vy - g * h);
+  m.y += (m.vy + vy) * 0.5 * h;
+  m.vy = vy;
+  m.airTime += h;
+  const gy = env.ground(m.x, m.z);
+  if (m.y <= gy && m.vy <= 0) {
+    land(m, gy, -m.vy);
+    return;
+  }
+  // temps restant avant le sol (pente devant comprise) : la lame s'abat pour y arriver avec les pieds
+  let t = leapTime(m, gy);
+  t = leapTime(m, env.ground(m.x + Math.sin(m.heading) * m.v * t, m.z + Math.cos(m.heading) * m.v * t));
+  const before = m.tti;
+  m.tti = Math.min(t, before);
+  if (before > T.sautFrappe && m.tti <= T.sautFrappe) emit(m, 'swing', { coup: 5 });
+}
+
+function leapTime(m, gy) {
+  const T = m.T;
+  const g2 = leapDown(T);
+  if (m.vy > 0) {
+    const g1 = leapUp(T);
+    const top = m.y + (m.vy * m.vy) / (2 * g1);
+    return m.vy / g1 + Math.sqrt(Math.max(0, (2 * (top - gy)) / g2));
+  }
+  return (m.vy + Math.sqrt(m.vy * m.vy + 2 * g2 * Math.max(0, m.y - gy))) / g2;
+}
+
+// ---------------------------------------------------------------------------
+// Garde et esquives
+function guardStep(m, I, env, h, surf, has) {
+  const T = m.T;
+  if (m.slopeAngle > T.slideAngle && !(has && I.dirX * (env.slopeX || 0) + I.dirZ * (env.slopeZ || 0) > 0.3)) {
+    setState(m, 'SLIDE');
+    emit(m, 'slide');
+    return;
+  }
+  m.omega = 0;
+  const V = has ? T.gardeVitesse * Math.min(1, 0.3 + 0.7 * I.mag) * surf.speed : 0;
+  const dv = V * Math.cos(m.inputAngle) - m.v;
+  const dl = V * Math.sin(m.inputAngle) - m.vLat;
+  const d = Math.hypot(dv, dl);
+  const k = d > 1e-9 ? Math.min(1, (T.gardeAccel * surf.accel * h) / d) : 0;
+  m.v += dv * k;
+  m.vLat += dl * k;
+  // pas de glisse en garde : la vitesse de côté est voulue
+  const lat = m.vLat;
+  const r = move(m, env, h, T.radius);
+  if (!r.hit) m.vLat = lat;
+  vertical(m, env, h);
+}
+
+// Saut en garde : de côté, esquive ; vers l'arrière, salto ; sinon, saut ordinaire
+function tryDodge(m, I, has) {
+  const s = m.state;
+  if (!(s === 'GUARD' || GUARD_FROM.has(s) || (s === 'LAND' && !m.landHeavy) || (s === 'SLASH' && slashFree(m)))) return false;
+  if (!has || !backOrSide(m, I)) return false;
+  const T = m.T;
+  const back = Math.abs(m.inputAngle) > (3 * Math.PI) / 4;
+  m.cote = back ? 0 : Math.sign(m.inputAngle);
+  m.jumpBuf = m.attBuf = m.comboT = 0;
+  m.coup = 0;
+  m.coupId++;
+  m.v = m.vLat = m.omega = 0;
+  m.carry = false;
+  m.fait = 0;
+  m.prevu = back ? T.saltoDistance : T.esquiveDistance;
+  m.prev = m.state;
+  m.state = back ? 'FLIP' : 'DODGE';
+  m.t = 0;
+  emit(m, back ? 'flip' : 'dodge', { side: m.cote });
+  return true;
+}
+
+// Part du trajet (0 à 1) d'une esquive de durée total, au temps t : rien avant depart, puis un élan bref et une
+// vitesse qui s'éteint jusqu'au bout (peu de chemin reste à faire une fois les pieds au sol)
+const ELAN = 0.15;
+const AIRE = ELAN / 2 - (ELAN * ELAN) / 3 + ((1 - ELAN) * (1 - ELAN)) / 2;
+export function dodgeAdvance(t, total, depart = 0) {
+  const u = clamp((t - depart) / (total - depart), 0, 1);
+  if (u < ELAN) return (u * u * (0.5 - u / 3)) / ELAN / AIRE;
+  return 1 - ((1 - u) * (1 - u)) / 2 / AIRE;
+}
+
+// hauteur du bond au-dessus du terrain : parabole entre vol[0] et vol[1]
+export function hopAt(t, vol, height) {
+  const u = clamp((t - vol[0]) / (vol[1] - vol[0]), 0, 1);
+  return 4 * height * u * (1 - u);
+}
+
+// bond au-dessus du terrain ; rend false quand le sol se dérobe (le corps part en chute, hauteur gardée)
+function hopStep(m, env, h, vol, height) {
+  const T = m.T;
+  const hop = hopAt(m.t, vol, height);
+  m.hopV = (hop - m.hop) / h;
+  m.hop = hop;
+  if (m.t >= vol[1] && m.t - h < vol[1]) emit(m, 'dodgeLand', { salto: m.state === 'FLIP', side: m.cote });
+  const gy = env.ground(m.x, m.z);
+  if (gy >= m.y - T.snapDown) {
+    m.y = gy;
+    return true;
+  }
+  m.grounded = false;
+  m.y += m.hop;
+  m.py += m.pHop;
+  m.vy = m.hopV;
+  m.hop = m.pHop = 0;
+  m.airTime = 0;
+  m.coyote = 0;
+  return false;
+}
+
+function dodgeStep(m, I, env, h, has) {
+  const T = m.T;
+  const step = T.esquiveDistance * (dodgeAdvance(m.t, T.esquiveTemps, T.esquiveDepart) - dodgeAdvance(m.t - h, T.esquiveTemps, T.esquiveDepart));
+  m.v = 0;
+  m.vLat = (m.cote * step) / h;
+  m.invincible = m.t >= T.esquiveInv[0] && m.t <= T.esquiveInv[1];
+  const lat = m.vLat;
+  const r = advance(m, env, h, step);
+  if (!r.hit) m.vLat = lat;
+  if (!hopStep(m, env, h, T.esquiveVol, T.esquiveHauteur)) {
+    setState(m, 'FALL');
+    return;
+  }
+  if (m.t >= T.esquiveTemps - 1e-9) endMove(m, I, has);
+}
+
+function flipStep(m, I, env, h, has) {
+  const T = m.T;
+  const step = T.saltoDistance * (dodgeAdvance(m.t, T.saltoTemps, T.saltoDepart) - dodgeAdvance(m.t - h, T.saltoTemps, T.saltoDepart));
+  m.vLat = 0;
+  m.v = -step / h;
+  m.invincible = m.t >= T.saltoInv[0] && m.t <= T.saltoInv[1];
+  advance(m, env, h, step);
+  if (m.grounded) hopStep(m, env, h, T.saltoVol, T.saltoHauteur);
+  else {
+    // le sol s'est dérobé : le tour se finit en l'air
+    vertical(m, env, h);
+    if (m.state !== 'FLIP') return;
+  }
+  if (m.t < T.saltoTemps - 1e-9) return;
+  if (m.grounded) {
+    m.v = 0;
+    endMove(m, I, has);
+  } else setState(m, 'FALL');
 }
 
 // ---------------------------------------------------------------------------
@@ -1031,7 +1454,8 @@ export function trunkLimits(tr, T, out = LIM) {
 }
 
 function clearClimb(m) {
-  m.trunk = null;
+  m.trunk = m.mur = null;
+  m.murK = m.murT = m.bordT = 0;
   m.climbS = m.climbTheta = m.climbSpeed = m.climbTurn = 0;
   m.climbTX = m.climbTZ = 0;
   m.climbTY = 1;
@@ -1330,7 +1754,7 @@ function trunkJump(m, I, kind) {
 function exitStep(m, env, h) {
   const T = m.T;
   const tr = m.trunkExit;
-  if (m.trunk || m.state === 'SWIM') {
+  if (m.trunk || m.mur || m.state === 'SWIM') {
     m.trunkExit = null;
     return;
   }
@@ -1357,6 +1781,285 @@ function exitStep(m, env, h) {
   if (step <= 1e-9) return;
   OUT.trip = false;
   env.sweep(m, ux * step, uz * step, T.radius, OUT);
+  m.x = OUT.x;
+  m.z = OUT.z;
+}
+
+// ---------------------------------------------------------------------------
+// Murs : escalader un bâtiment (WALL_CLIMB), se suspendre au bord du toit (LEDGE), se hisser (MANTLE).
+// env.murs(x, z) donne les pans proches (navigation.js, mursProches) : segment a → b au nu du mur, normale n
+// vers le dehors, bas, dessus du bord du toit en a et b, débord, pente du toit vers l'intérieur. Racine à
+// l'abscisse murU du pan, écartée du nu : wallGap contre le mur, débord + ledgeGap au bord (murK de 0 à 1 :
+// d'abord s'écarter, puis monter, pour contourner le débord) ; le hissage (murT de 0 à 1) monte dehors, puis
+// passe au-dessus du bord. Redescendre du toit (roulade face au vide) rejoue le hissage à l'envers. Raccords :
+// même décalage amorti que les troncs. Les obstacles du bâtiment quitté (murExit) sont ignorés par env.sweep
+// jusqu'à en être sorti.
+const doux = (x) => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const longueurMur = (p) => Math.hypot(p.bx - p.ax, p.bz - p.az);
+const ecartMur = (p, x, z) => (x - p.ax) * p.nx + (z - p.az) * p.nz;
+const abscisseMur = (p, L, x, z) => ((x - p.ax) * (p.bx - p.ax) + (z - p.az) * (p.bz - p.az)) / L;
+// dessus du bord du toit à l'abscisse u ; racine au plus haut contre le mur, la tête sous le débord
+export const bordMur = (p, u) => p.ya + ((p.yb - p.ya) * u) / longueurMur(p);
+const hautMur = (p, u, T) => bordMur(p, u) - T.wallHead - (p.sous || 0);
+
+// racine visée (BASE) sur le pan
+function murBase(m) {
+  const T = m.T;
+  const p = m.mur;
+  const L = longueurMur(p);
+  const bord = bordMur(p, m.murU);
+  const dehors = p.debord + T.ledgeGap;
+  const yBord = bord - T.ledgeHands;
+  let ecart;
+  if (m.state === 'MANTLE') {
+    const passe = doux((m.murT - 0.6) / 0.4);
+    ecart = dehors - (dehors - p.debord + T.mantleIn) * passe;
+    BASE.y = yBord + (bord + 0.06 * (1 - passe) - yBord) * doux(m.murT / 0.6);
+    if (ecart < p.debord) BASE.y = Math.max(BASE.y, bord + p.pente * (p.debord - ecart));
+  } else {
+    ecart = T.wallGap + (dehors - T.wallGap) * doux(m.murK / 0.6);
+    BASE.y = m.murY + (yBord - m.murY) * doux((m.murK - 0.5) / 0.5);
+  }
+  BASE.x = p.ax + ((p.bx - p.ax) * m.murU) / L + p.nx * ecart;
+  BASE.z = p.az + ((p.bz - p.az) * m.murU) / L + p.nz * ecart;
+  return BASE;
+}
+
+// prise d'un pan (accroche ou descente du toit) : le corps garde une part de sa vitesse d'arrivée
+function prendreMur(m, p, u, y, state) {
+  const k = m.T.trunkGrabCarry;
+  const vx = (m.x - m.px) / H;
+  const vz = (m.z - m.pz) / H;
+  const vy = m.grounded ? 0 : m.vy;
+  const fromGround = m.grounded;
+  clearClimb(m);
+  m.mur = p;
+  m.murU = u;
+  m.murY = m.climbS = y;
+  m.climbTheta = Math.atan2(p.nx, p.nz);
+  if (state === 'MANTLE') {
+    m.murT = m.murK = 1;
+    m.murSens = -1;
+  }
+  setState(m, state);
+  rebase(m, murBase(m), vx * k, vy * k, vz * k);
+  m.snapH = wrapAngle(m.heading - (m.climbTheta + Math.PI));
+  m.snapVH = m.omega;
+  m.v = m.vLat = m.vy = m.omega = 0;
+  m.grounded = false;
+  m.coyote = m.airTime = m.jumpBuf = m.rollBuf = 0;
+  m.jumpCutDone = true;
+  m.carry = false;
+  m.trunkJump = null;
+  m.trunkExit = m.murExit = m.noGrab = null;
+  m.noGrabT = 0;
+  m.noGrabAir = false;
+  emit(m, 'grab', { impact: Math.hypot(vx, vy, vz), kind: 'mur', fromGround });
+}
+
+// S'accrocher au pan le plus proche : dehors, face au mur (à moins de 60°), sans entrée ou stick vers lui,
+// le bord du corps à moins de wallReach du nu (p.portee en l'air, par-dessus une clôture)
+function tryMur(m, I, env, fromGround) {
+  const T = m.T;
+  if (I.carry || I.swim || !env.murs) return false;
+  const list = env.murs(m.x, m.z);
+  if (!list || !list.length) return false;
+  let best = null;
+  let bestE = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    if (p === m.noGrab && (m.noGrabT > 0 || m.noGrabAir)) continue;
+    const e = ecartMur(p, m.x, m.z);
+    if (e < 0.05 || e >= bestE || e - T.radius > (fromGround ? T.wallReach : p.portee || T.wallReach)) continue;
+    if (-(Math.sin(m.heading) * p.nx + Math.cos(m.heading) * p.nz) < T.wallCos) continue;
+    if (I.mag > 0.05 && -(I.dirX * p.nx + I.dirZ * p.nz) < T.wallCos) continue;
+    const L = longueurMur(p);
+    const u = abscisseMur(p, L, m.x, m.z);
+    if (u < -T.wallSideReach || u > L + T.wallSideReach) continue;
+    const top = hautMur(p, clamp(u, 0, L), T);
+    if (m.y > top + 0.6 || m.y < p.bas - 1 || (!fromGround && m.y - env.ground(m.x, m.z) < T.trunkGrabMinH)) continue;
+    best = p;
+    bestE = e;
+  }
+  if (!best) return false;
+  const L = longueurMur(best);
+  const u = clamp(abscisseMur(best, L, m.x, m.z), 0, L);
+  const low = env.ground(m.x, m.z) + T.trunkLowH;
+  prendreMur(m, best, u, Math.min(Math.max(m.y, low), hautMur(best, u, T)), 'WALL_CLIMB');
+  return true;
+}
+
+// Sur le toit, roulade face au vide tout près du bord : se retourner et se suspendre au bord
+function tryDescente(m, I, env) {
+  const T = m.T;
+  if (!env.murs || I.carry || !(LOCO.has(m.state) || m.state === 'TURN' || m.state === 'PIVOT' || m.state === 'SKID')) return false;
+  const list = env.murs(m.x, m.z);
+  for (let i = 0; list && i < list.length; i++) {
+    const p = list[i];
+    const dedans = p.debord - ecartMur(p, m.x, m.z);
+    if (dedans < -0.1 || dedans > T.descenteIn) continue;
+    if (Math.sin(m.heading) * p.nx + Math.cos(m.heading) * p.nz < T.wallCos) continue;
+    const L = longueurMur(p);
+    const u = abscisseMur(p, L, m.x, m.z);
+    if (u < -T.wallSideReach || u > L + T.wallSideReach) continue;
+    const c = clamp(u, 0, L);
+    if (Math.abs(m.y - bordMur(p, c) - p.pente * dedans) > 0.5) continue;
+    prendreMur(m, p, c, hautMur(p, c, T), 'MANTLE');
+    return true;
+  }
+  return false;
+}
+
+function murStep(m, I, env, h) {
+  const T = m.T;
+  const p = m.mur;
+  const list = env.murs ? env.murs(m.x, m.z) : null;
+  if (!list || !list.includes(p)) return leaveMur(m, 'disparu');
+  if (I.carry) return leaveMur(m, 'interdit');
+  if (m.state !== 'MANTLE') {
+    if (m.jumpBuf > 0) return murJump(m, I);
+    if (m.rollBuf > 0) return leaveMur(m, 'lacher');
+  }
+  const ax = stickAxis(I.stick ? I.stick.x : 0, T);
+  const ay = stickAxis(I.stick ? I.stick.y : 0, T);
+  const L = longueurMur(p);
+  const x0 = m.x;
+  const y0 = m.y;
+  const z0 = m.z;
+  const u0 = m.murU;
+  const s0 = m.murY;
+  // de côté : contre le mur ou suspendu, jamais pendant un passage ; droite de l'écran, face au mur
+  const pose = (m.state === 'WALL_CLIMB' && m.murK === 0) || (m.state === 'LEDGE' && m.murK === 1);
+  const droite = (p.nz * (p.bx - p.ax) - p.nx * (p.bz - p.az)) / L;
+  const vLat = approach(m.climbTurn * T.trunkGap, pose ? ax * (m.state === 'LEDGE' ? T.ledgeSide : T.wallSide) : 0, T.trunkAccel * h);
+  m.murU = clamp(u0 + vLat * droite * h, 0, L);
+  const du = (m.murU - u0) * droite;
+  m.climbTurn = m.murU === u0 ? 0 : vLat / T.trunkGap;
+  m.climbArc -= du;
+  if (m.state === 'WALL_CLIMB') {
+    const top = hautMur(p, m.murU, T);
+    if (m.murK > 0) {
+      // retour du bord : contre le mur avant de descendre
+      m.murK = Math.max(0, m.murK - h / T.ledgeTime);
+      m.murY = top;
+      m.climbSpeed = 0;
+    } else {
+      const v = m.climbSpeed;
+      const target = ay > 0 ? ay * T.wallUp : ay * T.wallDown;
+      m.climbSpeed = approach(v, target, (target * v >= 0 && Math.abs(target) > Math.abs(v) ? T.trunkAccel : T.trunkBrake) * h);
+      m.murY = Math.min(m.murY + m.climbSpeed * h, top);
+      if (m.murY >= top - 1e-9 && ay > 0) {
+        m.climbSpeed = 0;
+        m.bordT = 0;
+        setState(m, 'LEDGE');
+        emit(m, 'ledge');
+      }
+    }
+  } else if (m.state === 'LEDGE') {
+    m.climbSpeed = 0;
+    m.murK = Math.min(1, m.murK + h / T.ledgeTime);
+    m.murY = hautMur(p, m.murU, T);
+    if (m.murK === 1) {
+      m.bordT += h;
+      if (ay < 0) setState(m, 'WALL_CLIMB');
+      else if (ay > 0 && m.bordT >= T.ledgeHold) {
+        m.murT = 0;
+        m.murSens = 1;
+        setState(m, 'MANTLE');
+        emit(m, 'hisse');
+      }
+    }
+  } else {
+    m.murT = clamp(m.murT + (m.murSens * h) / T.mantleTime, 0, 1);
+    if (m.murSens < 0 && m.murT === 0) {
+      m.bordT = 0;
+      setState(m, 'LEDGE');
+      emit(m, 'ledge');
+    }
+  }
+  snapStep(m, h);
+  const b = murBase(m);
+  m.x = b.x + m.snapX;
+  m.y = b.y + m.snapY;
+  m.z = b.z + m.snapZ;
+  m.heading = wrapAngle(m.climbTheta + Math.PI + m.snapH);
+  m.climbS = m.murY;
+  m.cvx = (m.x - x0) / h;
+  m.cvy = (m.y - y0) / h;
+  m.cvz = (m.z - z0) / h;
+  m.vy = m.cvy;
+  m.climbDist += Math.abs(du) + Math.abs(m.murY - s0);
+  if (m.state === 'MANTLE' && m.murSens > 0 && m.murT === 1) {
+    // debout sur le toit
+    clearClimb(m);
+    m.grounded = true;
+    m.v = m.vLat = m.vy = m.omega = m.jumpBuf = m.rollBuf = 0;
+    setState(m, 'IDLE');
+    emit(m, 'toit');
+    return;
+  }
+  // pieds au sol en descendant
+  if (m.state === 'WALL_CLIMB' && m.climbSpeed < 0 && (m.murY <= p.bas - 1 || m.y - env.ground(m.x, m.z) <= T.trunkDropH)) leaveMur(m, 'pied');
+}
+
+// commun aux départs : en l'air, les obstacles du bâtiment ignorés jusqu'à en être sorti
+function quitterMur(m, state, air) {
+  const p = m.mur;
+  clearClimb(m);
+  m.omega = 0;
+  m.grounded = false;
+  m.coyote = m.airTime = m.jumpBuf = m.rollBuf = 0;
+  m.carry = false;
+  m.murExit = p;
+  m.murExitT = 0;
+  m.noGrab = p;
+  m.noGrabT = m.T.regrabDelay;
+  m.noGrabAir = air;
+  setState(m, state);
+}
+
+// Lâcher (roulade, pieds au sol, bâtiment retiré, interdit) : chute en s'écartant du mur
+function leaveMur(m, cause) {
+  emit(m, 'climbRelease', { cause, kind: 'mur' });
+  const vy = Math.min(0, m.cvy);
+  quitterMur(m, 'FALL', true);
+  m.v = cause === 'disparu' ? 0 : -m.T.trunkPushOff;
+  m.vLat = 0;
+  m.vy = vy;
+  m.jumpCutDone = true;
+}
+
+// Sauter dos au mur, orientable au stick (comme depuis un tronc)
+function murJump(m, I) {
+  const T = m.T;
+  const dir = m.climbTheta + stickAxis(I.stick ? I.stick.x : 0, T) * T.trunkJumpSpread;
+  quitterMur(m, 'JUMP', false);
+  m.heading = wrapAngle(dir);
+  m.v = T.trunkJumpH;
+  m.vLat = 0;
+  m.vy = T.jumpSpeed;
+  m.jumpCutDone = m.jumpLong = false;
+  m.trunkJump = 'back';
+  emit(m, 'climbJump', { kind: 'back', mur: true });
+}
+
+// sortie de l'encombrement du mur quitté : au moins à trunkPushOff, jusqu'à wallClear du nu
+function sortieMurStep(m, env, h) {
+  const T = m.T;
+  const p = m.murExit;
+  const e = ecartMur(p, m.x, m.z);
+  m.murExitT += h;
+  if (m.mur || m.trunk || m.state === 'SWIM' || e >= T.wallClear || m.murExitT >= T.trunkExitTime) {
+    m.murExit = null;
+    return;
+  }
+  const step = Math.min(T.wallClear - e, T.trunkPushOff * h - (m.x - m.px) * p.nx - (m.z - m.pz) * p.nz);
+  if (step <= 1e-9) return;
+  OUT.trip = false;
+  env.sweep(m, p.nx * step, p.nz * step, T.radius, OUT);
   m.x = OUT.x;
   m.z = OUT.z;
 }

@@ -182,6 +182,155 @@ export function handInRoot(rig, side, out) {
   return out.setFromMatrixPosition(_mParent);
 }
 
+// ---------------------------------------------------------------------------
+// Épée et appuis (combatPose.js) : directions et points donnés dans le repère du corps avant le tour du salto
+// (racine du personnage quand spin est au repos).
+const LEG = {
+  [1]: { thigh: B.THIGH_R, shin: B.SHIN_R, foot: B.FOOT_R },
+  [-1]: { thigh: B.THIGH_L, shin: B.SHIN_L, foot: B.FOOT_L },
+};
+const restOffset = (bone) => new THREE.Vector3(REST[bone][0] - REST[PARENT[bone]][0], REST[bone][1] - REST[PARENT[bone]][1], REST[bone][2] - REST[PARENT[bone]][2]);
+export const ANKLE = REST[B.FOOT_R][1]; // hauteur de la cheville, pied à plat
+export const ARM_LENGTH = UPPER + LOWER;
+const BALL = 0.085; // m : de la cheville à l'avant du pied, où pivote un talon qui se lève
+
+// Matrice os → repère du corps avant le tour (comme boneToRoot sans spin)
+export function boneToBody(rig, bone, out) {
+  _chain.length = 0;
+  for (let i = bone; i >= 0; i = PARENT[i]) _chain.push(i);
+  rig.body.updateMatrix();
+  out.copy(rig.body.matrix);
+  if (rig.mesh) {
+    rig.mesh.updateMatrix();
+    out.multiply(rig.mesh.matrix);
+  }
+  for (let k = _chain.length - 1; k >= 0; k--) {
+    const b = rig.bones[_chain[k]];
+    b.updateMatrix();
+    out.multiply(b.matrix);
+  }
+  return out;
+}
+
+const _m1 = new THREE.Matrix4();
+const _m2 = new THREE.Matrix4();
+const _v1 = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _v3 = new THREE.Vector3();
+const _v4 = new THREE.Vector3();
+const _v5 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _q3 = new THREE.Quaternion();
+const basisQuat = (x, y, z, out) => out.setFromRotationMatrix(_m2.makeBasis(x, y, z));
+
+// Épaule (repère du corps avant le tour)
+export function shoulderInBody(rig, side, out) {
+  return out.setFromMatrixPosition(boneToBody(rig, ARM[side].arm, _m1));
+}
+
+// Amène la main du côté `side` en `target`, coude du côté de `pole` (directions du repère du corps)
+export function solveArm(rig, side, target, pole) {
+  const S = ARM[side];
+  const bones = rig.bones;
+  boneToBody(rig, PARENT[S.arm], _m1).invert();
+  const d = _v1.copy(target).applyMatrix4(_m1).sub(bones[S.arm].position);
+  const p = _v2.copy(pole).transformDirection(_m1);
+  const D = clamp(d.length(), Math.abs(UPPER - LOWER) + 0.02, ARM_LENGTH * 0.997);
+  d.normalize();
+  p.addScaledVector(d, -p.dot(d));
+  if (p.lengthSq() < 1e-6) p.set(0, -1, 0).addScaledVector(d, d.y);
+  p.normalize();
+  const cosA = clamp((UPPER * UPPER + D * D - LOWER * LOWER) / (2 * UPPER * D), -1, 1);
+  const sinA = Math.sqrt(1 - cosA * cosA);
+  // bras : −y vers le coude, +z du côté où l'avant-bras se replie
+  const y = _v3.copy(d).multiplyScalar(-cosA).addScaledVector(p, -sinA);
+  const z = _v4.copy(d).multiplyScalar(sinA).addScaledVector(p, -cosA);
+  basisQuat(_v5.crossVectors(y, z), y, z, bones[S.arm].quaternion);
+  const cosIn = clamp((UPPER * UPPER + LOWER * LOWER - D * D) / (2 * UPPER * LOWER), -1, 1);
+  bones[S.fore].rotation.set(-(Math.PI - Math.acos(cosIn)), 0, 0);
+  bones[S.hand].quaternion.identity();
+}
+
+// Poing tourné vers la lame (dir : de la poignée à la pointe ; lead : sens où vont les doigts), borné au
+// poignet : pli `pli` et torsion `torsion` au plus ; le reste, la poignée le prend dans le poing.
+export function solveHand(rig, side, dir, lead, pli = 0.65, torsion = 1.2) {
+  const S = ARM[side];
+  boneToBody(rig, S.fore, _m1).invert();
+  const z = _v1.copy(dir).transformDirection(_m1);
+  const y = _v2.copy(lead).transformDirection(_m1).negate();
+  y.addScaledVector(z, -y.dot(z));
+  if (y.lengthSq() < 1e-6) return;
+  y.normalize();
+  basisQuat(_v3.crossVectors(y, z), y, z, _q1);
+  // torsion autour de l'avant-bras (y), puis pli
+  const tw = 2 * Math.atan2(_q1.y, _q1.w);
+  const a = clamp(wrap(tw), -torsion, torsion);
+  _q2.set(0, Math.sin(wrap(tw) / 2), 0, Math.cos(wrap(tw) / 2));
+  _q3.copy(_q1).multiply(_q2.invert()); // pli seul
+  if (_q3.w < 0) _q3.set(-_q3.x, -_q3.y, -_q3.z, -_q3.w);
+  const bend = 2 * Math.acos(clamp(_q3.w, -1, 1));
+  _q2.identity().slerp(_q3, bend > pli ? pli / bend : 1);
+  rig.bones[S.hand].quaternion.copy(_q2).multiply(_q3.set(0, Math.sin(a / 2), 0, Math.cos(a / 2)));
+}
+
+const A_LEG = { [1]: restOffset(B.SHIN_R), [-1]: restOffset(B.SHIN_L) };
+const B_LEG = { [1]: restOffset(B.FOOT_R), [-1]: restOffset(B.FOOT_L) };
+export const LEG_LENGTH = A_LEG[1].length() + B_LEG[1].length();
+
+// Cheville visée pour un pied posé en (x, y, z) du repère du personnage (à plat : cheville à ANKLE au-dessus),
+// talon levé de `talon` rad autour de l'avant du pied
+export function ankleTarget(f, talon, out) {
+  const up = ANKLE * Math.cos(talon) + BALL * Math.sin(talon);
+  const fwd = BALL * (1 - Math.cos(talon)) + ANKLE * Math.sin(talon);
+  return out.set(f.lx + Math.sin(f.lyaw) * fwd, f.ly + up, f.lz + Math.cos(f.lyaw) * fwd);
+}
+
+// Hanche (repère du corps avant le tour)
+export function hipInBody(rig, side, out) {
+  return out.setFromMatrixPosition(boneToBody(rig, LEG[side].thigh, _m1));
+}
+
+// Amène la cheville en `ankle`, genou vers le cap `yaw`, pied tourné de `footYaw` et penché de `pitch` (talon levé
+// > 0) ; mélangé à la pose des os par w. Rend ce qui manque pour atteindre la cible (m).
+export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w) {
+  if (w <= 1e-4) return 0;
+  const L = LEG[side];
+  const bones = rig.bones;
+  const A = A_LEG[side];
+  const E = B_LEG[side];
+  boneToBody(rig, PARENT[L.thigh], _m1).invert();
+  const d = _v1.copy(ankle).applyMatrix4(_m1).sub(bones[L.thigh].position);
+  const D = d.length();
+  const P = A.y * E.y + A.z * E.z;
+  const Q = A.z * E.y - A.y * E.z;
+  const R = Math.hypot(P, Q);
+  const k = ((D * D - A.lengthSq() - E.lengthSq()) / 2 - A.x * E.x) / R;
+  const knee = Math.max(0.02, Math.atan2(Q, P) + Math.acos(clamp(k, -1, 1)));
+  const c = Math.cos(knee);
+  const s = Math.sin(knee);
+  const e = _v2.set(A.x + E.x, A.y + E.y * c - E.z * s, A.z + E.y * s + E.z * c).normalize();
+  d.normalize();
+  const fwd = _v3.set(Math.sin(kneeYaw), 0, Math.cos(kneeYaw)).transformDirection(_m1);
+  const h = _v4.crossVectors(fwd, d);
+  if (h.lengthSq() < 1e-6) h.set(1, 0, 0);
+  h.normalize();
+  basisQuat(h, d, _v5.crossVectors(h, d), _q1);
+  const lx = _v4.set(1, 0, 0).addScaledVector(e, -e.x).normalize();
+  basisQuat(lx, e, _v5.crossVectors(lx, e), _q2);
+  _q1.multiply(_q2.invert());
+  bones[L.thigh].quaternion.slerp(_q1, w);
+  _q1.set(Math.sin(knee / 2), 0, 0, Math.cos(knee / 2));
+  bones[L.shin].quaternion.slerp(_q1, w);
+  // pied à plat (ou talon levé) dans le repère du personnage
+  boneToBody(rig, L.shin, _m1);
+  _m1.decompose(_v1, _q2, _v2);
+  _q1.setFromEuler(_e.set(pitch, footYaw, 0, 'YXZ'));
+  _e.order = 'XYZ';
+  bones[L.foot].quaternion.slerp(_q2.invert().multiply(_q1), w);
+  return Math.max(0, D - LEG_LENGTH);
+}
+
 // Squelette minimal pour les tests (même hiérarchie et mêmes positions que Character.js).
 export function buildRig() {
   const root = new THREE.Group();

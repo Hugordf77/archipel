@@ -426,13 +426,20 @@ export function paperTexture() {
 // Les deux textures existent tout de suite (une couche neutre de 1 px) et reçoivent les photos une fois
 // chargées : rien n'attend le réseau. Le shader des lieux s'en sert pour les pièces marquées d'une matière
 // (Builder.add, options mat et mousse ; codes MATIERES de render/builder.js ; shaders/materials.js, MATIERES).
+// Couches 6 à 11 (06/12/2026) : matières procédurales cuites dans Blender pour le manoir BAT-024 (roche, pierre de
+// taille, enduit, chêne, ardoise, fer ; scripts/modeles/manoir), fichiers manoir-*.jpg ; l'alpha y porte la hauteur
+// (pile couleur) et l'occlusion des creux (pile relief), lues dans manoir-creux.jpg. Chaque pile : 12 × 1024² × 4
+// octets, 67 Mo avec ses réductions.
+const COUCHES = 12;
+const PHOTOS = 6;
 let _matieres = null;
 export function matieresTextures() {
   if (_matieres) return _matieres;
   const pile = (neutre) => {
-    const data = new Uint8Array(6 * 4);
-    for (let i = 0; i < 6; i++) data.set(neutre, i * 4);
-    const t = new THREE.DataArrayTexture(data, 1, 1, 6);
+    const data = new Uint8Array(COUCHES * 4);
+    // couches procédurales : détail centré sur 0,5 (× 2 dans le shader)
+    for (let i = 0; i < COUCHES; i++) data.set(i < PHOTOS || neutre[2] === 200 ? neutre : [128, 128, 128, 128], i * 4);
+    const t = new THREE.DataArrayTexture(data, 1, 1, COUCHES);
     t.colorSpace = THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -445,28 +452,41 @@ export function matieresTextures() {
   _matieres = { couleur: pile([186, 186, 186, 255]), relief: pile([128, 128, 200, 255]), pret: false };
   if (typeof document === 'undefined' || typeof Image === 'undefined') return _matieres;
   const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
-  const charge = (nom, tex) => new Promise((ok) => {
+  // pixels d'une image de six couches empilées (null si elle manque)
+  const lire = (nom) => new Promise((ok) => {
     const img = new Image();
     img.onload = () => {
-      const w = img.width;
-      const h = img.height;
-      const c = canvas(w, h);
+      const c = canvas(img.width, img.height);
       const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0);
-      const px = g.getImageData(0, 0, w, h).data;
-      // la taille change (1 px → 1024 px) : Three garde la place allouée tant que la texture n'est pas
-      // libérée ; dispose() la fait réallouer à la bonne taille au prochain rendu (sinon la couche neutre
-      // de 1 px reste, ou la photo s'étire en traînées)
-      tex.dispose();
-      tex.image = { data: new Uint8Array(px.buffer), width: w, height: h / 6, depth: 6 };
-      tex.needsUpdate = true;
-      ok(true);
+      ok({ w: img.width, px: g.getImageData(0, 0, img.width, img.height).data });
     };
-    img.onerror = () => ok(false);
+    img.onerror = () => ok(null);
     img.src = `${base}textures/matieres/${nom}.jpg`;
   });
-  Promise.all([charge('couleur', _matieres.couleur), charge('relief', _matieres.relief)]).then((r) => {
-    _matieres.pret = r.every(Boolean);
+  // photos, puis couches procédurales, l'alpha de celles-ci pris dans le canal k de « creux »
+  const remplir = (tex, photo, proc, creux, k) => {
+    if (!photo) return false;
+    const { w } = photo;
+    const n = w * w * 4 * PHOTOS;
+    const data = new Uint8Array(w * w * 4 * COUCHES);
+    data.set(photo.px);
+    const entier = proc && creux && proc.px.length === n && creux.px.length === n;
+    if (entier) {
+      data.set(proc.px, n);
+      for (let i = 0; i < n; i += 4) data[n + i + 3] = creux.px[i + k];
+    } else for (let i = n; i < data.length; i += 4) data.set(k ? [128, 128, 200, 255] : [128, 128, 128, 128], i);
+    // la taille change (1 px → 1024 px) : Three garde la place allouée tant que la texture n'est pas
+    // libérée ; dispose() la fait réallouer à la bonne taille au prochain rendu (sinon la couche neutre
+    // de 1 px reste, ou la photo s'étire en traînées)
+    tex.dispose();
+    tex.image = { data, width: w, height: w, depth: COUCHES };
+    tex.needsUpdate = true;
+    return !!entier;
+  };
+  Promise.all(['couleur', 'relief', 'manoir-couleur', 'manoir-relief', 'manoir-creux'].map(lire)).then(([c, r, mc, mr, creux]) => {
+    const ok = [remplir(_matieres.couleur, c, mc, creux, 0), remplir(_matieres.relief, r, mr, creux, 1)];
+    _matieres.pret = ok.every(Boolean);
   });
   return _matieres;
 }

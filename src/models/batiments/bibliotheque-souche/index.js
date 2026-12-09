@@ -1,5 +1,5 @@
 // Bibliothèque-souche du hibou (BAT-003) : souche géante au toit-champignon, racines, porte ronde, enseigne.
-// Posé par le jeu sur l'île de départ (world/home/props.js), avec les obstacles de physique.js.
+// Vient de l'ancienne île de départ (supprimée le 08/12/2026) : au catalogue, posable en mode Création.
 import { G } from '../../../render/builder.js';
 import { PAL } from '../../kit/palette.js';
 import { fiche, ile } from '../../kit/fiches.js';

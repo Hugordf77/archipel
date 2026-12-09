@@ -304,6 +304,7 @@ uniform vec2 uFogRange;
 uniform vec3 uBands;
 uniform float uNight;
 uniform float uSnow;
+uniform float uNeigeTombee;
 uniform vec3 uLanternPos[10];
 uniform vec3 uLanternColor;
 // lot « lumière » (0 à 1, 0 = rendu d'origine ; Pipeline.settings et QUALITY) : relief (paliers
@@ -312,6 +313,7 @@ uniform vec3 uLanternColor;
 uniform float uRelief;
 uniform float uBounce;
 uniform vec3 uBounceColor;
+uniform vec3 uSolHerbe;
 uniform float uRimBoost;
 uniform float uAerial;
 uniform vec3 uSkyHorizon;
@@ -331,6 +333,10 @@ float matRough = -1.0;
 float matMetal = 0.0;
 float matSpec = 1.0;
 float matNeige = 1.0; // part de la neige de saison reçue (0 : le joueur, vivant, n'en porte pas)
+// part d'herbe (1 : brins, touffes ; sol : masque herbeux). L'herbe ne blanchit que sous la neige réellement
+// tombée : le voile blanc de l'hiver, posé sur du vert, donnait un pré menthe (08/12/2026)
+float matHerbe = 0.0;
+float neigeSol(vec3 N) { return mix(uSnow, uNeigeTombee, matHerbe) * matNeige * smoothstep(0.55, 0.85, N.y); }
 
 // ---- ÉCLAIRAGE RÉALISTE (étape 1 du rendu réaliste, 28/11/2026) ----
 // Albédo peint passé en linéaire ; soleil : diffus de Lambert et reflet GGX (Fresnel de Schlick, visibilité
@@ -363,7 +369,7 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   // les palettes peintes (pastel, 70 à 85 % de réflexion) sont trop claires pour une lumière physique : un
   // mur, un sol ou une herbe réels renvoient 10 à 40 % ; on comprime les clairs, les sombres restent
   a = albedoReel(a);
-  a = mix(a, vec3(0.86, 0.88, 0.92), uSnow * matNeige * smoothstep(0.55, 0.85, N.y));
+  a = mix(a, vec3(0.86, 0.88, 0.92), neigeSol(N));
   float rough = clamp(matRough >= 0.0 ? matRough : uRough, 0.05, 1.0);
   vec3 F0 = mix(vec3(0.04), a, matMetal);
   vec3 dif = a * (1.0 - matMetal);
@@ -432,7 +438,7 @@ vec3 toonShade(vec3 albedo, vec3 N, vec3 V, float shadow, float rimAmount) {
   // rendu réaliste : lumière physique (eclaire), sans paliers ni teintes peintes
   if (uStyle > 0.5) return eclaire(albedo, N, V, shadow);
   // neige : les faces tournées vers le ciel blanchissent
-  albedo = mix(albedo, vec3(0.96, 0.97, 1.0), uSnow * matNeige * smoothstep(0.55, 0.85, N.y));
+  albedo = mix(albedo, vec3(0.96, 0.97, 1.0), neigeSol(N));
   float ndl = dot(N, uSunDir);
   float x = ndl * 0.5 + 0.5;
   x *= mix(0.42, 1.0, shadow);

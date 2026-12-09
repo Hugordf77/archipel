@@ -2,7 +2,6 @@ import { ARCHIPEL } from '../world/archipel.js';
 import { ILES } from '../world/islands/regions.js';
 import { islandContext, islandHeight } from '../world/islands/islandgen.js';
 import { bilinear } from '../world/islands/gen/grid.js';
-import { heightAt, LAYOUT } from '../world/home/terrain.js';
 import { isRevealed } from '../world/fog.js';
 import { cielSous } from '../world/navigation.js';
 
@@ -71,7 +70,6 @@ export class MiniMap {
           let height = -4;
           const ciel = cielSous(wx, wz);
           if (ciel) height = 8;
-          else if (Math.hypot(wx, wz) < 52) height = heightAt(wx, wz);
           else if ((height = loaded(wx, wz) ?? -4) === -4) {
             const island = isles.find((d) => Math.abs(wx - d.x) < islandContext(d).ext && Math.abs(wz - d.z) < islandContext(d).ext && islandHeight(islandContext(d), wx - d.x, wz - d.z) > -3);
             if (island) {
@@ -118,24 +116,6 @@ export class MiniMap {
       }
     }
     ctx.putImageData(image, 0, 0);
-
-    // Chemins de l'île de départ, stylisés comme des sentiers de sable.
-    if (isRevealed(state.explorer.fog, 0, 0)) {
-      const sx = (x) => SIZE / 2 + (x - px) / METERS_PER_PIXEL;
-      const sy = (z) => SIZE / 2 + (z - pz) / METERS_PER_PIXEL;
-      for (const path of LAYOUT.paths) {
-        ctx.beginPath();
-        path.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sy(z)) : ctx.moveTo(sx(x), sy(z))));
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(137, 99, 62, 0.5)';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(246, 224, 177, 0.92)';
-        ctx.lineWidth = 2.3;
-        ctx.stroke();
-      }
-    }
 
     // Échelle discrète, nord toujours en haut.
     ctx.strokeStyle = '#f9f2df';

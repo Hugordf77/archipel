@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Builder, G } from '../../../render/builder.js';
 import { toonMaterial } from '../../../render/shaders/materials.js';
 import { nextId, LAYER_SHADOW } from '../../../core/globals.js';
-import { fiche, ILE_DEPART } from '../../kit/fiches.js';
+import { fiche, DEPART_VILLE } from '../../kit/fiches.js';
 
 export function buildHibou(id = nextId()) {
   const mat = toonMaterial({ vertexColors: true, id: id, rim: 1.1, pigment: 0.7 });
@@ -79,7 +79,7 @@ export function buildHibou(id = nextId()) {
 
 
 export default fiche('ANI-027', 'hibou', 'Hibou cartographe', {
-  ref: 'hibou', usedIn: ILE_DEPART, tags: ['animé', 'personnage'],
+  ref: 'hibou', usedIn: DEPART_VILLE, tags: ['animé', 'personnage'],
   build() {
     const h = buildHibou();
     return {

@@ -26,10 +26,15 @@ Catalogue des modèles 3D : `npm run catalogue` (ouvre http://localhost:5173/cat
 | Sprinter | Maj | L3 (un clic, jusqu'à ce qu'on lâche le stick) |
 | Sauter | Espace (maintenu : plus haut) | ✕ quand rien n'est à portée |
 | Roulade | C | ◯ |
+| Épée (répéter pour enchaîner ; en l'air : saut vertical) | V | □ (sauf cible de récolte visée : l'outil) |
+| Garde | X maintenu | L2 maintenu, à pied |
+| Esquive de côté, en garde | Espace + gauche ou droite | ✕ + stick à gauche ou à droite |
+| Salto arrière, en garde | Espace + arrière | ✕ + stick vers l'arrière |
+| Saut vertical, en garde | Espace + V | ✕ + □ |
 | Interagir avec l'objet proche | E ou Entrée | ✕ |
 | Utiliser l'outil tenu | E | □ |
 | Aller quelque part | clic gauche | — |
-| Tourner la caméra | glisser la souris · molette pour zoomer | stick droit · L2 / R2 |
+| Tourner la caméra | glisser la souris · molette pour zoomer | stick droit · R2 : trois distances à tour de rôle (à la voile : L2 / R2) |
 | Barre rapide | 1 à 8 | L1 / R1, croix ← → |
 | Naviguer / déplacer le bateau | commandes affichées dans le jeu | |
 
@@ -52,6 +57,14 @@ son élan et l'effort qu'il fait.
 - **Roulade** : elle donne de l'élan (au moins 5,2 m/s, +1,8 m/s). La relancer juste au moment où la
   précédente se termine (fenêtre parfaite de 0,36 à 0,52 s) ajoute +1,2 m/s, jusqu'à 11,5 m/s. La
   vitesse gagnée s'étiole doucement ensuite. Contre un obstacle, il rebondit, sonné, sans dégât.
+- **Épée** : quatre coups s'enchaînent en répétant l'appui (diagonal, latéral, diagonal inverse, latéral
+  ample), chacun avec un pas en avant. Un appui pendant un coup est gardé et lance le suivant. Saut,
+  roulade et esquives coupent le retour d'un coup, jamais sa frappe. En l'air, l'attaque devient un saut
+  vertical à deux mains. La lame fauche l'herbe là où elle passe. L'épée retourne dans le dos après 3 s
+  sans attaque, ou dès le sprint.
+- **Garde et esquives** : en garde, le personnage garde son cap et se déplace dans toutes les directions
+  (2,4 m/s). Saut et côté : bond de 2,2 m en 0,4 s. Saut et arrière : salto de 2,5 m en 0,65 s. Les deux
+  ont une courte fenêtre d'invincibilité (`player.invincible`), prête pour de futurs ennemis.
 - **Saut et chute** : saut d'environ 1 m, plus court si on relâche tôt. Le saut est encore accordé
   juste après avoir quitté un rebord, et un appui juste avant l'atterrissage est retenu. Au sprint, on
   fait un saut long. Les rebords de plus de 35 cm font tomber pour de vrai ; les petites marches (40 cm)
@@ -77,17 +90,24 @@ son élan et l'effort qu'il fait.
     « Réactif » ;
   - `motor.js` : physique pure, déterministe, au pas fixe de 1/120 s ;
   - `pose.js` : poses pures ;
+  - `combatPose.js` : poses clés de l'épée et des esquives, appuis des pieds (pur) ;
+  - `arcLame.js` : arc de la lame entre deux images, cibles touchées (pur) ;
+  - `rig.js` : os, cinématique inverse des bras et des jambes ;
   - `feedback.js` : sons, bouffées, vibrations et caméra.
 - `Player.js` fournit au moteur le sol, l'eau et les collisions, et gère le clic pour aller et les
   sièges.
 - `Character.js` applique les poses et lisse les changements de famille de pose par
-  inertialisation.
+  inertialisation ; `character/epeeEnMain.js` pose les mains, la lame et les pieds des coups.
+- `gameplay/Combat.js` : traînée, herbe fauchée, cibles touchées (`game.combat.cibles`, vide : pas encore
+  d'ennemis).
 
 **Réglages** :
-- **Réglages → Déplacements** : profil de sensation et secousses de caméra.
+- **Réglages → Déplacements** : profil de sensation et secousses de caméra (« Caméra stable » coupe aussi
+  l'arrêt sur image des coups).
 - **Réglages → Manette** : vibrations, inversion de l'axe vertical, sensibilité.
 
-Tests : `tests/locomotion.test.js` (moteur et poses) et `tests/gamepad.test.js`.
+Tests : `tests/locomotion.test.js` (moteur et poses), `tests/combat.test.js` (épée, garde, esquives) et
+`tests/gamepad.test.js`.
 
 ## Archipel
 

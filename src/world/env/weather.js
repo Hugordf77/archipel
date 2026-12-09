@@ -158,6 +158,7 @@ export class Weather {
     const settle = this.snow > 0.3 ? dt / 90 : -dt / 60;
     this.accum = Math.min(0.75, Math.max(0, this.accum + settle));
     U.uSnow.value = Math.max(this.accum, this.baseSnow);
+    U.uNeigeTombee.value = this.accum;
     for (const [mesh, amt] of [[this.rainMesh, this.rain], [this.snowMesh, this.snow]]) {
       const u = mesh.material.uniforms;
       u.uAmount.value = amt;

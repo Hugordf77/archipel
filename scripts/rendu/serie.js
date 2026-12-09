@@ -5,21 +5,20 @@ import { ORIGIN } from '/src/core/globals.js';
 
 // Coordonnées absolues : joueur posé, caméra, point visé
 export const LIEUX = {
-  depart: { joueur: [1, 4], cam: [1, 24.52, 34.53], vise: [1, -9.69, -14.76] },
+  depart: { joueur: [0, -718], cam: [0, 29, -704], vise: [2, 27, -750] },
   'grande-ile': { joueur: [-100, -400], cam: [-100, 31.07, -361.79], vise: [-100, 14.31, -419.4] },
   volcan: { joueur: [1000, -1250], cam: [987.66, 15.61, -1235.38], vise: [1026.36, 14.8, -1281.22] },
   plateau: { joueur: [466, -772], cam: [476, 66.5, -758], vise: [418, 64, -786] },
 };
 export const HEURES = [8, 12, 18.5, 23];
 
-// Cadrages tournés vers le ciel (joueur sur Ton île) : ouest au coucher (îlot de la Grotte en silhouette),
-// est au lever (mer ouverte), zénith la nuit (voûte, cimes en bas du cadre), horizon marin avec Ton île en
-// silhouette (vue depuis la mer au sud-est)
+// Cadrages tournés vers le ciel (joueur au port) : ouest au coucher, est au lever, zénith la nuit, horizon marin
+// avec la côte de la Grande Île (vue depuis la mer au sud-est)
 export const LIEUX_CIEL = {
-  'ouest-coucher': { joueur: [1, 4], cam: [-28, 4.5, 8], vise: [-528, 92, 78] },
-  'est-lever': { joueur: [1, 4], cam: [28, 4.5, 4], vise: [528, 92, 34] },
-  'zenith-nuit': { joueur: [1, 4], cam: [-10, 4, -6], vise: [-10, 218, -106] },
-  'horizon-marin': { joueur: [1, 4], cam: [90, 3.5, 110], vise: [0, 16, 0] },
+  'ouest-coucher': { joueur: [-8, -150], cam: [-28, 4.5, -100], vise: [-528, 92, -30] },
+  'est-lever': { joueur: [-8, -150], cam: [28, 4.5, -100], vise: [528, 92, -70] },
+  'zenith-nuit': { joueur: [-8, -150], cam: [-10, 4, -112], vise: [-10, 218, -212] },
+  'horizon-marin': { joueur: [-8, -150], cam: [90, 3.5, -20], vise: [0, 16, -160] },
 };
 export const HEURES_CIEL = [5.5, 6.75, 18.25, 19.5, 20.5, 23, 2];
 

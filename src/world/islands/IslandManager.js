@@ -1426,8 +1426,14 @@ export class IslandManager {
     return best;
   }
 
-  async preload(px, pz, timeout = 7000) {
-    const t0 = performance.now();
+  // Au-delà de timeout, on n'attend plus que le sol sous (px, pz) et son herbe (tuiles au mètre), jusqu'à
+  // timeoutSol : sans eux, la partie s'ouvrirait sur un pré nu, le joueur sans sol. Un long travail du fil
+  // principal (façades des bâtiments posés) ne compte que pour 200 ms : le Worker n'avançait pas pendant ce temps
+  async preload(px, pz, timeout = 7000, timeoutSol = 25000) {
+    let t = performance.now();
+    let attendu = 0;
+    this.player.x = px;
+    this.player.z = pz;
     // préchauffage pendant l'écran de chargement : modèles de végétation et maisons, construits une fois
     for (const kind of KINDS) {
       try {
@@ -1445,7 +1451,8 @@ export class IslandManager {
       }
     }
     this.refresh(px, pz);
-    while (performance.now() - t0 < timeout) {
+    for (;;) {
+      for (const e of this.entries.values()) if (e.want === 0 && e.plan) this.updateTiles(e, px, pz);
       this.pump();
       while (this.jobs.length) {
         try {
@@ -1455,11 +1462,26 @@ export class IslandManager {
         }
       }
       const missing = [...this.entries.values()].some((e) => (e.want >= 0 && e.want <= 1 && !e.lod1) || (e.want === 2 && !e.lod2));
-      if (!missing && !this.depth.pending && this.depth.tex) return true;
+      const sol = this.solPret(px, pz);
+      if (sol && !missing && !this.depth.pending && this.depth.tex) return true;
+      const now = performance.now();
+      attendu += Math.min(now - t, 200);
+      t = now;
+      if (attendu > (sol ? timeout : timeoutSol)) return false;
       if (!this.depth.pending && !this.depth.tex) this.requestDepth(px, pz);
       await new Promise((r) => setTimeout(r, 30));
     }
-    return false;
+  }
+
+  // relief et tuiles au mètre prêts sous (x, z) ; vrai en pleine mer, où il n'y a rien à attendre
+  solPret(x, z) {
+    for (const e of this.entries.values()) {
+      if (e.want !== 0) continue;
+      const c = e.plan && (e.plan.core || e.plan.ext);
+      if (c ? Math.abs(x - e.desc.x) > c || Math.abs(z - e.desc.z) > c : e.d >= 0) continue;
+      if (!e.lod1 || !e.window?.active) return false;
+    }
+    return true;
   }
 
   info() {

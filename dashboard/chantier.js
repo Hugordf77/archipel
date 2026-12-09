@@ -16,7 +16,6 @@ import { ARCHIPEL, ZONES, ZONE_BY_ID, PX, ORIGINE } from '../src/world/archipel.
 import { ILES } from '../src/world/islands/regions.js';
 import { islandContext, islandHeight } from '../src/world/islands/islandgen.js';
 import { BIOMES } from '../src/world/islands/biomes.js';
-import { heightAt } from '../src/world/home/terrain.js';
 import * as registry from '../src/models/registry.js';
 import carteReference from './reference/carte-souvenirs.webp';
 
@@ -95,7 +94,6 @@ function dessinerFond() {
     const ic = islandContext(d);
     peindre(d.x, d.z, ic.ext, (x, z) => islandHeight(ic, x, z));
   }
-  peindre(0, 0, 40, (x, z) => heightAt(x, z));
   g.putImageData(img, 0, 0);
   // îles du ciel : disques (elles flottent, sans relief au niveau de la mer)
   g.fillStyle = "#c6cfa0";
@@ -104,18 +102,16 @@ function dessinerFond() {
   return fondMonde;
 }
 
-// formes d'une zone dans le monde : les aires (ellipses) de ses zones du jeu, Ton île en cercle
+// formes d'une zone dans le monde : les aires (ellipses) de ses zones du jeu
 function formes(zone) {
   return (zone.jeu?.zones || []).map((id) => {
-    if (id === 'home') return { x: ARCHIPEL.home.x, z: ARCHIPEL.home.z, rx: 90, rz: 90, lx: 0, lz: 0, zoneJeu: id, nom: ARCHIPEL.home.name };
     const zj = ZONE_BY_ID.get(id);
     return { x: zj.x, z: zj.z, rx: zj.rx, rz: zj.rz, lx: zj.lx, lz: zj.lz, zoneJeu: id, nom: zj.name };
   });
 }
 // point d'étiquette : celui de la première zone du jeu (le nom affiché par la carte M)
 const centre = (zone) => {
-  const f = formes(zone).filter((x) => x.zoneJeu !== 'home');
-  const a = f[0] || formes(zone)[0];
+  const a = formes(zone)[0];
   return a ? { x: a.lx, z: a.lz } : null;
 };
 
@@ -436,7 +432,7 @@ function rendre() {
     </div>
     <div class="chantier-corps">
       <div class="carte-cadre">${svgCarte()}${legende()}
-        <p class="note">${ui.vue === 'monde' ? `Silhouettes calculées par le générateur du jeu (islandgen.js, home/terrain.js), aires des zones d’archipel.js (GEN_VERSION 4).${zonesData.reference.zones_du_jeu_hors_checklist.length ? ` Zone du jeu sans zone du checklist : ${esc(zonesData.reference.zones_du_jeu_hors_checklist.join(', '))}.` : ''}` : 'Carte de référence dont le monde a été tracé (4 m par pixel, même repère que le jeu) ; aires des zones du jeu par-dessus.'}</p>
+        <p class="note">${ui.vue === 'monde' ? `Silhouettes calculées par le générateur du jeu (islandgen.js), aires des zones d’archipel.js (GEN_VERSION 4).${zonesData.reference.zones_du_jeu_hors_checklist.length ? ` Zone du jeu sans zone du checklist : ${esc(zonesData.reference.zones_du_jeu_hors_checklist.join(', '))}.` : ''}` : 'Carte de référence dont le monde a été tracé (4 m par pixel, même repère que le jeu) ; aires des zones du jeu par-dessus.'}</p>
         ${ui.manques ? listeManques() : ''}
       </div>
       ${sel ? ficheZone(sel) : '<aside class="fiche-zone vide"><p>Sélectionnez une zone sur la carte pour ouvrir sa fiche : checklist, manques, tâches, assets, tests, dépendances et historique.</p></aside>'}

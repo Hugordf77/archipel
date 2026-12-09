@@ -1,5 +1,5 @@
-// Animaux de l'île de départ : mouette, crabe, papillon (géométries par pièce ; le jeu
-// les instancie et les anime dans entities/fauna/homeFauna.js).
+// Animaux de l'ancienne île de départ (supprimée le 08/12/2026) : mouette, crabe, papillon (géométries par
+// pièce). Au catalogue seulement ; la faune du jeu est celle des îles (entities/fauna/islandFauna.js).
 import { Builder, G } from '../../../render/builder.js';
 import { fiche, homeCreature } from '../../kit/fiches.js';
 

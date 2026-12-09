@@ -45,7 +45,7 @@ describe('zones de l’open world', () => {
       expect(z.jeu.zones.length, z.id).toBeGreaterThan(0);
       expect(['nom', 'confirmee']).toContain(z.jeu.correspondance); // toutes validées le 25/10/2026
       for (const id of z.jeu.zones) {
-        expect(id === 'home' || ZONE_BY_ID.has(id), `${z.id} : zone du jeu ${id}`).toBe(true);
+        expect(ZONE_BY_ID.has(id), `${z.id} : zone du jeu ${id}`).toBe(true);
         expect(utilisees.has(id), `${id} reliée à deux zones`).toBe(false);
         utilisees.add(id);
       }
@@ -56,7 +56,6 @@ describe('zones de l’open world', () => {
     // les zones du jeu sans zone du checklist sont déclarées, aucune n'est oubliée en silence
     const hors = zonesData.reference.zones_du_jeu_hors_checklist;
     expect(ZONES.map((z) => z.id).filter((id) => !utilisees.has(id))).toEqual(hors);
-    expect(utilisees.has('home')).toBe(true);
   });
 });
 
@@ -104,8 +103,10 @@ describe('agents et journal du dépôt', () => {
     const { evenements, integrite, erreurs } = charger(RACINE);
     expect(integrite).toEqual([]);
     expect(erreurs).toEqual([]);
+    // le journal ne se réécrit pas : les sources de la petite île de départ, supprimée le 08/12/2026, y restent citées
+    const retiree = (p) => p.startsWith('src/world/home/');
     for (const e of evenements.filter((x) => x.acteur === 'audit')) {
-      for (const p of e.donnees.preuve.replace(/ \(zones du jeu.*$/, '').split(' ; ')) expect(fs.existsSync(path.join(RACINE, p)), p).toBe(true);
+      for (const p of e.donnees.preuve.replace(/ \(zones du jeu.*$/, '').split(' ; ').filter((q) => !retiree(q))) expect(fs.existsSync(path.join(RACINE, p)), p).toBe(true);
     }
   });
 });

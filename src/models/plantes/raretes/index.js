@@ -1,5 +1,5 @@
 // Raretés fleuries de l'île de départ, débloquées par le temps d'étude : lavande géante (PLA-018, 10 h)
-// et arche de glycine (PLA-019, 25 h). Posées par world/home/flowers.js.
+// et arche de glycine (PLA-019, 25 h). Au catalogue (l'île a été supprimée le 08/12/2026).
 import { G } from '../../../render/builder.js';
 import { rng } from '../../kit/shapes.js';
 import { fiche, ile } from '../../kit/fiches.js';

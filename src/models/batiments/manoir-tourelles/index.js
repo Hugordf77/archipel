@@ -27,6 +27,7 @@ import physique, {
   NIV, FRUIT, AILE, NEF, CORPS, XN, XA, ZC, TOUR, TOURELLE, PERRON, GALERIES, APPENTIS, planFace,
   CHEMINEES, RAMPES, ABORDS, BANC, DESCENTE, zPerron,
 } from './physique.js';
+import { pierre, ardoiseFendue, boisPlaque, boisPlein, boisBoite, bloc, blocX, blocZ, locDe, reprendreHasard } from './pieces.js';
 
 // --- palette : douce, aucun noir ------------------------------------------------------------------------
 const ENDUIT = '#f3e4c2';
@@ -68,6 +69,10 @@ const MOUSSE = new THREE.Color('#5e6c38');
 const SUIE = new THREE.Color('#6d6455');
 const LICHEN = new THREE.Color('#9aa36e');
 
+// posés par le constructeur : version allégée, hasard du choix des pièces de bois
+let LEGER = false;
+let RND = mulberry32(2025);
+
 // nuance d'une couleur (une pierre, une ardoise, une planche varie dans sa famille de teinte)
 const _hsl = {};
 const borne = (v) => Math.min(1, Math.max(0, v));
@@ -83,49 +88,52 @@ const mousseP = (h = 0.6, k = 0.7) => (x, y) => (y < h ? k * (1 - Math.max(0, y)
 // mousse et rejaillissement au pied des murs, sur h mètres, jusqu'à la part k
 const pied = (h = 0.6, k = 0.5, vers = MOUSSE) => (c, x, y) => { if (y < h) c.lerp(vers, k * (1 - Math.max(0, y) / h) ** 1.5); };
 
-// moellon : bloc w × h en saillie d, faces biseautées (c) et coins de face jetés au hasard (j) pour une
-// pierre irrégulière, dos ouvert contre le mur (z = 0) ; dix triangles
-function moellon(w, h, d, rnd, c = 0.035 + rnd() * 0.025, j = 0.026) {
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const B = [V(-w / 2, -h / 2, 0), V(w / 2, -h / 2, 0), V(w / 2, h / 2, 0), V(-w / 2, h / 2, 0)];
-  const F = B.map((q) => V(q.x - Math.sign(q.x) * c + (rnd() - 0.5) * 2 * j, q.y - Math.sign(q.y) * c + (rnd() - 0.5) * 2 * j, d * (0.8 + rnd() * 0.4)));
-  const L = [[F[0], F[1], F[2], V(0, 0, 1)], [F[0], F[2], F[3], V(0, 0, 1)]];
-  for (let i = 0; i < 4; i++) {
-    const k = (i + 1) % 4;
-    const n = V((B[i].x + B[k].x) / 2, (B[i].y + B[k].y) / 2, 0.02);
-    L.push([B[i], B[k], F[k], n], [B[i], F[k], F[i], n]);
-  }
-  return tris(L);
-}
-// --- matières réalistes (05/12/2026) : chaque pièce dure reçoit sa matière photo (render/builder.js,
-// MATIERES), déduite de la famille de sa couleur ; le bois suit le fil de sa plus grande longueur (montants :
-// bois, poutres et planches couchées : boisH) ; la pierre prend de la mousse au pied des murs
+// moellon w × h en saillie d, dos ouvert contre le mur (z = 0) : une des pierres sculptées dans Blender (pieces.js) ;
+// j : irrégularité, au plus 0,01 pour une pierre de taille
+const moellon = (w, h, d, rnd, c = 0, j = 0.026) => pierre(w, h, d, rnd, j <= 0.01);
+// --- matières procédurales (06/12/2026 ; photos le 05/12) : chaque pièce dure reçoit sa matière, cuite dans Blender
+// (render/builder.js, codes 11 à 16), déduite de la famille de sa couleur, et sa place dans cette matière (aLoc,
+// pieces.js) ; la pierre prend de la mousse au pied des murs
 const MAT_DE = new Map();
 const famille = (mat, ...cols) => { for (const c of cols.flat()) MAT_DE.set(c, mat); };
-const _bb = new THREE.Box3();
-const _ax = new THREE.Vector3();
-const _eu = new THREE.Euler();
+const matDe = (color) => MAT_DE.get(typeof color === 'string' ? color : color?.base) || null;
 class BuilderM extends Builder {
   add(geo, color, opts = {}) {
-    if ('mat' in opts) return super.add(geo, color, opts);
-    const mat = MAT_DE.get(typeof color === 'string' ? color : color?.base) || null;
+    const mat = 'mat' in opts ? null : matDe(color);
     if (!mat) return super.add(geo, color, opts);
-    let m = mat;
-    if (mat === 'bois') {
-      if (!geo.boundingBox) geo.computeBoundingBox();
-      geo.boundingBox.getSize(_ax);
-      const k = _ax.x >= _ax.y && _ax.x >= _ax.z ? 0 : _ax.y >= _ax.z ? 1 : 2;
-      _ax.set(k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0).applyEuler(_eu.set(...(opts.r || [0, 0, 0])));
-      m = Math.abs(_ax.y) > 0.7 ? 'bois' : 'boisH';
+    const pierreuse = mat === 'rocheP' || mat === 'tailleP' || color === MORTIER;
+    super.add(geo, color, { ...opts, mat, ...(pierreuse && !('mousse' in opts) ? { mousse: mousseP(0.4, 0.55) } : {}) });
+    const g = this.parts[this.parts.length - 1];
+    let L = geo.attributes.aLoc?.array;
+    if (!L) {
+      // enduit : la place dans le modèle, d'un seul tenant ; le reste : la place dans la pièce
+      const src = mat === 'enduitP' ? g : geo.index ? geo.toNonIndexed() : geo;
+      L = locDe(src.attributes.position.array, { bois: mat === 'cheneP', continu: mat === 'enduitP' });
     }
-    return super.add(geo, color, { ...opts, mat: m, ...(mat === 'pierre' && !('mousse' in opts) ? { mousse: mousseP(0.4, 0.55) } : {}) });
+    g.setAttribute('aLoc', new THREE.BufferAttribute(L, 4));
+    return this;
+  }
+
+  build() {
+    // une pièce sans matière (lierre, fleurs) : place nulle, sans occlusion
+    if (this.parts.some((q) => q.attributes.aLoc)) {
+      for (const q of this.parts) {
+        if (q.attributes.aLoc) continue;
+        const L = new Float32Array(q.attributes.position.count * 4);
+        for (let i = 3; i < L.length; i += 4) L[i] = 1;
+        q.setAttribute('aLoc', new THREE.BufferAttribute(L, 4));
+      }
+    }
+    return super.build();
   }
 }
-famille('enduit', ENDUIT);
-famille('bois', POUTRE, POUTRE_F, RIVE, VOLIGE, PORTE, PORTE_F, PLANCHER, TONNEAU, CAISSE, BUCHE, VOLET, ENSEIGNE, '#a5784c');
-famille('pierre', PIERRES, PIERRES_V, PIERRES_S, CHAINE, MORTIER);
-famille('ardoise', ARDOISES, FAITIERE);
-famille('fer', FER, ZINC, PLOMB);
+famille('enduitP', ENDUIT, MORTIER);
+famille('cheneP', POUTRE, POUTRE_F, RIVE, VOLIGE, PORTE, PORTE_F, PLANCHER, TONNEAU, CAISSE, BUCHE, VOLET, ENSEIGNE, '#a5784c');
+famille('rocheP', PIERRES, PIERRES_V, PIERRES_S);
+famille('tailleP', CHAINE);
+famille('ardoiseP', ARDOISES, FAITIERE);
+famille('ferP', FER, ZINC, PLOMB);
+const enBois = (col) => !LEGER && matDe(col) === 'cheneP';
 // pyramide à base carrée (côté s, hauteur h), sans dessous : clou, chapeau de lanterne
 function pyramide(s, h) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -164,37 +172,29 @@ function latte(profil, len, ouvert = false) {
   LATTES.set(cle, g);
   return g;
 }
-// ardoise de près : chant épais et dessus, sans les deux petits bouts (le rang suivant et les voliges les
-// cachent) ; mise en cache
-const ARD = new Map();
-function ardoise(prof, len) {
-  const cle = JSON.stringify([prof, len]);
-  if (!ARD.has(cle)) ARD.set(cle, latte(prof, len, true).clone().applyMatrix4(CYC));
-  return ARD.get(cle);
-}
 // dessous d'un rang d'ardoises (repère du pan) : un simple plan tourné vers le bas, w le long des rangs,
 // d le long de la pente
 const DESSOUS = (w, d) => new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2);
 // boîte w × h × d centrée en c
-const boite = (bld, col, c, w, h, d, o = {}) => bld.add(prisme(rect(w, d), h), col, { p: c, ...T0, ...o });
+const boite = (bld, col, c, w, h, d, o = {}) => bld.add(enBois(col) && Math.min(w, h, d) > 0.035 ? boisBoite(w, h, d, RND) : prisme(rect(w, d), h), col, { p: c, ...T0, ...o });
 // barre de section w × d entre deux points
 const UP = new THREE.Vector3(0, 1, 0);
 function barre(bld, col, A0, B, w, d = w, o = {}) {
   const dir = new THREE.Vector3(B[0] - A0[0], B[1] - A0[1], B[2] - A0[2]);
   const len = dir.length();
   const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize()));
-  bld.add(latte(rect(w, d), len), col, { p: [(A0[0] + B[0]) / 2, (A0[1] + B[1]) / 2, (A0[2] + B[2]) / 2], r: [e.x, e.y, e.z], ...T0, ...o });
+  bld.add(enBois(col) && Math.min(w, d) > 0.075 ? boisPlein(w, len, d, RND) : latte(rect(w, d), len), col, { p: [(A0[0] + B[0]) / 2, (A0[1] + B[1]) / 2, (A0[2] + B[2]) / 2], r: [e.x, e.y, e.z], ...T0, ...o });
 }
 // planche plaquée sur une face (repère de face : mur en z = z0, dehors vers +Z), dos ouvert ; en version
-// allégée (LEGER, posé par le constructeur), section en chevron, lue comme un trait au loin
-let LEGER = false;
+// allégée (LEGER), section en chevron, lue comme un trait au loin
+
 const chevron = (w, d) => [[w / 2, 0], [0, d], [-w / 2, 0]];
 function pl(f, col, x1, y1, x2, y2, w = 0.13, d = 0.07, z0 = 0, id) {
   const len = Math.hypot(x2 - x1, y2 - y1);
-  f.add(latte(LEGER ? chevron(w, d) : plaque(w, d), len, true), col, { p: [(x1 + x2) / 2, (y1 + y2) / 2, z0], r: [0, 0, Math.atan2(-(x2 - x1), y2 - y1)], ...T0, ...(id ? { id } : {}) });
+  f.add(enBois(col) && w > 0.08 ? boisPlaque(w, len, d, RND) : latte(LEGER ? chevron(w, d) : plaque(w, d), len, true), col, { p: [(x1 + x2) / 2, (y1 + y2) / 2, z0], r: [0, 0, Math.atan2(-(x2 - x1), y2 - y1)], ...T0, ...(id ? { id } : {}) });
 }
 // décharge courbe (repère de face) : arc de Bézier de P0 à P2 tiré vers C, en n planches qui se chevauchent
-function courbe(f, [x0, y0], [xc, yc], [x2, y2], n = 2) {
+function courbe(f, [x0, y0], [xc, yc], [x2, y2], n = 4) {
   const q = (t) => [(1 - t) ** 2 * x0 + 2 * (1 - t) * t * xc + t * t * x2, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * yc + t * t * y2];
   if (LEGER) n = 1;
   for (let i = 0; i < n; i++) {
@@ -249,7 +249,7 @@ function pan(dest, ID, rnd, { O, s, n, S, rangs, ux, rives = [], pas = 0.34, tui
     const lv = (ub - ua) / seg;
     for (let k = 0; k < seg; k++) f.add(DESSOUS(lv + 0.004, S), VOLIGE, { p: [ua + lv * (k + 0.5), -0.005, S / 2], id: ID.bois, ...T0 });
   }
-  for (const r of rives) f.add((ID.leger ? latte : prisme)(rect(0.1, S + 0.06), 0.3), RIVE, { p: [r * sg, -0.07, S / 2], id: ID.bois, ...T0 });
+  for (const r of rives) f.add(ID.leger ? latte(rect(0.1, S + 0.06), 0.3) : boisBoite(0.1, 0.3, S + 0.06, RND), RIVE, { p: [r * sg, -0.07, S / 2], id: ID.bois, ...T0 });
   if (ID.leger) [pas, tuile] = loin; // version allégée : rangs et ardoises plus grands
   const nr = Math.ceil(S / pas);
   for (let i = 0; i < nr; i++) {
@@ -276,7 +276,7 @@ function pan(dest, ID, rnd, { O, s, n, S, rangs, ux, rives = [], pas = 0.34, tui
         col = nuance(col, rnd, 0.012, 0.06, 0.05);
         if (rnd() < (0.015 + 0.07 * (i / nr) * (N3.z < -0.2 ? 1 : 0.35))) col.lerp(LICHEN, 0.3 + rnd() * 0.25);
         const dec2 = rnd() < 0.035;
-        f.add(ardoise(prof, g1 - g0), col, { p: [(g0 + g1) / 2, (rnd() - 0.5) * 0.014 + (dec2 ? 0.025 : 0), dec2 ? 0.04 : 0], r: [dec2 ? -0.06 : 0, 0, (rnd() - 0.5) * (dec2 ? 0.2 : 0.05) * Math.min(1, 1 / (g1 - g0))], id: ID.toit[(i + k + 64) % 2], ...T0 });
+        f.add(ardoiseFendue(g1 - g0, s1 - s0, e, RND), col, { p: [(g0 + g1) / 2, (rnd() - 0.5) * 0.014 + (dec2 ? 0.025 : 0), s0 + (dec2 ? 0.04 : 0)], r: [dec2 ? -0.06 : 0, 0, (rnd() - 0.5) * (dec2 ? 0.2 : 0.05) * Math.min(1, 1 / (g1 - g0))], id: ID.toit[(i + k + 64) % 2], ...T0 });
       }
     }
   }
@@ -300,8 +300,6 @@ const PENTA = (r) => Array.from({ length: 5 }, (_, i) => [r * Math.cos((i / 5) *
 const FLEUR = prisme([[0, -0.06], [0.06, 0.035], [-0.06, 0.035]], 0.09);
 const FEUILLE = prisme([[0, -0.09], [0.07, 0.03], [-0.07, 0.03]], 0.03);
 const EPI = G.lathe([[0.11, 0], [0.09, 0.3], [0.001, 0.64]], 6);
-// marche au nez abattu (avant vers +z)
-const nez = (w, d, c) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2 - c], [w / 2 - c, d / 2], [-w / 2 + c, d / 2], [-w / 2, d / 2 - c]];
 const DIAMANT = (w, h) => [[-w, 0], [0, h], [w, 0], [0, -h * 0.9]];
 const CLOU = pyramide(0.038, 0.02);
 // ruche de paille côtelée, pot de miel en grès
@@ -318,9 +316,33 @@ function poser(dest, f, k, d, incl = 0) {
   dest.addBuilt(geo, { p: k % 2 ? [d, 0, 0] : [0, 0, d], r: [0, (k * Math.PI) / 2, 0] });
 }
 
+// Une géométrie par version, partagée par toutes les poses (18 Mo pour la version fine) ; le mode Création en fait une
+// copie avant de repeindre une face (gameplay/faces.js)
+const FAITS = new Map();
+const fige = (bld) => { const geo = bld.build(); return { parts: [geo], build: () => geo }; };
+// portes à fleur de mur, pour l'habillage des bourgs (world/decor/Habillage.js : ni lierre ni pot devant) : façade
+// (perron compris), boutique, porte charretière ; côtés 0 façade, 1 est, 2 arrière, 3 ouest, repère de face
+const PORTES = [
+  { cote: 0, u0: XN - PERRON.w / 2 - 0.35, u1: XN + PERRON.w / 2 + 0.35, v0: 0, v1: 3.7 },
+  { cote: 0, u0: -4.1, u1: -3.0, v0: 0, v1: 2.7 },
+  { cote: 2, u0: -XN - 1.5, u1: -XN + 1.5, v0: 0, v1: 3.4 },
+];
 export function manoirTourelles(p) {
-  const leger = p.v === 1; // version allégée, pour la vue lointaine
+  const v = p.v === 1 ? 1 : 0;
+  if (!FAITS.has(v)) {
+    const { solid, glow } = construire(v === 1);
+    const fait = { solid: fige(solid), glow: fige(glow) };
+    fait.solid.build().userData.ouvertures = PORTES;
+    FAITS.set(v, fait);
+  }
+  return { ...FAITS.get(v), obstacles: lire(physique.obstacles, p), escalade: physique.escalade };
+}
+
+// leger : version allégée, pour la vue lointaine
+function construire(leger) {
   LEGER = leger;
+  RND = mulberry32(2025);
+  reprendreHasard();
   const rnd = mulberry32(2024);
   const b = new BuilderM();
   const g = new BuilderM();
@@ -434,7 +456,7 @@ export function manoirTourelles(p) {
       const arc = [[r + 0.01, a0], [r1, a0], [r1, a1], [r + 0.01, a1]].map(([rr, a]) => [x + rr * Math.cos(a), yc + rr * Math.sin(a)]);
       const col = leger ? PIERRES[(i + 2) % 5] : nuance(CHAINE[i % 3], rnd, 0.01, 0.05, 0.05);
       const ep = (cle ? 0.2 : 0.15) + (leger ? 0 : (rnd() - 0.5) * 0.04);
-      f.add(profZ(arc, ep), col, { p: [0, 0, ep / 2], id: ID.pierre[i % 2], ...T0 });
+      f.add(leger ? profZ(arc, ep) : blocZ(arc, ep, 0.022), col, { p: [0, 0, ep / 2], id: ID.pierre[i % 2], ...T0 });
     }
     const nj = leger ? 1 : 4;
     for (const sx of [-1, 1]) for (let j = 0; j < nj; j++) {
@@ -526,10 +548,17 @@ export function manoirTourelles(p) {
     const yc = y0 + ht - (cintre ? r : 0);
     if (leger && w < 1) cintre = false;
     const haut = cintre ? Array.from({ length: 9 }, (_, i) => [x + r * Math.cos((i / 8) * Math.PI), yc + r * Math.sin((i / 8) * Math.PI)]) : [[x + r, yc], [x - r, yc]];
-    f.add(profZ([[x - r, y0], [x + r, y0], ...haut], 0.06), PORTE, { p: [0, 0, 0.03], id: ID.porte, ...T0 });
+    f.add(profZ([[x - r, y0], [x + r, y0], ...haut], leger ? 0.06 : 0.03), leger ? PORTE : PORTE_F, { p: [0, 0, leger ? 0.03 : 0.015], id: ID.porte, ...T0 });
     if (leger) return;
-    const cj = double ? [-w * 0.32, 0, w * 0.32] : [-w / 4, 0, w / 4];
-    for (const dx of cj) {
+    // planches de chêne une à une (06/12/2026), arêtes abattues, joints creux sur le fond sombre
+    const np = Math.max(4, 2 * Math.round(w / 0.36));
+    for (let i = 0; i < np; i++) {
+      const [xa, xb] = [-r + (w * i) / np + 0.004, -r + (w * (i + 1)) / np - 0.004];
+      const top = (dx) => (cintre ? yc + Math.sqrt(Math.max(0, r * r - dx * dx)) : yc);
+      const ar = cintre ? [0, 0.35, 0.7, 1].map((t) => [x + xb + (xa - xb) * t, Math.max(y0 + 0.1, top(xb + (xa - xb) * t))]) : [[x + xb, yc], [x + xa, yc]];
+      f.add(blocZ([[x + xa, y0], [x + xb, y0], ...ar], 0.045, 0.009), nuance(PORTE, rnd, 0.008, 0.05, 0.035), { p: [0, 0, 0.0375 + (rnd() - 0.5) * 0.006], id: ID.porte, ...T0 });
+    }
+    for (const dx of double ? [0] : []) {
       const top = cintre ? yc + Math.sqrt(r * r - dx * dx) - 0.06 : yc - 0.04;
       pl(f, PORTE_F, x + dx, y0 + 0.07, x + dx, top, dx === 0 && double ? 0.07 : 0.035, 0.03, 0.06);
     }
@@ -714,7 +743,7 @@ export function manoirTourelles(p) {
     if (!posts) return yb;
     barre(f, POUTRE_F, [a - 0.05, yb, zo], [bb + 0.05, yb, zo], 0.15, 0.15, { id: ID.bois });
     for (const x of pts) {
-      f.add(latte(rect(0.16, 0.16), yb), POUTRE, { p: [x, yb / 2, zo], id: ID.bois, ...T0 });
+      barre(f, POUTRE, [x, 0, zo], [x, yb, zo], 0.16, 0.16, { id: ID.bois });
       if (!leger) barre(f, POUTRE, [x, yb - 0.45, zo], [x, yb - 0.05, zo - 0.38], 0.09, 0.09, { id: ID.bois });
     }
     return yb;
@@ -725,8 +754,8 @@ export function manoirTourelles(p) {
   const galerie = (f, { a, b: bb, y, ext }, { cotes = [true, true], aiss = null, pas = 0.42 } = {}) => {
     const len = bb - a;
     const xm = (a + bb) / 2;
-    const nPl = leger || len < 1.8 ? 1 : 2;
-    for (let i = 0; i < nPl; i++) boite(f, PLANCHER, [xm, y - 0.03, (ext / nPl) * (i + 0.5)], len, 0.06, ext / nPl - (leger ? 0 : 0.015), { id: ID.balcon });
+    const nPl = leger ? (len < 1.8 ? 1 : 2) : Math.max(2, Math.round(ext / 0.24)); // lames de 24 cm
+    for (let i = 0; i < nPl; i++) boite(f, leger ? PLANCHER : nuance(PLANCHER, rnd, 0.008, 0.04, 0.035), [xm, y - 0.03, (ext / nPl) * (i + 0.5)], len, 0.06, ext / nPl - (leger ? 0 : 0.015), { id: ID.balcon });
     boite(f, POUTRE_F, [xm, y - 0.1, ext - 0.05], len + 0.04, 0.16, 0.1, { id: ID.bois });
     const xs = aiss || [a + 0.15, bb - 0.15];
     if (!leger) for (const x of xs) barre(f, POUTRE, [x, y - 0.85, -0.17], [x, y - 0.12, ext - 0.12], 0.11, 0.11, { id: ID.bois });
@@ -735,9 +764,9 @@ export function manoirTourelles(p) {
     const coins = cotes[0] ? [c[0], c[1]] : [c[1]];
     coins.push(c[2]);
     if (cotes[1]) coins.push(c[3]);
-    if (!leger) for (const [x, z] of coins) f.add(latte(rect(0.11, 0.11), 0.97), POUTRE_F, { p: [x, y + 0.485, z], id: ID.bois, ...T0 });
+    if (!leger) for (const [x, z] of coins) barre(f, POUTRE_F, [x, y, z], [x, y + 0.97, z], 0.11, 0.11, { id: ID.bois });
     const nI = Math.max(0, Math.round(len / 2.2) - 1);
-    if (!leger) for (let i = 1; i <= nI; i++) f.add(latte(rect(0.1, 0.1), 0.97), POUTRE_F, { p: [a + (len * i) / (nI + 1), y + 0.485, ext - 0.05], id: ID.bois, ...T0 });
+    if (!leger) for (let i = 1; i <= nI; i++) barre(f, POUTRE_F, [a + (len * i) / (nI + 1), y, ext - 0.05], [a + (len * i) / (nI + 1), y + 0.97, ext - 0.05], 0.1, 0.1, { id: ID.bois });
     for (const [P, Q] of tours) {
       barre(f, POUTRE, [P[0], y + 0.93, P[1]], [Q[0], y + 0.93, Q[1]], 0.09, 0.07, { id: ID.balcon });
       if (leger) {
@@ -781,7 +810,7 @@ export function manoirTourelles(p) {
   face(b, g, 0, AILE.z1, (f) => {
     rez(f, AILE.x0, AILE.x1 + 0.3, [[xPg - 0.5, xPg + 0.5, 0, 2.15], [XF - 0.38, XF + 0.38, 0.85, 1.95]], { angles: [true, false] });
     vantail(f, xPg, 0, 0.85, 1.95, false, false, true);
-    f.add(prisme(pierreP(1.15, 0.14), 0.24, true), PIERRES[2], { p: [xPg, 2.08, 0], id: ID.pierre[0], ...T0 });
+    f.add(leger ? prisme(pierreP(1.15, 0.14), 0.24, true) : moellon(1.15, 0.24, 0.14, rnd, 0, 0.005), PIERRES[2], { p: [xPg, 2.08, 0], id: ID.pierre[0], ...T0 });
     rez(f, CORPS.x0 - 0.3, 3.6, []);
   }, FR);
   face(b, g, 0, NEF.z1, (f) => {
@@ -803,7 +832,16 @@ export function manoirTourelles(p) {
   for (let k = 0; k < PERRON.n; k++) {
     const top = PERRON.h * (k + 1);
     const d = PERRON.palier + PERRON.g * (PERRON.n - 1 - k) + 0.12;
-    b.add(prisme(leger ? rect(PERRON.w, d) : nez(PERRON.w, d, 0.05), top), PIERRES[(k + 2) % 5], { p: [XN, top / 2, NEF.z1 - 0.12 + d / 2], id: ID.pierre[k % 2], mousse: 0, ...T0 });
+    const zc = NEF.z1 - 0.12 + d / 2;
+    if (leger) b.add(prisme(rect(PERRON.w, d), top), PIERRES[(k + 2) % 5], { p: [XN, top / 2, zc], id: ID.pierre[k % 2], mousse: 0, ...T0 });
+    else {
+      // dalles usées à arêtes abattues, joints croisés d'une marche à l'autre
+      const coupes = [0, ...(k % 2 ? [0.36 + rnd() * 0.06, 0.7 + rnd() * 0.05] : [0.5 + rnd() * 0.08]), 1];
+      for (let i = 0; i + 1 < coupes.length; i++) {
+        const w = (coupes[i + 1] - coupes[i]) * PERRON.w - 0.008;
+        b.add(bloc(rect(w, d), top, 0.018), nuance(CHAINE[(k + i) % 3], rnd, 0.01, 0.04, 0.035), { p: [XN + ((coupes[i] + coupes[i + 1]) / 2 - 0.5) * PERRON.w, top / 2, zc], id: ID.pierre[(k + i) % 2], mousse: 0, ...T0 });
+      }
+    }
   }
   for (const sx of [-1, 1]) {
     const x = XN + sx * (PERRON.w / 2 + 0.16);
@@ -819,12 +857,12 @@ export function manoirTourelles(p) {
         const za = z0 + ((z1 - z0) * i) / nb + (i ? 0.01 : 0);
         const zb = z0 + ((z1 - z0) * (i + 1)) / nb - (i + 1 < nb ? 0.01 : 0);
         const pr = [[za, 0], [zb, 0], [zb, ht(zb)], ...(za < zk && zb > zk ? [[zk, ht(zk)]] : []), [za, ht(za)]];
-        b.add(profX(pr, 0.3), nuance(CHAINE[i % 3], rnd, 0.01, 0.04, 0.04), { p: [x, 0, 0], id: ID.pierre[i % 2], colorFn: pied(0.4, 0.35), ...T0 });
+        b.add(blocX(pr, 0.3, 0.02), nuance(CHAINE[i % 3], rnd, 0.01, 0.04, 0.04), { p: [x, 0, 0], id: ID.pierre[i % 2], colorFn: pied(0.4, 0.35), ...T0 });
       }
     }
     if (leger) continue;
     const ps = [[z0 + 0.3, yP + 0.55], [z0 + PERRON.palier + 0.05, yP + 0.55], [z1 - 0.2, 0.5]];
-    for (const [z, y] of ps) b.add(latte(rect(0.1, 0.1), 0.86), POUTRE_F, { p: [x, y + 0.43, z], id: ID.bois, ...T0 });
+    for (const [z, y] of ps) barre(b, POUTRE_F, [x, y, z], [x, y + 0.86, z], 0.1, 0.1, { id: ID.bois });
     for (let i = 0; i < 2; i++) barre(b, POUTRE, [x, ps[i][1] + 0.86, ps[i][0]], [x, ps[i + 1][1] + 0.86, ps[i + 1][0]], 0.08, 0.08, { id: ID.balcon });
   }
 
@@ -835,7 +873,7 @@ export function manoirTourelles(p) {
     else {
       // De près (05/12/2026) : assises de pierre de taille (35 cm), chacune coupée au profil du glacis,
       // une sur deux en deux blocs aux joints croisés ; plinthe sombre et moussue
-      b.add(profZ([[-0.2, 0], [0.7, 0], [0.7, 0.3], [-0.2, 0.3]], 0.7).rotateY(a), nuance(PIERRES_S[1], rnd), { p: [x, 0, z], id: ID.pierre[0], colorFn: pied(0.35, 0.45), ...T0 });
+      b.add(blocZ([[-0.2, 0], [0.7, 0], [0.7, 0.3], [-0.2, 0.3]], 0.7, 0.03).rotateY(a), nuance(PIERRES_S[1], rnd), { p: [x, 0, z], id: ID.pierre[0], colorFn: pied(0.35, 0.45), ...T0 });
       const yg = h * 0.45;
       const xe = (y) => (y <= yg ? 0.62 : 0.62 - (0.82 * (y - yg)) / (h - yg));
       const nc = Math.round((h - 0.3) / 0.36);
@@ -845,7 +883,7 @@ export function manoirTourelles(p) {
         const pr = [[-0.2, ya], [xe(ya), ya], ...(ya < yg && yb > yg ? [[0.62, yg]] : []), [xe(yb), yb], [-0.2, yb]];
         const blocs = j % 2 ? [[-0.31, 0.6]] : [[-0.31, 0.36], [0.05, 0.24]];
         for (const [z0, w] of blocs) {
-          b.add(profZ(pr, w - 0.025).translate(0, 0, z0 + w / 2).rotateY(a), nuance(CHAINE[Math.floor(rnd() * 3)], rnd, 0.01, 0.04, 0.04), { p: [x, 0, z], id: ID.pierre[j % 2], colorFn: pied(0.7, 0.35), ...T0 });
+          b.add(blocZ(pr, w - 0.025, 0.026).translate(0, 0, z0 + w / 2).rotateY(a), nuance(CHAINE[Math.floor(rnd() * 3)], rnd, 0.01, 0.04, 0.04), { p: [x, 0, z], id: ID.pierre[j % 2], colorFn: pied(0.7, 0.35), ...T0 });
         }
       }
     }
@@ -998,21 +1036,28 @@ export function manoirTourelles(p) {
   // CHEMINÉES : souche de pierre en assises (joints croisés), couronnement, chapeau pointu sur dés
   // ====================================================================================================
   for (const C of CHEMINEES) {
-    const n = leger ? 2 : Math.round((C.y1 - C.y0) / 0.6);
+    const n = leger ? 2 : Math.round((C.y1 - C.y0) / 0.4);
     const hh = (C.y1 - C.y0) / n;
     for (let i = 0; i < n; i++) {
       const yc = C.y0 + hh * (i + 0.5);
       const sail = leger ? 0 : (rnd() - 0.5) * 0.04;
       // assises empilées : leurs dessus et dessous sont cachés (lattes sans bouts)
-      if (leger || i % 2) {
+      if (leger) {
         b.add(latte(rect(C.w + sail, C.d + sail), hh - 0.03), PIERRES[(i * 3) % 5], { p: [C.x, yc, C.z], id: ID.cheminee[i % 2], ...T0 });
-      } else {
-        const cut = (rnd() - 0.5) * 0.2;
-        const [la, lb] = [C.d / 2 + cut, C.d / 2 - cut];
-        b.add(latte(rect(C.w + sail, la - 0.02), hh - 0.03), PIERRES[i % 5], { p: [C.x, yc, C.z - C.d / 2 + la / 2], id: ID.cheminee[0], ...T0 });
-        b.add(latte(rect(C.w - sail, lb - 0.02), hh - 0.03), PIERRES[(i + 2) % 5], { p: [C.x, yc, C.z + C.d / 2 - lb / 2], id: ID.cheminee[1], ...T0 });
+        continue;
+      }
+      // deux pierres par assise, coupées en long puis en travers (joints croisés), sur un noyau de mortier
+      const cut = (rnd() - 0.5) * 0.2;
+      for (const k of [-1, 1]) {
+        const col = nuance(PIERRES_P[Math.floor(rnd() * PIERRES_P.length)], rnd, 0.015, 0.05, 0.05);
+        const D = i % 2 ? C.w : C.d;
+        const l = D / 2 + k * cut;
+        const pr = i % 2 ? rect(l - 0.02, C.d + sail) : rect(C.w + sail, l - 0.02);
+        const o = k * (D / 2 - l / 2);
+        b.add(bloc(pr, hh - 0.03, 0.03), col, { p: [C.x + (i % 2 ? o : 0), yc, C.z + (i % 2 ? 0 : o)], id: ID.cheminee[(k + 1) / 2], ...T0 });
       }
     }
+    if (!leger) b.add(latte(rect(C.w - 0.06, C.d - 0.06), C.y1 - C.y0), MORTIER, { p: [C.x, (C.y0 + C.y1) / 2, C.z], id: ID.mortier, ...T0 });
     boite(b, PIERRES[2], [C.x, C.y1 + 0.06, C.z], C.w + 0.16, 0.12, C.d + 0.16, { id: ID.cheminee[0] });
     if (!leger) for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(latte(rect(0.12, 0.12), 0.31), PIERRES[3], { p: [C.x + sx * (C.w / 2 - 0.02), C.y1 + 0.27, C.z + sz * (C.d / 2 - 0.02)], id: ID.cheminee[1], ...T0 });
     boite(b, PIERRES[1], [C.x, C.y1 + 0.45, C.z], C.w + 0.12, 0.06, C.d + 0.12, { id: ID.cheminee[0] });
@@ -1094,7 +1139,7 @@ export function manoirTourelles(p) {
     const H = T.yF - T.yE;
     const Rb = T.r + 0.3;
     const rS = (y) => (Rb * (T.yF - y)) / H;
-    b.add(new THREE.CircleGeometry(T.r + 0.5, sg).rotateX(Math.PI / 2), VOLIGE, { p: [T.x, T.yE - 0.2, T.z], id: ID.bois, ...T0 });
+    b.add(new THREE.CircleGeometry(T.r + (leger ? 0.5 : 0.55), leger ? sg : 28).rotateX(Math.PI / 2), VOLIGE, { p: [T.x, T.yE - 0.2, T.z], id: ID.bois, ...T0 });
     b.add(G.lathe([[T.r + 0.52, T.yE - 0.2], [rS(T.yE + 0.32) + 0.07, T.yE + 0.32]], sg), ARDOISES[3], { p: [T.x, 0, T.z], id: ID.toit[0], ...T0 });
     const n = leger ? 3 : nR;
     const y0 = T.yE + 0.25;
@@ -1118,10 +1163,8 @@ export function manoirTourelles(p) {
         const ya = y0 + i * h;
         const yb = ya + h + 0.08;
         const L = (yb - ya) * q;
-        const prof = [[L, 0], [L, 0.06], [0, 0.018]];
         const nA = Math.max(6, Math.round((2 * Math.PI * rS(ya)) / 0.45));
         const ch = ((2 * Math.PI * rS(ya)) / nA) * 1.05;
-        const geo = ardoise(prof, ch);
         for (let j = 0; j < nA; j++) {
           const am = ((j + (i % 2) * 0.5) / nA) * Math.PI * 2;
           const R = new THREE.Vector3(Math.sin(am), 0, Math.cos(am));
@@ -1132,7 +1175,30 @@ export function manoirTourelles(p) {
           const col = nuance(ARDOISES[Math.floor(rnd() * ARDOISES.length)], rnd, 0.012, 0.06, 0.05);
           if (rnd() < (am > Math.PI * 0.6 && am < Math.PI * 1.4 ? 0.12 : 0.02)) col.lerp(LICHEN, 0.35);
           const o = 0.012 + (rnd() - 0.5) * 0.01;
-          b.add(geo, col, { p: [T.x + R.x * (rS(yb) + o), yb + k * o, T.z + R.z * (rS(yb) + o)], r: [e.x, e.y, e.z], id: ID.toit[(i + j) % 2], ...T0 });
+          b.add(ardoiseFendue(ch, L, 0.06, RND), col, { p: [T.x + R.x * (rS(yb) + o), yb + k * o, T.z + R.z * (rS(yb) + o)], r: [e.x, e.y, e.z], id: ID.toit[(i + j) % 2], ...T0 });
+        }
+      }
+    }
+    // coyau (06/12/2026) : deux rangs d'ardoises sur l'évasement, au-dessus du cône lisse qui ferme le dessous
+    if (!leger) {
+      const [ra, ya, rb, yb] = [T.r + 0.52, T.yE - 0.2, rS(T.yE + 0.32) + 0.07, T.yE + 0.32];
+      const q = Math.hypot(ra - rb, yb - ya);
+      const [kr, ky] = [(ra - rb) / q, (yb - ya) / q]; // pente : vers le dehors et vers le bas
+      for (let i = 0; i < 2; i++) {
+        const s0 = q * (i ? 0.42 : -0.04);
+        const L = q * (i ? 0.575 : 0.54);
+        const [rh, yh] = [rb + kr * s0, yb - ky * s0];
+        const nA = Math.round((2 * Math.PI * (rh + kr * L)) / 0.45);
+        const ch = ((2 * Math.PI * (rh + kr * L)) / nA) * 1.03;
+        for (let j = 0; j < nA; j++) {
+          const am = ((j + (i % 2) * 0.5) / nA) * Math.PI * 2;
+          const [sn, cs] = [Math.sin(am), Math.cos(am)];
+          const e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+            new THREE.Vector3(cs, 0, -sn), new THREE.Vector3(sn * ky, kr, cs * ky), new THREE.Vector3(sn * kr, -ky, cs * kr)), 'XYZ');
+          const o = 0.02 + (1 - i) * 0.012 + rnd() * 0.008;
+          b.add(ardoiseFendue(ch, L, 0.05, RND), nuance(ARDOISES[Math.floor(rnd() * ARDOISES.length)], rnd, 0.012, 0.06, 0.05), {
+            p: [T.x + sn * (rh + ky * o), yh + kr * o, T.z + cs * (rh + ky * o)], r: [e.x, e.y, e.z], id: ID.toit[(i + j) % 2], ...T0,
+          });
         }
       }
     }
@@ -1162,10 +1228,10 @@ export function manoirTourelles(p) {
   for (const R of RAMPES) {
     const L = R.n * 0.3;
     const zs = (t) => R.z0 + R.dz * t;
-    b.add(profX([[zs(-0.05), 0], [zs(L + 0.2), 0], [zs(L + 0.2), R.n * 0.17]], R.w + 0.2), PIERRES[4], { p: [R.x, 0, 0], id: ID.pierre[0], ...T0 });
+    b.add((leger ? profX : blocX)([[zs(-0.05), 0], [zs(L + 0.2), 0], [zs(L + 0.2), R.n * 0.17]], R.w + 0.2, leger ? false : 0.02), PIERRES[4], { p: [R.x, 0, 0], id: ID.pierre[0], ...T0 });
     for (let k = 0; k < R.n; k++) {
       const d = L - k * 0.3 + 0.2;
-      b.add(prisme(leger ? rect(R.w, d) : [[-R.w / 2, -d / 2], [0, -d / 2], [R.w / 2, -d / 2], [R.w / 2, d / 2], [0, d / 2], [-R.w / 2, d / 2]], 0.17 * (k + 1)), leger ? PIERRES[(k + 1) % 5] : nuance(CHAINE[k % 3], rnd), { p: [R.x, (0.17 * (k + 1)) / 2, zs((L + k * 0.3) / 2)], id: ID.pierre[k % 2], mousse: 0, ...T0 });
+      b.add(leger ? prisme(rect(R.w, d), 0.17 * (k + 1)) : bloc(rect(R.w, d), 0.17 * (k + 1), 0.018), leger ? PIERRES[(k + 1) % 5] : nuance(CHAINE[k % 3], rnd), { p: [R.x, (0.17 * (k + 1)) / 2, zs((L + k * 0.3) / 2)], id: ID.pierre[k % 2], mousse: 0, ...T0 });
     }
   }
 
@@ -1303,7 +1369,7 @@ export function manoirTourelles(p) {
     }
 
     // seuil de la boutique, usé au milieu (plus clair là où l'on passe) ; balai de genêt contre le mur
-    b.add(prisme(nez(1.05, 0.45, 0.04), 0.12), nuance(CHAINE[1], rnd), { p: [xPg, 0.06, AILE.z1 + 0.12], id: ID.pierre[1], mousse: 0, colorFn: (c, x) => c.lerp(new THREE.Color('#e6dfcf'), 0.5 * Math.max(0, 1 - Math.abs(x - xPg) / 0.35)), ...T0 });
+    b.add(bloc(rect(1.05, 0.45), 0.12, 0.025), nuance(CHAINE[1], rnd), { p: [xPg, 0.06, AILE.z1 + 0.12], id: ID.pierre[1], mousse: 0, colorFn: (c, x) => c.lerp(new THREE.Color('#e6dfcf'), 0.5 * Math.max(0, 1 - Math.abs(x - xPg) / 0.35)), ...T0 });
     {
       const P = [xPg - 0.45, 0.02, AILE.z1 + 0.5];
       const Q = [xPg - 0.6, 1.45, AILE.z1 + 0.04];
@@ -1340,7 +1406,7 @@ export function manoirTourelles(p) {
   // vitres (06/12/2026) : une pièce derrière le verre et, en réaliste, le verre ancien qui reflète le ciel et
   // la rue (shader des lieux, vitreReel) ; les lanternes (petites faces) restent lumineuses
   marquerVitres([g], [LUEUR]);
-  return { solid: b, glow: g, obstacles: lire(physique.obstacles, p) };
+  return { solid: b, glow: g };
 }
 
 export default fiche('BAT-024', 'manoir-tourelles', 'Manoir aux tourelles', part('manoir_tourelles', { v: 0 }), {
@@ -1350,7 +1416,8 @@ export default fiche('BAT-024', 'manoir-tourelles', 'Manoir aux tourelles', part
   ],
   // budget accordé par l'utilisateur le 05/12/2026 (style réaliste détaillé) : 30 000 de près, 4 000 pour
   // la version allégée (avant : 12 000 / 4 000, accordé le 29/11/2026)
-  // porté à 45 000 le 05/12/2026 (plus de lierre, accord de l'utilisateur)
-  budget: { triangles: 45000, lod: 4000 },
+  // porté à 45 000 le 05/12/2026 (plus de lierre, accord de l'utilisateur), puis à 95 000 le 06/12/2026 (pierres,
+  // ardoises et bois sculptés dans Blender, accord de l'utilisateur)
+  budget: { triangles: 95000, lod: 4000 },
   tags: ['village'],
 });

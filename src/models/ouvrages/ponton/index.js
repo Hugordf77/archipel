@@ -1,4 +1,4 @@
-// Ponton de l'île de départ (STR-002) : planches sur pilotis, poutres, bouée de sauvetage.
+// Ponton du port (STR-002, world/PlaceDepart.js) : planches sur pilotis, poutres, bouée de sauvetage.
 import { G } from '../../../render/builder.js';
 import { PAL } from '../../kit/palette.js';
 import { rng } from '../../kit/shapes.js';
@@ -25,4 +25,4 @@ export function ponton(b, P) {
   b.add(G.torus(0.3, 0.11, 10, 20), PAL.coral, { p: [P.x + P.w / 2 + 0.2, P.h - 0.25, P.z1 - 3.0], r: [0, Math.PI / 2, 0] });
 }
 
-export default fiche('STR-002', 'ponton', 'Ponton', ile('ponton', (b) => ponton(b, { x: 0, z0: -5.5, z1: 5.5, w: 2.4, h: 0.86 })), { tags: ['accostage'] });
+export default fiche('STR-002', 'ponton', 'Ponton', ile('ponton', (b) => ponton(b, { x: 0, z0: -5.5, z1: 5.5, w: 2.4, h: 0.86 }), undefined, ['port du joueur']), { tags: ['accostage'] });

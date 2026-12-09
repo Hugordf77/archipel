@@ -54,6 +54,9 @@ varying float vSc;
 // matières réalistes : code de matière et part de mousse (render/builder.js, MATIERES)
 attribute float aMat;
 varying float vMat;
+// matières procédurales : place dans la pièce (m) et occlusion de la pièce
+attribute vec4 aLoc;
+varying vec4 vLoc;
 #endif
 #ifdef ECORCE
 // écorce peinte : position et normale dans le repère du modèle (projection sur deux plans verticaux)
@@ -88,6 +91,13 @@ varying vec4 vPliA;
 varying vec4 vPliC;
 varying float vTissu; // 1 : tissu qui se plie (Parts.on(…, tissu), aSway −1), 0 : le reste (sac, bottes…)
 varying float vMatP;  // code de matière de la pièce (models/personnage/commun.js, MAT ; 0 : aucun)
+#ifdef SCULPTE
+// PNJ sculpté (models/pnj/vieux-villageois) : place dans l'étoffe (mailles) ou dans la mèche (mm), occlusion
+attribute vec2 aFil;
+attribute float aOmbre;
+varying vec2 vFil;
+varying float vOmbre;
+#endif
 #ifdef TISSU_LIBRE
 attribute vec3 aRepos; // pans simulés (echarpeTissu.js) : place dans l'étoffe à plat (m), qui porte le motif
 #endif
@@ -150,6 +160,11 @@ void main() {
   vMatP = aSway < -0.5 ? -aSway : 0.0;
   // tissu, jean, tricot et laine se plient aux jointures
   vTissu = vMatP > 0.5 && vMatP < 4.5 ? 1.0 : 0.0;
+  #ifdef SCULPTE
+  if (vMatP > 12.5 && vMatP < 13.5) vTissu = 1.0;
+  vFil = aFil;
+  vOmbre = aOmbre;
+  #endif
   vPliA = vec4(0.0);
   vPliC = vec4(0.0);
   #ifdef USE_SKINNING
@@ -262,6 +277,7 @@ void main() {
   #endif
   #ifdef MATIERES
   vMat = aMat;
+  vLoc = aLoc;
   #endif
   vec4 cp = applyCurve(wp);
   vec4 mv = viewMatrix * cp;
@@ -418,8 +434,6 @@ uniform vec4 uMouthCell;
 varying vec2 vUv;
 #endif
 #ifdef TERRAIN
-uniform sampler2D uPathTex;
-uniform vec4 uHeightBounds;
 uniform float uTime;
 uniform vec2 uWindDir;
 uniform float uWindStrength;
@@ -459,6 +473,11 @@ varying vec4 vPliA;
 varying vec4 vPliC;
 varying float vTissu;
 varying float vMatP;
+#ifdef SCULPTE
+#define SANS_SCULPTE false
+#else
+#define SANS_SCULPTE true
+#endif
 float crete(vec2 q) { return 1.0 - abs(2.0 * vnoise(q) - 1.0); }
 // Motif d'une matière du joueur au point q de l'étoffe (m) ; px : taille d'un pixel (m), les détails plus fins
 // que lui s'effacent. Rend le relief (m) et le ton (−1 creux, 1 crête)
@@ -498,6 +517,88 @@ vec2 motifJoueur(int m, vec2 q, float px) {
   float usure = smoothstep(0.6, 0.85, vnoise(q * 30.0 + 11.0) * 0.65 + vnoise(q * 95.0) * 0.35);
   return vec2((0.00016 * grain - 0.00022 * ride) * f, (grain * 0.3 - ride * 0.4) * f + usure * 0.4);
 }
+#ifdef SCULPTE
+// PNJ SCULPTÉ (07/12/2026) : matières en plus de celles du joueur, codes 10 feutre, 11 toile des bandes, 12 côtes
+// tricotées, 13 maille fine, 14 poil (barbe et cheveux sculptés), 15 œil. q : place dans l'étoffe ou dans la mèche
+// (aFil), p : pose de dessin (m). Rend le relief (m) et le ton (−1 à 1) ; ce qui est plus fin qu'un pixel s'efface
+varying vec2 vFil;
+varying float vOmbre;
+#ifdef DECOR
+uniform sampler2D uDecor;
+uniform vec3 uBroderie;
+#endif
+vec2 motifSculpte(int m, vec2 q, vec3 p) {
+  float px = max(fwidth(q.x), fwidth(q.y));
+  if (m == 10) {
+    float pm = max(length(dFdx(p)), length(dFdy(p)));
+    float f = 1.0 - smoothstep(0.25, 0.8, pm / 0.004);
+    vec2 a = p.xy + p.zz * vec2(0.71, 0.37);
+    vec2 b = p.zy + p.xx * vec2(0.43, -0.61);
+    float bosse = vnoise(a * 260.0) + vnoise(b * 310.0 + 3.0) - 1.0;
+    float fibre = crete(a * vec2(620.0, 210.0)) * crete(b * vec2(240.0, 560.0) + 9.0) - 0.3;
+    float tache = vnoise(a * 26.0 + 5.0) + vnoise(b * 61.0) - 1.0;
+    return vec2((0.00042 * bosse + 0.00030 * fibre) * f, (bosse * 0.55 + fibre * 0.6) * f + tache * 0.35);
+  }
+  if (m == 11) {
+    float f = 1.0 - smoothstep(0.25, 0.7, px);
+    vec2 w = q + 0.35 * vec2(vnoise(q * 0.35), vnoise(q * 0.35 + 5.0));
+    float trame = sin(w.x * 6.28318) * sin(w.y * 6.28318);
+    float gros = vnoise(q * vec2(0.10, 0.45)) - 0.5;
+    return vec2(0.00022 * trame * f + 0.0004 * gros, trame * 0.35 * f + gros * 0.5);
+  }
+  if (m == 12) {
+    float f = 1.0 - smoothstep(0.25, 0.65, fwidth(q.x));
+    float f2 = 1.0 - smoothstep(0.25, 0.6, px);
+    float c = cos(q.x * 6.28318);
+    float rang = sin((q.y + 0.25 * abs(fract(q.x) - 0.5)) * 6.28318);
+    return vec2((0.00115 * c) * f + 0.00022 * rang * f2, c * 0.75 * f + rang * 0.2 * f2);
+  }
+  if (m == 13) {
+    float f = 1.0 - smoothstep(0.22, 0.62, px);
+    float kx = abs(fract(q.x) - 0.5) * 2.0;
+    float r = fract(q.y + kx * 0.5);
+    float maille = sin(3.14159 * r) * (1.0 - kx * kx * kx * 0.85);
+    float duvet = vnoise(q * 2.7) - 0.5;
+    float usure = vnoise(q * 0.09) - 0.5;
+    return vec2((0.00075 * maille + 0.0002 * duvet) * f, ((maille - 0.5) * 0.85 + duvet * 0.45) * f + usure * 0.3);
+  }
+  #ifdef DECOR
+  // Guilhem : 16 bois (q en mm, fil dans le sens y), 17 mèche de cheveux (q.x : rang de la sous-mèche, gouttière à chaque
+  // entier ; q.y en mm), 18 barbe courte et sourcils (q en mm, y dans le sens du poil)
+  if (m == 16) {
+    float f = 1.0 - smoothstep(0.3, 1.2, px);
+    float o = q.x + 3.5 * vnoise(vec2(q.x * 0.05, q.y * 0.018)) + 1.2 * vnoise(q * vec2(0.22, 0.03));
+    float cerne = smoothstep(0.55, 1.0, crete(vec2(o * 0.17, q.y * 0.004)));
+    float fibre = vnoise(vec2(o * 1.3, q.y * 0.05)) - 0.5;
+    return vec2((0.00012 * fibre - 0.00012 * cerne) * f, (fibre * 0.5 - cerne * 0.75) * f);
+  }
+  if (m == 17) {
+    float l = fwidth(q.x);
+    float f = 1.0 - smoothstep(0.05, 0.22, l);
+    float f1 = 1.0 - smoothstep(0.25, 0.8, l);
+    float b = abs(fract(q.x + 0.5) - 0.5);
+    float gout = exp(-b * b / 0.008) * (0.65 + 0.35 * vnoise(vec2(floor(q.x + 0.5) * 1.7, q.y * 0.02)));
+    float x = q.x + 0.16 * vnoise(vec2(q.x * 1.3, q.y * 0.025));
+    float strie = vnoise(vec2(x * 9.0, q.y * 0.016)) + 0.7 * vnoise(vec2(x * 21.0, q.y * 0.03 + 7.0)) - 0.85;
+    return vec2(0.00028 * strie * f - 0.0012 * gout * f1, strie * 0.50 * f - gout * 0.85 * f1);
+  }
+  if (m == 18) {
+    float f = 1.0 - smoothstep(0.35, 1.2, px);
+    vec2 w = q + vec2(1.6 * vnoise(q * 0.16) + 0.22 * q.y, 0.0);
+    float brin = vnoise(vec2(w.x * 1.25, w.y * 0.26)) + 0.7 * vnoise(vec2(w.x * 2.3 + 5.0, w.y * 0.42)) - 0.85;
+    float touffe = vnoise(vec2(w.x * 0.28, w.y * 0.11) + 3.0) - 0.5;
+    return vec2((0.00042 * brin + 0.00035 * touffe) * f, brin * 0.85 * f + touffe * 0.5);
+  }
+  #endif
+  // poil : gouttières espacées et stries fines, dans le sens de la mèche
+  float f = 1.0 - smoothstep(0.3, 1.1, fwidth(q.x) * 0.8);
+  float f1 = 1.0 - smoothstep(0.5, 2.0, fwidth(q.x) * 0.3);
+  float onde = 1.6 * vnoise(vec2(q.x * 0.04, q.y * 0.035));
+  float gout = smoothstep(0.80, 1.0, crete(vec2(q.x * 0.10 + onde * 0.35, q.y * 0.006)));
+  float strie = vnoise(vec2((q.x + onde) * 0.85, q.y * 0.022)) + 0.6 * vnoise(vec2((q.x + onde) * 1.9, q.y * 0.04 + 7.0)) - 0.8;
+  return vec2(0.00055 * strie * f - 0.0011 * gout * f1, strie * 0.55 * f - gout * 0.75 * f1);
+}
+#endif
 // plis d'une jointure J (vPliA ou vPliC) : trois ou quatre plis serrés du côté intérieur, en arcs qui
 // s'incurvent vers la jointure sur les côtés, d'autant plus marqués que le membre se plie ; rien du côté
 // extérieur (le tissu y est tendu) ni sur un membre droit. Rend la hauteur du relief (m) ; creux : fond des
@@ -574,6 +675,7 @@ uniform highp sampler2DArray uMatCouleur;
 uniform highp sampler2DArray uMatRelief;
 uniform float uMatieres;
 varying float vMat;
+varying vec4 vLoc;
 // par couche (pierre, enduit, bois, ardoise, fer, mousse) : mètres par répétition et force du relief
 const float MAT_ECH[6] = float[6](0.9, 1.6, 1.3, 0.75, 0.6, 1.1);
 const float MAT_REL[6] = float[6](1.0, 0.7, 1.1, 0.9, 0.8, 1.0);
@@ -604,6 +706,11 @@ vec3 matNormale(vec3 N, vec3 w, vec4 rx, vec4 ry, vec4 rz, float k) {
   tz = vec3(tz.xy + N.xy, abs(tz.z) * N.z);
   return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
 }
+// MATIÈRES PROCÉDURALES (06/12/2026, manoir BAT-024) : couches 6 à 11 des mêmes piles (roche, pierre de taille,
+// enduit, chêne, ardoise, fer), cuites dans Blender ; alpha : hauteur (couleur) et occlusion (relief)
+const float MATP_ECH[6] = float[6](1.2, 1.0, 2.4, 1.4, 0.8, 0.5);
+const float MATP_REL[6] = float[6](1.0, 1.0, 0.8, 0.8, 1.0, 0.8);
+const float MATP_COUL[6] = float[6](1.0, 1.0, 0.6, 0.62, 1.0, 1.0); // contraste de la couleur
 #endif
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
@@ -766,7 +873,63 @@ void main() {
   #endif
   #ifdef MATIERES
   float codeM = floor(vMat + 0.02);
-  if (codeM > 1.5 && uMatieres > 0.0) {
+  if (codeM > 10.5 && uMatieres > 0.0) {
+    // repère de la pièce : la pose d'une pièce est une rotation, retrouvée par les dérivées de la position dans le
+    // monde et dans la pièce ; le fil suit chaque poutre, chaque pierre a son propre morceau de roche
+    int cp = int(codeM - 10.5);
+    vec3 aW = dFdx(vWorldPos);
+    vec3 aL = dFdx(vLoc.xyz);
+    vec3 nW = normalize(cross(aW, dFdy(vWorldPos)) + 1e-12);
+    vec3 nL = normalize(cross(aL, dFdy(vLoc.xyz)) + 1e-12);
+    vec3 tW = normalize(aW + 1e-12);
+    vec3 tL = normalize(aL + 1e-12);
+    mat3 RW = mat3(tW, cross(nW, tW), nW);
+    mat3 RL = mat3(tL, cross(nL, tL), nL);
+    vec3 NL = normalize(RL * (N * RW));
+    // plans choisis surtout par la facette (la normale lissée d'une arête usée étirerait la matière sur son flanc)
+    vec3 w = pow(abs(normalize(NL * 0.4 + nL * (dot(nL, NL) < 0.0 ? -1.0 : 1.0))), vec3(6.0));
+    w /= w.x + w.y + w.z;
+    vec4 cx; vec4 cy; vec4 cz; vec4 rx; vec4 ry; vec4 rz;
+    matTri(float(cp) + 6.0, vLoc.xyz / MATP_ECH[cp], false, cx, cy, cz, rx, ry, rz);
+    vec4 cM = cx * w.x + cy * w.y + cz * w.z;
+    float rgM = rx.b * w.x + ry.b * w.y + rz.b * w.z;
+    float aoM = rx.a * w.x + ry.a * w.y + rz.a * w.z;
+    float presM = 1.0 - smoothstep(45.0, 90.0, vViewDist);
+    float kM = uMatieres * mix(0.6, 1.0, uStyle);
+    vec3 Nm = normalize(RW * (matNormale(NL, w, rx, ry, rz, MATP_REL[cp]) * RL));
+    vec3 albM = albedo * mix(vec3(1.0), cM.rgb * 2.0, MATP_COUL[cp]);
+    float rM = rgM;
+    // temps qui passe, à l'échelle du mur : nuages de patine ; coulures sous les appuis et les égouts (enduit)
+    float nue = vnoise(wA.xz * 0.55 + wA.y * 0.43) * 0.6 + vnoise(wA.xz * 1.9 + wA.yx * 1.3) * 0.4;
+    albM *= mix(vec3(1.0), mix(vec3(0.86, 0.85, 0.84), vec3(1.16, 1.15, 1.14), nue), cp == 2 ? 0.5 : 1.0);
+    if (cp == 2) {
+      float coul = smoothstep(0.55, 0.9, vnoise(vec2((wA.x + wA.z) * 5.0, wA.y * 0.35))) * smoothstep(0.35, 0.7, vnoise(vec2((wA.x - wA.z) * 0.8, wA.y * 0.5 + 7.0)));
+      albM *= mix(vec3(1.0), vec3(0.84, 0.81, 0.74), coul * 0.7 * (1.0 - abs(N.y)));
+    }
+    // mousse : celle de la pièce (aMat) et celle des dessus de pierre ; elle part des creux, les bosses restent nues
+    float mo = clamp((vMat - codeM) / 0.9, 0.0, 1.0);
+    if (cp < 2) mo = max(mo, smoothstep(0.75, 0.97, N.y) * smoothstep(0.5, 0.85, vnoise(wA.xz * 0.9 + 3.1)) * 0.45);
+    vec3 wm = pow(abs(N), vec3(4.0));
+    wm /= wm.x + wm.y + wm.z;
+    vec4 mx; vec4 my; vec4 mz; vec4 nx; vec4 ny; vec4 nz;
+    matTri(5.0, wA / MAT_ECH[5], false, mx, my, mz, nx, ny, nz);
+    vec3 mCol = mx.rgb * wm.x + my.rgb * wm.y + mz.rgb * wm.z;
+    float seuil = (1.0 - cM.a) * 0.6 + dot(mCol, vec3(0.3, 0.59, 0.11)) * 0.5 + vnoise(wA.xz * 7.0 + wA.y * 5.0) * 0.35;
+    float couvre = smoothstep(1.05 - mo, 1.3 - mo, seuil) * step(0.001, mo);
+    albM = mix(albM, mCol * vec3(0.95, 1.0, 0.85), couvre);
+    Nm = normalize(mix(Nm, matNormale(N, wm, nx, ny, nz, MAT_REL[5]), couvre * 0.8));
+    rM = mix(rM, 0.95, couvre);
+    // ombre des creux : celle de la matière, puis celle de la pièce (joints, dessous d'ardoise)
+    albM *= mix(1.0, aoM, 0.75 * (1.0 - couvre * 0.6)) * mix(0.5, 1.0, clamp(vLoc.w, 0.0, 1.0));
+    if (cp == 5) {
+      // fer forgé : métal, sauf la rouille (plus rugueuse)
+      rM = mix(0.3, 0.75, smoothstep(0.35, 0.75, rgM));
+      matMetalP = mix(-1.0, 0.85, kM);
+    }
+    albedo = mix(albedo, albM, kM);
+    N = normalize(mix(N, Nm, presM * kM));
+    matRoughP = mix(-1.0, clamp(rM, 0.28, 1.0), kM);
+  } else if (codeM > 1.5 && uMatieres > 0.0) {
     bool hor = abs(codeM - 8.0) < 0.5;
     bool laiton = abs(codeM - 9.0) < 0.5;
     bool brique = abs(codeM - 10.0) < 0.5;
@@ -845,18 +1008,6 @@ void main() {
   albedo = albedo * (1.0 - fe.a) + fe.rgb;
   #endif
   #ifdef TERRAIN
-  #ifndef NO_PATH
-  // chemins peints : bord net mais irrégulier, lisière plus foncée
-  vec2 puv = (vWorldPos.xz - uHeightBounds.xy) / uHeightBounds.zw;
-  float pd = texture(uPathTex, puv).r * 2.0;
-  float pw = 0.6 + (vnoise(wA.xz * 1.3) - 0.5) * 0.22 + (vnoise(wA.xz * 4.0) - 0.5) * 0.06;
-  float onGround = smoothstep(0.72, 0.9, vWorldPos.y) * smoothstep(0.7, 0.85, N.y);
-  float inner = smoothstep(pw + 0.04, pw - 0.04, pd) * onGround;
-  float rim = (smoothstep(pw + 0.16, pw + 0.04, pd) - inner) * onGround;
-  albedo = mix(albedo, vec3(0.86, 0.75, 0.56), clamp(rim, 0.0, 1.0) * 0.45);
-  vec3 pathCol = vec3(0.965, 0.9, 0.76) * (0.95 + 0.08 * vnoise(wA.xz * 2.2));
-  albedo = mix(albedo, pathCol, inner);
-  #endif
   // rides de sable sur la plage
   float sand = smoothstep(0.78, 0.6, vWorldPos.y) * smoothstep(-0.2, 0.08, vWorldPos.y) * smoothstep(0.85, 0.95, N.y);
   float ripple = sin(dot(wA.xz, vec2(0.8, 0.6)) * 6.0 + vnoise(wA.xz * 0.7) * 5.0);
@@ -879,11 +1030,12 @@ void main() {
   albedo = mix(albedo, herbeVarie(albedo, herbePlaque(wA.xz)), herbeuse);
   albedo *= 1.0 + 0.1 * herbeOnde(wA.xz) * herbeuse;
   albedo = mix(albedo, herbePastel(albedo * herbePinceau(wA.xz), 0.2), herbeuse);
-  // réaliste : le sol sous l'herbe prend la couleur du tapis du biome (uBounceColor : paletteHerbe.sol,
+  // réaliste : le sol sous l'herbe prend la couleur du tapis du biome (uSolHerbe : paletteHerbe.sol,
   // biomes.js), à la valeur relative de la couleur peinte (plaques et zones gardées), puis le vert dense des
   // brins (herbeReel) ; vu de haut, le pré n'est plus le vert-de-gris pâle de la palette peinte
-  vec3 pre = mix(albedo, uBounceColor * clamp(dot(albedo, LT) / 0.72, 0.75, 1.2), 0.75 * uStyle);
+  vec3 pre = mix(albedo, uSolHerbe * clamp(dot(albedo, LT) / 0.72, 0.75, 1.2), 0.75 * uStyle);
   albedo = mix(albedo, herbeReel(pre), herbeuse);
+  matHerbe = herbeuse;
   // couleur avant les retouches de falaise (roche stratifiée, shaders/roche.js)
   vec3 albedoFal = albedo;
   float cliff = 1.0 - smoothstep(0.55, 0.8, N.y);
@@ -959,6 +1111,12 @@ void main() {
   //   peau : joues et nez un peu rosés (repère de la tête), rien d'autre.
   // Le joueur est repris à 65 % hors peinture (post.js) : les détails fins restent lisibles de près.
   int mJ = int(vMatP + 0.5);
+  #ifdef DECOR
+  // pièce au décor peint (code + 20) : aFil donne sa place dans l'image (0 à 300)
+  bool orne = mJ > 20;
+  if (orne) mJ -= 20;
+  vec3 decor = texture(uDecor, vFil / 300.0).rgb;
+  #endif
   if (mJ >= 2) {
     // matière déclarée par la pièce (06/12/2026, planche) : motif sur deux plans verticaux, ou sur le plan du sol
     // pour ce qui regarde vers le haut, mêlés dans une bande étroite ; relief par dérivées
@@ -1010,7 +1168,45 @@ void main() {
       albedo = mix(albedo, albedo * vec3(0.72, 0.63, 0.52), sale);
       matRoughP = 0.85;
     } else if (mJ == 9) matRoughP = 0.8;
-  } else if (uJoueur > 0.0) {
+    #ifdef SCULPTE
+    #ifdef DECOR
+    vec2 filS = orne ? vec2(vPosP.z + 0.5 * vPosP.x, vPosP.y) * 260.0 : vFil;
+    #else
+    #define filS vFil
+    #endif
+    if ((mJ >= 10 && mJ <= 14) || (mJ >= 16 && mJ <= 18)) {
+      vec2 mo = motifSculpte(mJ, filS, vPosP);
+      vec3 dpx = dFdx(vWorldPos);
+      vec3 dpy = dFdy(vWorldPos);
+      vec3 r1 = cross(dpy, N);
+      vec3 r2 = cross(N, dpx);
+      float det = dot(dpx, r1);
+      vec3 grad = (dFdx(mo.x) * r1 + dFdy(mo.x) * r2) / (abs(det) + 1e-12) * sign(det);
+      N = normalize(N - clamp(grad, vec3(-0.8), vec3(0.8)));
+      albedo *= 1.0 + (mJ == 12 ? 0.30 : mJ == 14 ? 0.22 : mJ >= 17 ? 0.42 : 0.26) * mo.y;
+      matRoughP = mJ == 14 || mJ >= 16 ? 0.62 : 0.92;
+    } else if (mJ == 15) matRoughP = 0.12;
+    else if (mJ == 6) matRoughP = 0.58;
+    #ifdef DECOR
+    if (orne) {
+      // creux des coutures et du gaufrage, puis fil : broderie bleu pâle, ou surpiqûre à peine plus claire que l'étoffe
+      float hD = (decor.g - 0.5) * 0.0038;
+      vec3 dpx = dFdx(vWorldPos);
+      vec3 dpy = dFdy(vWorldPos);
+      vec3 r1 = cross(dpy, N);
+      vec3 r2 = cross(N, dpx);
+      float det = dot(dpx, r1);
+      vec3 grad = (dFdx(hD) * r1 + dFdy(hD) * r2) / (abs(det) + 1e-12) * sign(det);
+      N = normalize(N - clamp(grad, vec3(-0.9), vec3(0.9)));
+      albedo *= clamp(1.0 + 1.1 * (decor.g - 0.5), 0.5, 1.2);
+      float flou = clamp(fwidth(decor.r) * 0.7, 0.05, 0.4);
+      float fil = smoothstep(0.5 - flou, 0.5 + flou, decor.r);
+      vec3 teinteFil = decor.b > 0.75 ? uBroderie : mix(albedo, vec3(0.8, 0.75, 0.68), decor.b * 0.8);
+      albedo = mix(albedo, teinteFil, fil);
+    }
+    #endif
+    #endif
+  } else if (uJoueur > 0.0 && SANS_SCULPTE) {
     const vec3 LJ = vec3(0.299, 0.587, 0.114);
     vec3 nP = normalize(vNorP);
     float wx = abs(nP.x) / max(abs(nP.x) + abs(nP.z), 1e-3);
@@ -1043,6 +1239,11 @@ void main() {
     float joue = peau * smoothstep(1.3, 1.36, vPosP.y) * smoothstep(1.5, 1.42, vPosP.y) * smoothstep(0.0, 0.5, nP.z);
     albedo = mix(albedo, albedo * vec3(1.06, 0.9, 0.9), joue * 0.5);
   }
+  #ifdef SCULPTE
+  // occlusion du modèle détaillé ; la peau garde du rouge dans ses ombres
+  float clairS = 0.42 + 0.58 * vOmbre;
+  albedo *= mJ == 6 ? vec3(pow(clairS, 0.55), clairS, clairS) : vec3(clairS);
+  #endif
   #endif
   float sh = sampleShadow(vWorldPos, N);
   // rendu réaliste : rugosité et métal du matériau (uRough, uMetal), puis par matière
@@ -1169,7 +1370,6 @@ export function toonMaterial(opts = {}) {
     side = THREE.FrontSide,
     aId = false,
     terrain = false,
-    paths = true,
     hole = false,
     pigment = 1,
     tintMask = false,
@@ -1185,6 +1385,11 @@ export function toonMaterial(opts = {}) {
     // des vêtements aux jointures (Character.setAvatar : peau, jointures)
     cheveux = false,
     plis = false,
+    // PNJ sculpté (avec plis et character) : matières 10 à 15, occlusion et place dans l'étoffe par sommet (SCULPTE)
+    sculpte = false,
+    // décor peint d'un PNJ sculpté (texture : fil, relief, nature) et teinte de ses broderies (DECOR ; codes 16 à 18 et + 20)
+    decor = null,
+    broderie = 0xffffff,
     // rochers : relief ciselé, teinte par rocher, strates, lichen, mousse, pied (ROCHE) ; 'mousse' : rocher
     // moussu (MOUSSU)
     roche = false,
@@ -1203,7 +1408,6 @@ export function toonMaterial(opts = {}) {
   if (lod === 'proche') defines.LOD_PROCHE = '';
   if (aId) defines.USE_AID = '';
   if (terrain) defines.TERRAIN = '';
-  if (terrain && !paths) defines.NO_PATH = '';
   if (hole) defines.TERRAIN_HOLE = '';
   if (tintMask) defines.USE_TINT = '';
   if (sway) defines.USE_SWAY = '';
@@ -1212,6 +1416,8 @@ export function toonMaterial(opts = {}) {
   if (character) defines.CHARACTER = '';
   if (cheveux) defines.CHEVEUX = '';
   if (plis) defines.PLIS = '';
+  if (sculpte) defines.SCULPTE = '';
+  if (decor) defines.DECOR = '';
   if (roche) defines.ROCHE = '';
   if (roche === 'mousse') defines.MOUSSU = '';
   if (vitres) defines.VITRES = '';
@@ -1258,11 +1464,15 @@ export function toonMaterial(opts = {}) {
     vertexColors,
     side,
   });
+  if (decor) {
+    mat.uniforms.uDecor = { value: decor };
+    mat.uniforms.uBroderie = { value: new THREE.Color(broderie) };
+  }
   if (texM) {
     mat.uniforms.uMatCouleur = { value: texM.couleur };
     mat.uniforms.uMatRelief = { value: texM.relief };
-    // les géométries sans matière n'ont pas l'attribut : il vaut alors 0 (aucune matière)
-    mat.defaultAttributeValues = { ...mat.defaultAttributeValues, aMat: [0] };
+    // les géométries sans matière n'ont pas l'attribut : il vaut alors 0 (aucune matière ; aLoc : sans occlusion)
+    mat.defaultAttributeValues = { ...mat.defaultAttributeValues, aMat: [0], aLoc: [0, 0, 0, 1] };
   }
   return mat;
 }
@@ -1743,6 +1953,7 @@ void main() {
   float sh = sampleShadow(vWorldPos, N);
   matRough = 0.85;
   matSpec = 0.4;
+  matHerbe = 1.0;
   vec3 col = toonShade(albedo, N, V, sh, 0.4);
   col += lanternLight(albedo, vWorldPos, N);
   col = applyFog(col, vViewDist, vWorldPos);

@@ -9,7 +9,7 @@ import { islandContext, islandHeight } from '../world/islands/islandgen.js';
 import { formeZone, snowLine } from '../world/islands/gen/forme.js';
 import { BIOMES } from '../world/islands/biomes.js';
 import { isRevealed, FOG_CELL, fogShare } from '../world/fog.js';
-import { heightAt } from '../world/home/terrain.js';
+import { DEPART, PORT, VILLE } from '../world/depart.js';
 import { BOATS } from '../models/bateaux/index.js';
 
 const shapeCache = new Map();
@@ -19,36 +19,35 @@ const palOf = (b) => {
   return { sand: hex(pal.sand), grass: hex(pal.grass[1]), rock: hex(pal.rock), snow: hex(pal.snow || '#f7fbff') };
 };
 // demi-côté (m) du carré peint d'une île
-const shapeExt = (desc) => (desc.id === 'home' ? 40 : islandContext(desc).ext);
+const shapeExt = (desc) => islandContext(desc).ext;
 // silhouette peinte d'une île (canevas mis en cache, environ 12 m par pixel ; couleurs du biome de
 // chaque zone et neige des îles de la carte)
 function islandShape(desc) {
   let c = shapeCache.get(desc.id);
   if (c) return c;
-  const isHome = desc.id === 'home';
   const ext = shapeExt(desc);
   const N = Math.max(40, Math.min(240, Math.round(ext / 12)));
   c = document.createElement('canvas');
   c.width = c.height = N;
   const g = c.getContext('2d');
   const img = g.createImageData(N, N);
-  const ctx = isHome ? null : islandContext(desc);
-  const pals = ctx ? ctx.zones.map((z) => palOf(z.biome)) : [palOf(desc.biome)];
+  const ctx = islandContext(desc);
+  const pals = ctx.zones.map((z) => palOf(z.biome));
   const shallow = [176, 225, 214];
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const x = -ext + ((i + 0.5) / N) * ext * 2;
       const z = -ext + ((j + 0.5) / N) * ext * 2;
-      const hgt = isHome ? heightAt(x, z) : islandHeight(ctx, x, z);
-      const zi = ctx && hgt > -0.3 ? formeZone(ctx, x, z) : 0;
+      const hgt = islandHeight(ctx, x, z);
+      const zi = hgt > -0.3 ? formeZone(ctx, x, z) : 0;
       const { sand, grass, rock, snow } = pals[zi];
       let col = null;
       let a = 255;
       // lacs voulus (cuvettes tracées : Lac céleste, oasis) : le relief de base ne les remplit pas
-      const lac = ctx && ctx.reliefs.some((f) => f.t === 'cuvette' && Math.hypot(x - f.x, z - f.z) < f.r * 0.62) && hgt > 1.3 && hgt < 40;
+      const lac = ctx.reliefs.some((f) => f.t === 'cuvette' && Math.hypot(x - f.x, z - f.z) < f.r * 0.62) && hgt > 1.3 && hgt < 40;
       if (lac) col = [150, 214, 220];
-      else if (ctx && hgt > snowLine(desc.z + z, ctx.zones[zi].biome)) col = snow;
-      else if (hgt > 1.3) col = hgt > (isHome ? 6 : desc.biome === 'volcan' ? 14 : 60) ? rock : grass;
+      else if (hgt > snowLine(desc.z + z, ctx.zones[zi].biome)) col = snow;
+      else if (hgt > 1.3) col = hgt > (desc.biome === 'volcan' ? 14 : 60) ? rock : grass;
       else if (hgt > -0.3) col = sand;
       else if (hgt > -2.5) {
         col = shallow;
@@ -89,9 +88,9 @@ export function openMapPanel(game) {
       view.cz = P.z;
       draw();
     }),
-    btn('Île de départ', 'Centrer sur ton île', () => {
-      view.cx = 0;
-      view.cz = 0;
+    btn('La ville', 'Centrer sur la ville, où la partie commence', () => {
+      view.cx = DEPART.x;
+      view.cz = DEPART.z;
       draw();
     }),
     btn('Tout l\'archipel', 'Voir l\'archipel en entier', () => overview()),
@@ -146,7 +145,7 @@ export function openMapPanel(game) {
     // zone du bateau
     const spec = BOATS[st.boat.type];
     if (Number.isFinite(spec.zone)) {
-      const [hx, hy] = toScreen(0, 0);
+      const [hx, hy] = toScreen(PORT.x, PORT.z);
       g.setLineDash([6, 6]);
       g.strokeStyle = 'rgba(63, 143, 138, 0.7)';
       g.lineWidth = 2;
@@ -172,10 +171,9 @@ export function openMapPanel(game) {
       g.setLineDash([]);
     }
     // îles
-    const isles = [...ILES, { id: 'home', x: 0, z: 0, r: 30, biome: 'prairie', name: ARCHIPEL.home.name }];
     const labels = [];
-    for (const d of isles) {
-      const known = d.id === 'home' || ex.islands[d.id];
+    for (const d of ILES) {
+      const known = ex.islands[d.id];
       const seen = known || isRevealed(ex.fog, d.x, d.z) || isRevealed(ex.fog, d.x + d.r * 0.7, d.z) || isRevealed(ex.fog, d.x - d.r * 0.7, d.z) || isRevealed(ex.fog, d.x, d.z + d.r * 0.7) || isRevealed(ex.fog, d.x, d.z - d.r * 0.7);
       if (!seen) {
         // île encore inconnue : un contour en pointillés, sans nom
@@ -194,9 +192,18 @@ export function openMapPanel(game) {
       const size = (ext * 2) / view.mpp;
       g.imageSmoothingEnabled = true;
       g.drawImage(islandShape(d), sx, sy, size, size);
-      // noms des îles : le départ toujours ; les autres de près, s'ils diffèrent du nom de leur zone
+      // noms des îles : de près, s'ils diffèrent du nom de leur zone
       const zname = ZONES.find((zn) => zn.id === d.zone)?.name;
-      if (d.id === 'home' || (known && !d.ilot && d.name !== zname && view.mpp < 2.5)) labels.push({ x: d.x, z: d.z + Math.min(d.r * 0.9, 300), text: d.name, home: d.id === 'home' });
+      if (known && !d.ilot && d.name !== zname && view.mpp < 2.5) labels.push({ x: d.x, z: d.z + Math.min(d.r * 0.9, 300), text: d.name });
+    }
+    // repères du joueur : la ville du départ et le port du bateau, toujours connus
+    for (const [r, text] of [[VILLE, VILLE.nom], [PORT, 'Le port']]) {
+      const [sx, sy] = toScreen(r.x, r.z);
+      g.fillStyle = '#c5604c';
+      g.beginPath();
+      g.arc(sx, sy, 4, 0, Math.PI * 2);
+      g.fill();
+      labels.push({ x: r.x, z: r.z, text, repere: true });
     }
     // noms des zones : toujours, pour se repérer ; pâles tant qu'on n'y est pas allé
     const seenZones = new Set(Object.keys(ex.islands).map((id) => ILES.find((d) => d.id === id)?.zone));
@@ -264,7 +271,7 @@ export function openMapPanel(game) {
       g.lineWidth = 4;
       g.strokeStyle = '#f6ead2';
       g.strokeText(l.text, sx, sy + 14);
-      g.fillStyle = l.home ? '#9f6b48' : '#5b4a63';
+      g.fillStyle = l.repere ? '#9f6b48' : '#5b4a63';
       g.fillText(l.text, sx, sy + 14);
     }
     // lieux découverts : un point, et leur nom quand on zoome

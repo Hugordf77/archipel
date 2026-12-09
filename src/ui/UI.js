@@ -118,7 +118,7 @@ export class UI {
     }
     el.classList.remove('hidden');
     const kmh = Math.abs(info.speed);
-    const zoneTxt = Number.isFinite(info.zone) ? `${(info.dHome / 1000).toFixed(1)} / ${info.zone / 1000} km` : `${(info.dHome / 1000).toFixed(1)} km`;
+    const zoneTxt = Number.isFinite(info.zone) ? `${(info.dPort / 1000).toFixed(1)} / ${info.zone / 1000} km` : `${(info.dPort / 1000).toFixed(1)} km`;
     const key = `${info.name}|${kmh.toFixed(1)}|${zoneTxt}|${info.sail ? Math.round(info.trim * 20) + ':' + Math.round(info.ideal * 20) + ':' + Math.round(info.eff * 10) : ''}|${Math.round(info.windRel * 8)}`;
     if (el.dataset.key === key) return;
     el.dataset.key = key;
@@ -130,7 +130,7 @@ export class UI {
       h('span', { class: 'sail-sep' }, '·'),
       windArrow,
       h('span', { class: 'sail-sep' }, '·'),
-      h('span', { class: 'sail-num', title: 'Distance à ton île / zone du bateau' }, zoneTxt),
+      h('span', { class: 'sail-num', title: 'Distance au port / zone du bateau' }, zoneTxt),
     ];
     if (info.sail) {
       const gauge = h('span', { class: 'trim-gauge', title: 'Voile : R pour border, F pour choquer' },

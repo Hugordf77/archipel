@@ -11,7 +11,9 @@ import { assembleKind, assemblePart, assembleBuilder, assembleCreature, materiau
 
 // préfixe d'identifiant → dossier de catégorie
 export const PREFIXES = { ARB: 'arbres', PLA: 'plantes', ROC: 'rochers', BAT: 'batiments', STR: 'ouvrages', MON: 'monuments', NAV: 'bateaux', DEC: 'decor', OBJ: 'objets', ANI: 'animaux', PER: 'personnage', PNJ: 'pnj' };
-export const ILE_DEPART = ['île de départ'];
+// emplois relevés au catalogue : lieux du départ (world/depart.js), petite île de départ supprimée le 08/12/2026
+export const DEPART_VILLE = ['départ, devant la ville'];
+export const ANCIENNE_ILE = ['ancienne île de départ (supprimée)'];
 
 // fiche : identifiant, slug, nom, fabrique, compléments (variantes, paramètres, usage, étiquettes…)
 export function fiche(id, slug, nom, src, more = {}) {
@@ -30,8 +32,9 @@ export const SAME = (other) => ({ tags: [`même modèle que ${other}`] });
 export const kind = (k) => ({ ref: `kind:${k}`, defaults: { roche: '#d6cbbd', fleur: '#f7b6c8', v: 0 }, build: (q = {}) => assembleKind(k, q) });
 // éléments de lieux des îles (lieux.js) ; base : paramètres fixés par la fiche
 export const part = (t, base = {}) => ({ ref: `part:${t}`, defaults: base, build: (q = {}) => assemblePart({ t, ...base, ...q }) });
-// pièces de l'île de départ, dessinées dans un Builder : draw(b, vitres) → feuillages éventuels
-export const ile = (name, draw, mat) => ({ ref: `ile:${name}`, usedIn: ILE_DEPART, build: () => assembleBuilder(draw, mat) });
+// pièces dessinées dans un Builder pour l'ancienne île de départ (le préfixe de ref est resté) :
+// draw(b, vitres) → feuillages éventuels ; emploi : où le jeu pose encore la pièce
+export const ile = (name, draw, mat, emploi = ANCIENNE_ILE) => ({ ref: `ile:${name}`, usedIn: emploi, build: () => assembleBuilder(draw, mat) });
 // espèce de la faune des îles (sp : nom, d : sa définition, voir animaux/index.js)
 export function species(sp, d) {
   const coats = d.coats || [];
@@ -50,10 +53,10 @@ export function species(sp, d) {
     },
   };
 }
-// animaux de l'île de départ : corps + pièces mobiles aux pivots du jeu
+// animaux de l'ancienne île de départ : corps + pièces mobiles aux pivots du jeu
 export function homeCreature(name, geos, pivots, matKey, anim, scale = 1) {
   return {
-    ref: `faune:${name}`, usedIn: ILE_DEPART, tags: ['animé'],
+    ref: `faune:${name}`, usedIn: ANCIENNE_ILE, tags: ['animé'],
     build() {
       const [body, ...rest] = geos(nextId());
       const parts = [{ geo: body, pivot: [0, 0, 0] }];

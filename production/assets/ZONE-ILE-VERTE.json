@@ -1,5 +1,6 @@
 {
   "zone_id": "ZONE-ILE-VERTE",
+  "mise_a_jour": "Ton île (« home ») est supprimée du jeu depuis le 08/12/2026 : les lignes « home » sont historiques. Échoppe, hibou et son pupitre, panneau, banc et lanternes sont au départ, devant la ville ; ponton et bateau au port (src/world/depart.js). Les autres modèles restent au catalogue, sans emploi dans le monde.",
   "version": 2,
   "redige_par": "asset-artist",
   "tache": "TASK-ILE-VERTE-002",

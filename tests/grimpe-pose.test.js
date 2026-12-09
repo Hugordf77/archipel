@@ -1,5 +1,5 @@
 // Grimper aux arbres, partie B : pose et animation sur le vrai personnage (Character.js), le long
-// des vrais stipes (palmier d'île, palmier de la maison) : mains sur l'écorce, aucun membre dans
+// des vrais stipes (palmier d'île, stipe court très penché) : mains sur l'écorce, aucun membre dans
 // le tronc, continuité à 240 Hz de l'accroche au saut arrière, familles finies.
 import * as THREE from 'three';
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -12,20 +12,26 @@ let P;
 let B;
 let HAND_RADIUS;
 let TRONCS;
+// stipe de 4,3 m dont le sommet est 1,8 m à côté du pied : plus penché que tous ceux des îles
+const PENCHE = {
+  tronc: [
+    [0, 0, 0, 0.3], [0.05, 0.7167, 0, 0.2783], [0.2, 1.4333, 0, 0.2567], [0.45, 2.15, 0, 0.235],
+    [0.8, 2.8667, 0, 0.2133], [1.25, 3.5833, 0, 0.1917], [1.8, 4.3, 0, 0.17],
+  ],
+};
 beforeAll(async () => {
   ({ Character } = await import('../src/entities/character/Character.js'));
   P = await import('../src/entities/locomotion/pose.js');
   ({ B } = await import('../src/models/personnage/commun.js'));
   ({ HAND_RADIUS } = await import('../src/entities/locomotion/rig.js'));
   const { GRIMPE } = await import('../src/models/physique.gen.js');
-  const { PALMIER_MAISON } = await import('../src/world/home/props.js');
-  // polylignes monde : modèle posé, tourné, à l'échelle (île) ; palmier de la maison
+  // polylignes monde : modèle posé, tourné, à l'échelle (île) ; stipe court très penché
   const monde = (def, x, y, z, rot, sc) => def.tronc.map(([px, py, pz, r]) => [
     x + (px * Math.cos(rot) + pz * Math.sin(rot)) * sc, y + py * sc, z + (-px * Math.sin(rot) + pz * Math.cos(rot)) * sc, r * sc,
   ]);
   TRONCS = {
     ile: monde(GRIMPE.palmier, 2, 0.5, -3, 0.7, 1.1),
-    maison: monde(PALMIER_MAISON, -20, 0.3, 11, 2.2, 1),
+    penche: monde(PENCHE, -20, 0.3, 11, 2.2, 1),
   };
 });
 

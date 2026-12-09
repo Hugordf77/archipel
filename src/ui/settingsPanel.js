@@ -159,19 +159,21 @@ export function openSettingsPanel(game, tab = 'image') {
     h('div', { class: 'section-label' }, 'Apparence'),
     h('p', {}, 'Coupe, couleur de cheveux, peau, yeux, tenue et accessoire se choisissent au miroir, en voyant ton personnage en direct.'),
     h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => game.openMirror({}) }, h('span', { class: 'icon', html: ICON.mirror }), 'Ouvrir le miroir')),
-    h('p', { class: 'muted' }, 'Le miroir se trouve aussi à gauche de la porte de la maison. De nouvelles pièces s\'achètent à l\'échoppe.'),
+    h('p', { class: 'muted' }, 'Un miroir t\'attend aussi à l\'entrée sud de la ville, près de l\'échoppe. De nouvelles pièces s\'achètent à l\'échoppe.'),
   ];
 
   // commandes à la manette : boutons PlayStation (✕ en bas, ◯ à droite, □ à gauche, △ en haut)
   const PAD_MAP = [
     ['Stick gauche', 'courir · incliné à moitié : marcher · enfoncé (L3) : sprinter'],
     ['Stick droit', 'tourner la caméra · R3 : la replacer derrière toi'],
-    ['✕', 'interagir, parler, caresser, débarquer · sinon : sauter (maintenu : plus haut)'],
-    ['□', 'utiliser l\'outil tenu : couper, miner, creuser, pêcher · en chute libre : rappeler l\'aigle'],
+    ['✕', 'interagir, parler, caresser, débarquer · sinon : sauter (maintenu : plus haut) · en garde : esquiver'],
+    ['□', 'épée (à répéter pour enchaîner ; en l\'air : saut vertical) · sur une cible, l\'outil tenu : couper, miner, creuser, pêcher · en chute libre : rappeler l\'aigle'],
     ['◯', 'roulade (à relancer en rythme pour gagner de la vitesse) · se lever, annuler, fermer'],
     ['△', 'sac et atelier · en vol : saut en chute libre'],
     ['L1 / R1', 'objet précédent / suivant · à la voile : border / choquer'],
-    ['L2 / R2', 'éloigner / rapprocher la caméra · en vol : descendre / monter · en chute libre : piqué (R2)'],
+    ['L2', 'à pied, maintenu : garde (cap gardé, épée en main)'],
+    ['R2', 'à pied : distance de la caméra (près, normale, loin)'],
+    ['L2 / R2', 'à la voile : éloigner / rapprocher la caméra · en vol : descendre / monter · en chute libre : piqué (R2)'],
     ['Croix', '↑ appeler l\'aigle (en vol : chute libre) · ↓ journal · ← → barre rapide'],
     ['Options / Pavé', 'Options : réglages · Create ou clic pavé tactile : carte du monde'],
   ];
@@ -246,6 +248,7 @@ export function openSettingsPanel(game, tab = 'image') {
       h('div', { class: 'section-label' }, 'Caméra'),
       choice([[true, 'Balancement et secousses'], [false, 'Caméra stable']], s.motion.shake, (v) => {
         s.motion.shake = v;
+        game.applySettings();
         save();
       }),
       h('div', { class: 'section-label' }, 'Commandes'),
@@ -255,7 +258,10 @@ export function openSettingsPanel(game, tab = 'image') {
           ['Maj · L3', 'sprinter (L3 : un clic, jusqu\'à ce qu\'on lâche le stick)'],
           ['Espace · ✕', 'sauter (maintenu : plus haut ; au sprint : saut long)'],
           ['C · ◯', 'roulade, à relancer en rythme pour gagner de la vitesse'],
-          ['V · □', 'coup d’épée à la manette (l’outil reste prioritaire sur une cible de récolte)'],
+          ['V · □', 'épée : diagonal, latéral, diagonal inverse, puis latéral ample en répétant l’appui ; en l’air : saut vertical (à la manette, l’outil reste prioritaire sur une cible de récolte)'],
+          ['X · L2', 'maintenu : garde ; on garde son cap et on se déplace de côté, épée en main'],
+          ['Garde + saut', 'vers la gauche ou la droite : esquive de côté ; vers l’arrière : salto arrière'],
+          ['Garde + saut + épée', 'saut vertical : la lame s’abat à deux mains à l’atterrissage'],
           ['Demi-tour', 'en pleine course : dérapage puis relance'],
           ['Attention', 'au sprint, un buisson, un rocher ou une souche percutés de face font trébucher'],
         ].flatMap(([k, what]) => [h('dt', {}, h('span', { class: 'key-badge' }, k)), h('dd', {}, what)])),
@@ -305,7 +311,7 @@ export function openSettingsPanel(game, tab = 'image') {
         h('button', { class: 'btn primary', onclick: () => { game.saveNow(); exportSave(st); } }, 'Exporter mon monde (JSON)'),
         h('button', { class: 'btn', onclick: () => file.click() }, 'Importer une sauvegarde'),
         file),
-      h('p', { class: 'muted' }, 'L\'export te permet de garder une copie ou de retrouver ton île sur un autre ordinateur.'),
+      h('p', { class: 'muted' }, 'L\'export te permet de garder une copie ou de retrouver ton archipel sur un autre ordinateur.'),
       h('div', { class: 'section-label' }, 'Zone sensible'),
       resetBtn,
     ];

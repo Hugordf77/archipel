@@ -82,7 +82,7 @@ describe('dossiers de modèle', () => {
     const entrees = [
       '../src/models/registry.js', '../src/models/kit/fiches.js', '../src/models/kit/assemble.js',
       '../src/entities/Sailing.js', '../src/entities/character/Character.js', '../src/gameplay/Gather.js',
-      '../src/world/islands/IslandManager.js', '../src/world/home/props.js',
+      '../src/world/islands/IslandManager.js', '../src/world/PlaceDepart.js',
       // l'API de chaque catégorie, et le premier dossier de chacune
       ...['arbres', 'plantes', 'rochers', 'batiments', 'ouvrages', 'monuments', 'bateaux', 'decor', 'objets', 'animaux', 'personnage', 'pnj']
         .flatMap((c) => [`../src/models/${c}/index.js`, ...dossiers().filter((d) => d.startsWith(`${c}/`)).slice(0, 1).map((d) => `../src/models/${d}/index.js`)])

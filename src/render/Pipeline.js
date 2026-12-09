@@ -316,6 +316,8 @@ export class Pipeline {
     }
     // teinte du rebond visée (biome sous le joueur, Game.updateZone) ; U.uBounceColor la rejoint
     this.rebondCible = U.uBounceColor.value.clone();
+    // couleur du sol herbeux visée (tapis du biome, Game.updateZone) ; U.uSolHerbe la rejoint
+    this.solHerbeCible = U.uSolHerbe.value.clone();
     // hauteur du sol sous le joueur (Game.updateZone), rejointe en douceur par U.uSolRef : un saut ne change rien
     this.solCible = 0;
     this.focusDim = 0;
@@ -605,6 +607,7 @@ export class Pipeline {
     U.uAerial.value = this.lumiere('brume');
     this.compPass.u.uHourGrade.value = this.lumiere('etalonnage');
     U.uBounceColor.value.lerp(this.rebondCible, 0.03);
+    U.uSolHerbe.value.lerp(this.solHerbeCible, 0.03);
     U.uSolRef.value += (this.solCible - U.uSolRef.value) * (Math.abs(this.solCible - U.uSolRef.value) > 30 ? 1 : 0.03);
     this.appliqueStyle();
   }

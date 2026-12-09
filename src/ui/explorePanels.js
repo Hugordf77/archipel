@@ -58,7 +58,7 @@ export function openLogbookPanel(game) {
         ? h('ul', { class: 'day-list isle-list' }, ...found.sort((a, b) => (b.t || 0) - (a.t || 0)).map(card),
           ...(unknown ? [h('li', { class: 'isle-card unknown' }, h('span', { class: 'dot' }), h('div', {}, h('b', {}, '???'), h('div', { class: 'muted' }, `${unknown} île${unknown > 1 ? 's' : ''} à découvrir`)))] : []))
         : h('div', { class: 'empty-state' },
-          h('p', { class: 'hand' }, `Aucune île au carnet pour l'instant. ${CARNET.length} îles t'attendent au large, et la Grande Île se voit déjà depuis le ponton.`)),
+          h('p', { class: 'hand' }, `Aucune île au carnet pour l'instant. ${CARNET.length} îles t'attendent au large, et tout commence ici, sur la Grande Île.`)),
     );
   };
 
@@ -99,6 +99,6 @@ export function openCartographerPanel(game) {
   const body = h('div', { class: 'stack' },
     h('div', { class: 'owl-line' }, h('span', { class: 'icon owl-ic', html: ICON.owl }),
       h('div', { class: 'owl-say' }, 'Hou hou ! Je range mes livres et je déroule mes cartes : tout un archipel nous entoure, et presque tout y reste à découvrir.')),
-    h('p', {}, 'Bientôt, je te confierai des expéditions. Pour commencer, regarde l\'horizon depuis le ponton.'));
+    h('p', {}, 'Bientôt, je te confierai des expéditions. Pour commencer, fais le tour de la ville ; ton bateau t\'attend au port, sur la plage au sud.'));
   game.ui.openPanel(body, { title: 'Le cartographe', icon: 'owl' });
 }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BOATS, buildBoat } from '../models/bateaux/index.js';
 import { groundAt, waterDepth, canStand, blockedByObstacle } from '../world/navigation.js';
 import { U, ORIGIN } from '../core/globals.js';
-import { LAYOUT } from '../world/home/terrain.js';
+import { PORT, distancePort } from '../world/depart.js';
 import { setSeaConditions, waveHeightAt } from '../world/env/water.js';
 import { CURVE, STYLE } from '../render/shaders/chunks.js';
 import { ARCHIPEL, worldLimit } from '../world/archipel.js';
@@ -99,7 +99,7 @@ export class Sailing {
     this.warned = { zone: false, storm: false, limit: false };
     this.uTurn = false;
     this.creakT = 2;
-    this.floatSpring = { value: LAYOUT.waterLevel, velocity: 0 };
+    this.floatSpring = { value: 0, velocity: 0 };
     this.floatPitch = 0;
     this.floatRoll = 0;
     this._seat = new THREE.Vector3();
@@ -115,12 +115,11 @@ export class Sailing {
     return BOATS[this.type];
   }
 
-  // amarrage par défaut : au bout du ponton de l'île de départ
+  // amarrage par défaut : au bout du ponton du port
   mooring(b) {
-    const P = LAYOUT.pier;
-    b.x = P.x + 2.4;
-    b.z = P.z1 - 1.6;
-    b.heading = 0;
+    b.x = PORT.bateau.x;
+    b.z = PORT.bateau.z;
+    b.heading = PORT.bateau.cap;
   }
 
   spawn(type) {
@@ -208,17 +207,17 @@ export class Sailing {
     const currentStrength = 0.12 + (storm ? 0.32 : 0);
     px += Math.cos(currentAngle) * currentStrength;
     pz += Math.sin(currentAngle) * currentStrength;
-    const dHome = Math.hypot(this.pos.x, this.pos.z);
-    if (dHome > spec.zone) {
-      const push = Math.min(1, (dHome - spec.zone) / 60);
-      px -= (this.pos.x / dHome) * push * 3.5;
-      pz -= (this.pos.z / dHome) * push * 3.5;
+    const dPort = distancePort(this.pos.x, this.pos.z);
+    if (dPort > spec.zone) {
+      const push = Math.min(1, (dPort - spec.zone) / 60);
+      px -= ((this.pos.x - PORT.x) / dPort) * push * 3.5;
+      pz -= ((this.pos.z - PORT.z) / dPort) * push * 3.5;
       this.speed *= 1 - push * 0.4 * dt * 4;
       if (this.aboard && !this.warned.zone) {
         this.warned.zone = true;
         g.ui.toast(`Le courant te ramène : avec ${spec.name === 'Radeau' ? 'un radeau' : `ta ${spec.name.toLowerCase()}`}, on ne dépasse pas ${spec.zone / 1000} km. Il faudra un bateau plus solide.`, { icon: 'boat', duration: 5200 });
       }
-    } else if (dHome < spec.zone - 100) this.warned.zone = false;
+    } else if (dPort < spec.zone - 100) this.warned.zone = false;
     // limite du monde (worldLimit) : courant doux au-delà du bord de l'emprise, demi-tour 250 m plus loin
     const lim = worldLimit(this.pos.x, this.pos.z);
     if (lim.pull > 0) {
@@ -238,14 +237,21 @@ export class Sailing {
       this.throttle = Math.max(this.throttle, 0.4);
       if (Math.abs(diff) < 0.2 && lim.d < ARCHIPEL.limit.turn - 40) this.uTurn = false;
     }
-    if (g.weather?.storm && dHome > 150) {
-      px -= (this.pos.x / dHome) * 1.3;
-      pz -= (this.pos.z / dHome) * 1.3;
+    if (g.weather?.storm && dPort > 150) {
+      px -= ((this.pos.x - PORT.x) / dPort) * 1.3;
+      pz -= ((this.pos.z - PORT.z) / dPort) * 1.3;
       if (this.aboard && !this.warned.storm) {
         this.warned.storm = true;
-        g.ui.toast('La tempête te repousse vers ton île… Attends une éclaircie pour repartir.', { icon: 'boat', duration: 5200 });
+        g.ui.toast('La tempête te repousse vers le port… Attends une éclaircie pour repartir.', { icon: 'boat', duration: 5200 });
       }
     } else this.warned.storm = false;
+
+    // personne à bord : le bateau est amarré, seul le courant du bord du monde le ramène. Sans cela, il dérivait
+    // dès que le joueur s'éloignait, et comme le relief d'une île déchargée n'arrête rien, il finissait dans les terres
+    if (!this.aboard) {
+      px = lim.ux * lim.pull * 2.4;
+      pz = lim.uz * lim.pull * 2.4;
+    }
 
     // déplacement, en butant doucement contre les hauts-fonds
     const vx = hx * this.speed + px;
@@ -301,7 +307,7 @@ export class Sailing {
     const hz = Math.cos(this.heading);
     const depth = Math.max(0.45, waterDepth(this.pos.x, this.pos.z));
     const t = U.uTime.value;
-    const center = LAYOUT.waterLevel + waveHeightAt(this.pos.x, this.pos.z, depth, t);
+    const center = waveHeightAt(this.pos.x, this.pos.z, depth, t);
     const bow = waveHeightAt(this.pos.x + hx * half, this.pos.z + hz * half, depth, t);
     const stern = waveHeightAt(this.pos.x - hx * half, this.pos.z - hz * half, depth, t);
     const port = waveHeightAt(this.pos.x - hz * side, this.pos.z + hx * side, depth, t);
@@ -442,7 +448,7 @@ export class Sailing {
     g.markDirty();
   }
 
-  // cherche un bout de plage autour du bateau
+  // cherche un bout de plage ou de ponton autour du bateau
   landingSpot() {
     const hx = Math.sin(this.heading);
     const hz = Math.cos(this.heading);
@@ -452,8 +458,9 @@ export class Sailing {
         const a = (k / 32) * Math.PI * 2;
         const x = this.pos.x + Math.sin(a) * r;
         const z = this.pos.z + Math.cos(a) * r;
-        if (waterDepth(x, z) > 0.2) continue;
-        const gy = groundAt(x, z).y;
+        const sol = groundAt(x, z);
+        if (!sol.deck && waterDepth(x, z) > 0.2) continue;
+        const gy = sol.y;
         if (gy < -0.25 || blockedByObstacle(x, z, 0.35)) continue;
         // il faut pouvoir y tenir debout (pas une falaise)
         if (!canStand(x + 0.3, z, gy, 0.3) || !canStand(x, z + 0.3, gy, 0.3)) continue;
@@ -523,7 +530,7 @@ export class Sailing {
       ideal: idealTrim(this.theta || 0),
       wind: this.wind.angle,
       zone: spec.zone,
-      dHome: Math.hypot(this.pos.x, this.pos.z),
+      dPort: distancePort(this.pos.x, this.pos.z),
     };
   }
 }

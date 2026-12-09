@@ -124,8 +124,9 @@ Plafonds de triangles de la version fine, par catégorie (`src/models/kit/budget
   animations, parents), vue au-delà de 20 m.
 - **Toute hausse de budget se demande à l'utilisateur** ; une fiche peut alors porter son propre budget
   (`budget: { triangles, lod }`, comme le mouton : 10 000 et 3 400 ; les fiches de l'avatar : 40 000,
-  accordé le 06/12/2026, filaments de cheveux à part, `src/models/personnage/fiche.js` ; les manoirs BAT-024 et BAT-025 : 30 000 et
-  4 000, accordé le 05/12/2026 pour le style réaliste détaillé).
+  accordé le 06/12/2026, filaments de cheveux à part, `src/models/personnage/fiche.js` ; le manoir BAT-024 : 95 000 et
+  4 000, accordé le 06/12/2026 pour ses pièces sculptées dans Blender ; le manoir BAT-025 : 30 000 et 4 000, accordé le
+  05/12/2026 pour le style réaliste détaillé).
 - **Écarts connus** (relevés le 18/10/2026, liste `ECARTS`) : 18 modèles, surtout les pièces uniques de
   l'île de départ (ponton : 20 428 triangles). Un modèle repris doit sortir de la liste.
 

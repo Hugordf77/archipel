@@ -12,8 +12,8 @@
       "id": "ZONE-ILE-VERTE",
       "ordre": 1,
       "nom": "L’Île Verte",
-      "description": "Ton île de départ et le cœur de la Grande Île : côte aux villages, forêt des souvenirs, plateau venté.",
-      "type": "île de départ",
+      "description": "Le départ de la partie, devant la ville, et le cœur de la Grande Île : côte aux villages, forêt des souvenirs, plateau venté.",
+      "type": "zone de départ",
       "priorite": "P1",
       "responsable": "world-designer",
       "confiance": "partielle",
@@ -26,7 +26,6 @@
       "non_applicable": [],
       "jeu": {
         "zones": [
-          "home",
           "cote-aux-villages",
           "foret-des-souvenirs",
           "plateau-vente"

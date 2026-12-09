@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { groundAt, obstacleAt, waterDepth, pushOut, troncsProches, setGroundRef } from '../world/navigation.js';
+import { groundAt, obstacleAt, waterDepth, pushOut, troncsProches, mursProches, toitDevant, setGroundRef } from '../world/navigation.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { waterSurfaceAt } from '../world/env/water.js';
-import { createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, H } from './locomotion/motor.js';
+import { createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur } from './locomotion/motor.js';
 import { strideLength, advanceGaitPhase } from './locomotion/pose.js';
 import { NAGE } from '../models/personnage/gabarit.js';
 
@@ -10,13 +10,15 @@ const damp = (k, dt) => 1 - Math.exp(-k * dt);
 // glissement le long d'un obstacle : directions déviées essayées tour à tour
 const SLIDE_ANGLES = [0.5, -0.5, 1.0, -1.0, 1.35, -1.35];
 // États au sol où l'on marche (les pas, la poussière et les sons de pas en découlent)
-const STEPPING = new Set(['WALK', 'RUN', 'SPRINT', 'LAND', 'ROLL_RECOVER', 'IDLE']);
+const STEPPING = new Set(['WALK', 'RUN', 'SPRINT', 'LAND', 'ROLL_RECOVER', 'IDLE', 'GUARD']);
 
 // minmod : pente d'un vrai versant ; au bord d'une falaise, l'un des côtés est plat → 0
 const minmod = (a, b) => (a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b);
 // troncs grimpables cherchés autour du personnage : pied à moins de 4 m (stipe penché de 1,8 m au plus,
 // plus la portée d'accroche)
 const TRUNK_SEARCH = 4;
+const MUR_SEARCH = 2; // m : pans de mur grimpables autour du joueur
+const TOIT_CORPS = 1.4; // m au-dessus des pieds : un toit plus bas arrête le corps
 // Seuils de l'animation en fractions de la course réglée (T.run) : 3,6 et 3,3 m/s à 5,4 m/s
 const RUN_POSE_FRACTION = 3.6 / 5.4; // pose « run » au-delà
 const WALK_REF_FRACTION = 3.3 / 5.4; // référence des poses existantes et de l'intensité des pas
@@ -56,7 +58,10 @@ export class Player {
     this.motor = createMotor();
     this.events = [];
     // stick : axes bruts { x, y } indépendants de la caméra (sur un tronc) ; carry : porte un objet
-    this.intent = { dirX: 0, dirZ: 0, mag: 0, sprint: false, walk: false, jump: false, jumpHeld: false, roll: false, noSkid: false, swim: false, speed: 0, stick: null, carry: false };
+    this.intent = { dirX: 0, dirZ: 0, mag: 0, sprint: false, walk: false, jump: false, jumpHeld: false, roll: false, noSkid: false, swim: false, speed: 0, stick: null, carry: false, attack: false, guard: false, armed: true };
+    // épée : appui d'attaque pas encore lu par le moteur ; temps (s) avant de la ranger
+    this._attaque = false;
+    this.epeeT = 0;
     // Instantané pour l'animation. Convention (voir locomotion/motor.js) : latéral + = (cos θ, −sin θ),
     // x local + du personnage ; aLat, bank, bankTarget > 0 dans un virage à omega > 0 (intérieur de ce
     // côté) ; handSide +1 = main de ce côté (os HAND_R du gabarit), −1 = l'autre, 0 hors contact ;
@@ -73,18 +78,34 @@ export class Player {
       // continue (θ déroulé × (r + trunkGap), + vers le x local +) ; trunk : tronc grimpé (troncMonde) ;
       // topT : temps au sommet ; trunkJump : 'back' | 'top' depuis le saut d'un tronc jusqu'à la réception.
       climbS: 0, climbTheta: 0, climbTangent: [0, 1, 0], trunkR: 0, climbSpeed: 0, onTop: false, sliding: false,
+      // Mur (WALL_CLIMB, LEDGE, MANTLE) : mur = pan grimpé ; murD : racine → nu du mur ou bout des tuiles ; murH :
+      // racine → dessus du bord ; murPente : pente du bord vers le x local + ; murT : avancée du hissage ; toit : posé sur un toit
+      mur: null, murD: 0, murH: 0, murPente: 0, murT: 0, toit: false,
       climbTurn: 0, climbDist: 0, climbArc: 0, trunk: null, topT: 0, trunkJump: null, interp: 1,
+      // Épée et esquives (locomotion/combatPose.js) : coup 1 à 4 ; coupId change à chaque geste ; tti : s avant
+      // l'impact du saut vertical ; hop : hauteur du bond au-dessus du sol (comprise dans pos.y) ; cote ±1 ;
+      // reste : m encore à parcourir dans le geste ; gel : arrêt sur image ; epee : tenue en main ;
+      // invincible : fenêtre d'esquive (pour les futurs ennemis) ; sol(x, z) : hauteur du sol depuis les pieds.
+      coup: 0, coupId: 0, tti: 0, leapOn: false, hop: 0, cote: 0, reste: 0, gel: false, epee: false, invincible: false, tuning: null,
+      sol: (x, z) => groundAt(x, z, this.motor.y).y - (this.pos.y - this.loco.hop),
     };
     this.env = {
       surface: 'grass',
       slopeX: 0,
       slopeZ: 0,
-      ground: (x, z) => groundAt(x, z).y,
+      // plus haute surface atteignable depuis les pieds : dans une maison, son plancher ; sur le toit, le toit
+      ground: (x, z) => groundAt(x, z, this.motor.y).y,
       sweep: (m, dx, dz, r, out) => this.sweep(m, dx, dz, r, out),
       // troncs grimpables proches (même objet d'une image à l'autre tant que l'arbre existe)
       trunks: (x, z) => troncsProches(x, z, TRUNK_SEARCH, this._trunks),
+      // pans de mur grimpables proches (bâtiments posés)
+      murs: (x, z) => mursProches(x, z, MUR_SEARCH, this._murs),
     };
     this._trunks = [];
+    this._murs = [];
+    // dernier sol ordinaire foulé, à sauvegarder depuis un mur ou un toit ; perche : pas redescendu depuis
+    this.solBas = null;
+    this.perche = false;
     this._view = { x: 0, y: 0, z: 0, heading: 0 };
     this._climbView = { x: 0, y: 0, z: 0 };
     this._lastDist = 0;
@@ -96,13 +117,25 @@ export class Player {
     return this.motor.T.run * WALK_REF_FRACTION;
   }
 
+  // vrai pendant la fenêtre d'une esquive : aucun coup ne doit toucher le joueur
+  get invincible() {
+    return (this.mode === 'free' || this.mode === 'goto') && this.motor.invincible;
+  }
+
+  // Appui d'attaque : lu par le moteur à la prochaine image, qui choisit le coup (et garde l'appui au besoin)
+  attaquer() {
+    if (this.locked || (this.mode !== 'free' && this.mode !== 'goto')) return false;
+    this._attaque = true;
+    return true;
+  }
+
   setProfile(profile) {
     setProfile(this.motor, profile);
   }
 
-  // sur un tronc (CLIMB ou CLIMB_TOP)
+  // sur un tronc (CLIMB ou CLIMB_TOP) ou un bâtiment (WALL_CLIMB, LEDGE, MANTLE)
   get climbing() {
-    return !!this.motor.trunk;
+    return !!(this.motor.trunk || this.motor.mur);
   }
 
   // Position à sauvegarder { x, z } : la position courante, ou sur un tronc le pied de l'arbre, repoussé
@@ -115,6 +148,10 @@ export class Player {
       const d = (tr.encombrement ?? foot[3] + 0.2) + this.radius + 0.05;
       out.x = foot[0] + Math.sin(m.climbTheta) * d;
       out.z = foot[2] + Math.cos(m.climbTheta) * d;
+    } else if (this.perche && this.solBas) {
+      // sur un mur, un toit, ou en train d'en tomber : là où l'on a quitté le sol
+      out.x = this.solBas.x;
+      out.z = this.solBas.z;
     } else {
       out.x = this.pos.x;
       out.z = this.pos.z;
@@ -222,16 +259,18 @@ export class Player {
 
   free(m, x, z, dist, r, ux, uz, fromY) {
     // le tronc qu'on vient de quitter ne retient pas (on sort de son obstacle)
-    const o = obstacleAt(x, z, r * 0.9, m.trunkExit?.obstacle || null);
+    const o = obstacleAt(x, z, r * 0.9, m.trunkExit?.obstacle || m.murExit?.mur || null, m.y);
     // en basculant par-dessus un obstacle bas, on ne s'y cogne pas
     if (o && !(o.low && m.state === 'TRIP')) {
       this._block = o;
       return false;
     }
     this._block = null;
-    const g = groundAt(x, z);
+    const g = groundAt(x, z, m.y);
     if (!g.deck && waterDepth(x, z) > 0.32) return true; // eau profonde : on nage
     const T = m.T;
+    // un toit trop haut pour y monter, plus bas que la tête : il arrête (sauf déjà dessous)
+    if (toitDevant(x, z, m.y, TOIT_CORPS) && !toitDevant(m.x, m.z, m.y, TOIT_CORPS)) return false;
     // en l'air : on passe au-dessus de tout ce qui est plus bas que les pieds
     if (!m.grounded && !this.swimming) return g.y <= m.y + T.stepUp * 0.5;
     const dy = g.y - fromY;
@@ -297,10 +336,10 @@ export class Player {
     const c = this.character;
     // sur un tronc, pos suit exactement le moteur : s'il a bougé sans lui (vol, bateau, siège), on recale
     const cv = this._climbView;
-    const moved = m.trunk && (this.pos.x !== cv.x || this.pos.y !== cv.y || this.pos.z !== cv.z);
+    const moved = (m.trunk || m.mur) && (this.pos.x !== cv.x || this.pos.y !== cv.y || this.pos.z !== cv.z);
     // le jeu a déplacé le personnage (téléportation, sortie de bateau, de vol, de siège) : on recale
     if (this._resync || moved || Math.hypot(this.pos.x - m.x, this.pos.z - m.z) > 0.75) {
-      const gy = groundAt(this.pos.x, this.pos.z).y;
+      const gy = groundAt(this.pos.x, this.pos.z, this.pos.y).y;
       resetMotor(m, this.pos.x, this.swimming ? this.pos.y : gy, this.pos.z, this.facing);
       this._resync = false;
       this._lastDist = m.dist;
@@ -309,7 +348,7 @@ export class Player {
     const move = intent?.move;
     const hasMove = !!move && move.lengthSq() > 0.0025 && !this.locked;
     // sur un tronc, le clic pour aller est ignoré
-    if (this.mode === 'goto' && (hasMove || intent?.jump || intent?.roll || m.trunk)) {
+    if (this.mode === 'goto' && (hasMove || intent?.jump || intent?.roll || intent?.guard || this._attaque || m.trunk || m.mur)) {
       this.mode = 'free';
       this.target = null;
     }
@@ -349,20 +388,29 @@ export class Player {
     I.roll = !this.locked && !!intent?.roll;
     I.stick = !this.locked && intent?.stick ? intent.stick : null;
     I.carry = !!intent?.carry;
+    I.attack = this._attaque;
+    this._attaque = false;
+    I.armed = !this.locked && intent?.armed !== false;
+    I.guard = I.armed && !!intent?.guard;
 
     // eau : on nage dès qu'elle monte à la poitrine ; en l'air, seulement en l'atteignant
-    const g = groundAt(m.x, m.z);
+    const g = groundAt(m.x, m.z, m.y);
     const depth = waterDepth(m.x, m.z);
     let swim = !g.deck && depth > (this.swimming ? SWIM_OUT : SWIM_IN);
-    if (swim && !m.grounded && m.y > g.y + depth - SWIM_AIR) swim = false;
-    if (swim && !this.swimming && !m.grounded) m.events.push({ type: 'splash', x: m.x, y: g.y + depth, z: m.z, v: Math.hypot(m.v, m.vy) });
+    if (swim && (!m.grounded || m.hop > 0) && m.y + m.hop > g.y + depth - SWIM_AIR) swim = false;
+    if (swim && !this.swimming && (!m.grounded || m.hop > 0)) m.events.push({ type: 'splash', x: m.x, y: g.y + depth, z: m.z, v: Math.hypot(m.v, m.vy) });
     this.swimming = swim;
     I.swim = swim;
 
     // environnement de l'image : surface et pente sous les pieds
     const E = this.env;
     E.surface = g.deck ? 'wood' : depth > 0.05 && depth <= SWIM_OUT ? 'shallow' : g.surface === 'sand' ? 'sand' : 'grass';
-    if (g.deck || swim) {
+    if (g.toit && m.grounded) {
+      // toit : sa pente freine la montée, sans jamais faire glisser (45° au plus pour le moteur)
+      const k = 1 / Math.max(1, Math.hypot(g.gx, g.gz));
+      E.slopeX = g.gx * k;
+      E.slopeZ = g.gz * k;
+    } else if (g.deck || swim) {
       E.slopeX = E.slopeZ = 0;
     } else {
       const s = 0.3;
@@ -374,7 +422,10 @@ export class Player {
     // (sur un tronc, jamais ; en le quittant, son obstacle ne repousse pas : le moteur en sort)
     const ox = m.x;
     const oz = m.z;
-    if (!m.trunk) pushOut(m, this.radius, m.trunkExit?.obstacle || null);
+    // pendant un geste à l'épée ou une esquive, au même rayon que le balayage (free) : la marge de plus,
+    // rendue à chaque image, ferait dépendre l'arrivée contre un mur de la cadence d'affichage
+    const enGeste = COUPS.has(m.state) || ESQUIVES.has(m.state) || m.state === 'GUARD';
+    if (!m.trunk && !m.mur) pushOut(m, enGeste ? this.radius * 0.9 : this.radius, m.trunkExit?.obstacle || m.murExit?.mur || null, m.y);
     if (m.x !== ox || m.z !== oz) {
       m.px += m.x - ox;
       m.pz += m.z - oz;
@@ -392,15 +443,27 @@ export class Player {
       const gy = waterSurfaceAt(this.pos.x, this.pos.z, Math.max(0, d2)) - NAGE + Math.sin(U.uTime.value * 1.65) * 0.015;
       this.pos.y += (gy - this.pos.y) * damp(6, dt);
       m.y = this.pos.y;
-    } else if (!m.grounded) this.pos.y = view.y;
-    else {
+    } else if (!m.grounded) {
+      this.pos.y = view.y;
+      this._hop = 0;
+    } else {
       // au sol : léger lissage des bosses et des marches, jamais de flottement
-      const dy = view.y - this.pos.y;
-      this.pos.y = Math.abs(dy) > 0.6 ? view.y : this.pos.y + dy * damp(24, dt);
+      // (le bond d'une esquive s'ajoute par-dessus)
+      const base = this.pos.y - (this._hop || 0);
+      const dy = view.y - base;
+      this._hop = view.hop;
+      this.pos.y = (Math.abs(dy) > 0.6 ? view.y : base + dy * damp(24, dt)) + view.hop;
     }
+    if (swim) this._hop = 0;
 
     // vitesse monde (caméra, faune) et dynamique pour l'animation
-    const climbing = !!m.trunk;
+    const climbing = this.climbing;
+    const toit = m.grounded && !!groundAt(m.x, m.z, m.y).toit;
+    if (m.mur || toit) this.perche = true;
+    else if (m.grounded || swim) {
+      this.perche = false;
+      this.solBas = { x: m.x, z: m.z };
+    }
     const fx = Math.sin(m.heading);
     const fz = Math.cos(m.heading);
     if (climbing) this.vel.set(m.cvx, m.cvy, m.cvz);
@@ -413,7 +476,7 @@ export class Player {
     const dDist = m.dist - this._lastDist;
     this._lastDist = m.dist;
     const speed = this.actualSpeed;
-    const stride = strideLength(speed);
+    const stride = m.state === 'GUARD' ? m.T.gardePas : strideLength(speed);
     if (m.grounded && !swim && STEPPING.has(m.state) && speed > 0.12) {
       const phaseAdvance = (Math.PI * dDist) / stride;
       this.stepPhase = advanceGaitPhase(this.stepPhase, dDist, stride);
@@ -422,7 +485,7 @@ export class Player {
         this.stepEventPhase -= Math.PI;
         const intensity = Math.min(1.4, speed / this.walkSpeed);
         this._side = -(this._side || 1);
-        this.onStep?.(groundAt(this.pos.x, this.pos.z).surface, intensity, this._side * 0.25);
+        this.onStep?.(groundAt(this.pos.x, this.pos.z, m.y).surface, intensity, this._side * 0.25);
         this.events.push({ type: 'step', x: this.pos.x, y: this.pos.y, z: this.pos.z, heading: m.heading, v: speed, surface: E.surface, side: this._side });
       }
     } else if (swim && speed > 0.12) {
@@ -447,7 +510,7 @@ export class Player {
     // point visé par la main intérieure, recalé sur la position rendue, et sol dessous
     L.handX = m.handX + (this.pos.x - m.x);
     L.handZ = m.handZ + (this.pos.z - m.z);
-    L.handY = m.grounded && !swim ? groundAt(L.handX, L.handZ).y : this.pos.y;
+    L.handY = m.grounded && !swim ? groundAt(L.handX, L.handZ, m.y).y : this.pos.y;
     L.handRise = L.handY - this.pos.y;
     L.state = swim ? 'SWIM' : m.state;
     L.t = m.t;
@@ -484,11 +547,41 @@ export class Player {
     L.climbDist = m.climbDist;
     L.climbArc = m.climbArc;
     L.trunk = m.trunk;
+    L.toit = toit;
+    L.mur = m.mur;
+    if (m.mur) {
+      const p = m.mur;
+      const ecart = (this.pos.x - p.ax) * p.nx + (this.pos.z - p.az) * p.nz;
+      L.murD = m.state === 'WALL_CLIMB' ? ecart : ecart - p.debord;
+      L.murH = bordMur(p, m.murU) - this.pos.y;
+      // x local + face au mur : (−nz, nx)
+      L.murPente = ((p.yb - p.ya) * (-p.nz * (p.bx - p.ax) + p.nx * (p.bz - p.az))) / ((p.bx - p.ax) ** 2 + (p.bz - p.az) ** 2);
+      L.murT = m.murT;
+    }
     L.topT = m.topT;
     L.trunkJump = m.trunkJump;
     // part du pas en cours que montre le rendu (pos, facing interpolés) : les valeurs du moteur
     // ci-dessus sont celles de la fin du pas, en avance de (1 − interp) pas sur l'image
     L.interp = Math.min(1, Math.max(0, m.acc / H));
+    const tard = m.gel > 1e-9 ? 0 : (1 - L.interp) * H;
+    const combat = COUPS.has(m.state) || ESQUIVES.has(m.state);
+    if (combat) L.t = Math.max(0, m.t - tard);
+    L.coup = m.coup;
+    L.coupId = m.coupId;
+    L.tti = m.tti + (m.leapOn ? tard : 0);
+    L.leapOn = m.leapOn;
+    L.hop = this._hop || 0;
+    L.cote = m.cote;
+    // ce qu'il reste à parcourir depuis la position rendue
+    L.reste = combat ? Math.max(0, m.prevu - m.fait) + Math.hypot(m.x - this.pos.x, m.z - this.pos.z) : 0;
+    L.gel = m.gel > 1e-9;
+    L.invincible = m.invincible;
+    L.tuning = m.T;
+    // l'épée reste en main pendant l'enchaînement et la garde, puis retourne dans le dos
+    if (combat ? m.state !== 'DODGE' && m.state !== 'FLIP' : m.state === 'GUARD') this.epeeT = m.T.epeeDelai;
+    else if (m.state === 'SPRINT' || climbing || swim) this.epeeT = 0;
+    else if (!combat) this.epeeT = Math.max(0, this.epeeT - dt);
+    L.epee = this.epeeT > 0;
     cv.x = this.pos.x;
     cv.y = this.pos.y;
     cv.z = this.pos.z;
@@ -505,7 +598,7 @@ export class Player {
       // sur un tronc, l'animation dédiée lit this.loco
       if (c.pose !== 'idle' && c.pose !== 'pickup' && c.pose !== 'celebrate' && !c.busy) c.setPose('idle');
       return 0;
-    } else if (c.pose !== 'pickup' && c.pose !== 'celebrate' && !c.busy) {
+    } else if (combat || (c.pose !== 'pickup' && c.pose !== 'celebrate' && !c.busy)) {
       const pose = speed > runPose ? 'run' : speed > 0.15 ? 'walk' : 'idle';
       if (c.pose !== pose) c.setPose(pose);
     }

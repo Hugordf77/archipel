@@ -4,7 +4,7 @@
 // de Z (faces larges vers ±Z).
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G } from '../../../render/builder.js';
-import { vnoise } from '../../../world/home/terrain.js';
+import { vnoise } from '../../../core/bruit.js';
 import { surface, patch } from '../../kit/formes.js';
 
 // demi-largeur relative de la dalle à la hauteur relative t (1 au pied), et profil tourné du haut : sommet

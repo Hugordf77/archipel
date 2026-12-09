@@ -21,6 +21,8 @@ export const U = {
   uBands: { value: new THREE.Vector3(0.36, 0.55, 0.74) },
   uNight: { value: 0 },
   uSnow: { value: 0 },
+  // neige réellement tombée (weather.js), sans la neige de saison : la seule que reçoit l'herbe (matHerbe, chunks.js)
+  uNeigeTombee: { value: 0 },
   uWet: { value: 0 },
   uLanternPos: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, -999, 0)) },
   uLanternColor: { value: new THREE.Color(1.0, 0.72, 0.38) },
@@ -28,6 +30,9 @@ export const U = {
   uRelief: { value: 0 },
   uBounce: { value: 0 },
   uBounceColor: { value: new THREE.Color(0.66, 0.87, 0.68) },
+  // couleur du sol sous l'herbe : celle du tapis du biome sous le joueur (paletteHerbe.sol ; au départ, prairie),
+  // sans les pavés de la ville ni la mer que uBounceColor y mêle
+  uSolHerbe: { value: new THREE.Color(0.44, 0.617, 0.27) },
   uRimBoost: { value: 0 },
   uAerial: { value: 0 },
   // part d'automne des feuillus des îles (0 à 1, FAMILLE de chunks.js ; réglé par la saison, Game)
@@ -64,10 +69,6 @@ export const U = {
   uShadowTexel2: { value: new THREE.Vector2(1 / 2048, 1 / 2048) },
   // joueur (pour plier l'herbe)
   uPlayerPos: { value: new THREE.Vector3(0, -99, 0) },
-  // terrain (hauteurs) pour l'eau
-  uHeightTex: { value: null },
-  uPathTex: { value: null },
-  uHeightBounds: { value: new THREE.Vector4(-40, -40, 80, 80) },
   // fenêtre de hauteurs des îles générées autour du joueur (eau turquoise, écume)
   uDepthTex: { value: null },
   uDepthBounds: { value: new THREE.Vector4(1e7, 1e7, 1, 1) },

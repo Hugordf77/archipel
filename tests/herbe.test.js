@@ -354,7 +354,7 @@ function hsv([r, g, b]) {
 describe('herbe en tapis : palettes et sol', () => {
   it('chaque biome a une palette complète, saturée comme les références, pointe plus claire que le pied', async () => {
     const { BIOMES, PALETTES_HERBE, paletteHerbe } = await import('../src/world/islands/biomes.js');
-    for (const biome of [...Object.keys(BIOMES), 'maison']) {
+    for (const biome of Object.keys(BIOMES)) {
       const p = PALETTES_HERBE[biome];
       expect(p, biome).toBeTruthy();
       for (const k of ['pied', 'milieu', 'pointe', 'sec']) expect(p[k], `${biome}.${k}`).toMatch(/^#[0-9a-f]{6}$/);
@@ -432,61 +432,5 @@ describe('herbe en tapis : touffes récoltables', () => {
     expect(oyats.defines.PALETTE).toBeUndefined();
     expect(oyats.uniforms.uMilieu).toBeUndefined();
     expect(oyats.uniforms.uTipColor.value.getHex()).toBe(0xeee0a8);
-  });
-});
-
-describe('herbe en tapis : île de départ', () => {
-  it('pré dense sur les terrasses, rien dans la mare, le potager ni sur les chemins', async () => {
-    const { installCanvasStub } = await import('./helpers/canvas.js');
-    installCanvasStub();
-    const { buildTerrain, LAYOUT, pathMask } = await import('../src/world/home/terrain.js');
-    const { buildProps } = await import('../src/world/home/props.js');
-    const { champsMaison } = await import('../src/render/grass.js');
-    const tiles = champsMaison(buildTerrain(), buildProps().obstacles);
-    expect(tiles.length).toBeGreaterThanOrEqual(2);
-    const at = (x, z) => {
-      for (const { tile } of tiles) {
-        const i = Math.round(x - tile.x0);
-        const j = Math.round(z - tile.z0);
-        if (i >= 0 && j >= 0 && i < 65 && j < 65) return tile.herbe[(j * 65 + i) * 4] / 255;
-      }
-      return 0;
-    };
-    expect(at(LAYOUT.pond.x, LAYOUT.pond.z)).toBe(0);
-    expect(at(LAYOUT.garden.x, LAYOUT.garden.z)).toBe(0);
-    // densité moyenne du pré (nœuds herbeux) et chemins
-    let sum = 0;
-    let n = 0;
-    let onPath = 0;
-    for (const { tile } of tiles) {
-      for (let k = 0; k < 65 * 65; k++) {
-        const d = tile.herbe[k * 4] / 255;
-        const x = tile.positions[k * 3];
-        const z = tile.positions[k * 3 + 2];
-        if (pathMask(x, z) > 0.5 && d > 0) onPath++;
-        if (d > 0) {
-          sum += d;
-          n++;
-        }
-      }
-    }
-    expect(onPath).toBe(0);
-    expect(n).toBeGreaterThan(1000); // plus de 1 000 m² d'herbe
-    expect(sum / n).toBeGreaterThan(0.35);
-    // sol du pré : milieu ombré de la palette (comme aux îles), couleur que lisent les brins
-    const { paletteHerbe } = await import('../src/world/islands/biomes.js');
-    const sol = paletteHerbe('maison').sol;
-    let near = 0;
-    let dense = 0;
-    for (const { tile } of tiles) {
-      for (let k = 0; k < 65 * 65; k++) {
-        if (tile.herbe[k * 4] < 200) continue;
-        dense++;
-        const e = Math.max(...[0, 1, 2].map((c) => Math.abs(tile.colors[k * 3 + c] - sol[c])));
-        if (e < 0.08) near++;
-      }
-    }
-    expect(dense).toBeGreaterThan(200);
-    expect(near / dense).toBeGreaterThan(0.9);
   });
 });

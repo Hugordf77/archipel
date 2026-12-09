@@ -6,6 +6,7 @@
 // rez, derrière la porte d'entrée (le pied du beffroi, l'ouest du rez, l'étage et la galerie ne sont pas
 // accessibles).
 import { obstaclesSalle, planchersSalle } from '../../kit/salle.js';
+import { panToit, deuxPans, jusque, auDessus } from '../../kit/escalade.js';
 
 // corps de logis : longueur (X), profondeur (Z), dessus du soubassement, plancher de l'étage, sablière
 // haute (égout), pente du toit en degrés
@@ -97,8 +98,49 @@ function murs() {
   ];
 }
 
+// --- escalade (kit/escalade.js) : cotes du constructeur (index.js), jamais dans le maillage ---------------
+const DEB = 0.45; // débord des égouts et des rives
+const XT = CORPS.L / 2 + DEB;
+const ZT = CORPS.P / 2 + DEB;
+const COURBE = 0.5; // bouts du faîtage relevés
+const dTuile = 0.06 * Math.SQRT2;
+const yEgout = YF - ZT + dTuile;
+const yRive = (z) => YF - Math.abs(z) + COURBE * (1 - Math.abs(z) / ZT) + dTuile;
+const HMUR = 5; // murs et porte : jusque sous l'égout ; beffroi et tourelles sans limite
+const HBAS = 2.7; // le reste : jusque sous la galerie
+// beffroi et souche de cheminée au-dessus du toit
+const surToit = auDessus(HMUR, [
+  ...chaine(-1.65, 0.1, 1.65, 0.1, 0.5, 0.5), ...chaine(-1.65, 0.6, -1.65, TOUR.z1 - 0.4, 0.5, 0.5), ...chaine(1.65, 0.6, 1.65, TOUR.z1 - 0.4, 0.5, 0.5),
+  [CHEMINEE.x, CHEMINEE.z, 0.52],
+]);
+export const ESCALADE = {
+  hautPorte: HMUR,
+  obstacles: surToit,
+  murs: [
+    // façade arrière : à droite du tonneau, et entre lui et le pignon
+    { a: [1.9, -CORPS.P / 2], b: [5.15, -CORPS.P / 2], n: [0, -1], bas: 0, ya: yEgout, yb: yEgout, debord: DEB + 0.05, pente: 1 },
+    { a: [-0.4, -CORPS.P / 2], b: [0.35, -CORPS.P / 2], n: [0, -1], bas: 0, ya: yEgout, yb: yEgout, debord: DEB + 0.05, pente: 1 },
+    // pignon est, de part et d'autre du faîtage, jusqu'à la tourelle
+    { a: [CORPS.L / 2, -2.7], b: [CORPS.L / 2, -0.15], n: [1, 0], bas: 0, ya: yRive(2.7), yb: yRive(0.15), debord: DEB + 0.05, pente: 0, sous: 0.25 },
+    { a: [CORPS.L / 2, 0.15], b: [CORPS.L / 2, 0.85], n: [1, 0], bas: 0, ya: yRive(0.15), yb: yRive(0.85), debord: DEB + 0.05, pente: 0, sous: 0.25 },
+  ],
+  // toit du corps, pignons, plancher de la galerie (ouest, puis façade)
+  toits: [
+    ...deuxPans('x', 0, -XT, XT, ZT, YF, 1, { courbe: { c: [0, 0], demi: XT, k: COURBE } }),
+    ...PIGNONS.flatMap(({ face, x, w, pente }) => {
+      const k = Math.tan((pente * Math.PI) / 180);
+      const y = CORPS.YS + w * k;
+      const [a, b] = [face * (YF - y - 0.1), face * (CORPS.P / 2 + 0.35)];
+      return deuxPans('z', x, Math.min(a, b), Math.max(a, b), w + 0.3, y + COURBE * (x / XT) ** 2 * ((y - CORPS.YS) / (YF - CORPS.YS)), k);
+    }),
+    panToit(GALERIE.x0, (GALERIE.z0 + GALERIE.z1 + GALERIE.ext) / 2, GALERIE.x0 - GALERIE.ext, (GALERIE.z0 + GALERIE.z1 + GALERIE.ext) / 2, GALERIE.z1 + GALERIE.ext - GALERIE.z0, 3.2, 0, { tuile: 0 }),
+    panToit((GALERIE.x0 + GALERIE.x1) / 2, GALERIE.z1, (GALERIE.x0 + GALERIE.x1) / 2, GALERIE.z1 + GALERIE.ext, GALERIE.x1 - GALERIE.x0, 3.2, 0, { tuile: 0 }),
+  ],
+};
+
 export default {
   salle: SALLE,
+  escalade: ESCALADE,
   // planchers : salle et passage de la porte (kit/salle.js) ; perron : ses quatre marches de 14 cm, qui se
   // chevauchent de quelques centimètres (aucun trou entre deux marches) ; la troisième commence à 3,39 m, au
   // droit de sa contremarche (avant le 05/12/2026, à 3,31 m, son bout frôlait le pied de la porte)
@@ -113,10 +155,12 @@ export default {
     const { x: xp, marches, giron, larg } = PERRON;
     const dP = marches * giron;
     return [
-      ...murs(),
-      ...obstaclesSalle(SALLE, { r: 0.2, cotes: ['O'] }),
+      // le bas du beffroi monte jusqu'en haut
+      ...murs().map((o) => (o[1] > 0 && Math.abs(o[0]) < TOUR.c / 2 + 0.1 ? o : [...o, HMUR])),
+      ...jusque(HMUR, obstaclesSalle(SALLE, { r: 0.2, cotes: ['O'] })),
       // tourelles : pied de pierre à fruit et ses moellons en saillie
       ...TOURELLES.map(([x, z]) => [x, z, TOURELLE.rp + 0.1]),
+      ...jusque(HBAS, [
       // murets du perron (ses quatre marches de 14 cm se montent)
       [xp - larg / 2 - 0.12, zP + 0.3, 0.16], [xp - larg / 2 - 0.12, zP + dP - 0.25, 0.16],
       [xp + larg / 2 + 0.12, zP + 0.3, 0.16], [xp + larg / 2 + 0.12, zP + dP - 0.25, 0.16],
@@ -129,6 +173,7 @@ export default {
       [SALLE.x0 + 0.17, ATELIER.comtoise.z, 0.2],
       ...chaine(SALLE.x1 - 0.21, ATELIER.vitrine.z - ATELIER.vitrine.l / 2 + 0.12, SALLE.x1 - 0.21, ATELIER.vitrine.z + ATELIER.vitrine.l / 2 - 0.12, 0.24, 0.3),
       [...ATELIER.tabouret, 0.16],
+      ]),
     ];
   },
 };

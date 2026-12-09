@@ -241,6 +241,84 @@ export const BASE_TUNING = {
   trunkTopJump: 1.15, // × jumpSpeed à la verticale, saut du sommet
   regrabDelay: 0.35, // s sans nouvelle accroche au même tronc après un saut (lâcher : jusqu'au sol)
 
+  // --- escalader les bâtiments : WALL_CLIMB, LEDGE, MANTLE (motor.js, section « Murs ») --------------
+  // Accélérations, zone morte du stick, saut arrière et délais de reprise : ceux des troncs.
+  wallGap: 0.34, // m : du nu du mur à la racine (pans de bois et volets saillants compris)
+  wallReach: 0.5, // m : accroche, du bord du corps au nu (les obstacles des murs tiennent le corps à 0,2)
+  wallSideReach: 0.35, // m : accroche un peu au-delà des bouts du pan, ramenée dedans
+  wallCos: 0.5, // face au mur à moins de 60°
+  wallUp: 1.3, // m/s
+  wallDown: 1.5,
+  wallSide: 1.1,
+  wallHead: Math.round((epauleY(GABARIT) * 1.4 + 0.3) * 1000) / 1000, // m : racine → dessus du bord, la tête sous le débord
+  wallClear: 0.64, // m : du nu au centre du corps, sorti des obstacles du mur
+  ledgeGap: 0.2, // m : du bout des tuiles à la racine, suspendu
+  ledgeHands: Math.round((epauleY(GABARIT) + bras(GABARIT) * 0.5) * 1000) / 1000, // m : racine → prise, bras tendus en biais vers le bord
+  ledgeSide: 0.8, // m/s, suspendu
+  ledgeTime: 0.45, // s : du mur au bord, et retour
+  ledgeHold: 0.2, // s suspendu avant de pouvoir se hisser (stick haut tenu : tout s'enchaîne)
+  mantleTime: 1.1, // s : se hisser (60 % à monter dehors, 40 % à passer le bord)
+  mantleIn: 0.4, // m : arrivée, en dedans du bord
+  descenteIn: 0.8, // m : sur le toit, distance au bord où la roulade fait se suspendre
+
+  // --- épée : coups au sol (SLASH) ---------------------------------------------------
+  // Un coup = élan, frappe, retour (s) et un pas en avant (m), étalé de coupDepart · élan à la fin de la
+  // frappe. Enchaînement : diagonal, latéral, diagonal inverse, latéral ample. `ouvre` : s après la frappe
+  // (le dépassement) où le coup suivant peut partir.
+  coups: [
+    { nom: 'diagonal', elan: 0.12, frappe: 0.1, retour: 0.25, pas: 0.5, ouvre: 0.09 },
+    { nom: 'lateral', elan: 0.1, frappe: 0.12, retour: 0.28, pas: 0.5, ouvre: 0.1 },
+    { nom: 'inverse', elan: 0.12, frappe: 0.1, retour: 0.26, pas: 0.5, ouvre: 0.1 },
+    { nom: 'ample', elan: 0.16, frappe: 0.14, retour: 0.4, pas: 0.7, ouvre: 0.26 },
+  ],
+  coupDepart: 0.35, // le pas part à cette part de l'élan
+  // s : un appui est gardé tant ; pendant un coup, ce délai ne court qu'une fois le coup suivant permis
+  // (jamais d'appui perdu dans un enchaînement, même très en avance)
+  coupTampon: 0.2,
+  coupSuite: 0.25, // s après un retour complet où l'appui continue encore l'enchaînement
+  coupVisee: 16, // rad/s : pendant l'élan, hors garde, le corps se tourne vers le stick
+  coupSortie: 0.6, // part du retour après laquelle le stick fait repartir
+  coupElanMax: 7, // m/s : élan de course gardé au départ d'un coup…
+  coupElanFrein: 10, // 1/s : … qui s'éteint (6 m/s : 0,6 m de plus que le pas)
+  coupBord: 0.2, // m : pas d'avancée si le sol tombe (snapDown) à cette distance devant
+
+  // --- épée : saut vertical (LEAP en l'air, SLAM au sol) --------------------------------
+  // Depuis la garde : appel, puis bond de sautHauteur sur sautDistance ; montée et descente ont chacune
+  // leur gravité (2 h / t²). En l'air (saut, chute) : petit sursaut une fois par envol, puis la même descente.
+  sautAppel: 0.06, // s, genoux fléchis
+  sautHauteur: 1.1, // m
+  sautDistance: 1.8, // m
+  sautMontee: 0.3, // s
+  sautDescente: 0.24, // s
+  sautSursaut: 3.2, // m/s au moins à la verticale, attaque en l'air (le temps de lever l'épée)
+  sautAvance: 1.6, // m/s vers l'avant au moins, attaque en l'air
+  sautVitesse: 3.6, // m/s à l'horizontale au plus, attaque en l'air
+  sautFrappe: 0.12, // s avant le sol où la lame s'abat
+  sautRetour: 0.4, // s au sol après l'impact
+  sautOuvre: 0.26, // s après l'impact où un coup peut suivre
+  sautFenetre: 0.12, // s : saut et attaque, dans un ordre ou l'autre, comptent ensemble
+  epeeDelai: 3, // s sans attaque ni garde avant de ranger l'épée (tout de suite au sprint)
+  gelImpact: 0.05, // s d'arrêt sur image (coup qui touche, saut vertical qui atterrit)
+
+  // --- garde (GUARD) et esquives (DODGE, FLIP) ---------------------------------------------
+  gardeVitesse: 2.4, // m/s, dans toutes les directions, cap gardé
+  gardeAccel: 24, // m/s²
+  gardePas: 0.42, // m par appui
+  // Esquive de côté : distance sur esquiveTemps (accélère puis se reçoit) ; hop : hauteur du bond,
+  // entre vol[0] et vol[1] (s) ; invincible entre inv[0] et inv[1] (s). Terrain suivi sous le bond.
+  esquiveDistance: 2.2,
+  esquiveTemps: 0.4,
+  esquiveDepart: 0.02, // s : le corps part (la jambe d'appel pousse jusqu'à vol[0])
+  esquiveHauteur: 0.17,
+  esquiveVol: [0.06, 0.3],
+  esquiveInv: [0.03, 0.27],
+  saltoDistance: 2.5,
+  saltoTemps: 0.65,
+  saltoDepart: 0.06,
+  saltoHauteur: 1.2,
+  saltoVol: [0.1, 0.55],
+  saltoInv: [0.05, 0.42],
+
   radius: 0.3,
 };
 

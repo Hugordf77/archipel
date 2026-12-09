@@ -1,5 +1,5 @@
 // Les 8 biomes de l'archipel : palette pastel, relief, végétation, ressources,
-// rareté selon la distance à l'île de départ et affinité climatique.
+// rareté selon la distance à l'origine du monde et affinité climatique.
 // Module pur (Worker, jeu, tests).
 
 // densités : éléments pour 100 m² de terrain favorable
@@ -65,7 +65,7 @@ export const BIOMES = {
 // Herbe en tapis (render/herbe/) : palette des brins par biome, du pied à la pointe, et teinte de
 // l'herbe sèche (canal B de la carte d'herbe). Saturée et plus sombre que la palette pastel du sol
 // (mesures des références BotW et Genshin : saturation 0,5 à 0,7, valeur 0,45 à 0,7) ; points de
-// départ à régler en jeu. « maison » : île de départ.
+// départ à régler en jeu.
 export const PALETTES_HERBE = {
   prairie: { pied: '#4f8a35', milieu: '#6fa646', pointe: '#a6c95f', sec: '#c8b866' },
   pins: { pied: '#2f6138', milieu: '#4f8642', pointe: '#86ac58', sec: '#b3a866' },
@@ -77,7 +77,6 @@ export const PALETTES_HERBE = {
   dunes: { pied: '#6d8a45', milieu: '#8fa457', pointe: '#c2c477', sec: '#d0bd78' },
   volcan: { pied: '#6d8a45', milieu: '#8fa457', pointe: '#c2c477', sec: '#d0bd78' },
 };
-PALETTES_HERBE.maison = PALETTES_HERBE.prairie;
 
 const rgb = (h) => [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16) / 255);
 // Palette d'herbe d'un biome en RVB (0 à 1) ; sol : « milieu ombré », couleur moyenne du tapis vu

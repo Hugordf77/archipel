@@ -36,7 +36,7 @@ describe('boucle de fabrication et stations', () => {
   });
 
   it('préserve stations posées et ressources dans une sauvegarde migrée', () => {
-    const station = { id: 'dc_test', type: 'etabli', x: 4.2, z: -3.5, rot: 0.4 };
+    const station = { id: 'dc_test', type: 'etabli', x: -96.2, z: -403.5, rot: 0.4 };
     const migrated = migrate({ version: 2, decor: [station], bag: [{ id: 'planche', n: 3 }] });
     expect(migrated.decor).toEqual([station]);
     expect(migrated.bag[0]).toEqual({ id: 'planche', n: 3 });

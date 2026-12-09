@@ -105,7 +105,7 @@ export function assemblePart(p) {
     spins.push({ obj: spin, axis: 'x', speed: 1.2 });
   }
   const anim = spins.length ? (dt) => { for (const s of spins) s.obj.rotation[s.axis] += dt * s.speed; } : undefined;
-  return { object3d: shadowed(g), anim, ...(portes.length ? { portes, salle: md.salle, decks: md.decks } : {}) };
+  return { object3d: shadowed(g), anim, ...(portes.length ? { portes, salle: md.salle, decks: md.decks } : {}), ...(md.escalade ? { escalade: md.escalade } : {}) };
 }
 
 // Pièces dessinées dans un Builder (île de départ) : draw(b, vitres) → feuillages éventuels

@@ -1,8 +1,8 @@
 // Échoppe (BAT-012) : comptoir, auvent rayé, enseigne coquillage, marchandises et caisses.
-// Posé par le jeu sur l'île de départ (world/home/props.js), avec les obstacles de physique.js.
+// Posée par le jeu à l'entrée sud de la ville (world/PlaceDepart.js), avec les obstacles de physique.js.
 import { G } from '../../../render/builder.js';
 import { PAL } from '../../kit/palette.js';
-import { fiche, ile } from '../../kit/fiches.js';
+import { fiche, ile, DEPART_VILLE } from '../../kit/fiches.js';
 
 // Échoppe de décorations : comptoir, auvent rayé, enseigne coquillage
 export function echoppe(b, x, y, z) {
@@ -34,4 +34,4 @@ export function echoppe(b, x, y, z) {
   b.add(G.box(0.45, 0.45, 0.45, 0.06), PAL.woodLight, { p: [x + 0.25, y + 0.83, z + 1.7], r: [0, -0.2, 0] });
 }
 
-export default fiche('BAT-012', 'echoppe', 'Échoppe', ile('echoppe', (b) => echoppe(b, 0, 0, 0)), { tags: ['commerce'] });
+export default fiche('BAT-012', 'echoppe', 'Échoppe', ile('echoppe', (b) => echoppe(b, 0, 0, 0), undefined, DEPART_VILLE), { tags: ['commerce'] });

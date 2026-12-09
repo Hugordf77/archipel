@@ -3,6 +3,7 @@
 // du modèle (pied à l'origine, façade vers +Z). Le constructeur lit ici les cotes des trois corps, des
 // tourelles, du perron, des galeries, des appentis et des cheminées, pour que la forme et ses obstacles ne
 // divergent pas. Intérieur non visitable : aucun plancher (galeries, balcons et loggia ne se visitent pas).
+import { panToit, deuxPans, jusque, auDessus } from '../../kit/escalade.js';
 
 // niveaux : dessus du rez de pierre (plancher du premier), plancher du second, égout du grand toit
 export const NIV = { YR: 3.7, Y2: 6.1, YS: 8.5 };
@@ -115,23 +116,63 @@ function murs() {
   return o;
 }
 
+// --- escalade (kit/escalade.js) : cotes du constructeur (index.js), jamais dans le maillage ---------------
+const T30 = Math.tan(Math.PI / 6);
+const milieu = (K) => (K.z0 + K.z1) / 2;
+const kN = (NEF.YF - NEF.YS) / ((NEF.x1 - NEF.x0) / 2);
+const kC = (CORPS.YF - CORPS.YS) / ((CORPS.z1 - CORPS.z0) / 2);
+const kA = (AILE.YF - AILE.YS) / ((AILE.x1 - AILE.x0) / 2);
+const dC = (CORPS.z1 - CORPS.z0) / 2 + 0.35; // demi-portées, débords compris
+const dA = (AILE.x1 - AILE.x0) / 2 + 0.3;
+const XC = CORPS.x1 + 0.35; // rive est
+const yRive = (z) => CORPS.YF - Math.abs(z - ZC) * kC + 0.85 * (1 - Math.abs(z - ZC) / dC) + 0.06 * Math.hypot(1, kC);
+const yEgoutA = AILE.YF - dA * kA + 0.06 * Math.hypot(1, kA);
+const LUC = { x: 2.62, y: 10.97, d: 0.66, z: 2.4 }; // lucarne du corps droit (relevée avec son toit)
+const HBAS = 1.9; // abords et poteaux : jusque sous le bas des appentis
+const hautMur = (x) => (x < NEF.x0 - 0.05 ? 6 : 7.6); // murs : jusque sous l'égout de l'aile, de la nef et du corps
+const plat = (x0, x1, z0, z1, y) => panToit((x0 + x1) / 2, z0, (x0 + x1) / 2, z1, x1 - x0, y, 0, { tuile: 0 });
+export const ESCALADE = {
+  // cheminées et devant de la lucarne, pour qui marche sur les toits
+  obstacles: [...auDessus(6.5, CHEMINEES.map(({ x, z }) => [x, z, 0.5])), [LUC.x, ZC + LUC.z - 0.45, 0.4, 10.1, 8]],
+  murs: [
+    // pignon est, entre le contrefort et l'appentis ; mur ouest de l'aile, entre la loggia et l'appentis
+    { a: [CORPS.x1, -2.75], b: [CORPS.x1, -2.2], n: [1, 0], bas: 0, ya: yRive(-2.75), yb: yRive(-2.2), debord: 0.4, pente: 0, sous: 0.45 },
+    { a: [AILE.x0, 1.03], b: [AILE.x0, 1.28], n: [-1, 0], bas: 0, ya: yEgoutA, yb: yEgoutA, debord: 0.35, pente: kA, sous: 0.4 },
+  ],
+  toits: [
+    // grand pignon, corps droit, aile, puis leurs lucarnes
+    ...deuxPans('z', XN, NEF.z0 - 0.35, NEF.z1 + 0.35, (NEF.x1 - NEF.x0) / 2 + 0.35, NEF.YF, kN, { courbe: { c: [XN, milieu(NEF)], demi: (NEF.z1 - NEF.z0) / 2 + 0.35, k: 0.95 } }),
+    ...deuxPans('x', ZC, XN, XC, dC, CORPS.YF, kC, { courbe: { c: [XN, ZC], demi: XC - XN, k: 0.85 } }),
+    ...deuxPans('z', XA, AILE.z0 - 0.3, AILE.z1 + 0.3, dA, AILE.YF, kA, { courbe: { c: [XA, milieu(AILE)], demi: (AILE.z1 - AILE.z0) / 2 + 0.3, k: 0.7 } }),
+    ...deuxPans('z', LUC.x, ZC + 0.1, ZC + LUC.z + 0.22, LUC.d, LUC.y, 1),
+    ...deuxPans('x', 0, AILE.x0 - 0.22, XA, 0.81, 8.9, 1),
+    // appentis, planchers des galeries et du balcon
+    ...Object.values(APPENTIS).map(({ k, a, b, haut, ext }) => panToit(...surFace(k, (a + b) / 2, 0, planFace(k, a)), ...surFace(k, (a + b) / 2, ext + 0.15, planFace(k, a)), b - a, haut, T30)),
+    plat(AILE.x0, AILE.x1, AILE.z1, AILE.z1 + GALERIES.avantG.ext, NIV.YR),
+    plat(CORPS.x0, GALERIES.avantD.b, CORPS.z1, CORPS.z1 + GALERIES.avantD.ext, NIV.YR),
+    plat(NEF.x0, NEF.x1, NEF.z1, NEF.z1 + GALERIES.balcon.ext, NIV.Y2),
+    plat(-GALERIES.arriere.b, -GALERIES.arriere.a, CORPS.z0, CORPS.z0 - GALERIES.arriere.ext, NIV.YR),
+  ],
+};
+
 export default {
+  escalade: ESCALADE,
   obstacles: () => {
-    const o = [...murs()];
+    const o = murs().map((c) => [...c, hautMur(c[0])]);
     // tourelles : le pied de pierre entier, assises bombées comprises
     o.push([TOUR.x, TOUR.z, r2(TOUR.r + FRUIT + 0.1)], [TOURELLE.x, TOURELLE.z, r2(TOURELLE.r + FRUIT + 0.1)]);
     // contreforts en glacis aux angles
-    for (const [x, z] of CONTREFORTS) o.push([r2(x + Math.sign(x - XN) * 0.3), r2(z + Math.sign(z) * 0.3), 0.36]);
+    for (const [x, z] of CONTREFORTS) o.push([r2(x + Math.sign(x - XN) * 0.3), r2(z + Math.sign(z) * 0.3), 0.36, 3.4]);
     // perron : murets en glacis de part et d'autre (ses marches de 15 cm se montent)
-    for (const sx of [-1, 1]) o.push(...chaine(XN + sx * (PERRON.w / 2 + 0.16), NEF.z1 + 0.2, XN + sx * (PERRON.w / 2 + 0.16), zPerron, 0.2, 0.3));
+    for (const sx of [-1, 1]) o.push(...chaine(XN + sx * (PERRON.w / 2 + 0.16), NEF.z1 + 0.2, XN + sx * (PERRON.w / 2 + 0.16), zPerron, 0.2, 0.3).map((c) => [...c, HBAS]));
     // escaliers en glacis au pied des tourelles
-    for (const R of RAMPES) o.push(...chaine(R.x, R.z0 + R.dz * 0.15, R.x, R.z0 + R.dz * (R.n * 0.3), R.w / 2 + 0.06, 0.35));
+    for (const R of RAMPES) o.push(...chaine(R.x, R.z0 + R.dz * 0.15, R.x, R.z0 + R.dz * (R.n * 0.3), R.w / 2 + 0.06, 0.35).map((c) => [...c, HBAS]));
     // poteaux des appentis
-    for (const ap of Object.values(APPENTIS)) o.push(...poteauxAppentis(ap).map(([x, z]) => [r2(x), r2(z), 0.17]));
+    for (const ap of Object.values(APPENTIS)) o.push(...poteauxAppentis(ap).map(([x, z]) => [r2(x), r2(z), 0.17, HBAS]));
     // abords : tonneaux, caisses, piles de bûches, pots
-    o.push(...ABORDS.map(([, x, z, r]) => [x, z, r]));
+    o.push(...jusque(HBAS, ABORDS.map(([, x, z, r]) => [x, z, r])));
     // banc des ruches : deux cercles le long de la planche
-    for (const t of [0.25, 0.75]) o.push([r2(BANC.x0 + (BANC.x1 - BANC.x0) * t), BANC.z, 0.36]);
+    for (const t of [0.25, 0.75]) o.push([r2(BANC.x0 + (BANC.x1 - BANC.x0) * t), BANC.z, 0.36, HBAS]);
     return o;
   },
 };

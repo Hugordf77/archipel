@@ -1,5 +1,5 @@
-// Zone L’Île Verte (ZONE-ILE-VERTE, fiche production/fiches/ZONE-ILE-VERTE.json) : Ton île (« home ») et
-// trois zones de la Grande Île (cote-aux-villages, foret-des-souvenirs, plateau-vente), monde ouvert
+// Zone L’Île Verte (ZONE-ILE-VERTE, fiche production/fiches/ZONE-ILE-VERTE.json) : le départ, devant
+// la ville, le port du joueur et trois zones de la Grande Île (cote-aux-villages, foret-des-souvenirs, plateau-vente), monde ouvert
 // GEN_VERSION 4, étape « bases » (relief, côtes, eau douce, arbres et décor ; ni lieux ni chemins).
 // Test fonctionnel sur les vrais modules, hors navigateur :
 //  - le vrai plan de la Grande Île (buildPlan) et son relief au mètre (Surface), branchés sur
@@ -8,7 +8,7 @@
 //  - le vrai Player (moteur de locomotion) pour les premiers pas sur la plage ;
 //  - les règles de pente du moteur (climbable, tuning « realiste ») pour un parcours à pied sur grille ;
 //  - la vraie récolte (Gather, Inventory, harvest.js) sur des arbres du plan.
-// Coordonnées monde en mètres, nord = −Z, départ en (0, 0).
+// Coordonnées monde en mètres, nord = −Z ; départ et port : src/world/depart.js.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as THREE from 'three';
 import { ILE_BY_ID, ILES, ISLANDS, zoneAt } from '../../src/world/islands/regions.js';
@@ -28,14 +28,16 @@ import { HARVEST } from '../../src/data/harvest.js';
 import { Inventory } from '../../src/gameplay/Inventory.js';
 import { Gather } from '../../src/gameplay/Gather.js';
 import { mulberry32 } from '../../src/core/random.js';
+import { DEPART, MOBILIER, PORT, VILLE } from '../../src/world/depart.js';
+import { planchersPonton } from '../../src/world/PlaceDepart.js';
+import { tresorsPlage } from '../../src/gameplay/collectibles.js';
 
 const T = tuningFor('realiste');
 const PENTE_MAX = Math.tan(T.slideAngle); // au-delà de 55°, on glisse : ni montée ni descente à pied
 const ZONES_GRANDE_ILE = ['cote-aux-villages', 'foret-des-souvenirs', 'plateau-vente'];
-const DEPART = { x: 0, z: 4 }; // LAYOUT.spawn (fiche : ACC-01)
-const PLAGE_NORD = { x: 0, z: -148 }; // ACC-03 : plage de la Côte aux villages face au départ
-// trajet en mer du ponton à la plage nord : on contourne Ton île par l'est
-const ROUTE_DETROIT = [[12.9, 30.4], [46, 30], [46, -46], [0, -62], [0, -132]];
+const PLAGE_NORD = { x: 0, z: -148 }; // ACC-03 : plage de la Côte aux villages, à côté du port
+// sortie du port vers le large ; la petite île de départ, en (0, 0), n'y est plus
+const SORTIE_PORT = [[PORT.bateau.x, PORT.bateau.z], [-5.6, -62], [0, 0], [0, 120]];
 // points d'intérêt et repères de la fiche, à pied d'œuvre sur la Grande Île
 const POINTS = [
   { nom: 'étiquette de la Côte aux villages', x: -100, z: -400, zone: 'cote-aux-villages' },
@@ -185,7 +187,7 @@ function empreinteFlotte(s, x, z, heading) {
   return [[x + hx * half, z + hz * half], [x - hx * half, z - hz * half], [x, z], [x - hz * side, z + hx * side], [x + hz * side, z - hx * side]].every(([px, pz]) => nav.waterDepth(px, pz) > 0.45);
 }
 
-// Mer navigable sur une grille de 8 m (Ton île et Grande Île au relief réel, autres îles au relief de base)
+// Mer navigable sur une grille de 8 m (Grande Île au relief réel, autres îles au relief de base)
 function merNavigable() {
   const s = 8;
   const mx0 = -1700;
@@ -217,7 +219,7 @@ function merNavigable() {
   const q = new Int32Array(nx * nz);
   let h = 0;
   let t = 0;
-  const depart = id(ROUTE_DETROIT[0][0] + 4, ROUTE_DETROIT[0][1] + 4);
+  const depart = id(SORTIE_PORT[1][0], SORTIE_PORT[1][1]);
   if (eau[depart]) {
     seen[depart] = 1;
     q[t++] = depart;
@@ -236,7 +238,7 @@ function merNavigable() {
       q[t++] = b;
     }
   }
-  // mer reliée à Ton île à moins de r mètres de (x, z) ?
+  // mer reliée au port à moins de r mètres de (x, z) ?
   return (x, z, r = 48) => {
     for (let dz = -r; dz <= r; dz += s) for (let dx = -r; dx <= r; dx += s) if (dx * dx + dz * dz <= r * r && seen[id(x + dx, z + dz)]) return true;
     return false;
@@ -257,25 +259,74 @@ afterAll(() => {
 
 // ---------------------------------------------------------------------------
 describe('L’Île Verte : accès (C10)', () => {
-  it('le départ est sur l’herbe sèche de Ton île et le bateau amarré au ponton flotte en eau navigable', () => {
+  it('le départ est sur l’herbe sèche, dégagé, à pied de la ville ; le bateau amarré au ponton flotte', () => {
     const g = nav.groundAt(DEPART.x, DEPART.z);
-    expect(zoneAt(DEPART.x, DEPART.z)?.id).toBe('home');
-    expect(g.y).toBeGreaterThan(0.75);
+    expect(zoneAt(DEPART.x, DEPART.z)?.id).toBe('cote-aux-villages');
+    expect(g.y).toBeGreaterThan(5);
     expect(g.surface).toBe('grass');
     expect(nav.waterDepth(DEPART.x, DEPART.z)).toBe(0);
     for (let a = 0; a < 8; a++) expect(nav.canStand(DEPART.x + Math.sin(a) * 0.5, DEPART.z + Math.cos(a) * 0.5, g.y, 0.5)).toBe(true);
     // amarrage par défaut (Sailing.mooring : bout du ponton), empreinte du radeau en eau libre
     const s = bateau('radeau', null, null, 0);
-    expect(s.pos.x).toBeCloseTo(12.9, 5);
-    expect(s.pos.z).toBeCloseTo(30.4, 5);
+    expect(s.pos.x).toBeCloseTo(PORT.bateau.x, 5);
+    expect(s.pos.z).toBeCloseTo(PORT.bateau.z, 5);
     expect(empreinteFlotte(s, s.pos.x, s.pos.z, s.heading)).toBe(true);
+    for (const type of Object.keys(BOATS)) expect(empreinteFlotte(bateau(type, null, null, 0), s.pos.x, s.pos.z, 0), type).toBe(true);
+    // du port à la ville, à pied
+    expect(atteintPres(DEPART.x, DEPART.z)).toBeGreaterThanOrEqual(0);
+    expect(atteintPres(VILLE.x, VILLE.z)).toBeGreaterThanOrEqual(0);
+    expect(atteintPres(PORT.ponton.x, PORT.ponton.z0 - 2)).toBeGreaterThanOrEqual(0);
   });
 
-  it('le détroit est navigable du ponton à la plage nord, dans la portée du radeau de départ', () => {
+  it('le mobilier du départ tient au sec sur un sol presque plat, sans gêner le point de départ', () => {
+    const { lanternes, ...seuls } = MOBILIER;
+    for (const [nom, m] of [...Object.entries(seuls), ...lanternes.map(([x, z], i) => [`lanterne ${i}`, { x, z }])]) {
+      expect(nav.waterDepth(m.x, m.z), nom).toBe(0);
+      const ys = [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].map(([dx, dz]) => nav.groundAt(m.x + dx, m.z + dz).y);
+      expect(Math.max(...ys) - Math.min(...ys), nom).toBeLessThan(0.8);
+      expect(Math.hypot(m.x - DEPART.x, m.z - DEPART.z), nom).toBeGreaterThan(4);
+    }
+  });
+
+  it('l’ancienne petite île n’est plus là : pleine mer en (0, 0)', () => {
+    expect(zoneAt(0, 0)).toBe(null);
+    for (let r = 0; r <= 60; r += 6) {
+      for (let a = 0; a < 16; a++) expect(nav.waterDepth(Math.sin(a) * r, Math.cos(a) * r)).toBeGreaterThan(2);
+    }
+  });
+
+  it('le ponton se marche de la plage au bateau, et l’on y débarque', () => {
+    const P = PORT.ponton;
+    const planchers = planchersPonton(P, nav.groundAt(P.x, P.z0 - 1.4).y);
+    nav.addPlanchers(planchers);
+    try {
+      for (let z = PORT.ponton.z0 + 0.5; z <= PORT.ponton.z1 - 0.5; z += 0.5) {
+        const g = nav.groundAt(PORT.ponton.x, z);
+        expect(g.y, `z ${z}`).toBeGreaterThan(0.5);
+      }
+      const s = bateau('radeau', null, null, 0, true);
+      const spot = s.landingSpot();
+      expect(spot).toBeTruthy();
+      expect(nav.groundAt(spot.x, spot.z).y).toBeGreaterThan(-0.25);
+    } finally {
+      nav.removePlanchers(planchers);
+    }
+  });
+
+  it('les trésors du jour se posent sur la plage du port, hors de l’eau', () => {
+    for (let day = 0; day < 20; day++) {
+      const t = tresorsPlage(day);
+      expect(t.length).toBeGreaterThanOrEqual(6);
+      for (const q of t) expect(nav.waterDepth(q.x, q.z)).toBe(0);
+      expect(new Set(t.map((q) => q.id)).size).toBe(t.length);
+    }
+  });
+
+  it('la sortie du port est navigable jusqu’au large, dans la portée du radeau de départ', () => {
     const s = bateau('radeau', null, null, 0);
-    for (let w = 0; w + 1 < ROUTE_DETROIT.length; w++) {
-      const [ax, az] = ROUTE_DETROIT[w];
-      const [bx, bz] = ROUTE_DETROIT[w + 1];
+    for (let w = 0; w + 1 < SORTIE_PORT.length; w++) {
+      const [ax, az] = SORTIE_PORT[w];
+      const [bx, bz] = SORTIE_PORT[w + 1];
       const len = Math.hypot(bx - ax, bz - az);
       const cap = Math.atan2(bx - ax, bz - az);
       for (let t = 0; t <= len; t += 1) {
@@ -290,7 +341,7 @@ describe('L’Île Verte : accès (C10)', () => {
     expect(cote).toBeLessThanOrEqual(-140);
     expect(cote).toBeGreaterThanOrEqual(-156);
     expect(zoneAt(0, cote)?.id).toBe('cote-aux-villages');
-    expect(Math.hypot(PLAGE_NORD.x, PLAGE_NORD.z)).toBeLessThan(BOATS.radeau.zone);
+    expect(Math.hypot(PLAGE_NORD.x - PORT.x, PLAGE_NORD.z - PORT.z)).toBeLessThan(BOATS.radeau.zone);
   });
 
   it('le vrai radeau, cap au nord, s’échoue sur la plage nord et trouve où débarquer dans la Côte aux villages', () => {
@@ -380,11 +431,11 @@ describe('L’Île Verte : sortie (C11)', () => {
     }
   });
 
-  it('Ton île reste atteignable : la mer de chaque sortie est reliée au ponton, et la plage nord à pied de partout', () => {
+  it('le port reste atteignable : la mer de chaque sortie est reliée au ponton, et la plage nord à pied de partout', () => {
     const relie = merNavigable();
     expect(relie(PLAGE_NORD.x, PLAGE_NORD.z, 24)).toBe(true);
     for (const so of SORTIES) expect(relie(so.x, so.z, 64), so.id).toBe(true);
-    // de chaque point de la fiche, la plage nord (en face du ponton) est dans le même parcours à pied
+    // de chaque point de la fiche, la plage nord (au port) est dans le même parcours à pied
     expect(atteintPres(PLAGE_NORD.x, PLAGE_NORD.z - 4)).toBeGreaterThanOrEqual(0);
     for (const pt of POINTS) expect(atteintPres(pt.x, pt.z), pt.nom).toBeGreaterThanOrEqual(0);
   }, 60000);

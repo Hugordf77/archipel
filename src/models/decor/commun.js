@@ -22,7 +22,7 @@ export function halo(y, size = 1.3, color = 0xffc27a) {
 // fiche d'un article : construit comme à l'échoppe, animé s'il l'est
 export function decor(k, a) {
   return {
-    ref: `decor:${k}`, usedIn: ['échoppe de l\'île de départ'],
+    ref: `decor:${k}`, usedIn: ['échoppe'],
     build() {
       const o = a.build();
       return { object3d: o, anim: o.userData.anim ? (dt, t) => o.userData.anim(dt, t) : undefined };

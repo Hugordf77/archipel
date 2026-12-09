@@ -4,6 +4,7 @@
 
 import { BASE_TUNING } from './tuning.js';
 import { trunkFrame } from './trunk.js';
+import { combatPose, creerArme } from './combatPose.js';
 import { GABARIT, GABARITS, BODY_Y_K } from '../../models/personnage/gabarit.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -73,9 +74,16 @@ export const LOCO_FAMILY = {
   IDLE: 'sol', WALK: 'sol', RUN: 'sol', SPRINT: 'sol', ROLL_RECOVER: 'sol', LAND: 'land',
   TURN: 'turn', SKID: 'skid', PIVOT: 'pivot', ROLL: 'roll', BONK: 'bonk', JUMP: 'air', FALL: 'air', SLIDE: 'slide',
   TRIP: 'trip', FALLEN: 'fallen', GETUP: 'getup', CLIMB: 'climb', CLIMB_TOP: 'perch',
+  // bâtiments : contre le mur, suspendu au bord du toit, hissage
+  WALL_CLIMB: 'mur', LEDGE: 'bord', MANTLE: 'hisse',
+  // épée et esquives (combatPose.js)
+  SLASH: 'coup', LEAP: 'saut', SLAM: 'impact', GUARD: 'garde', DODGE: 'esquive', FLIP: 'salto',
 };
+// familles où les mains tiennent une prise (tronc, sommet, mur, bord de toit)
+export const GRIMPE_FAMILIES = new Set(['climb', 'perch', 'mur', 'bord', 'hisse']);
+export const COMBAT_FAMILIES = new Set(['coup', 'saut', 'impact', 'garde', 'esquive', 'salto']);
 // demi-vie (s) de la transition vers chaque famille
-export const FAMILY_HALFLIFE = { roll: 0.06, pivot: 0.07, land: 0.07, skid: 0.08, air: 0.1, bonk: 0.09, turn: 0.08, slide: 0.12, sol: 0.12, trip: 0.07, fallen: 0.06, getup: 0.1, climb: 0.08, perch: 0.14 };
+export const FAMILY_HALFLIFE = { roll: 0.06, pivot: 0.07, land: 0.07, skid: 0.08, air: 0.1, bonk: 0.09, turn: 0.08, slide: 0.12, sol: 0.12, trip: 0.07, fallen: 0.06, getup: 0.1, climb: 0.08, perch: 0.14, mur: 0.09, bord: 0.11, hisse: 0.08, coup: 0.028, saut: 0.035, impact: 0.015, garde: 0.07, esquive: 0.03, salto: 0.035 };
 
 // Allures : amplitudes des membres, penchée, rebond, part de phase aérienne
 const GAITS = {
@@ -99,7 +107,14 @@ export function locomotionPose(p, T, X) {
   X.lift = 0;
   X.expr = null;
   X.blend = 0;
-  switch (LOCO_FAMILY[p.state] || 'sol') {
+  X.combat = false;
+  const famille = LOCO_FAMILY[p.state] || 'sol';
+  if (COMBAT_FAMILIES.has(famille)) {
+    if (!X.arme) X.arme = creerArme();
+    combatPose(p, T, X, famille);
+    return;
+  }
+  switch (famille) {
     case 'skid':
       skidPose(p, T, X);
       break;
@@ -142,6 +157,15 @@ export function locomotionPose(p, T, X) {
       break;
     case 'perch':
       perchPose(p, T, X);
+      break;
+    case 'mur':
+      murPose(p, T, X);
+      break;
+    case 'bord':
+      bordPose(p, T, X);
+      break;
+    case 'hisse':
+      hissePose(p, T, X);
       break;
     default:
       groundPose(p, T, X);
@@ -906,6 +930,84 @@ function perchPose(p, T, X) {
   T.armLZ -= 0.06 * hop;
   T.armRZ -= 0.06 * hop;
   X.expr = 'joie';
+}
+
+// ---------------------------------------------------------------------------
+// Bâtiments : contre le mur (WALL_CLIMB), suspendu au bord du toit (LEDGE), hissage (MANTLE). Même cycle que
+// la grimpe aux troncs (climbS, climbArc), mains à plat écartées sur le mur, jambes moins repliées.
+// ---------------------------------------------------------------------------
+const MUR = {
+  ecart: 0.15 * KE, // m : main à côté du plan médian
+  baisse: 0.08, // m : prises plus basses que sur un tronc (le mur est plus loin, bras moins levés)
+  pas: 0.06, // m : amplitude latérale d'une main en se déplaçant de côté
+  saillie: 0.07, // m : les mains se posent au nu des pans de bois
+  bordEcart: 0.16 * KE, // m : mains sur le bord du toit
+};
+function murPose(p, T, X) {
+  climbPose(p, T, X);
+  // un genou plus haut que l'autre, pieds sur le mur
+  const alt = Math.sin(TAU * frac((p.climbS || 0) / CLIMB_CYCLE));
+  T.thighL = -0.95 + 0.4 * alt;
+  T.thighR = -0.95 - 0.4 * alt;
+  T.shinL = 1.35 - 0.35 * alt;
+  T.shinR = 1.35 + 0.35 * alt;
+  T.torsoX = 0.06;
+}
+function bordPose(p, T, X) {
+  const now = p.now || 0;
+  const pas = Math.sin(TAU * frac((p.climbArc || 0) / CLIMB.arcCycle));
+  const v = smooth(0.05, 0.5, Math.abs((p.climbTurn || 0) * CLIMB_GAP));
+  const sens = (p.climbTurn || 0) > 0 ? -1 : 1;
+  T.lean = -0.03;
+  T.armLX = T.armRX = -2.85;
+  T.armLZ = -0.2;
+  T.armRZ = 0.2;
+  T.foreL = T.foreR = -0.35;
+  // jambes pendantes, qui se balancent à peine
+  T.thighL = -0.22 + 0.05 * Math.sin(now * 1.7) + 0.2 * pas * v;
+  T.thighR = -0.1 + 0.05 * Math.sin(now * 1.7 + 0.8) - 0.2 * pas * v;
+  T.shinL = 0.5;
+  T.shinR = 0.32;
+  T.footL = T.footR = 0.45;
+  T.bodyRoll = 0.06 * sens * v;
+  T.headX = -0.3;
+  T.headY = sens * 0.5 * v;
+  X.expr = 'concentre';
+}
+function hissePose(p, T, X) {
+  const t = clamp(p.murT || 0, 0, 1);
+  // traction, appui sur les mains, un genou passe le bord, debout
+  const tire = smooth(0, 0.4, t);
+  const genou = smooth(0.4, 0.68, t) * (1 - smooth(0.78, 1, t));
+  const debout = smooth(0.74, 1, t);
+  T.lean = 0.3 * tire * (1 - debout);
+  T.torsoX = 0.3 * genou;
+  T.armLX = T.armRX = -2.85 + 2.5 * tire + 0.35 * debout;
+  T.armLZ = -0.2 * (1 - debout);
+  T.armRZ = 0.2 * (1 - debout);
+  T.foreL = T.foreR = -0.35 - 0.9 * tire * (1 - smooth(0.4, 0.7, t));
+  T.thighL = -0.2 * (1 - debout) - 1.5 * genou;
+  T.thighR = -0.1 * (1 - debout) - 0.5 * genou;
+  T.shinL = 0.5 * (1 - debout) + 1.2 * genou;
+  T.shinR = 0.35 * (1 - debout) + 0.5 * genou;
+  T.bodyY = -0.1 * genou;
+  T.headX = -0.25 * (1 - debout);
+  X.expr = 'effort';
+}
+// Cible (repère racine) du centre de la main, à plat sur le mur (cycle de la grimpe) ou sur le bord du toit
+export function murHandTarget(p, side, handR, out) {
+  const g = climbGrip(p, side, _grip);
+  const pas = ((g.a - side * CLIMB.angle) / CLIMB.shuffle) * MUR.pas;
+  if (LOCO_FAMILY[p.state] === 'mur') {
+    out.x = side * MUR.ecart + pas;
+    out.y = g.h - MUR.baisse;
+    out.z = p.murD - MUR.saillie - handR;
+  } else {
+    out.x = side * MUR.bordEcart + pas;
+    out.y = p.murH + p.murPente * out.x + handR * 0.6;
+    out.z = p.murD;
+  }
+  return out;
 }
 
 // Cible (repère racine) du centre de la main au poirier : sur le sommet, de part et d'autre de la racine.

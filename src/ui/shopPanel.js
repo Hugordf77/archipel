@@ -17,7 +17,7 @@ export function openShopPanel(game, tab = 'decor') {
   const decorView = h('div', { class: 'stack' });
   const wardrobeGrid = h('div', { class: 'shop-grid wardrobe-grid' });
   const wardrobeView = h('div', { class: 'stack' },
-    h('p', { class: 'muted' }, 'Des vêtements cousus sur l\'île. Une fois achetée, une pièce s\'essaie au miroir, dans toutes ses couleurs.'),
+    h('p', { class: 'muted' }, 'Des vêtements cousus en ville. Une fois achetée, une pièce s\'essaie au miroir, dans toutes ses couleurs.'),
     wardrobeGrid);
   const renderWardrobe = () => {
     const owned = new Set(st.wardrobe);

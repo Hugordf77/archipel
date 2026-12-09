@@ -69,8 +69,7 @@ Deux anciens chemins restent, réduits à une ligne de réexport, parce que des 
     sous le feuillage, sans poirier dans les feuilles).
   - `npm run modeles:index` l'exporte dans la table `GRIMPE` de `physique.gen.js` ; le jeu pose
     `grimpe: { kind, x, y, z, rot, sc, def }` sur l'obstacle de chaque arbre (`IslandManager.js`), si bien
-    qu'un tronc disparaît avec son obstacle (île déchargée, arbre coupé, objet caché). Les palmiers de
-    l'île de départ (`world/home/props.js`) ont leur propre stipe, au même format (`PALMIER_MAISON`).
+    qu'un tronc disparaît avec son obstacle (île déchargée, arbre coupé, objet caché).
 - Statuts et notes restent dans `catalogue/notes.json` ; tailles et usages restent relevés
   (`npm run modeles:releve`).
 
@@ -80,7 +79,8 @@ Anciens fichiers : `animals/especes.js` (23 espèces et aides), `animals/ileDepa
 `animals/albatros.js`, `vegetation/especes.js` (`BUILDERS`), `structures/lieux.js` (`switch` et `MICRO`),
 `buildings/gabarits.js` (`STRUCTURES`), `buildings/ileDepart.js`, `boats/bateaux.js`, `decor/catalogue.js`,
 `props/objets.js`, `props/outils.js`, `character/personnage.js` ; encombrement : `world/islands/gen/kinds.js`
-(`KIND_RADIUS`) ; obstacles de l'île de départ : `world/home/props.js`.
+(`KIND_RADIUS`) ; obstacles de l'île de départ : `world/home/props.js` (île supprimée le
+08/12/2026 ; le mobilier gardé est posé par `world/PlaceDepart.js`).
 
 ### Arbres (ARB)
 

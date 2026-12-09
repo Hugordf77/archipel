@@ -1,5 +1,5 @@
 // Chaumière du joueur (BAT-002) : maison ronde au toit gonflé, porte et fenêtres rondes, boîte aux lettres.
-// Posé par le jeu sur l'île de départ (world/home/props.js), avec les obstacles de physique.js.
+// Vient de l'ancienne île de départ (supprimée le 08/12/2026) : au catalogue, posable en mode Création.
 import * as THREE from 'three';
 import { G } from '../../../render/builder.js';
 import { PAL } from '../../kit/palette.js';

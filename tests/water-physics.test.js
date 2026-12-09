@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WATER_PHYSICS, waterSurfaceAt, waveHeightAt } from '../src/world/env/water.js';
 import { U } from '../src/core/globals.js';
+import { setWaterProvider } from '../src/world/navigation.js';
 
 describe('physique déterministe de l’eau', () => {
   it('retourne la même vague pour une position, un temps et un vent donnés', () => {
@@ -30,10 +31,15 @@ describe('physique déterministe de l’eau', () => {
     expect(Math.max(...samples) - Math.min(...samples)).toBeLessThan(0.02);
   });
 
-  it('garde l’eau du bassin à son niveau dédié et partage le temps shader', () => {
+  it('garde l’eau douce à son niveau, sans houle, et partage le temps shader', () => {
     const before = U.uTime.value;
     U.uTime.value = 4;
-    expect(waterSurfaceAt(-2, -7)).toBeGreaterThan(0.7);
+    // une rivière à 12 m d'altitude, puis la mer au même endroit
+    setWaterProvider(() => 12);
+    const riviere = waterSurfaceAt(-2, -7);
+    setWaterProvider(null);
+    expect(Math.abs(riviere - 12)).toBeLessThan(0.05);
+    expect(Math.abs(waterSurfaceAt(-2, -7))).toBeLessThan(2);
     expect(WATER_PHYSICS.stormWaveAmplitude).toBeGreaterThan(WATER_PHYSICS.calmWaveAmplitude);
     U.uTime.value = before;
   });

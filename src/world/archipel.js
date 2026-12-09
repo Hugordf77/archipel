@@ -1,6 +1,7 @@
 // L'archipel des souvenirs : seule source de vérité du monde ouvert. Un rectangle de 6 × 4 km tracé
-// d'après la carte de référence de l'utilisateur (1 536 × 1 024 pixels, 4 m par pixel), l'île de
-// départ en (0, 0), juste au sud de la côte aux villages de la Grande Île. Nord = −Z.
+// d'après la carte de référence de l'utilisateur (1 536 × 1 024 pixels, 4 m par pixel). L'origine (0, 0) est
+// en mer, juste au sud de la côte aux villages de la Grande Île (l'ancienne petite île de départ, supprimée
+// le 08/12/2026, s'y trouvait) ; départ de la partie : world/depart.js. Nord = −Z.
 //
 // Les îles sont décrites en pixels de la carte de référence (repère : PX, ORIGINE) puis converties en
 // mètres : silhouette (côte, polygone) ou cercle, reliefs posés à la main (monts, chaînes, collines,
@@ -12,7 +13,7 @@
 // Les identifiants sont stables : ils servent aux sauvegardes, aux récoltes et au journal.
 
 export const PX = 4; // mètres par pixel de la carte de référence
-export const ORIGINE = [770, 690]; // pixel de l'île de départ
+export const ORIGINE = [770, 690]; // pixel de l'origine du monde
 const m = ([x, y]) => [(x - ORIGINE[0]) * PX, (y - ORIGINE[1]) * PX];
 
 // ---------------------------------------------------------------------------
@@ -349,7 +350,6 @@ export const ARCHIPEL = {
   // limite du monde, en mètres au-delà de l'emprise : brume du large dès 100 m avant le bord, courant
   // qui ramène à partir du bord, demi-tour à 250 m au-delà
   limit: { mist: 0, turn: 250 },
-  home: { id: 'home', name: 'Ton île', x: 0, z: 0, r: 34 },
   islands: ILES_PX.map(ileM),
   // îles flottantes (rayon, hauteur du dessus en m ; graine tirée de l'identifiant)
   ciel: CIEL_PX.map((c) => {

@@ -133,8 +133,10 @@ import pnj_chaussures from './pnj/chaussures/index.js';
 import pnj_corps from './pnj/corps/index.js';
 import pnj_coupes from './pnj/coupes/index.js';
 import pnj_couvre_chefs from './pnj/couvre-chefs/index.js';
+import pnj_guilhem from './pnj/guilhem/index.js';
 import pnj_hauts from './pnj/hauts/index.js';
 import pnj_robes from './pnj/robes/index.js';
+import pnj_vieux_villageois from './pnj/vieux-villageois/index.js';
 import pnj_yeux from './pnj/yeux/index.js';
 
 // source : fichier de la fiche ; physique : son physique.js, quand le dossier en a un
@@ -274,7 +276,9 @@ export const FICHES = [
   ...avec(pnj_corps, 'src/models/pnj/corps/index.js'),
   ...avec(pnj_coupes, 'src/models/pnj/coupes/index.js'),
   ...avec(pnj_couvre_chefs, 'src/models/pnj/couvre-chefs/index.js'),
+  ...avec(pnj_guilhem, 'src/models/pnj/guilhem/index.js'),
   ...avec(pnj_hauts, 'src/models/pnj/hauts/index.js'),
   ...avec(pnj_robes, 'src/models/pnj/robes/index.js'),
+  ...avec(pnj_vieux_villageois, 'src/models/pnj/vieux-villageois/index.js'),
   ...avec(pnj_yeux, 'src/models/pnj/yeux/index.js'),
 ];

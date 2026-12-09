@@ -159,7 +159,10 @@ describe('archipel des souvenirs (open world)', () => {
       return zoneAt(z.x, z.z)?.id;
     };
     for (const id of ['sommet-givre', 'foret-des-souvenirs', 'plateau-vente', 'cote-aux-villages', 'volcan-endormi', 'ile-aux-fleurs', 'ile-aux-lueurs', 'desert-ile-sechee', 'royaume-des-ruines', 'cascades-sacrees', 'place-des-os', 'village-englouti']) expect(at(id), id).toBe(id);
-    expect(zoneAt(0, 4)?.id).toBe('home');
+    // le départ, devant la ville ; l'ancienne petite île, en (0, 0), est en pleine mer
+    const { DEPART } = await import('../src/world/depart.js');
+    expect(zoneAt(DEPART.x, DEPART.z)?.id).toBe('cote-aux-villages');
+    expect(zoneAt(0, 4)).toBe(null);
     // au large, loin de toute zone
     expect(zoneAt(-2900, 1200)).toBe(null);
   });
@@ -298,7 +301,7 @@ describe('île d’essai (passe des lieux)', () => {
       expect(ids.has(m.id)).toBe(false);
       ids.add(m.id);
       expect(MARINE_TYPES).toContain(m.type);
-      for (const isl of [...ARCHIPEL.islands, ARCHIPEL.home]) expect(Math.hypot(m.x - isl.x, m.z - isl.z), `${m.id} près de ${isl.id}`).toBeGreaterThan(isl.r * 1.3);
+      for (const isl of ARCHIPEL.islands) expect(Math.hypot(m.x - isl.x, m.z - isl.z), `${m.id} près de ${isl.id}`).toBeGreaterThan(isl.r * 1.3);
     }
   });
 });
@@ -353,7 +356,7 @@ describe('limite du monde', () => {
 });
 
 describe('migration v4 (open world)', () => {
-  it('remet le monde à zéro, garde inventaire, bateaux et île de départ, ramène le joueur au départ', async () => {
+  it('remet le monde à zéro, garde inventaire et bateaux, rend ce qui était posé sur l’ancienne île, ramène le joueur au départ', async () => {
     const { migrate, relinkDiscoveries } = await import('../src/core/state.js');
     const { GEN_VERSION } = await import('../src/world/islands/regions.js');
     expect(GEN_VERSION).toBe(4);
@@ -384,11 +387,12 @@ describe('migration v4 (open world)', () => {
     expect(s.explorer.islands).toEqual({});
     expect(s.explorer.distance).toBe(1234);
     expect(s.shells).toBe(42);
-    expect(s.inventory).toEqual({ lanterne: 2 });
-    expect(s.decor).toEqual(old.decor);
+    // le banc posé sur l'ancienne île revient dans l'inventaire
+    expect(s.inventory).toEqual({ lanterne: 2, banc: 1 });
+    expect(s.decor).toEqual([]);
     expect(s.boat.owned).toEqual(['radeau', 'barque']);
     expect(s.boat.x).toBe(null);
-    expect([s.player.x, s.player.z]).toEqual([0, 4.5]);
+    expect([s.player.x, s.player.z]).toEqual([0, -718]);
     expect(relinkDiscoveries(s)).toBe(true);
     expect(s.world.genVersion).toBe(GEN_VERSION);
     expect(relinkDiscoveries(s)).toBe(false);

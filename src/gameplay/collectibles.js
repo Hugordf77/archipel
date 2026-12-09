@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toonMaterial, glowMaterial } from '../render/shaders/materials.js';
 import { LAYER_SHADOW } from '../core/globals.js';
-import { coastRadius, heightAt } from '../world/home/terrain.js';
-import { groundAt, blockedByObstacle } from '../world/navigation.js';
+import { groundAt, blockedByObstacle, waterDepth, solCharge } from '../world/navigation.js';
+import { MOBILIER, PORT } from '../world/depart.js';
 import { collectibleMesh } from '../models/objets/index.js';
 
-// Petits trésors qui apparaissent chaque jour (positions tirées selon la date)
+// Petits trésors qui apparaissent chaque jour (positions tirées selon la date) : sur la plage du port, et deux
+// pêches tombées des caisses de l'échoppe
 export const KINDS = {
   coquillage: { name: 'coquillage', label: 'Ramasser le coquillage', value: 1 },
   etoile: { name: 'étoile de mer', label: "Ramasser l'étoile de mer", value: 3 },
@@ -29,6 +30,35 @@ function seeded(str) {
   };
 }
 
+// Trésors de la plage du port : neuf au plus, sur le sable sec, à plus de 3 m l'un de l'autre. Chaque essai
+// consomme le même nombre de tirages et donne son numéro à l'identifiant : un trésor garde le sien d'un
+// chargement à l'autre, même si le décor voisin a changé
+export function tresorsPlage(day, B = PORT.plage) {
+  const rnd = seeded(`plage-${day}`);
+  const list = [];
+  for (let k = 0; k < 900 && list.length < 9; k++) {
+    const x = B.x0 + rnd() * (B.x1 - B.x0);
+    const z = B.z0 + rnd() * (B.z1 - B.z0);
+    const roll = rnd();
+    if (!solCharge(x, z)) continue;
+    const g = groundAt(x, z);
+    if (g.deck || g.y < 0.04 || g.y > 0.62 || waterDepth(x, z) > 0 || blockedByObstacle(x, z, 0.4)) continue;
+    if (list.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;
+    const kind = roll < 0.04 ? 'perle' : roll < 0.55 ? 'coquillage' : roll < 0.78 ? 'verre' : 'etoile';
+    list.push({ id: `plage_${k}`, x, z, kind, graine: `${day}-plage-${k}` });
+  }
+  return list;
+}
+
+// Deux pêches au sol près des caisses de l'échoppe
+export function pechesEchoppe(day) {
+  const rnd = seeded(`peches-${day}`);
+  const E = MOBILIER.echoppe;
+  return [0, 1].map((i) => {
+    const a = (i + rnd()) * Math.PI;
+    return { id: `peche_${i}`, x: E.x + 0.3 + Math.cos(a) * 1.3, z: E.z + 2.2 + Math.abs(Math.sin(a)) * 1.2, kind: 'peche', graine: `${day}-peche-${i}` };
+  });
+}
 
 export class Collectibles {
   constructor(scene, interactions, onPick) {
@@ -58,10 +88,12 @@ export class Collectibles {
     const list = [];
     for (const it of this.items) {
       it.obj.visible = false;
-      it.obj.updateMatrixWorld(true);
-      it.obj.traverse((o) => {
-        if (o.isMesh) list.push(o.geometry.clone().applyMatrix4(o.matrixWorld));
-      });
+      // repère du groupe (coordonnées absolues) : sans le décalage de l'origine flottante
+      it.obj.updateMatrix();
+      for (const o of it.obj.children) {
+        o.updateMatrix();
+        if (o.isMesh) list.push(o.geometry.clone().applyMatrix4(o.matrix).applyMatrix4(it.obj.matrix));
+      }
     }
     this.baked.geometry.dispose();
     this.baked.geometry = list.length ? mergeGeometries(list) : new THREE.BufferGeometry();
@@ -69,59 +101,49 @@ export class Collectibles {
     for (const g of list) g.dispose();
   }
 
-  // (Re)génère les trésors du jour, sans ceux déjà ramassés
+  // (Re)génère les trésors du jour, sans ceux déjà ramassés ; chaque lieu attend que son île soit chargée
   refresh(day, taken = []) {
     for (const it of this.items) {
       this.interactions.remove(it.id);
       this.group.remove(it.obj);
     }
     this.items = [];
-    const rnd = seeded(`ile-${day}`);
-    const list = [];
-    let guard = 0;
-    while (list.length < 9 && guard++ < 400) {
-      const ang = rnd() * Math.PI * 2;
-      const rr = 22.9 + rnd() * 3.0;
-      const r = rr - coastRadius(ang);
-      const x = Math.cos(ang) * r;
-      const z = Math.sin(ang) * r;
-      const g = groundAt(x, z);
-      if (g.deck || g.y < 0.04 || g.y > 0.62 || blockedByObstacle(x, z, 0.4)) continue;
-      if (list.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;
-      const roll = rnd();
-      const kind = roll < 0.04 ? 'perle' : roll < 0.55 ? 'coquillage' : roll < 0.78 ? 'verre' : 'etoile';
-      list.push({ x, z, kind });
-    }
-    // pêches tombées sous l'arbre fruitier
-    for (let i = 0; i < 2; i++) {
-      const a = rnd() * Math.PI * 2;
-      const x = -15.5 + Math.cos(a) * 1.3;
-      const z = 12.5 + Math.sin(a) * 1.3;
-      list.push({ x, z, kind: 'peche' });
-    }
-    list.forEach((p, i) => {
-      const id = `tresor_${i}`;
-      if (taken.includes(id)) return;
-      const obj = new THREE.Group();
-      const mesh = collectibleMesh(p.kind, rnd);
-      mesh.rotation.y = rnd() * Math.PI * 2;
-      obj.add(mesh);
-      const y = groundAt(p.x, p.z).y;
-      obj.position.set(p.x, y, p.z);
-      this.group.add(obj);
-      const item = { id, kind: p.kind, obj, phase: rnd() * 10 };
-      this.items.push(item);
-      this.interactions.add({
-        id,
-        pos: new THREE.Vector3(p.x, y + 0.3, p.z),
-        radius: 1.3,
-        promptHeight: 0.6,
-        label: KINDS[p.kind].label,
-        priority: 0.3,
-        action: () => this.onPick?.(item),
-      });
-    });
+    this.attente = [
+      { x: PORT.ponton.x, z: PORT.ponton.z0, poser: () => tresorsPlage(day) },
+      { x: MOBILIER.echoppe.x, z: MOBILIER.echoppe.z, poser: () => pechesEchoppe(day) },
+    ].map((l) => ({ ...l, taken }));
     this.bake();
+    this.poserPrets();
+  }
+
+  poserPrets() {
+    const prets = this.attente.filter((l) => solCharge(l.x, l.z));
+    if (!prets.length) return;
+    this.attente = this.attente.filter((l) => !prets.includes(l));
+    for (const l of prets) for (const p of l.poser()) if (!l.taken.includes(p.id)) this.poser(p);
+    this.bake();
+  }
+
+  poser({ id, x, z, kind, graine }) {
+    const rnd = seeded(graine);
+    const obj = new THREE.Group();
+    const mesh = collectibleMesh(kind, rnd);
+    mesh.rotation.y = rnd() * Math.PI * 2;
+    obj.add(mesh);
+    const y = groundAt(x, z).y;
+    obj.position.set(x, y, z);
+    this.group.add(obj);
+    const item = { id, kind, obj, phase: rnd() * 10 };
+    this.items.push(item);
+    this.interactions.add({
+      id,
+      pos: new THREE.Vector3(x, y + 0.3, z),
+      radius: 1.3,
+      promptHeight: 0.6,
+      label: KINDS[kind].label,
+      priority: 0.3,
+      action: () => this.onPick?.(item),
+    });
   }
 
   remove(item) {
@@ -148,6 +170,11 @@ export class Collectibles {
 
   update(dt) {
     this.t += dt;
+    this.attenteT = (this.attenteT || 0) - dt;
+    if (this.attente?.length && this.attenteT <= 0) {
+      this.attenteT = 0.5;
+      this.poserPrets();
+    }
     const m = this._m;
     let n = 0;
     for (const it of this.items) {
@@ -161,5 +188,3 @@ export class Collectibles {
     this.sparks.instanceMatrix.needsUpdate = true;
   }
 }
-
-export { heightAt };

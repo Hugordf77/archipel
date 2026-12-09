@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U, ORIGIN } from '../core/globals.js';
-import { groundAt, blockedByObstacle, waterDepth, addObstacle, removeObstacle, pickGround } from '../world/navigation.js';
+import { groundAt, blockedByObstacle, waterDepth, addObstacle, removeObstacle, pickGround, solCharge } from '../world/navigation.js';
 import { uid } from '../core/state.js';
 import { ITEMS } from '../data/items.js';
 import { CATALOG, CATALOG_ORDER } from '../models/decor/index.js';
@@ -62,7 +62,7 @@ export class Decor {
       enabled: () => this.game.mode !== 'focus' && !this.placing,
       action: () => this.pickUp(d),
     });
-    this.views.set(d.id, { obj, obstacle, def });
+    this.views.set(d.id, { obj, obstacle, def, d, pose: solCharge(d.x, d.z) });
   }
 
   removeView(id) {
@@ -179,8 +179,24 @@ export class Decor {
     return true;
   }
 
+  // Décorations relues de la sauvegarde avant que leur île soit chargée : posées au sol dès qu'il est connu
+  asseoir() {
+    for (const [id, v] of this.views) {
+      if (v.pose || !solCharge(v.d.x, v.d.z)) continue;
+      v.pose = true;
+      const y = groundAt(v.d.x, v.d.z).y;
+      v.obj.position.y = y;
+      this.game.interactions.get(`decor_${id}`)?.pos.setY(y + 1.3);
+    }
+  }
+
   update(dt, pointer, camera) {
     this.t += dt;
+    this.asseoirT = (this.asseoirT || 0) - dt;
+    if (this.asseoirT <= 0) {
+      this.asseoirT = 0.5;
+      this.asseoir();
+    }
     for (const v of this.views.values()) {
       v.obj.userData.anim?.(dt, this.t);
       if (v.pop > 0) {

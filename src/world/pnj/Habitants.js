@@ -20,9 +20,12 @@
 // Pas encore d'horaires (E7).
 import * as THREE from 'three';
 import { Pnj } from '../../entities/pnj/Pnj.js';
+import { PnjSculpte } from '../../entities/pnj/PnjSculpte.js';
+import { GENOME as VIEUX_VILLAGEOIS } from '../../models/pnj/vieux-villageois/genome.js';
+import { GENOME as GUILHEM } from '../../models/pnj/guilhem/genome.js';
 import { genererGenome } from '../../entities/pnj/genome.js';
 import { mulberry32, hashString } from '../../core/random.js';
-import { groundAt, waterDepth, obstacleAt, canStand, isHome, projectCurved } from '../navigation.js';
+import { groundAt, waterDepth, obstacleAt, canStand, projectCurved } from '../navigation.js';
 import { ZONE_BY_ID } from '../archipel.js';
 import { GENOMES_NOMMES } from './nommes.js';
 import { nomsVillageois, metierDe, repliques } from './dialogues.js';
@@ -48,16 +51,18 @@ export const PAROLE = { portee: 2.6, fin: 4.5, noms: 18, fondu: 12 };
 // Périmètre d'un bourg : rayon permis (m)
 export const RAYON = { min: 4, max: 120 };
 
-// Bourgs : un sur ton île de départ (villageois tirés, visibles dès l'arrivée), un par île des PNJ nommés
+// Bourgs : un par île des PNJ nommés
 // (centre par défaut : le repère de sa zone, archipel.js). Valeurs par défaut : bourgs.json les remplace.
 export const BOURGS = [
-  { id: 'depart', nom: 'Île de départ', ile: 'cote', x: 2, z: 6, rayon: 18, villageois: 6 },
   { id: 'cote', nom: 'Côte aux villages', ile: 'cote', zone: 'cote-aux-villages', rayon: 40, villageois: 4 },
   // village du Plateau venté (rue pavée entre les maisons), posé à la demande de l'utilisateur le 29/11/2026
   { id: 'plateau', nom: 'Village du Plateau venté', ile: 'plateau', x: 9, z: -773, rayon: 28, villageois: 8 },
   { id: 'sommet', nom: 'Sommet givré', ile: 'sommet', zone: 'sommet-givre', rayon: 40, villageois: 3 },
   { id: 'englouti', nom: 'Village englouti', ile: 'englouti', zone: 'village-englouti', rayon: 35, villageois: 3 },
 ];
+
+// Habitants nommés sculptés à part (leur génome dit leur modèle et leur coin du village), en plus des 20 de nommes.js
+export const SCULPTES = [VIEUX_VILLAGEOIS, GUILHEM];
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -150,14 +155,14 @@ export class Habitants {
       this.defaire(b);
       b.attente = 0;
     }
-    if (b.liste) for (const h of b.liste) h.foyer.r = b.rayon;
+    if (b.liste) for (const h of b.liste) if (!h.genome.place) h.foyer.r = b.rayon;
     return avant;
   }
 
   // ---------------------------------------------------------------------------
-  // sol chargé en (x, z) : l'île de départ toujours, les îles générées quand le joueur en approche
+  // sol chargé en (x, z) : les îles le sont quand le joueur en approche
   charge(x, z) {
-    return isHome(x, z) || this.game.islands?.heightAt(x, z) != null;
+    return this.game.islands?.heightAt(x, z) != null;
   }
 
   // terre ferme où un PNJ peut se tenir (sol chargé, sec, sans obstacle)
@@ -177,14 +182,15 @@ export class Habitants {
       if (b.liste) this.defaire(b);
       const n = Math.max(1, Math.round(b.villageois * k));
       b.genomes = [
-        ...(b.id === 'depart' ? [] : GENOMES_NOMMES.filter((g) => g.ile === b.ile)),
+        ...GENOMES_NOMMES.filter((g) => g.ile === b.ile),
         ...Array.from({ length: n }, (_, i) => genererGenome(hashString(`${b.id}:${i}`), { ile: b.ile })),
+        ...SCULPTES.filter((g) => g.ile === b.ile),
       ];
       b.attente = 0;
     }
     // noms : celui du PNJ nommé, sinon un prénom tiré sur la graine du villageois (uniques dans l'archipel)
     const anonymes = this.bourgs.flatMap((b) => b.genomes.filter((g) => !g.nom));
-    const prenoms = nomsVillageois(anonymes.map((g) => g.graine), GENOMES_NOMMES.map((g) => g.nom));
+    const prenoms = nomsVillageois(anonymes.map((g) => g.graine), [...GENOMES_NOMMES, ...SCULPTES].map((g) => g.nom));
     const noms = new Map(anonymes.map((g, i) => [g, prenoms[i]]));
     for (const b of this.bourgs) b.noms = b.genomes.map((g) => g.nom || noms.get(g));
   }
@@ -203,6 +209,12 @@ export class Habitants {
     const essais = 400 + b.genomes.length * 40;
     b.genomes.forEach((g, n) => {
       let place = null;
+      // un habitant qui a son coin : la place libre la plus proche de son centre
+      for (let k = 0; g.place && k < 200 && !place; k++) {
+        const x = g.place.x + Math.cos(k * 2.39996) * Math.sqrt(k) * 0.5;
+        const z = g.place.z + Math.sin(k * 2.39996) * Math.sqrt(k) * 0.5;
+        if (this.libre(x, z)) place = { x, z };
+      }
       for (; essai < essais && !place; essai++) {
         const a = essai * 2.39996 + r() * 0.4;
         const d = Math.min(b.rayon * 0.95, 2 + Math.sqrt(essai) * b.rayon * 0.16);
@@ -214,7 +226,7 @@ export class Habitants {
       const h = {
         id: `${b.id}:${n}`, bourg: b, genome: g, nom: b.noms[n], metier: metierDe(g), pnj: null, loin: null,
         x: place.x, z: place.z, y: groundAt(place.x, place.z).y, cap: r() * Math.PI * 2,
-        foyer: { x: place.x, z: place.z, r: b.rayon },
+        foyer: { x: place.x, z: place.z, r: g.place?.rayon ?? b.rayon },
         etat: 'repos', t: 1 + r() * 4, but: null, vitesse: 0, vu: 0, visites: 0, pas: n % 3,
       };
       liste.push(h);
@@ -290,7 +302,7 @@ export class Habitants {
     if (h[cle]) return h[cle];
     if (this.budget <= 0) return null;
     const t0 = performance.now();
-    const p = new Pnj(h.genome, lod ? { lod: 1 } : {});
+    const p = new (h.genome.modele ? PnjSculpte : Pnj)(h.genome, lod ? { lod: 1 } : {});
     p.root.position.set(h.x, h.y, h.z);
     p.root.rotation.y = h.cap;
     this.root.add(p.root);
@@ -307,7 +319,7 @@ export class Habitants {
 
   // prochain but de balade : un pas autour de soi, dans le périmètre ; sinon un point du périmètre
   but(h) {
-    const b = h.bourg;
+    const b = h.genome.place ?? h.bourg;
     const pas = Math.min(MARCHE.balade, b.rayon);
     for (let k = 0; k < 4; k++) {
       const a = Math.random() * Math.PI * 2;
@@ -391,7 +403,13 @@ export class Habitants {
     if (h.loin) h.loin.root.visible = p === h.loin;
     if (!p) return;
     const loin = p === h.loin;
-    p.root.position.set(h.x, h.y, h.z);
+    // semelles sur les pavés, pas dedans (habitants qui le demandent)
+    const { semelles } = h.genome;
+    if (semelles) {
+      const voulue = this.game.chemins?.couvre(h.x, h.z) ? semelles : 0;
+      h.pave = h.pave === undefined ? voulue : h.pave + (voulue - h.pave) * damp(12, dt);
+    }
+    p.root.position.set(h.x, h.y + (h.pave ?? 0), h.z);
     p.root.rotation.y = h.cap;
     // regard : de près seulement ; quand la tête ne suffit plus, le corps se tourne vers le joueur
     if ((h.etat === 'regarde' || h.etat === 'parle') && !loin) {

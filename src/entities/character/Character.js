@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { LAYER_SHADOW, U } from '../../core/globals.js';
-import { SMOKE_VERT, SMOKE_FRAG } from '../../world/World.js';
+import { SMOKE_VERT, SMOKE_FRAG } from '../../render/shaders/fumee.js';
 import { defaultAvatar, sanitizeAvatar, SKINS, HAIR_COLORS } from './avatar.js';
 import { FaceAtlas, faceGeometry, EXPRESSIONS, BLINKABLE, EYE, cellUV } from './face.js';
-import { locomotionPose, LOCO_FAMILY, FAMILY_HALFLIFE, createArmDynamics, stepArmDynamics, handWeightTarget, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
+import { locomotionPose, LOCO_FAMILY, GRIMPE_FAMILIES, murHandTarget, FAMILY_HALFLIFE, COMBAT_FAMILIES, createArmDynamics, stepArmDynamics, handWeightTarget, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
 import { H as MOTOR_STEP } from '../locomotion/motor.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
 import { RESSORT, PAN, SAC, JUPE, VENT, GROUPES, hairSpring, stepHair, hairAngles, stepRebond } from './cheveux.js';
 import { VisageJoueur } from './visageJoueur.js';
 import { EcharpeTissu } from './echarpeTissu.js';
 import { JupeTissu } from './jupeTissu.js';
+import { EpeeEnMain } from './epeeEnMain.js';
 import { CheveuxVivants } from './cheveuxVivants.js';
 import { PERSO } from './reglagesPerso.js';
 import { donneesMeches } from '../../models/personnage/coupes/index.js';
@@ -343,6 +344,8 @@ export class Character {
     this._chord = [0, 1, 0];
     this._renderPos = null;
     this._renderFacing = undefined;
+    // épée en main, gestes de combat et appuis des pieds (epeeEnMain.js)
+    this.epee = new EpeeEnMain(this);
     this._axisAt = (ds, o) => axisInRoot(this._climbFrame, ds, o);
 
     this.setAvatar(avatar);
@@ -432,8 +435,6 @@ export class Character {
 
   setPose(name) {
     if (this.pose === name) return;
-    if (this.pose === 'swordAttack') this.stowSword();
-    if (name === 'swordAttack') this.drawSword();
     if (this.pose === 'study' && this.held === this._pencil) this.holdItem(null);
     this.previousPose = this.pose;
     this.pose = name;
@@ -929,27 +930,6 @@ export class Character {
         T.headX = 0.2;
         break;
       }
-      case 'swordAttack': {
-        expr = 'determine';
-        const rise = THREE.MathUtils.clamp(t / 0.2, 0, 1);
-        const cut = THREE.MathUtils.clamp((t - 0.2) / 0.16, 0, 1);
-        const ease = cut * cut * (3 - 2 * cut);
-        const lift = t < 0.2 ? rise * rise * (3 - 2 * rise) : 1 - ease;
-        T.armRX = -0.28 - lift * 2.05;
-        T.foreR = -0.3 - lift * 0.25;
-        T.armRZ = 0.18 - lift * 0.42;
-        T.wristRX = -0.12 - (1 - lift) * 0.2;
-        T.wristRZ = 0.18 - (1 - lift) * 0.38;
-        T.armLX = -0.75;
-        T.foreL = -0.4;
-        T.armLZ = -0.22;
-        T.torsoX = 0.08 - (1 - lift) * 0.18;
-        T.torsoY = 0.08 + (1 - lift) * 0.3;
-        T.thighL = -0.12;
-        T.thighR = 0.08;
-        T.headX = 0.1;
-        break;
-      }
       case 'carry': {
         T.armLX = T.armRX = -1.15;
         T.foreL = T.foreR = -0.5;
@@ -991,8 +971,11 @@ export class Character {
       // changement de famille de pose : l'écart s'efface par un ressort critique ;
       // au sein d'une famille, la pose (déjà continue) est appliquée telle quelle
       const fam = LOCO_FAMILY[L.state] || 'sol';
-      if (fam !== this.fam) {
+      // (chaque coup d'un enchaînement compte comme un changement)
+      const geste = COMBAT_FAMILIES.has(fam) ? L.coupId : 0;
+      if (fam !== this.fam || geste !== this.geste) {
         this.fam = fam;
+        this.geste = geste;
         this.famW = 1.678 / (FAMILY_HALFLIFE[fam] || 0.12);
         for (const key in T) {
           this.off[key] = j[key] - T[key];
@@ -1023,7 +1006,7 @@ export class Character {
     // roulade : rotation autour du centre du corps ; hors roulade, retour par le plus court
     const X = this.lx;
     const perch = useLoco && LOCO_FAMILY[L.state] === 'perch';
-    if (useLoco && LOCO_FAMILY[L.state] === 'roll') {
+    if (useLoco && (LOCO_FAMILY[L.state] === 'roll' || LOCO_FAMILY[L.state] === 'salto')) {
       this.spinCur = X.spin;
       this.flipT = 0;
       this.perchSpin = false;
@@ -1043,14 +1026,18 @@ export class Character {
     // poirier : le pivot est posé d'emblée à hauteur de poitrine et y reste jusqu'au retour complet de
     // la bascule (sans rotation, la hauteur du pivot ne déplace rien) ; ailleurs, il suit la pose
     if (this.perchSpin) this.liftCur = CLIMB.perchLift;
+    // salto : pivot posé d'emblée (sans rotation, sa hauteur ne déplace rien)
+    else if (useLoco && L.state === 'FLIP') this.liftCur = liftT;
     else this.liftCur += (liftT - this.liftCur) * damp(30, dt);
     this.spin.position.y = this.liftCur;
     this.spin.rotation.x = this.spinCur;
 
     const bn = this.bones;
     // à pied, l'inclinaison pivote sous le pied intérieur (locomotion/rig.js) ; sur un tronc, aux pieds
-    const onTrunk = useLoco && (LOCO_FAMILY[L.state] === 'climb' || LOCO_FAMILY[L.state] === 'perch');
+    const onTrunk = useLoco && GRIMPE_FAMILIES.has(LOCO_FAMILY[L.state]);
     applyJoints(this.body, bn, j, this.liftCur, useLoco && !onTrunk);
+    // mains, lame et pieds des coups et des esquives
+    this.epee.update(dt, useLoco ? L : null, X, motion?.pos || this.root.position, motion?.facing ?? this.root.rotation.y);
     // main au sol : le bras intérieur va chercher le sol sous l'épaule (cinématique inverse) ;
     // la hauteur du sol vient de la sonde de Player (handRise), pour suivre le relief
     this.handGap = 0;
@@ -1072,7 +1059,9 @@ export class Character {
     // ARM_RATE : aux bascules, le bras ne claque jamais d'une image à l'autre.
     this.climbGap = 0;
     const climbFam = useLoco ? LOCO_FAMILY[L.state] : null;
-    const src = climbFam === 'perch' ? 'perch' : climbFam === 'climb' && L.trunk ? 'climb' : null;
+    const src = climbFam === 'perch' ? 'perch' : climbFam === 'climb' && L.trunk ? 'climb'
+      // bâtiments : mains sur le mur, puis sur le bord tant qu'il est au-dessus de la taille
+      : L?.mur && climbFam === 'mur' ? 'mur' : L?.mur && (climbFam === 'bord' || (climbFam === 'hisse' && L.murH > 0.6)) ? 'bord' : null;
     if (src || (useLoco && this.climbW > 1e-3)) {
       const handR = HAND_RADIUS * j.sy;
       // repère de la racine : telle que rendue (position de Player), sinon sa place sur le tronc
@@ -1098,6 +1087,7 @@ export class Character {
       for (const sd of [1, -1]) {
         const tgt = this._climbTgt[sd];
         if (src === 'perch') perchHandTarget(sd, handR, this._climbTo);
+        else if (src === 'mur' || src === 'bord') murHandTarget(this.lp, sd, handR, this._climbTo);
         else if (src === 'climb') climbHandTarget(this.lp, sd, this._axisAt, handR, this._climbTo);
         else handInRoot(this._rig, sd, this._climbTo);
         tgt.copy(this._climbFrom[sd]).lerp(this._climbTo, k);
@@ -1420,9 +1410,9 @@ export class Character {
     if (Number.isFinite(L.handRise)) this.handRise += (L.handRise - this.handRise) * damp(30, dt);
     // grimpe : mains sur l'écorce (poids), glissade, temps depuis l'accroche (pas au retour du sommet)
     const famNow = LOCO_FAMILY[L.state] || 'sol';
-    const trunkFam = famNow === 'climb' || famNow === 'perch';
+    const trunkFam = GRIMPE_FAMILIES.has(famNow) && !(famNow === 'hisse' && L.murH <= 0.6);
     const prevFam = this.climbFam;
-    if (famNow === 'climb' && prevFam !== 'climb' && prevFam !== 'perch') this.grabT = 0;
+    if ((famNow === 'climb' || famNow === 'mur') && !GRIMPE_FAMILIES.has(prevFam)) this.grabT = 0;
     else this.grabT += dt;
     this.climbFam = famNow;
     // les mains prennent l'écorce vite ; le lâcher se règle avec les cibles (update)
@@ -1447,7 +1437,7 @@ export class Character {
     // Le moteur avance au pas fixe (1/120 s) et rend l'état de fin de pas ; le rendu (position
     // interpolée) en est à la part interp du pas : l'abscisse et l'arc reculent d'autant, sinon la pose
     // avance par à-coups au-delà de 120 Hz.
-    if (famNow === 'climb' && Number.isFinite(L.interp)) {
+    if ((famNow === 'climb' || famNow === 'mur' || famNow === 'bord') && Number.isFinite(L.interp)) {
       const late = (1 - L.interp) * MOTOR_STEP;
       p.climbS = L.climbS - (L.climbSpeed || 0) * late;
       p.climbArc = L.climbArc + (L.climbTurn || 0) * ((L.trunkR || 0) + CLIMB_GAP) * late;

@@ -12,7 +12,7 @@
 // En dev, chaque changement est écrit par le serveur (POST /__chemins, vite.config.js).
 import * as THREE from 'three';
 import { toonMaterial } from '../../render/shaders/materials.js';
-import { groundAt, isHome } from '../navigation.js';
+import { groundAt } from '../navigation.js';
 import { geometrieCase, bitsVoisins, cleCase } from './autotile.js';
 import { aplanir, coeurDeCases, RAYON, BORD } from './aplat.js';
 import CHEMINS_FICHIER from '../chemins.json';
@@ -266,12 +266,11 @@ export class Chemins {
     return false;
   }
 
-  // relief prêt sous le morceau (île chargée, ou île de départ)
+  // relief prêt sous le morceau (île chargée)
   pret(m) {
     const [mx, mz] = m.cle.split(',').map(Number);
     const x = (mx + 0.5) * MORCEAU;
     const z = (mz + 0.5) * MORCEAU;
-    if (isHome(x, z)) return true;
     const isl = this.game.islands;
     return !isl?.heightAt || isl.heightAt(x, z) !== null;
   }

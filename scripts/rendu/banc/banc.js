@@ -141,7 +141,7 @@ async function poserPerso(ile, c) {
 
 // --- contrôle de rejet : G-buffer (identifiant d'objet) et luminance de l'image ------------------
 // ciel, mer et rivières écrivent l'identifiant 0 ; l'herbe écrit l'identifiant du terrain (celui des
-// îles ou celui de Ton île) avec un style de contour nul
+// îles) avec un style de contour nul
 export async function controler(ile, c, dataUrl) {
   const game = ile.game;
   const P = game.pipeline;
@@ -157,7 +157,7 @@ export async function controler(ile, c, dataUrl) {
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
   gl.readBuffer(gl.COLOR_ATTACHMENT0);
   R.setRenderTarget(null);
-  const idsTerrain = [game.islands.terrainId, game.world.terrain?.userData?.terrainId]
+  const idsTerrain = [game.islands.terrainId]
     .filter((v) => typeof v === 'number').map((v) => Math.round(v * 255));
   let decor = 0;
   let herbe = 0;

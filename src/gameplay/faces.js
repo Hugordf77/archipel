@@ -128,7 +128,7 @@ export function appliquerFaces(obj, faces, { leger = false } = {}) {
     if (!mesh) continue;
     if (!clones.has(mesh)) {
       const g = mesh.geometry.clone();
-      g.userData = {}; // clone() partage l'objet userData de l'original
+      g.userData = { ...mesh.geometry.userData }; // clone() partage l'objet userData de l'original
       TOPO.set(g, topologie(mesh.geometry));
       mesh.geometry = g;
       clones.set(mesh, g);

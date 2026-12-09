@@ -7,7 +7,7 @@ import { IslandFauna } from '../entities/fauna/islandFauna.js';
 import { Habitants } from '../world/pnj/Habitants.js';
 import { Habillage } from '../world/decor/Habillage.js';
 import { ILES, ILE_BY_ID, zoneAt } from '../world/islands/regions.js';
-import { rebondSol } from '../world/islands/biomes.js';
+import { rebondSol, paletteHerbe } from '../world/islands/biomes.js';
 import { IlesCelestes } from '../world/ciel/IlesCelestes.js';
 import { IlesPosees } from '../world/ciel/IlesPosees.js';
 import { POI_LABELS } from '../world/islands/gen/pois.js';
@@ -18,13 +18,12 @@ import { AirRide } from '../entities/AirRide.js';
 import { BOATS } from '../models/boats/bateaux.js';
 import { reveal } from '../world/fog.js';
 import { worldLimit } from '../world/archipel.js';
-import { LAYOUT } from '../world/home/terrain.js';
-import { Fauna } from '../entities/fauna/homeFauna.js';
+import { DEPART, MOBILIER, PORT, VILLE } from '../world/depart.js';
+import { PlaceDepart } from '../world/PlaceDepart.js';
 import { CameraRig } from './CameraRig.js';
 import { Input } from '../core/Input.js';
 import { GamepadInput } from '../core/Gamepad.js';
 import { LocoFeedback } from '../entities/locomotion/feedback.js';
-import { champsMaison } from '../render/grass.js';
 import { Character } from '../entities/character/Character.js';
 import { Player } from '../entities/Player.js';
 import { Owl } from '../entities/Owl.js';
@@ -33,12 +32,13 @@ import { Interactions } from '../gameplay/Interactions.js';
 import { Collectibles, KINDS } from '../gameplay/collectibles.js';
 import { Inventory } from '../gameplay/Inventory.js';
 import { Gather } from '../gameplay/Gather.js';
-import { setObstacles, setBridge, pickGround, projectCurved, groundAt, addObstacle, blockedByObstacle, setWaterProvider, obstacleAt, waterDepth, setGroundRef } from '../world/navigation.js';
+import { pickGround, projectCurved, groundAt, blockedByObstacle, setWaterProvider, obstacleAt, waterDepth, distanceMer, solCharge, setGroundRef } from '../world/navigation.js';
 import { loadSave, writeSave } from '../core/db.js';
-import { migrate, todayKey, legacyHours, relinkDiscoveries } from '../core/state.js';
+import { migrate, todayKey, relinkDiscoveries } from '../core/state.js';
 import { Decor, CATALOG, nearbyStations } from '../gameplay/decor.js';
 import { Poses } from '../gameplay/poses.js';
 import { Vie } from '../gameplay/Vie.js';
+import { Combat } from '../gameplay/Combat.js';
 import { Creation, TOUCHE_MODE } from '../gameplay/creation/Creation.js';
 import { Chemins } from '../world/chemins/Chemins.js';
 import { UI } from '../ui/UI.js';
@@ -51,7 +51,7 @@ import { openSettingsPanel } from '../ui/settingsPanel.js';
 import { Hotbar } from '../ui/inventoryUI.js';
 import { openInventoryScreen } from '../ui/inventoryScreen.js';
 import { openMirrorPanel } from '../ui/mirrorPanel.js';
-import { seasonOf, applySeason, seasonSnow } from '../world/env/season.js';
+import { seasonOf, seasonSnow } from '../world/env/season.js';
 import { Particules } from '../world/env/particules.js';
 import { Tornade } from '../world/env/tornade.js';
 import { Chateau } from '../world/env/chateau.js';
@@ -117,27 +117,19 @@ export class Game {
       onPoi: (e, p) => this.discoverPoi(e, p),
     });
     setWaterProvider((x, z) => this.islands.waterLevelAt(x, z));
-    // herbe en tapis : anneaux de brins autour du joueur, coupés au champ de la caméra ; l'île de
-    // départ a ses propres tuiles (render/grass.js, champsMaison)
+    // herbe en tapis : anneaux de brins autour du joueur, coupés au champ de la caméra
     this.islands.herbe.camera = this.camera;
     this.pipeline.onSlow = () => this.islands.herbe.stepDown();
     this.pipeline.onFast = () => this.islands.herbe.stepUp();
-    const home = { desc: { x: 0, z: 0 } };
-    for (const { t, tile } of champsMaison(this.world.terrain, this.world.obstacles)) {
-      this.world.homeDetail.add(t.group);
-      this.islands.herbe.addTile(home, t, tile, this.world.terrain.userData.terrainId);
-    }
     this.relinkDiscoveries();
     for (const id of Object.keys(this.state.explorer.islands)) this.islands.discovered.add(id);
     for (const id of Object.keys(this.state.explorer.pois || {})) this.islands.seenPois.add(Number(id));
 
     // --- navigation ---
-    setObstacles(this.world.obstacles);
     // îles célestes : îles flottantes du nord, marchables (sol : navigation.js, cielSous)
     this.ciel = new IlesCelestes({ root: this.world.root, mats: this.islands.mats });
     // îles du ciel posées en mode Création (src/world/ciel.json), lues avant la mise en place du joueur
     this.cielPose = new IlesPosees({ root: this.world.root, ciel: this.ciel });
-    setBridge(this.world.spots.bridge);
 
     // --- personnages ---
     this.character = new Character(this.state.avatar);
@@ -158,14 +150,13 @@ export class Game {
     this.sailing = new Sailing(this);
     this.airRide = new AirRide(this);
 
-    this.owl = new Owl(this.world.spots.owl);
-    this.scene.add(this.owl.root);
-    this.fauna = new Fauna(this.scene);
 
     // --- interactions ---
     this.buildClickMarker();
     this.interactions = new Interactions();
     this.registerInteractions();
+    // mobilier du départ (échoppe, hibou, miroir, banc) et port du bateau : posés quand leur île est chargée
+    this.placeDepart = new PlaceDepart({ world: this.world, surVille: (r) => this.installerVille(r), surPort: (r) => this.installerPort(r) });
     this.collectibles = new Collectibles(this.scene, this.interactions, (item) => this.pickUp(item));
     // Éléments marins : positions fixes de l'archipel, séparés du maillage des îles
     this.state.marine ||= { taken: [] };
@@ -201,26 +192,8 @@ export class Game {
     // périmètres réglés en mode Création (src/world/bourgs.json, relu sur le disque en dev)
     this.habitants.charger().catch((e) => console.warn('[bourgs]', e));
     // cheval d'essai (modèle Meshy, rig repris : scripts/modeles/cheval/preparer.py) : erre dans un pré près
-    // du départ ; chargé à part, le jeu tourne sans lui si le fichier manque
+    // du départ (installerCheval, une fois le relief chargé)
     this.cheval = new Cheval({ root: this.world.root });
-    const pre = Cheval.prePres(LAYOUT.spawn.x, LAYOUT.spawn.z);
-    if (pre) {
-      this.cheval.placer(pre.x, pre.z, Math.atan2(LAYOUT.spawn.x - pre.x, LAYOUT.spawn.z - pre.z));
-      this.cheval.pre.r = pre.r;
-      this.interactions.add({
-        id: 'cheval',
-        pos: this.cheval.ancre,
-        approach: this.cheval.approche,
-        radius: 2.6,
-        label: 'Caresser le cheval',
-        enabled: () => this.cheval.charge && this.cheval.etat !== 'fuite',
-        action: () => {
-          this.cheval.caresser(this.player);
-          this.ui.toast('Le cheval souffle doucement dans ta main.', { icon: 'leaf' });
-        },
-      });
-      this.cheval.charger().catch((e) => console.warn('[cheval]', e));
-    }
     this.fade = h('div', { class: 'paper-fade' });
     document.body.append(this.fade);
 
@@ -250,7 +223,6 @@ export class Game {
     this.falaises = new Falaises(this.world.scene, this.islands, this.pipeline.settings);
     this.weather.setMode(this.state.settings.weather);
     this.refreshDay();
-    this.updateProgressVisuals(false);
 
     // --- entrées ---
     this.input = new Input(this.canvas);
@@ -259,6 +231,9 @@ export class Game {
     this.input.pad = this.pad;
     // sons, bouffées, vibrations et caméra de la locomotion
     this.locoFx = new LocoFeedback(this);
+    // épée dans le monde : arc, traînée, herbe, cibles
+    this.combat = new Combat(this);
+    this.scene.add(this.combat.trainee.mesh);
     this.onLocoEvent = (e) => this.locoFx.handle(e);
     this.input.onDrag = (dx, dy) => {
       if (this.titre?.actif || this.creation?.captureGlisser) return;
@@ -294,6 +269,7 @@ export class Game {
 
     // les îles visibles depuis le départ (ou depuis le plateau du titre) sont prêtes avant le lever de rideau
     await this.islands.preload(depart.x, depart.z);
+    if (!this.titre) this.poserJoueur();
     this.clock.start();
     this.renderer.setAnimationLoop(() => this.frame());
     const loading = document.getElementById('loading');
@@ -313,8 +289,15 @@ export class Game {
     if (!this.state.intro) {
       this.state.intro = true;
       this.markDirty();
-      setTimeout(() => this.ui.toast('Bienvenue sur ton île ! Marche avec ZQSD ou les flèches.', { icon: 'leaf', duration: 5200 }), 800);
-      setTimeout(() => this.ui.toast('Le hibou cartographe t\'attend près de la bibliothèque : l\'archipel est à explorer.', { icon: 'owl', duration: 5600 }), 3400);
+      setTimeout(() => this.ui.toast('Bienvenue devant la ville ! Marche avec ZQSD ou les flèches.', { icon: 'leaf', duration: 5200 }), 800);
+      setTimeout(() => this.ui.toast('Le hibou cartographe t\'attend à l\'entrée : l\'archipel est à explorer.', { icon: 'owl', duration: 5600 }), 3400);
+    }
+    // sauvegarde du temps de la petite île : dire une fois où tout est passé
+    const D = this.state.demenagement;
+    if (D) {
+      delete this.state.demenagement;
+      const rendu = D.decor || D.pousses ? ' Ce que tu avais posé sur la petite île t\'est rendu dans ton inventaire.' : '';
+      setTimeout(() => this.ui.toast(`L'aventure part maintenant de la ville ; ton bateau t'attend au port, sur la plage au sud.${rendu}`, { icon: 'map', duration: 7000 }), 1200);
     }
 
     // une seule fois : le miroir pour choisir son apparence (fermable, rien de bloquant)
@@ -329,43 +312,7 @@ export class Game {
   // Interactions du décor
   // ---------------------------------------------------------------------------
   registerInteractions() {
-    const S = this.world.spots;
     const I = this.interactions;
-
-    // table du cartographe (l'ancien bureau d'étude) : ouvre la carte
-    const d = S.desk;
-    I.add({
-      id: 'desk',
-      pos: new THREE.Vector3(d.x, d.seatY + 0.9, d.z + 0.9),
-      approach: { x: d.x + 1.1, z: d.z + 0.1 },
-      radius: 2.2,
-      label: 'Consulter la carte',
-      action: () => this.openMap(),
-    });
-
-    // banc près du bassin
-    const bx = -5.2;
-    const bz = -3.4;
-    const by = groundAt(bx, bz).y;
-    I.add({
-      id: 'bench',
-      pos: new THREE.Vector3(bx, by + 0.9, bz),
-      approach: { x: bx + Math.sin(0.5) * 0.9, z: bz + Math.cos(0.5) * 0.9 },
-      radius: 1.8,
-      label: "S'asseoir sur le banc",
-      action: () => this.player.sitAt({ x: bx, z: bz, y: by + 0.44, facing: 0.5, pose: 'sit', exit: { x: bx + Math.sin(0.5) * 1.0, z: bz + Math.cos(0.5) * 1.0 } }),
-    });
-
-    // bout du ponton
-    const P = LAYOUT.pier;
-    I.add({
-      id: 'pier',
-      pos: new THREE.Vector3(P.x, P.h + 0.8, P.z1 - 0.3),
-      approach: { x: P.x, z: P.z1 - 0.9 },
-      radius: 1.8,
-      label: 'Contempler la mer',
-      action: () => this.player.sitAt({ x: P.x, z: P.z1 - 0.15, y: P.h + 0.2, facing: 0, pose: 'dangle', exit: { x: P.x, z: P.z1 - 1.2 } }),
-    });
 
     // le bateau : on embarque depuis la rive (ou à la nage)
     const boatItem = I.add({
@@ -378,62 +325,90 @@ export class Game {
       action: () => this.sailing.board(),
     });
     this.boatItem = boatItem;
-    // appeler le bateau au ponton de l'île de départ
+  }
+
+  // Port (PlaceDepart) : s'asseoir au bout du ponton, rappeler le bateau
+  installerPort({ ponton: P }) {
+    const I = this.interactions;
+    const B = PORT.bateau;
+    I.add({
+      id: 'pier',
+      pos: new THREE.Vector3(P.x, P.h + 0.8, P.z1 - 0.3),
+      approach: { x: P.x, z: P.z1 - 0.9 },
+      radius: 1.8,
+      label: 'Contempler la mer',
+      action: () => this.player.sitAt({ x: P.x, z: P.z1 - 0.15, y: P.h + 0.2, facing: 0, pose: 'dangle', exit: { x: P.x, z: P.z1 - 1.2 } }),
+    });
     I.add({
       id: 'pier-recall',
       pos: new THREE.Vector3(P.x, P.h + 0.9, P.z0 + 3),
       approach: { x: P.x, z: P.z0 + 3 },
       radius: 1.6,
       label: 'Appeler le bateau',
-      enabled: () => this.sailing && !this.sailing.aboard && this.sailing.distanceTo(P.x + 2.4, P.z1 - 1.6) > 25,
-      action: () => this.recallBoat(P.x + 2.4, P.z1 - 1.6, 0),
+      enabled: () => this.sailing && !this.sailing.aboard && this.sailing.distanceTo(B.x, B.z) > 25,
+      action: () => this.recallBoat(B.x, B.z, B.cap),
     });
+  }
 
-    // le hibou, cartographe de l'archipel
-    const o = S.owl;
+  // Entrée sud de la ville (PlaceDepart) : hibou cartographe, échoppe, miroir, banc ; le cheval d'essai à côté
+  installerVille({ hibou, echoppe, miroir, banc }) {
+    const I = this.interactions;
+    this.owl = new Owl(hibou);
+    this.scene.add(this.owl.root);
     I.add({
       id: 'owl',
-      pos: o.perch.clone().add(new THREE.Vector3(0, 0.9, 0)),
-      approach: { x: o.x, z: o.z },
+      pos: hibou.perch.clone().add(new THREE.Vector3(0, 0.9, 0)),
+      approach: hibou.devant,
       radius: 2.6,
       label: 'Parler au cartographe',
       action: () => this.openCartographer(),
     });
-
-    // maison : le journal de bord
-    const hs = S.house;
-    I.add({
-      id: 'house',
-      pos: new THREE.Vector3(LAYOUT.house.x, groundAt(LAYOUT.house.x, LAYOUT.house.z).y + 2.0, LAYOUT.house.z + 2.1),
-      approach: { x: hs.x, z: hs.z },
-      radius: 2.0,
-      label: 'Ouvrir le journal de bord',
-      action: () => this.openJournal(),
-    });
-
-    // miroir près de la porte de la maison
-    const mi = S.mirror;
-    if (mi) {
-      I.add({
-        id: 'mirror',
-        pos: new THREE.Vector3(mi.x, mi.y + 1.7, mi.z),
-        approach: { x: mi.x + Math.sin(mi.rot) * 0.95, z: mi.z + Math.cos(mi.rot) * 0.95 },
-        radius: 1.6,
-        label: 'Se regarder dans le miroir',
-        action: () => this.openMirror(),
-      });
-    }
-
-    // échoppe
-    const sh = S.shop;
     I.add({
       id: 'shop',
-      pos: new THREE.Vector3(LAYOUT.shop.x, groundAt(LAYOUT.shop.x, LAYOUT.shop.z).y + 1.6, LAYOUT.shop.z),
-      approach: { x: sh.x, z: sh.z },
+      pos: new THREE.Vector3(echoppe.x, echoppe.y + 1.6, echoppe.z),
+      approach: echoppe.devant,
       radius: 2.2,
       label: "L'échoppe : décos et vêtements",
       action: () => this.openShop(),
     });
+    I.add({
+      id: 'mirror',
+      pos: new THREE.Vector3(miroir.x, miroir.y + 1.7, miroir.z),
+      approach: miroir.devant,
+      radius: 1.6,
+      label: 'Se regarder dans le miroir',
+      action: () => this.openMirror(),
+    });
+    I.add({
+      id: 'bench',
+      pos: new THREE.Vector3(banc.x, banc.y + 0.9, banc.z),
+      approach: banc.devant,
+      radius: 1.8,
+      label: "S'asseoir sur le banc",
+      action: () => this.player.sitAt({ x: banc.x, z: banc.z, y: banc.y + 0.44, facing: banc.cap, pose: 'sit', exit: banc.sortie }),
+    });
+    this.installerCheval();
+  }
+
+  // Cheval d'essai : dans le pré au sud du départ ; chargé à part, le jeu tourne sans lui si le fichier manque
+  installerCheval() {
+    const pre = Cheval.prePres(DEPART.x, DEPART.z + 26);
+    if (!pre) return;
+    this.cheval.placer(pre.x, pre.z, Math.atan2(DEPART.x - pre.x, DEPART.z - pre.z));
+    this.cheval.pre.r = pre.r;
+    this.interactions.add({
+      id: 'cheval',
+      pos: this.cheval.ancre,
+      approach: this.cheval.approche,
+      radius: 2.6,
+      label: 'Caresser le cheval',
+      enabled: () => this.cheval.charge && this.cheval.etat !== 'fuite',
+      action: () => {
+        this.cheval.caresser(this.player);
+        this.ui.toast('Le cheval souffle doucement dans ta main.', { icon: 'leaf' });
+      },
+    });
+    this.cheval.charger().catch((e) => console.warn('[cheval]', e));
   }
 
   // ---------------------------------------------------------------------------
@@ -469,14 +444,17 @@ export class Game {
     else if (this.airRide.riding) this.airRide.update(dt, this.input);
     else this.player.update(dt, intent);
     this.consumeLocoEvents();
+    this.combat.update(dt);
     this.locoFx?.update(dt);
+    if (this.aPoser) this.poserJoueur();
     this.updateGrass(dt);
     this.rig.followVelocity.copy(this.player.vel);
     this.rig.followSpeed = this.player.actualSpeed;
     this.rig.followWater = this.player.swimming;
     // sur un tronc : la caméra tourne avec le personnage autour de l'axe
     const L = this.player.loco;
-    const onTrunk = !this.airRide.riding && (L.state === 'CLIMB' || L.state === 'CLIMB_TOP');
+    // (sur un mur, elle reste de trois quarts derrière lui)
+    const onTrunk = !this.airRide.riding && this.player.climbing;
     this.rig.climbFollow(onTrunk, L.climbTheta, L.state === 'CLIMB_TOP');
     if (!this.creation?.actif) this.gather?.update(dt);
     this.islands.fauna?.update(dt, this.player);
@@ -502,12 +480,10 @@ export class Game {
     this.rig.update(dt);
     const f = this.rig.focus;
     const lf = this._lf.set(f.x - ORIGIN.x, f.y, f.z - ORIGIN.z);
-    // ombres : autour de l'île de départ on garde le cadrage d'origine, ailleurs on suit, à la hauteur
-    // de la cible (sur le Plateau venté, à 60 m, un centre à y = 1 laissait le sol hors du volume d'ombre).
+    // ombres : centrées sur la cible, à sa hauteur (sur le Plateau venté, à 60 m, un centre à y = 1 laissait le sol hors du volume d'ombre).
     // Cette ligne avait disparu le 22/10 (commit ace1d3f, remplacée par un second islands.update) : les
     // ombres restaient centrées sur l'origine flottante, jusqu'à 2 km du joueur.
-    const home = Math.hypot(f.x, f.z) < 40 ? 0.6 : 1;
-    this.pipeline.shadowCenter.set(f.x * home - ORIGIN.x, lf.y, f.z * home - ORIGIN.z);
+    this.pipeline.shadowCenter.copy(lf);
     this.ciel.update(dt);
     this.cielPose.update(dt);
 
@@ -518,7 +494,7 @@ export class Game {
       storm: !!this.weather.storm,
     });
     this.world.followOcean(lf.x, lf.z);
-    this.world.setHomeDetail(Math.hypot(P.x, P.z) < 260);
+    this.placeDepart.update(P.x, P.z);
     if (this.lastPos) {
       const step = Math.hypot(P.x - this.lastPos.x, P.z - this.lastPos.z);
       if (step < 30) this.state.explorer.distance += step;
@@ -530,8 +506,7 @@ export class Game {
     this.world.rain = this.weather.rain;
     this.world.update(dt, this.camera);
     this.updateAudio(dt);
-    this.owl.update(dt, this.player.pos);
-    this.fauna.update(dt, this.player.pos);
+    this.owl?.update(dt, this.player.pos);
     if (!this.creation?.actif) this.collectibles.update(dt);
     this.decor.update(dt, this.input.pointer, this.camera);
     this.poses?.update(dt);
@@ -670,8 +645,9 @@ export class Game {
   }
 
   updateOwlBubble() {
-    const o = this.world.spots.owl;
-    const d = Math.hypot(this.player.pos.x - o.x, this.player.pos.z - o.z);
+    const o = this.owl?.spot;
+    if (!o) return;
+    const d = Math.hypot(this.player.pos.x - o.devant.x, this.player.pos.z - o.devant.z);
     const show = d < 4.2 && !this.ui.panelOpen;
     if (show) {
       if (!this.owlLine) {
@@ -698,7 +674,7 @@ export class Game {
     // l'aide ne s'affiche qu'aux 3 premières visites, ou si l'on reste immobile 20 s
     const idle = performance.now() - (this.input?.lastMove || 0) > 20000 && this.player.vel.lengthSq() < 0.01;
     const showHint = (this.state.launches || 0) <= 3 || idle;
-    const hint = this.pad?.recent ? this.pad.hint() : 'ZQSD : courir · Maj : sprint · Alt : marcher · Espace : sauter · C : roulade · V : épée · E : interagir · M : carte · glisser : tourner';
+    const hint = this.pad?.recent ? this.pad.hint() : 'ZQSD : courir · Maj : sprint · Alt : marcher · Espace : sauter · C : roulade · V : épée · X : garde (+ Espace : esquive) · E : interagir · M : carte · glisser : tourner';
     this.ui.setHint(showHint ? hint : '');
   }
 
@@ -749,11 +725,7 @@ export class Game {
       return true;
     }
     if (code === 'KeyV') {
-      if (this.player.locked || this.player.mode === 'action' || this.player.mode === 'seated' || this.player.climbing
-        || this.sailing.aboard || this.airRide.riding || this.player.swimming || this.decor?.placing) return true;
-      this.player.playAction('swordAttack', 0.82, () => {});
-      // l'épée fauche l'herbe au moment de la frappe (0,3 s après l'élan)
-      this.grassCutT = 0.3;
+      if (this.peutCombattre()) this.player.attaquer();
       return true;
     }
     if (this.airRide.riding) {
@@ -850,10 +822,18 @@ export class Game {
     return false;
   }
 
+  // Épée, garde et esquives : à pied seulement (ni à bord, ni en vol, ni à la nage, ni assis, ni sur un tronc, ni
+  // pendant une action, une pêche ou une pose de décor)
+  peutCombattre() {
+    const p = this.player;
+    return !(p.locked || p.mode === 'action' || p.mode === 'seated' || p.climbing || p.swimming
+      || this.sailing.aboard || this.airRide.riding || this.decor?.placing || this.gather?.fishing || this.creation?.actif || this.mirror);
+  }
+
   // Intention de déplacement de l'image : direction (relative à la caméra), allure,
   // appuis de saut et de roulade (clavier ou manette)
   buildIntent() {
-    const I = (this._intent ||= { move: new THREE.Vector3(), stick: { x: 0, y: 0 }, sprint: false, walk: false, jump: false, jumpHeld: false, roll: false });
+    const I = (this._intent ||= { move: new THREE.Vector3(), stick: { x: 0, y: 0 }, sprint: false, walk: false, jump: false, jumpHeld: false, roll: false, guard: false, armed: true });
     const input = this.input;
     const blocked = this.ui.panelOpen || this.sailing.aboard;
     if (blocked) I.move.set(0, 0, 0);
@@ -870,12 +850,14 @@ export class Game {
     I.jump = !blocked && jump && !this.gather?.fishing;
     I.roll = !blocked && roll && !this.decor?.placing;
     I.jumpHeld = k.has('Space') || this.pad.jumpHeld;
+    I.armed = !blocked && this.peutCombattre();
+    I.guard = I.armed && (k.has('KeyX') || !!this.pad.guard);
     input.taps.clear();
     return I;
   }
 
   // Herbe en tapis : couchée sous le joueur, les animaux proches et le souffle de l'aigle qui vole
-  // bas ; fauchée par l'épée (sans rien donner : la fibre reste aux touffes à récolter)
+  // bas ; l'épée la fauche le long de son arc (gameplay/Combat.js, sans rien donner : la fibre reste aux touffes à récolter)
   updateGrass(dt) {
     const H = this.islands.herbe;
     const pool = (this._pushers ||= Array.from({ length: 8 }, () => ({ x: 0, z: 0, r: 0, s: 0 })));
@@ -907,14 +889,6 @@ export class Game {
       add(an.x, an.z, 0.45 + (an.def.scale ?? 1) * 0.45, 1);
     }
     H.setPushers(list);
-    if (this.grassCutT > 0) {
-      this.grassCutT -= dt;
-      if (this.grassCutT <= 0) {
-        const f = this.player.facing;
-        const amount = H.cut(P.x + Math.sin(f) * 0.9, P.z + Math.cos(f) * 0.9, 1.3);
-        if (amount > 0.15) this.audio?.grassCut?.(amount);
-      }
-    }
   }
 
   // Événements de locomotion de l'image (sons, poussière, vibrations, caméra)
@@ -1083,17 +1057,6 @@ export class Game {
     this.onNewDay?.();
   }
 
-  // Fleurs sauvages : celles que les heures d'étude de l'ancienne version ont fait pousser restent
-  updateProgressVisuals(announce = false) {
-    const hours = legacyHours(this.state);
-    const unlocked = this.world.flowers.setProgress(hours);
-    for (const rare of unlocked) {
-      for (const o of rare.obstacles) addObstacle(o);
-      if (announce) setTimeout(() => this.ui.toast(rare.label, { icon: 'sparkle', duration: 5200 }), 2400);
-    }
-    this.fauna?.setSpots(this.world.flowers.spots());
-  }
-
   // ---------------------------------------------------------------------------
   // Échoppe
   // ---------------------------------------------------------------------------
@@ -1176,9 +1139,11 @@ export class Game {
     this.zoneT = 0.5;
     const P = this.player.pos;
     const zn = zoneAt(P.x, P.z);
-    // lumière rebondie : couleur du sol du biome sous le joueur (île de départ : prairie)
+    // lumière rebondie : couleur du sol du biome sous le joueur
     // en ville, celle des pavés (rebondSol)
     this.pipeline.rebondCible.setRGB(...rebondSol(zn ? zn.biome || 'prairie' : null, (x, z) => this.chemins.couvre(x, z), P.x, P.z));
+    // sol sous l'herbe : le tapis du biome seul (ni pavés ni mer) ; au large, celui du dernier biome traversé
+    if (zn) this.pipeline.solHerbeCible.setRGB(...paletteHerbe(zn.biome).sol);
     if (this.player.motor.grounded) this.pipeline.solCible = P.y;
     const id = zn?.id || null;
     if (id !== this.zoneCandidate) {
@@ -1189,7 +1154,7 @@ export class Game {
     if (id === this.zone?.id || performance.now() - this.zoneSince < 1500) return;
     this.zone = zn;
     this.ui.minimap.zone = zn;
-    if (zn && zn.id !== 'home') this.ui.zoneBanner(zn.name, zn.sous);
+    if (zn) this.ui.zoneBanner(zn.name, zn.sous);
   }
 
   // Ancienne génération : seules les îles notées qui existent encore gardent leur entrée
@@ -1318,7 +1283,7 @@ export class Game {
     this.player.playAction('build', 1.6, () => {});
     if (!st.boat.owned.includes('barque')) {
       st.boat.owned.push('barque');
-      this.ui.toast('La barque est réparée : elle est à toi ! Choisis ton bateau au ponton.', { icon: 'boat', duration: 5200 });
+      this.ui.toast('La barque est réparée : elle est à toi ! Choisis ton bateau au port.', { icon: 'boat', duration: 5200 });
     } else {
       this.addShells(25, 'barque');
       this.ui.toast('Barque réparée : un pêcheur du coin te remercie (+25 coquillages).', { icon: 'boat', duration: 4200 });
@@ -1332,7 +1297,7 @@ export class Game {
     setTimeout(() => {
       this.sailing.recallTo(x, z, heading);
       this.fade.classList.remove('on');
-      this.ui.toast('Ton bateau t\'attend au ponton.', { icon: 'boat' });
+      this.ui.toast('Ton bateau t\'attend au port.', { icon: 'boat' });
       this.markDirty();
     }, 450);
   }
@@ -1340,17 +1305,10 @@ export class Game {
   // À la nage, trop loin de toute terre : un courant doux ramène vers la côte la plus proche
   swimCurrent(dt) {
     const P = this.player.pos;
-    const dHome = Math.hypot(P.x, P.z) - 32;
     const near = this.islands.nearest(P.x, P.z);
-    let tx = 0;
-    let tz = 0;
-    let d = dHome;
-    if (near && near.d < dHome) {
-      d = near.d;
-      tx = near.desc.x;
-      tz = near.desc.z;
-    }
-    if (d < 70) return;
+    if (near && near.d < 70) return;
+    // aucune île chargée alentour : vers le port
+    const { x: tx, z: tz } = near ? near.desc : PORT;
     const len = Math.hypot(tx - P.x, tz - P.z) || 1;
     P.x += ((tx - P.x) / len) * dt * 1.4;
     P.z += ((tz - P.z) / len) * dt * 1.4;
@@ -1377,7 +1335,7 @@ export class Game {
     const bearing = (Math.atan2(f.x, -f.y) * 180) / Math.PI;
     const toBearing = (x, z) => (Math.atan2(x - P.x, -(z - P.z)) * 180) / Math.PI;
     const marks = [];
-    if (Math.hypot(P.x, P.z) > 30) marks.push({ bearing: toBearing(0, 0), icon: 'home', label: 'Ton île' });
+    if (Math.hypot(P.x - VILLE.x, P.z - VILLE.z) > 90) marks.push({ bearing: toBearing(VILLE.x, VILLE.z), icon: 'home', label: VILLE.nom });
     if (!s.aboard && s.distanceTo(P.x, P.z) > 12) marks.push({ bearing: toBearing(s.pos.x, s.pos.z), icon: 'boat', label: 'Ton bateau' });
     for (const p of this.state.explorer.pins.slice(0, 8)) marks.push({ bearing: toBearing(p.x, p.z), icon: 'pin', label: 'Épingle' });
     this.ui.setCompass(((bearing % 360) + 360) % 360, marks);
@@ -1415,7 +1373,7 @@ export class Game {
   }
 
   openCartographer() {
-    this.owl.cheer();
+    this.owl?.cheer();
     openCartographerPanel(this);
   }
 
@@ -1505,11 +1463,14 @@ export class Game {
 
   updateAudio(dt) {
     const p = this.player.pos;
-    const r = Math.hypot(p.x, p.z);
-    const wf = this.world.waterfall.userData.foamPos;
+    // vagues et mouettes : selon la distance à la mer, relevée deux fois par seconde
+    this.merT = (this.merT || 0) - dt;
+    if (this.merT <= 0) {
+      this.merT = 0.5;
+      this.cote = 1 - THREE.MathUtils.smoothstep(distanceMer(p.x, p.z), 6, 45);
+    }
     this.audio.update(dt, {
-      coast: THREE.MathUtils.smoothstep(r, 12, 24),
-      waterfall: THREE.MathUtils.smoothstep(Math.hypot(p.x - wf.x, p.z - wf.z), 14, 2),
+      coast: this.cote,
       night: U.uNight.value,
       rain: this.weather.rain,
       wind: p.y > 2.5 ? 1 : 0.45,
@@ -1521,6 +1482,17 @@ export class Game {
   // ---------------------------------------------------------------------------
   // Réglages
   // ---------------------------------------------------------------------------
+  // Joueur à sa place sauvegardée, une fois le relief chargé (avant, le sol connu est le fond de la mer)
+  poserJoueur() {
+    const p = this.state.player;
+    // sol encore absent (machine très lente) : frame le reposera dès qu'il arrive
+    this.aPoser = !solCharge(p.x, p.z);
+    if (this.aPoser) return;
+    this.reposer(p.x, Number.isFinite(p.y) ? p.y : -1, p.z, DEPART.cap);
+    // au point de départ exact (nouvelle partie, ancienne sauvegarde déplacée) : la ville dans le cadre
+    if (p.x === DEPART.x && p.z === DEPART.z) Object.assign(this.rig, DEPART.vue);
+  }
+
   // Repose le joueur à pied en (x, z), au sol le plus proche sous y (coordonnées absolues)
   reposer(x, y, z, facing) {
     setGroundRef(y + 1);
@@ -1534,13 +1506,14 @@ export class Game {
     this.ui?.setHud(s.hud);
     // profil de locomotion : élan réaliste ou réactif
     this.player?.setProfile(s.motion?.profile === 'reactif' ? 'reactif' : 'realiste');
+    // « Caméra stable » coupe aussi l'arrêt sur image des coups
+    if (this.player) this.player.motor.gelActif = s.motion?.shake !== false;
     this.pipeline.setQuality(s.quality);
     // herbe : densité selon la qualité ; « touffes » garde l'ancienne herbe seule (comparaison)
     this.islands?.herbe.setPreset(s.quality);
     this.islands?.herbe.setEnabled(s.herbe !== 'touffes');
     // arbres proches (feuilles une à une, arbresProches.js) : rayon selon la qualité, aucun en « Bas »
     if (this.islands?.proches) this.islands.proches.rayon = s.quality === 'low' ? 0 : s.quality === 'medium' ? 24 : 30;
-    if (this.world?.grass) this.world.grass.visible = s.herbe === 'touffes';
     this.pipeline.settings.paint = s.paint > 0;
     this.pipeline.settings.paintStrength = Math.max(0.4, s.paint || 1);
     this.pipeline.settings.outline = s.outline;
@@ -1552,7 +1525,6 @@ export class Game {
     U.uAutomne.value = season === 'automne' ? 1 : season === 'hiver' ? 0.4 : 0.2;
     if (season !== this.season) {
       this.season = season;
-      applySeason(this.world.foliage, season);
       if (this.weather) this.weather.baseSnow = seasonSnow(season);
     }
     this.world.dayCycle.override = s.timeMode === 'real' ? null : s.timeOverride;
@@ -1595,6 +1567,13 @@ export class Game {
     const game = this;
     // les outils qui déplacent le joueur ou la caméra passent l'écran-titre (la partie commence aussitôt)
     const passer = () => game.titre?.passer();
+    // cadrages : le joueur et son île, chargée, avant la pose
+    const aller = async (x, z) => {
+      game.recenter(x, z);
+      game.player.place(x, z);
+      await game.islands.preload(x, z);
+      game.placeDepart.update(x, z);
+    };
     return {
       game,
       U,
@@ -1705,21 +1684,21 @@ export class Game {
       },
       // Cadrages fixes pour comparer avant / après
       cadrages: {
-        arrivee: { h: 11, p: [0, 4.5, Math.PI], cam: { dist: 16, pitch: 0.56, yaw: 0, tx: 0, tz: 4.5 } },
-        ensemble: { h: 11, p: [1, 4, Math.PI], cam: { dist: 40, pitch: 0.62, yaw: 0, tx: 1, tz: 2 } },
-        plage: { h: 11, p: [14, 17, 0.6], cam: { dist: 11, pitch: 0.38, yaw: -0.9, tx: 15.5, tz: 17 } },
-        falaise: { h: 11, p: [-2, -3.2, Math.PI], cam: { dist: 9, pitch: 0.3, yaw: 0.25, tx: -1.5, tz: -5 } },
-        maison: { h: 11, p: [8.6, 3.6, Math.PI], cam: { dist: 9, pitch: 0.3, yaw: -0.3, tx: 8.4, tz: 1.5 } },
-        bibliotheque: { h: 11, p: [6.0, -12.6, Math.PI], cam: { dist: 10, pitch: 0.32, yaw: 0.2, tx: 6.3, tz: -15 } },
-        nuit: { h: 22, p: [1, 4, Math.PI], cam: { dist: 22, pitch: 0.5, yaw: 0.1, tx: 1, tz: 1 } },
+        arrivee: { h: 11, p: [DEPART.x, DEPART.z, DEPART.cap], cam: { dist: 16, pitch: 0.4, yaw: 0, tx: DEPART.x, tz: DEPART.z } },
+        ensemble: { h: 11, p: [DEPART.x, DEPART.z, DEPART.cap], cam: { dist: 40, pitch: 0.62, yaw: 0, tx: DEPART.x, tz: DEPART.z - 10 } },
+        echoppe: { h: 11, p: [16, -721, 1.5], cam: { dist: 9, pitch: 0.3, yaw: -0.6, tx: 18, tz: -721.5 } },
+        hibou: { h: 11, p: [-1.4, -719.4, -2.4], cam: { dist: 9, pitch: 0.3, yaw: 0.4, tx: -2.5, tz: -720.5 } },
+        port: { h: 11, p: [PORT.x, PORT.z - 12, 0], cam: { dist: 16, pitch: 0.35, yaw: 2.6, tx: PORT.x, tz: PORT.z - 6 } },
+        plage: { h: 11, p: [PORT.x + 8, PORT.z - 24, 0.6], cam: { dist: 11, pitch: 0.38, yaw: -0.9, tx: PORT.x + 8, tz: PORT.z - 23 } },
+        nuit: { h: 22, p: [DEPART.x, DEPART.z, DEPART.cap], cam: { dist: 22, pitch: 0.4, yaw: 0.1, tx: DEPART.x, tz: DEPART.z - 4 } },
         // personnage : yaw relatif à son orientation (0 = de face), sauf perso-jeu (cadrage de jeu, de dos)
-        'perso-face': { h: 11, perso: { at: [3.2, 3.6, 0.6], yaw: 0, dist: 2.9, pitch: 0.12, ty: 0.2 } },
-        'perso-34': { h: 11, perso: { at: [3.2, 3.6, 0.6], yaw: -0.7, dist: 2.9, pitch: 0.12, ty: 0.2 } },
-        'perso-profil': { h: 11, perso: { at: [3.2, 3.6, 0.6], yaw: Math.PI / 2, dist: 2.9, pitch: 0.12, ty: 0.2 } },
-        'perso-dos': { h: 11, perso: { at: [3.2, 3.6, 0.6], yaw: Math.PI - 0.4, dist: 2.9, pitch: 0.12, ty: 0.2 } },
-        'perso-jeu': { h: 11, perso: { at: [0, 4.5, Math.PI], absYaw: 0, dist: 'jeu', pitch: 'jeu', ty: 0.3 } },
+        'perso-face': { h: 11, perso: { at: [DEPART.x, DEPART.z, 0.6], yaw: 0, dist: 2.9, pitch: 0.12, ty: 0.2 } },
+        'perso-34': { h: 11, perso: { at: [DEPART.x, DEPART.z, 0.6], yaw: -0.7, dist: 2.9, pitch: 0.12, ty: 0.2 } },
+        'perso-profil': { h: 11, perso: { at: [DEPART.x, DEPART.z, 0.6], yaw: Math.PI / 2, dist: 2.9, pitch: 0.12, ty: 0.2 } },
+        'perso-dos': { h: 11, perso: { at: [DEPART.x, DEPART.z, 0.6], yaw: Math.PI - 0.4, dist: 2.9, pitch: 0.12, ty: 0.2 } },
+        'perso-jeu': { h: 11, perso: { at: [DEPART.x, DEPART.z, Math.PI], absYaw: 0, dist: 'jeu', pitch: 'jeu', ty: 0.3 } },
         'perso-ponton': { h: 18, perso: { seat: 'ponton', yaw: 0.6, dist: 3.4, pitch: 0.22, ty: 0.1 } },
-        'perso-nuit': { h: 22, perso: { at: [8.4, 2.4, 0.2], yaw: 0.45, dist: 3.2, pitch: 0.16, ty: 0.2 } },
+        'perso-nuit': { h: 22, perso: { at: [MOBILIER.lanternes[0][0] + 1.5, MOBILIER.lanternes[0][1] + 1, 0.2], yaw: 0.45, dist: 3.2, pitch: 0.16, ty: 0.2 } },
       },
       // Cadrage centré sur le personnage (pose, siège, heure)
       async shotPerso(c, file) {
@@ -1728,8 +1707,10 @@ export class Game {
         const o = c.perso;
         if (P.mode === 'seated') P.stand();
         if (o.seat === 'ponton') {
+          await aller(PORT.x, PORT.z);
           game.interactions.get('pier').action();
         } else {
+          await aller(o.at[0], o.at[1]);
           P.place(o.at[0], o.at[1], o.at[2]);
           ch.setPose('idle');
         }
@@ -1760,6 +1741,7 @@ export class Game {
         game.ui.closePanel(true);
         game.world.dayCycle.override = c.h;
         if (c.perso) return this.shotPerso(c, file || name);
+        await aller(c.p[0], c.p[1]);
         game.player.place(c.p[0], c.p[1], c.p[2]);
         // la caméra vise la cible du cadrage, pas le joueur
         game.rig.mode = 'shot';

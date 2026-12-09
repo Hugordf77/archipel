@@ -88,33 +88,6 @@ describe('troncs grimpables : données face au maillage', () => {
     expect(Math.max(...ys)).toBeGreaterThan(4.2);
   });
 
-  it('les six palmiers de l’île de départ exposent leur stipe, qui suit leur maillage à 1 cm près', async () => {
-    const { buildProps, PALMIER_MAISON } = await import('../src/world/home/props.js');
-    const { PAL } = await import('../src/models/kit/palette.js');
-    const { troncMonde } = await import('../src/world/navigation.js');
-    const { mesh, obstacles } = buildProps();
-    const palmiers = obstacles.filter((o) => o.grimpe);
-    expect(palmiers).toHaveLength(6);
-    const tous = sommets(mesh.geometry, [PAL.palmTrunk]);
-    for (const o of palmiers) {
-      expect(o.grimpe.kind).toBe('palmier_maison');
-      expect(o.grimpe.def).toBe(PALMIER_MAISON);
-      const w = troncMonde(o.grimpe);
-      expect(w.pts[0][0]).toBeCloseTo(o.x, 6);
-      expect(w.pts[0][2]).toBeCloseTo(o.z, 6);
-      // penché vers l'extérieur de l'île : le sommet est 1,8 m plus loin du centre que le pied
-      const [tx, ty, tz] = w.pts[6];
-      expect(Math.hypot(tx, tz) - Math.hypot(o.x, o.z)).toBeCloseTo(1.8, 3);
-      expect(ty - w.pts[0][1]).toBeCloseTo(4.3, 3);
-      expect(w.sommetY).toBeCloseTo(ty, 3);
-      const verts = tous.filter(([x, y, z]) => surAxe(w.pts, x, y, z).d < 0.6);
-      const e = ecarts(w.pts, verts);
-      expect(e.n, `${o.x}, ${o.z}`).toBeGreaterThan(300);
-      expect(e.axe).toBeLessThanOrEqual(0.01);
-      expect(e.ecorce).toBeLessThanOrEqual(0.01);
-    }
-  });
-
   it('GRIMPE ne donne un tronc qu’à des espèces d’arbre à tronc dégagé, au format attendu', () => {
     expect(GRIMPE.palmier).toBeTruthy();
     const permis = new Set(['palmier', 'pin', 'pin_givre', 'sapin_neige', 'bouleau', 'erable', 'arbre_cerisier', 'arbre_fruitier', 'arbre_pompon', 'bambou', 'fougere_arbo']);

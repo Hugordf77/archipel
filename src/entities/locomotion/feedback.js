@@ -12,6 +12,8 @@ const TURN_DUST_BANK = 0.18; // rad : le pied extérieur pousse de la poussière
 const CLIMB_HELP_TIMES = 3;
 const CLIMB_HELP_KEYS = 'Sur le tronc : Z / S monter, descendre · Q / D tourner autour · Espace sauter · C lâcher';
 const CLIMB_HELP_PAD = 'Sur le tronc : stick ↑ ↓ monter, descendre · ← → tourner autour · ✕ sauter · ◯ lâcher';
+const MUR_HELP_KEYS = 'Sur le mur : Z / S monter, descendre · Q / D de côté · Espace sauter · C lâcher (au bord du toit : se suspendre)';
+const MUR_HELP_PAD = 'Sur le mur : stick pour grimper · ✕ sauter · ◯ lâcher (au bord du toit : se suspendre)';
 const CLIMB_STATES = new Set(['CLIMB', 'CLIMB_TOP']);
 
 export class LocoFeedback {
@@ -205,8 +207,8 @@ export class LocoFeedback {
         audio?.woodKnock(imp);
         this.rumble(0.3 + Math.min(0.3, imp * 0.05), 0.25, 70);
         if (imp > 4) this.shake(0.02);
-        this.chips(e, 3, 0.6);
-        this.climbHelp();
+        if (e.kind !== 'mur') this.chips(e, 3, 0.6);
+        this.climbHelp(e.kind === 'mur');
         return;
       }
       case 'slideStart':
@@ -216,6 +218,12 @@ export class LocoFeedback {
       case 'slideStop':
         this.chips(e, 2, 0.4);
         return;
+      case 'ledge':
+      case 'toit':
+        // prise du bord du toit ; pieds posés sur les tuiles
+        audio?.woodKnock(e.type === 'toit' ? 2 : 1);
+        this.rumble(0.12, 0.15, 60);
+        return;
       case 'climbTop':
         // au sommet : bruissement des palmes, petite bouffée de feuilles
         audio?.palmRustle();
@@ -223,12 +231,68 @@ export class LocoFeedback {
         return;
       case 'climbJump':
         audio?.jumpSound(e.kind === 'top');
-        this.chips(e, 2, 0.8);
+        if (!e.mur) this.chips(e, 2, 0.8);
         return;
       case 'climbRelease':
         audio?.barkRub(1.5);
         return;
+      // épée et esquives (gameplay/Combat.js : traînée, herbe, cibles)
+      case 'swing': {
+        const fort = e.coup >= 4;
+        audio?.epee(e.coup);
+        this.rumble(fort ? 0.16 : 0.06, fort ? 0.3 : 0.2, fort ? 80 : 50);
+        return;
+      }
+      case 'slash':
+        // le pied qui pousse soulève un peu de poussière
+        this.dust(e.x - fx * 0.2, e.y + 0.04, e.z - fz * 0.2, { size: 0.1, vx: -fx * 0.7, vz: -fz * 0.7, vy: 0.25, life: 0.4 });
+        return;
+      case 'leapOff':
+        audio?.jumpSound(false);
+        this.ring(e, 4, 1, 0.13);
+        return;
+      case 'slam': {
+        // la lame frappe le sol devant les pieds : seul retour franc de l'épée sans cible
+        const c = { ...e, x: e.x + fx * 0.62, z: e.z + fz * 0.62 };
+        const eau = g.player.loco.surface === 'shallow';
+        audio?.impactEpee(g.player.loco.surface);
+        this.ring(c, 11, 2.3, 0.2, eau);
+        for (let i = 0; i < 4; i++) {
+          const o = { vx: fx * (0.4 + i * 0.35) + (Math.random() - 0.5), vz: fz * (0.4 + i * 0.35) + (Math.random() - 0.5), vy: 1.5, grav: 4.5, size: 0.13, life: 0.5, grow: 0.22 };
+          if (eau) this.foam(c.x, e.y + 0.06, c.z, o);
+          else this.dust(c.x, e.y + 0.06, c.z, o);
+        }
+        this.rumble(0.75, 0.45, 130);
+        this.shake(0.09);
+        return;
+      }
+      case 'dodge':
+        audio?.esquive(false);
+        this.rumble(0.08, 0.22, 50);
+        for (let i = 0; i < 3; i++) this.dust(e.x, e.y + 0.04, e.z, { size: 0.13, vx: -fz * e.side * (1 + i * 0.5), vz: fx * e.side * (1 + i * 0.5), vy: 0.3, life: 0.45 });
+        return;
+      case 'flip':
+        audio?.esquive(true);
+        this.rumble(0.1, 0.25, 60);
+        this.ring({ ...e, x: e.x + fx * 0.1, z: e.z + fz * 0.1 }, 5, 1.1, 0.14);
+        return;
+      case 'dodgeLand':
+        audio?.land(e.salto ? 5 : 2.5, g.player.loco.surface);
+        this.rumble(e.salto ? 0.3 : 0.15, e.salto ? 0.25 : 0.12, e.salto ? 80 : 45);
+        this.ring(e, e.salto ? 7 : 4, e.salto ? 1.3 : 0.9, e.salto ? 0.17 : 0.13, g.player.loco.surface === 'shallow');
+        return;
       default:
+    }
+  }
+
+  // un coup d'épée porte (point de contact [x, y, z] absolu) : choc, étincelles claires, petite secousse
+  touche(p, coup) {
+    this.game.audio?.toucheEpee?.(coup);
+    this.rumble(coup >= 4 ? 0.7 : 0.45, 0.4, coup >= 4 ? 110 : 80);
+    this.shake(coup >= 4 ? 0.08 : 0.05);
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.foam(p[0], p[1], p[2], { vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, vy: 1 + Math.random(), grav: 6, size: 0.05, life: 0.3, grow: 0.03, drag: 3 });
     }
   }
 
@@ -245,13 +309,14 @@ export class LocoFeedback {
   }
 
   // Rappel des commandes de la grimpe, aux CLIMB_HELP_TIMES premières accroches (clavier ou manette)
-  climbHelp() {
+  climbHelp(mur = false) {
     const g = this.game;
     const st = g.state?.player;
-    if (!st || (st.aideGrimpe || 0) >= CLIMB_HELP_TIMES) return;
-    st.aideGrimpe = (st.aideGrimpe || 0) + 1;
+    const cle = mur ? 'aideMur' : 'aideGrimpe';
+    if (!st || (st[cle] || 0) >= CLIMB_HELP_TIMES) return;
+    st[cle] = (st[cle] || 0) + 1;
     g.markDirty?.();
-    g.ui?.toast(g.pad?.recent ? CLIMB_HELP_PAD : CLIMB_HELP_KEYS, { icon: 'leaf', duration: 5200 });
+    g.ui?.toast(g.pad?.recent ? (mur ? MUR_HELP_PAD : CLIMB_HELP_PAD) : mur ? MUR_HELP_KEYS : CLIMB_HELP_KEYS, { icon: 'leaf', duration: 5200 });
   }
 
   // effets continus : traînées, souffle, sueur, halètement, champ de vision

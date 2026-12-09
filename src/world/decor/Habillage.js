@@ -12,7 +12,8 @@
 // par une carte de profondeur logicielle de RES m (les triangles du modèle projetés sur le plan du côté, le
 // plus en avant gagne) : plan du mur (profondeur la plus fréquente en bas), étendue, hauteur jusqu'à la
 // corniche, ouvertures (vitres marquées par kit/interieur.js marquerVitres, aTint < 0 ; renfoncements :
-// portes, arcades). Le décor se pose ensuite sur ce relevé, tourné et placé comme chaque pose.
+// portes, arcades), et celles que le modèle déclare (geometry.userData.ouvertures : { cote, u0, u1, v0, v1 }, portes à
+// fleur de mur que la profondeur ne montre pas). Le décor se pose ensuite sur ce relevé, tourné et placé comme chaque pose.
 //
 // Coût : décor fusionné par carreau de CARREAU m (une géométrie « structure », une « fanions » et une « eau »
 // au plus), bâti en étapes sous HABILLAGE.budgetMs par image, du plus proche au plus loin, montré à moins de
@@ -320,6 +321,12 @@ export function* releverFacades(obj) {
     cotes.push(lireCote(carte));
     yield;
   }
+  obj.traverse?.((o) => {
+    for (const { cote, ...q } of o.geometry?.userData?.ouvertures || []) {
+      const c = cotes[cote];
+      if (c && q.u1 > c.u0 && q.u0 < c.u1) c.ouvertures.push({ ...q, vitre: false, appui: c.e0 });
+    }
+  });
   return cotes;
 }
 export const releverFacadesSync = (obj) => fini(releverFacades(obj));

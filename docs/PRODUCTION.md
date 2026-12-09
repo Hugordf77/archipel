@@ -129,7 +129,7 @@ zone `jouable`).
 | Événement | `production/journal.jsonl` | `EVT-000001` |
 
 Relations : une zone a 57 éléments de checklist ; une zone renvoie à une ou plusieurs zones du monde
-ouvert (`jeu.zones`, identifiants des `ZONES` d’`archipel.js`, plus `home` pour Ton île), d’où viennent
+ouvert (`jeu.zones`, identifiants des `ZONES` d’`archipel.js`), d’où viennent
 son aire, ses îles et son biome (jamais recopiés) ; un asset est relié à une zone par les espèces que la
 génération y place (arbres et décor de la zone, sinon du biome), via la référence `kind:` du registre ; une tâche porte sur une zone et plusieurs éléments,
 dépend d'autres tâches, a un seul agent ; un rapport produit des livrables ; un livrable a plusieurs
@@ -222,7 +222,7 @@ Statut calculé de la zone, dans cet ordre :
 `/dashboard.html#chantier`, module `dashboard/chantier.js`, servi par le dashboard existant.
 
 - **Monde du jeu** (vue par défaut) : le monde ouvert de 6 × 4 km (GEN_VERSION 4), silhouettes calculées
-  par le générateur du jeu (`islandgen.js`, comme la carte M ; `home/terrain.js` ; îles du ciel), et par-dessus
+  par le générateur du jeu (`islandgen.js`, comme la carte M ; îles du ciel), et par-dessus
   les aires (ellipses) des zones du jeu de chaque zone du checklist. La carte n’invente donc pas une
   synchronisation : ce qu’elle montre du monde vient du code du jeu. Une zone du jeu sans zone du
   checklist serait signalée sous la carte (aucune aujourd’hui).

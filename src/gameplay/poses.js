@@ -9,7 +9,7 @@
 // (physique.js d'un élément de lieu, encombrement d'une espèce, sinon un cercle tiré de la taille).
 // Retraits : masqués comme une récolte (IslandManager.hiddenItems / setItemVisibleById), obstacle compris.
 // Lieux : effacés du maillage fusionné de l'île, obstacles et planchers compris (setLieuVisible), puis
-// écartés de l'assemblage aux chargements suivants (lieuxRetires). Pas l'île de départ (décor à part).
+// écartés de l'assemblage aux chargements suivants (lieuxRetires). Pas le mobilier du départ ni le port (world/PlaceDepart.js).
 // En dev, chaque changement est écrit par le serveur (POST /__poses, vite.config.js).
 //
 // Outil « Pose » du mode Création : un fantôme du modèle choisi suit le sol visé ; clic : poser ;
@@ -21,7 +21,7 @@
 // du kit, face par face ; au-delà de LOIN_MUR m, la version allégée garde les couleurs sans le relief.
 import * as THREE from 'three';
 import { U, ORIGIN, LAYER_SHADOW } from '../core/globals.js';
-import { groundAt, addObstacles, removeObstacles, addPlanchers, removePlanchers, pickGround } from '../world/navigation.js';
+import { groundAt, addObstacles, removeObstacles, addPlanchers, removePlanchers, addMurs, removeMurs, pickGround } from '../world/navigation.js';
 import { xz, obstaclesBattant } from '../models/kit/salle.js';
 import { uid } from '../core/state.js';
 import { ENCOMBREMENT } from '../models/physique.gen.js';
@@ -32,11 +32,39 @@ const PAS = Math.PI / 12;
 const MODELE_DEFAUT = 'BAT-025';
 
 // obstacles en coordonnées absolues d'une pose : locaux [[x, z, r]] tournés de rot autour de Y
-// (même convention que rotation.y de Three et que IslandManager.collectParts)
-export function obstaclesDePose(locaux, pose) {
+// (même convention que rotation.y de Three et que IslandManager.collectParts). Quatrième valeur ou haut :
+// hauteur au-dessus du pied où l'obstacle s'arrête, cinquième : où il commence (navigation.js) ; mur : repère du bâtiment grimpable
+export function obstaclesDePose(locaux, pose, { haut, mur } = {}) {
   const cs = Math.cos(pose.rot || 0);
   const sn = Math.sin(pose.rot || 0);
-  return locaux.map(([ox, oz, r]) => ({ x: pose.x + ox * cs + oz * sn, z: pose.z - ox * sn + oz * cs, r }));
+  return locaux.map(([ox, oz, r, h = haut, bas]) => {
+    const o = { x: pose.x + ox * cs + oz * sn, z: pose.z - ox * sn + oz * cs, r };
+    if (h !== undefined) o.haut = (pose.y || 0) + h;
+    if (bas !== undefined) o.bas = (pose.y || 0) + bas;
+    if (mur) o.mur = mur;
+    return o;
+  });
+}
+
+// Escalade d'un bâtiment posé (physique.js : escalade.murs, escalade.toits) en coordonnées absolues ; mur :
+// repère partagé entre ses pans et ses obstacles
+export function escaladeDePose(E, pose, mur = {}) {
+  const cs = Math.cos(pose.rot || 0);
+  const sn = Math.sin(pose.rot || 0);
+  const y = pose.y || 0;
+  const X = (x, z) => x * cs + z * sn;
+  const Z = (x, z) => -x * sn + z * cs;
+  return {
+    mur,
+    murs: E.murs.map((p) => ({
+      kind: 'mur', mur, ax: pose.x + X(...p.a), az: pose.z + Z(...p.a), bx: pose.x + X(...p.b), bz: pose.z + Z(...p.b), nx: X(...p.n), nz: Z(...p.n),
+      bas: y + p.bas, ya: y + p.ya, yb: y + p.yb, debord: p.debord, pente: p.pente, portee: p.portee, sous: p.sous,
+    })),
+    toits: E.toits.map((d) => ({
+      x0: pose.x + X(d.x0, d.z0), z0: pose.z + Z(d.x0, d.z0), x1: pose.x + X(d.x1, d.z1), z1: pose.z + Z(d.x1, d.z1), w: d.w, y0: y + d.y0, y1: y + d.y1, toit: true,
+      ...(d.courbe ? { courbe: { ...d.courbe, c: [pose.x + X(...d.courbe.c), pose.z + Z(...d.courbe.c)] } } : {}),
+    })),
+  };
 }
 
 // obstacles locaux d'un modèle : physique.js des lieux, sinon un cercle (≈ 40 % de la plus petite
@@ -205,7 +233,7 @@ export class Poses {
     }
     const b = m.build(q);
     if (q.faces?.length) appliquerFaces(b.object3d, q.faces, { leger });
-    return { m, q, obj: b.object3d, anim: b.anim, portes: b.portes, salle: b.salle, decks: b.decks };
+    return { m, q, obj: b.object3d, anim: b.anim, portes: b.portes, salle: b.salle, decks: b.decks, escalade: b.escalade };
   }
 
   // --- bâtiments visitables (kit/interieur.js, kit/salle.js) : planchers, portes, salle ----------------
@@ -219,7 +247,7 @@ export class Poses {
     };
   }
 
-  ajouterSalle(p, c) {
+  ajouterSalle(p, c, mur) {
     if (!c.portes?.length || !c.salle) return null;
     const R = Poses.repere(p);
     const S = c.salle;
@@ -229,9 +257,11 @@ export class Poses {
       return { x0, z0, x1, z1, w: d.w, y0: p.y + d.y0, y1: p.y + d.y1, sag: d.sag || 0 };
     });
     addPlanchers(planchers);
+    // portes d'un bâtiment grimpable : sans effet sur qui marche sur le toit
+    const opt = mur ? { haut: c.escalade.hautPorte, mur } : undefined;
     const portes = c.portes.map((d, i) => {
       const P = d.obj.userData.porte;
-      const ferme = obstaclesDePose(P.ferme || [], p);
+      const ferme = obstaclesDePose(P.ferme || [], p, opt);
       addObstacles(ferme);
       const [cx, cz] = R.abs(...xz(S.porte.cote, S.porte.u, S.porte.plan));
       // côté d'approche (clic) : devant la porte, du côté où se tient le joueur
@@ -244,7 +274,7 @@ export class Poses {
         if (!j) return dehors;
         return Math.hypot(j.x - dehors[0], j.z - dehors[1]) <= Math.hypot(j.x - dedans[0], j.z - dedans[1]) ? dehors : dedans;
       };
-      const etat = { id: `porte:${p.id}:${i}`, obj: d.obj, angle: d.angle, k: 0, ouvrir: false, ferme, battant: [], p, S, R };
+      const etat = { id: `porte:${p.id}:${i}`, obj: d.obj, angle: d.angle, k: 0, ouvrir: false, ferme, battant: [], p, S, R, opt };
       this.game.interactions?.add({
         id: etat.id, pos: new THREE.Vector3(cx, p.y + S.y0 + 1.2, cz), radius: 2.2, promptHeight: 0.4,
         approach: { get x() { return cote()[0]; }, get z() { return cote()[1]; } },
@@ -333,7 +363,7 @@ export class Poses {
         e.k = k;
         e.obj.rotation.y = e.angle * (k * k * (3 - 2 * k));
         if (k === 1 && !e.battant.length) {
-          e.battant = obstaclesDePose(obstaclesBattant(e.S, e.angle), e.p);
+          e.battant = obstaclesDePose(obstaclesBattant(e.S, e.angle), e.p, e.opt);
           addObstacles(e.battant);
         }
       }
@@ -352,7 +382,12 @@ export class Poses {
     c.obj.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(c.obj);
     this.group.add(c.obj);
-    const obstacles = obstaclesDePose(obstaclesLocaux(c.m, c.q, this.reg.partModel), p);
+    const esc = c.escalade ? escaladeDePose(c.escalade, p) : null;
+    if (esc) {
+      addMurs(esc.murs);
+      addPlanchers(esc.toits);
+    }
+    const obstacles = obstaclesDePose([...obstaclesLocaux(c.m, c.q, this.reg.partModel), ...(c.escalade?.obstacles || [])], p, { mur: esc?.mur });
     addObstacles(obstacles);
     // pièce de mur : version allégée posée au même endroit, montrée au loin (update) ; bâtiment qui a une
     // variante allégée (v : 1, DA : au-delà de 4 000 triangles) et pas de faces personnalisées (leurs
@@ -378,8 +413,8 @@ export class Poses {
       c.obj.traverse((o) => o.isMesh && o.layers.disable(LAYER_SHADOW));
     }
     if (leger) Poses.niveau({ obj: c.obj, leger }, false);
-    const salle = this.ajouterSalle(p, c);
-    this.vues.set(p.id, { obj: c.obj, anim: c.anim, obstacles, r: rayonEmprise(c.m), box, m: c.m, leger, loin: allegee ? (relief ? LOIN_RELIEF : LOIN_BAT) : LOIN_MUR, x: p.x, z: p.z, salle });
+    const salle = this.ajouterSalle(p, c, esc?.mur);
+    this.vues.set(p.id, { obj: c.obj, anim: c.anim, obstacles, r: rayonEmprise(c.m), box, m: c.m, leger, loin: allegee ? (relief ? LOIN_RELIEF : LOIN_BAT) : LOIN_MUR, x: p.x, z: p.z, salle, esc });
   }
 
   // version montrée : fine, ou allégée au loin ; de près, la version allégée reste dans la scène pour sa seule
@@ -401,6 +436,10 @@ export class Poses {
     this.group.remove(v.obj);
     if (v.leger) this.group.remove(v.leger);
     removeObstacles(v.obstacles);
+    if (v.esc) {
+      removeMurs(v.esc.murs);
+      removePlanchers(v.esc.toits);
+    }
     this.retirerSalle(v.salle);
     this.vues.delete(id);
   }

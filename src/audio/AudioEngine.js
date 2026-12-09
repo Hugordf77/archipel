@@ -27,7 +27,7 @@ export class AudioEngine {
     this.volumes = { ...volumes };
     this.ctx = null;
     this.muted = false;
-    this.info = { coast: 0.5, waterfall: 0, night: 0, rain: 0, wind: 0.5, focus: false };
+    this.info = { coast: 0.5, night: 0, rain: 0, wind: 0.5, focus: false };
     this.timers = { bird: 2, gull: 12, cricket: 1, note: 1, pad: 2, drop: 0, step: 0 };
     this.wavePhase = 0;
     this.waveCrash = 0;
@@ -263,15 +263,6 @@ export class AudioEngine {
     this.windGain = c.createGain();
     this.windGain.gain.value = 0;
     wind.connect(this.windFilter).connect(this.windGain).connect(A);
-    // cascade
-    const fall = this.loop(this.noise.white);
-    const ff = c.createBiquadFilter();
-    ff.type = 'bandpass';
-    ff.frequency.value = 1100;
-    ff.Q.value = 0.5;
-    this.fallGain = c.createGain();
-    this.fallGain.gain.value = 0;
-    fall.connect(ff).connect(this.fallGain).connect(A);
     // pluie
     const rain = this.loop(this.noise.pink);
     const rf = c.createBiquadFilter();
@@ -336,7 +327,6 @@ export class AudioEngine {
     const w = 0.55 + 0.45 * Math.sin(t * 0.13) * Math.sin(t * 0.071 + 1);
     this.windGain.gain.setTargetAtTime((0.025 + w * 0.05) * (0.6 + I.wind * 0.8) * (1 + I.rain * 0.5) * (I.sailing ? 1.7 : 1), t, 0.5);
     this.windFilter.frequency.setTargetAtTime(380 + w * 520, t, 0.6);
-    this.fallGain.gain.setTargetAtTime(I.waterfall * 0.16, t, 0.3);
     this.rainGain.gain.setTargetAtTime(I.rain * 0.16, t, 0.6);
     this.rainLowGain.gain.setTargetAtTime(I.rain * 0.2, t, 0.6);
 
@@ -676,6 +666,49 @@ export class AudioEngine {
     const a = Math.max(0.3, Math.min(1, v / 4));
     this.noiseBurst({ t0, freq: 700 + 500 * a, q: 1.4, peak: 0.016 * a, attack: 0.01, decay: 0.09, kind: 'pink' });
     this.noiseBurst({ t0: t0 + 0.02, type: 'highpass', freq: 2600, q: 0.7, peak: 0.006 * a, attack: 0.005, decay: 0.05 });
+  }
+
+  // sifflement de la lame, propre à chaque coup : 1 diagonal (descend), 2 latéral (file de côté), 3 diagonal inverse
+  // (remonte), 4 latéral ample (long et grave), 5 saut vertical (plonge)
+  epee(coup = 1) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    const S = {
+      1: { f: 2300, v: 850, d: 0.12, p: 0.05, pan: 0 },
+      2: { f: 1500, v: 2500, d: 0.14, p: 0.05, pan: -0.25 },
+      3: { f: 1000, v: 3100, d: 0.12, p: 0.05, pan: 0.15 },
+      4: { f: 720, v: 2000, d: 0.23, p: 0.075, pan: -0.3 },
+      5: { f: 2700, v: 480, d: 0.19, p: 0.075, pan: 0 },
+    }[coup] || { f: 2000, v: 900, d: 0.12, p: 0.05, pan: 0 };
+    const k = 0.95 + Math.random() * 0.1;
+    this.noiseBurst({ t0, freq: S.f * k, q: 2.2, peak: S.p, attack: 0.03, decay: S.d, sweep: S.v * k, pan: S.pan });
+    this.noiseBurst({ t0: t0 + 0.01, type: 'highpass', freq: 5200, q: 0.5, peak: S.p * 0.22, attack: 0.025, decay: S.d * 0.7, kind: 'pink', pan: S.pan });
+    if (coup >= 4) this.noiseBurst({ t0, type: 'lowpass', freq: 420, peak: 0.04, attack: 0.05, decay: S.d, kind: 'pink' });
+  }
+
+  // saut vertical : la lame et les pieds frappent le sol
+  impactEpee(surface = 'grass') {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(120, { t0, type: 'sine', peak: 0.16, attack: 0.003, decay: 0.2, glide: 48 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: surface === 'wood' ? 1500 : 800, peak: 0.12, attack: 0.002, decay: 0.12, kind: 'pink' });
+    this.noiseBurst({ t0: t0 + 0.03, type: 'bandpass', freq: 2200, q: 0.8, peak: 0.025, attack: 0.01, decay: 0.18, sweep: 900 });
+  }
+
+  // un coup porte sur une cible
+  toucheEpee(coup = 1) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(coup >= 4 ? 190 : 260, { t0, type: 'triangle', peak: 0.12, attack: 0.002, decay: 0.1, glide: 90 });
+    this.noiseBurst({ t0, freq: 3000, q: 1.5, peak: 0.06, attack: 0.002, decay: 0.07 });
+  }
+
+  // esquive de côté (bref) ou salto arrière (souffle qui tourne)
+  esquive(salto = false) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.noiseBurst({ t0, freq: salto ? 500 : 800, q: 1.1, peak: 0.045, attack: 0.03, decay: salto ? 0.3 : 0.14, sweep: salto ? 1500 : 1700, kind: 'pink' });
+    this.tone(salto ? 240 : 300, { t0, type: 'triangle', peak: 0.03, attack: 0.004, decay: 0.1, glide: salto ? 460 : 420 });
   }
 
   // herbe fauchée à l'épée : bruissement bref, plus fourni quand l'herbe était haute (amount 0 à 1)

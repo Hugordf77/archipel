@@ -29,7 +29,7 @@ export function vieValide(raw, T = VIE) {
 }
 
 // états du moteur où le corps tient à quelque chose (la chute repart de là)
-const ACCROCHE = new Set(['CLIMB', 'CLIMB_TOP', 'SWIM']);
+const ACCROCHE = new Set(['CLIMB', 'CLIMB_TOP', 'WALL_CLIMB', 'LEDGE', 'MANTLE', 'SWIM']);
 // états où le joueur est posé, debout, sur un sol où l'on peut le ramener
 const SOL = new Set(['IDLE', 'WALK', 'RUN', 'SPRINT', 'TURN', 'PIVOT', 'SKID']);
 
@@ -127,9 +127,9 @@ export class Vie {
 
     g.ui?.coeurs?.montrer(!g.creation?.actif);
     if (this.ko) return;
-    // dernier sol sûr : à pied, posé, debout, hors de l'eau
+    // dernier sol sûr : à pied, posé, debout, hors de l'eau, pas sur un toit
     this.solT -= dt;
-    if (this.solT <= 0 && this.active && L.grounded && !P.swimming && SOL.has(L.state)) {
+    if (this.solT <= 0 && this.active && L.grounded && !L.toit && !P.swimming && SOL.has(L.state)) {
       this.solT = VIE.solSurPas;
       this.solSur = { x: p.x, y: p.y, z: p.z, facing: P.facing };
     }

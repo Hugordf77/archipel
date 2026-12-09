@@ -24,6 +24,9 @@ function lerpAngle(a, b, t) {
 
 // Caméra à la troisième personne : suit une cible, ou tourne lentement
 // autour d'un point en mode « contemplation » (pendant les sessions de focus).
+// distances (m) que R2 parcourt à pied
+export const DISTANCES = [10, 17, 25];
+
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -157,6 +160,12 @@ export class CameraRig {
   rotate(dYaw, dPitch) {
     this.yaw += dYaw;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, this.limits.minPitch, this.limits.maxPitch);
+  }
+
+  // R2 à pied : près, normal, loin, à tour de rôle (depuis une distance libre, la suivante plus loin)
+  cycleZoom() {
+    this.distance = DISTANCES.find((d) => d > this.distance + 0.5) ?? DISTANCES[0];
+    return this.distance;
   }
 
   zoom(factor) {

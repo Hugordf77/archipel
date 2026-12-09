@@ -1,12 +1,9 @@
 import * as THREE from 'three';
-import { LAYOUT, heightAt, smooth, distToPolyline } from './home/terrain.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { cielAt } from './ciel/relief.js';
 
-// Toutes les coordonnées de ce module sont absolues (origine du monde = île de départ).
-// L'île de départ est dessinée à la main ; au-delà, un « fournisseur » (le gestionnaire
-// d'îles) donne le relief des îles générées. En pleine mer : le fond, très bas.
-export const HOME_EXTENT = 40;
+// Toutes les coordonnées de ce module sont absolues. Un « fournisseur » (le gestionnaire d'îles) donne le
+// relief des îles générées, quand elles sont chargées. En pleine mer : le fond, très bas.
 const SEA_FLOOR = -16;
 let provider = null;
 let waterProvider = null;
@@ -18,7 +15,6 @@ export function setWaterProvider(fn) {
   waterProvider = fn;
 }
 export function waterLevelAt(x, z) {
-  if (isHome(x, z)) return 0;
   return waterProvider ? waterProvider(x, z) : 0;
 }
 // Hauteur de référence (m) : celle du joueur, posée à chaque image (Player, AirRide). Au-dessus d'une
@@ -33,97 +29,121 @@ export function cielSous(x, z) {
   return cielAt(x, z, groundRef);
 }
 function terrainY(x, z) {
-  if (Math.abs(x) < HOME_EXTENT && Math.abs(z) < HOME_EXTENT) return heightAt(x, z);
   const s = cielSous(x, z);
   if (s) return s.top;
   const h = provider ? provider(x, z) : null;
   return h ?? SEA_FLOOR;
 }
-export const isHome = (x, z) => Math.abs(x) < HOME_EXTENT && Math.abs(z) < HOME_EXTENT;
+// Le relief est-il connu en (x, z) ? Faux sur une île pas encore chargée (et en pleine mer) : un objet posé
+// trop tôt tomberait au fond de la mer
+export const solCharge = (x, z) => !provider || provider(x, z) != null;
 
-// Ponton et pont : surfaces marchables posées au-dessus de l'eau
-let bridge = null;
-export function setBridge(spot) {
-  bridge = spot;
-}
-
-function pierY(x, z) {
-  const P = LAYOUT.pier;
-  if (Math.abs(x - P.x) > P.w / 2 + 0.05) return null;
-  if (z < P.z0 - 1.4 || z > P.z1 + 0.2) return null;
-  // petite rampe d'accès depuis la plage
-  const start = heightAt(x, P.z0 - 1.4);
-  return THREE.MathUtils.lerp(start, P.h + 0.05, smooth(P.z0 - 1.4, P.z0 + 0.1, z));
-}
-
-function bridgeY(x, z) {
-  if (!bridge) return null;
-  if (x < bridge.x0 - 0.1 || x > bridge.x1 + 0.1 || Math.abs(z - bridge.z) > bridge.w / 2) return null;
-  const t = THREE.MathUtils.clamp((x - bridge.x0) / (bridge.x1 - bridge.x0), 0, 1);
-  return bridge.base + Math.sin(t * Math.PI) * 0.38 + 0.05;
-}
-
-// Planchers posés (bâtiments visitables posés en mode Création, gameplay/poses.js) : segments de largeur w,
+// Planchers posés (bâtiments visitables posés en mode Création, gameplay/poses.js ; ponton du port, PlaceDepart) : segments de largeur w,
 // hauteurs y0, y1 aux deux bouts, en coordonnées absolues (format des decks des lieux) ; un plancher
 // l'emporte sur le relief s'il n'est pas plus de 0,4 m dessous (comme IslandManager.heightAt)
 const planchers = new Set();
+// Pans de toit marchables (plancher marqué toit : true) : seulement pour qui donne la hauteur de ses pieds à
+// groundAt (le joueur) ; pour tous les autres appels (habitants, caméra, pose d'objets), ils n'existent pas
+const toits = new Set();
+const MARCHE_TOIT = 0.4; // m : un pan jusqu'à cette hauteur au-dessus des pieds est atteignable (stepUp)
 export function addPlanchers(list) {
   for (const d of list) {
     const m = d.w / 2;
     d._b = [Math.min(d.x0, d.x1) - m, Math.max(d.x0, d.x1) + m, Math.min(d.z0, d.z1) - m, Math.max(d.z0, d.z1) + m];
-    planchers.add(d);
+    (d.toit ? toits : planchers).add(d);
   }
 }
 export function removePlanchers(list) {
-  for (const d of list) planchers.delete(d);
+  for (const d of list) (d.toit ? toits : planchers).delete(d);
+}
+// hauteur du plancher d en (x, z), ou null à côté
+function surPlancher(d, x, z) {
+  const B = d._b;
+  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return null;
+  const dx = d.x1 - d.x0;
+  const dz = d.z1 - d.z0;
+  const t = ((x - d.x0) * dx + (z - d.z0) * dz) / (dx * dx + dz * dz || 1e-9);
+  if (t < 0 || t > 1) return null;
+  const ex = x - d.x0 - dx * t;
+  const ez = z - d.z0 - dz * t;
+  if (ex * ex + ez * ez > (d.w / 2) * (d.w / 2)) return null;
+  let y = d.y0 + (d.y1 - d.y0) * t - Math.sin(t * Math.PI) * (d.sag || 0);
+  // toit retroussé : les bouts du faîtage se relèvent (models/kit/escalade.js)
+  const C = d.courbe;
+  if (C) y += C.k * (1 - t) * (((x - C.c[0]) * dz - (z - C.c[1]) * dx) ** 2 / ((dx * dx + dz * dz) * C.demi * C.demi));
+  return y;
 }
 function plancherY(x, z, h) {
   let best = null;
   for (const d of planchers) {
-    const B = d._b;
-    if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue;
-    const dx = d.x1 - d.x0;
-    const dz = d.z1 - d.z0;
-    const t = ((x - d.x0) * dx + (z - d.z0) * dz) / (dx * dx + dz * dz || 1e-9);
-    if (t < 0 || t > 1) continue;
-    const ex = x - d.x0 - dx * t;
-    const ez = z - d.z0 - dz * t;
-    if (ex * ex + ez * ez > (d.w / 2) * (d.w / 2)) continue;
-    const y = d.y0 + (d.y1 - d.y0) * t - Math.sin(t * Math.PI) * (d.sag || 0);
-    if (y > h - 0.4 && (best === null || y > best)) best = y;
+    const y = surPlancher(d, x, z);
+    if (y !== null && y > h - 0.4 && (best === null || y > best)) best = y;
   }
   return best;
 }
+// Un pan de toit traverse-t-il le corps en (x, z) : trop haut pour y monter depuis les pieds (pieds), plus
+// bas que la tête (pieds + corps) ?
+export function toitDevant(x, z, pieds, corps) {
+  for (const d of toits) {
+    const y = surPlancher(d, x, z);
+    if (y !== null && y > pieds + MARCHE_TOIT && y < pieds + corps) return true;
+  }
+  return false;
+}
 
-// Hauteur du sol marchable et type de surface (pour les pas)
-export function groundAt(x, z) {
+// Hauteur du sol marchable et type de surface (pour les pas). Avec pieds (hauteur des pieds, m), les toits
+// comptent : le sol est la plus haute surface atteignable depuis là (dans la maison, le plancher ; sur le
+// toit, le toit, avec toit : true et sa pente gx, gz). Sans pieds, jamais de toit.
+export function groundAt(x, z, pieds) {
+  const g = solAt(x, z);
+  if (pieds === undefined || !toits.size) return g;
+  let best = g.y;
+  let pan = null;
+  for (const d of toits) {
+    const y = surPlancher(d, x, z);
+    if (y !== null && y > best && y <= pieds + MARCHE_TOIT) {
+      best = y;
+      pan = d;
+    }
+  }
+  if (!pan) return g;
+  const dx = pan.x1 - pan.x0;
+  const dz = pan.z1 - pan.z0;
+  const k = (pan.y1 - pan.y0) / (dx * dx + dz * dz || 1e-9);
+  return { y: best, surface: 'wood', deck: true, toit: true, gx: dx * k, gz: dz * k };
+}
+function solAt(x, z) {
   const h = terrainY(x, z);
   if (planchers.size) {
     const y = plancherY(x, z, h);
     if (y !== null) return { y: Math.max(y, h), surface: 'wood', deck: true };
   }
-  if (!isHome(x, z)) return { y: h, surface: h < 0.75 ? (h < -0.3 ? 'water' : 'sand') : 'grass', deck: false };
-  const py = pierY(x, z);
-  if (py !== null && py > h - 0.05) return { y: Math.max(py, h), surface: 'wood', deck: true };
-  const by = bridgeY(x, z);
-  if (by !== null) return { y: by, surface: 'wood', deck: true };
-  let surface = 'grass';
-  if (h < 0.75) surface = 'sand';
-  return { y: h, surface, deck: false };
+  return { y: h, surface: h < 0.75 ? (h < -0.3 ? 'water' : 'sand') : 'grass', deck: false };
 }
 
 // Profondeur d'eau sous un point (0 si sec)
 export function waterDepth(x, z) {
   if (cielSous(x, z)) return 0;
-  if (!isHome(x, z)) return Math.max(0, waterLevelAt(x, z) - terrainY(x, z));
-  const h = heightAt(x, z);
-  const pd = Math.hypot(x - LAYOUT.pond.x, z - LAYOUT.pond.z);
-  if (pd < LAYOUT.pond.r + 0.6) return Math.max(0, LAYOUT.pond.level - h);
-  if (h > 2.2 && distToPolyline(x, z, LAYOUT.river).d < 1.1) return Math.max(0, LAYOUT.riverLevel - h);
-  return Math.max(0, -h);
+  return Math.max(0, waterLevelAt(x, z) - terrainY(x, z));
 }
 
-// Obstacles ronds { x, z, r } rangés dans une grille de 8 m (r ≤ 4 m)
+// Distance (m) à la mer la plus proche, au plus max : anneaux de 16 points (bruit des vagues)
+export function distanceMer(x, z, max = 48) {
+  const mer = (px, pz) => !cielSous(px, pz) && waterLevelAt(px, pz) <= 0.01 && terrainY(px, pz) < -0.1;
+  if (mer(x, z)) return 0;
+  for (let r = 4; r < max; r *= 1.5) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      if (mer(x + Math.cos(a) * r, z + Math.sin(a) * r)) return r;
+    }
+  }
+  return max;
+}
+
+// Obstacles ronds { x, z, r } rangés dans une grille de 8 m (r ≤ 4 m). En option : haut (m, absolu), ignoré
+// par qui donne la hauteur de ses pieds à pushOut ou obstacleAt et se tient au-dessus (murs sous un toit) ; bas
+// (m, absolu), n'arrête que celui-là, au-dessus (souche de cheminée : rien au rez-de-chaussée) ;
+// mur, repère partagé avec les pans grimpables du bâtiment (ignore peut le désigner : mur qu'on quitte)
 const CELL = 8;
 const grid = new Map();
 const cellKey = (i, j) => i * 73856093 + j * 19349663;
@@ -220,6 +240,33 @@ export function troncsProches(x, z, rayon, out = []) {
   return out;
 }
 
+// Pans de mur grimpables (gameplay/poses.js, physique.js des bâtiments : escalade.murs), en coordonnées
+// absolues : segment a → b au nu du mur, normale n vers l'extérieur, bas, bord du toit à chaque bout (ya, yb),
+// débord, pente du toit vers l'intérieur. Même objet d'une image à l'autre tant que le bâtiment est posé.
+const pansMur = new Set();
+export function addMurs(list) {
+  for (const p of list) pansMur.add(p);
+}
+export function removeMurs(list) {
+  for (const p of list) pansMur.delete(p);
+}
+// pans dont le segment passe à moins de rayon (m) de (x, z) : remplit out (vidé d'abord) et le renvoie
+export function mursProches(x, z, rayon, out = []) {
+  out.length = 0;
+  for (const p of pansMur) {
+    const dx = p.bx - p.ax;
+    const dz = p.bz - p.az;
+    const t = Math.min(1, Math.max(0, ((x - p.ax) * dx + (z - p.az) * dz) / (dx * dx + dz * dz)));
+    const ex = x - p.ax - dx * t;
+    const ez = z - p.az - dz * t;
+    if (ex * ex + ez * ez < rayon * rayon) out.push(p);
+  }
+  return out;
+}
+
+// obstacle à ne pas compter : celui qu'on quitte (ou tout son mur), ou plus bas que les pieds
+const passe = (o, ignore, pieds) => (ignore !== null && (o === ignore || o.mur === ignore)) || (pieds !== undefined && o.haut !== undefined && pieds >= o.haut) || (o.bas !== undefined && !(pieds >= o.bas));
+
 // Peut-on se tenir en (x, z) en venant d'une hauteur fromY, après un pas de longueur dist ?
 export function canStand(x, z, fromY, dist) {
   const g = groundAt(x, z);
@@ -230,9 +277,9 @@ export function canStand(x, z, fromY, dist) {
 }
 
 // Repousse un cercle (joueur) hors des obstacles (sauf ignore : le tronc que le joueur vient de quitter)
-export function pushOut(pos, radius = 0.32, ignore = null) {
+export function pushOut(pos, radius = 0.32, ignore = null, pieds = undefined) {
   near(pos.x, pos.z, (o) => {
-    if (o === ignore) return false;
+    if (passe(o, ignore, pieds)) return false;
     const dx = pos.x - o.x;
     const dz = pos.z - o.z;
     const r = o.r + radius;
@@ -248,10 +295,10 @@ export function pushOut(pos, radius = 0.32, ignore = null) {
 
 // Premier obstacle qui chevauche le cercle (x, z, radius), ou null (ignore : obstacle à ne pas compter)
 let found = null;
-export function obstacleAt(x, z, radius = 0.32, ignore = null) {
+export function obstacleAt(x, z, radius = 0.32, ignore = null, pieds = undefined) {
   found = null;
   near(x, z, (o) => {
-    if (o === ignore) return false;
+    if (passe(o, ignore, pieds)) return false;
     const dx = x - o.x;
     const dz = z - o.z;
     const r = o.r + radius;
@@ -266,6 +313,7 @@ export function obstacleAt(x, z, radius = 0.32, ignore = null) {
 
 export function blockedByObstacle(x, z, radius = 0.32) {
   return near(x, z, (o) => {
+    if (o.bas !== undefined) return false;
     const dx = x - o.x;
     const dz = z - o.z;
     const r = o.r + radius;

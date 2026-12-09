@@ -1,5 +1,6 @@
 {
   "zone_id": "ZONE-ILE-VERTE",
+  "mise_a_jour": "Ton île (« home », le départ en (0, 0)) est supprimée du jeu depuis le 08/12/2026 : la partie commence devant la ville (0, −718) et le port du joueur est sur la plage sud de la Grande Île (−8, −127), voir src/world/depart.js. Tout ce que cette fiche dit de Ton île est historique.",
   "version": 3,
   "redige_par": "world-designer",
   "tache": "TASK-ILE-VERTE-006",

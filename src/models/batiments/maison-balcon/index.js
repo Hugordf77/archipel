@@ -570,7 +570,7 @@ export function maisonBalcon(p) {
   return {
     solid: b, glow: g, interieur, salle: SALLE,
     portes: [{ geo: vantailMobile(bp, [G0.x, 0, G0.z]), pivot: [G0.x, 0, G0.z], angle: G0.angle, ferme: obstaclesPorteFermee(SALLE, { r: RMUR }) }],
-    obstacles: lire(physique.obstacles, p), decks: lire(physique.decks, p),
+    obstacles: lire(physique.obstacles, p), decks: lire(physique.decks, p), escalade: physique.escalade,
   };
 }
 

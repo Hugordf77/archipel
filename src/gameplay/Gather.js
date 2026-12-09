@@ -7,7 +7,7 @@ import { toonMaterial } from '../render/shaders/materials.js';
 import { ITEMS } from '../data/items.js';
 import { HARVEST, TOOL_NAMES, TIER_NAMES, strikeTime, rollDrops, flowerItemFor, rollFish, rollBug } from '../data/harvest.js';
 import { BIOMES } from '../world/islands/biomes.js';
-import { groundAt, waterDepth, blockedByObstacle, isHome } from '../world/navigation.js';
+import { groundAt, waterDepth, blockedByObstacle, solCharge } from '../world/navigation.js';
 import { h, replay } from '../ui/dom.js';
 import { kindModel } from '../models/vegetation.js';
 import { outilGeometry } from '../models/personnage/index.js';
@@ -117,7 +117,6 @@ export class Gather {
       if (waterDepth(a.x, a.z) > 0.25) return null;
       const v = g.islands.vertexAt(a.x, a.z);
       const gy = groundAt(a.x, a.z).y;
-      if (!v && isHome(a.x, a.z) && gy > 0.85) return null; // l'île de départ : seulement la plage
       return { mode: 'dig', x: a.x, z: a.z, v, y: gy, label: g.input.run ? 'Remblayer (Maj)' : 'Creuser', item: sel };
     }
     if (tool === 'filet') {
@@ -341,7 +340,7 @@ export class Gather {
       });
       return true;
     }
-    // île de départ : on prend du sable sur la plage, sans changer le relief dessiné
+    // sol sans sommet à terrasser (île céleste…) : on prend du sable, sans changer le relief
     this.busy = { t: 0, dur: 0.9, strikes: 2, tool: 'pelle', nextStrike: 0.4 };
     g.player.faceTowards(t.x, t.z);
     g.player.playAction('dig', 0.9, () => {
@@ -382,7 +381,7 @@ export class Gather {
     if (model.solid) group.add(new THREE.Mesh(model.solid, g.islands.mats.solid));
     if (model.clumpGeo) group.add(new THREE.Mesh(model.clumpGeo, g.islands.mats.foliage));
     g.scene.add(group);
-    const rec = { ...p, y: group.position.y, group, grow: 0, src: p };
+    const rec = { ...p, y: group.position.y, group, grow: 0, src: p, pose: solCharge(p.x, p.z) };
     this.planted.push(rec);
     this.growPlanted(rec);
   }
@@ -398,7 +397,14 @@ export class Gather {
     this.growT = (this.growT || 0) - dt;
     if (this.growT > 0) return;
     this.growT = 2;
-    for (const p of this.planted) if (p.grow < 1) this.growPlanted(p);
+    for (const p of this.planted) {
+      // arbre relu de la sauvegarde avant que son île soit chargée : posé au sol dès qu'il est connu
+      if (!p.pose && solCharge(p.x, p.z)) {
+        p.pose = true;
+        p.y = p.group.position.y = groundAt(p.x, p.z).y - 0.04;
+      }
+      if (p.grow < 1) this.growPlanted(p);
+    }
   }
 
   removePlanted(rec) {
@@ -547,7 +553,7 @@ export class Gather {
     const P = g.player.pos;
     const night = (g.world.dayCycle.hour >= 20 || g.world.dayCycle.hour < 5.5);
     const beach = groundAt(P.x, P.z).y < 1.3;
-    const flowers = g.islands.itemsNear(P.x, P.z, 5).filter((c) => c.kind === 'fleurs' || c.kind === 'fleur_champ' || c.kind === 'herbe').length + (isHome(P.x, P.z) ? 4 : 0);
+    const flowers = g.islands.itemsNear(P.x, P.z, 5).filter((c) => c.kind === 'fleurs' || c.kind === 'fleur_champ' || c.kind === 'herbe').length;
     this.refreshHeld(t.item.id);
     this.busy = { t: 0, dur: 0.8, strikes: 0, nextStrike: 99 };
     g.player.playAction('chop', 0.8, () => {

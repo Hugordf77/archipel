@@ -303,6 +303,7 @@ void main() {
   // rendu réaliste : brins mats, reflet faible
   matRough = 0.85;
   matSpec = 0.35;
+  matHerbe = 1.0;
   vec3 col = toonShade(vAlbedo, N, V, vShadow, 0.3);
   // ombre un peu plus marquée qu'au sol, sans tomber au noir (toonShade garde déjà un plancher)
   col *= mix(0.8, 1.0, vShadow);

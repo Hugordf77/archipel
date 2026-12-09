@@ -1,12 +1,13 @@
-// Mobilier de l'île de départ : parasol et transats (STR-020), bureau d'étude (STR-021), pont de la
-// rivière (STR-022), pupitre du hibou (STR-023), panneau de la place (STR-024), banc de bois (STR-025)
-// et lanterne de jardin (STR-026). Chaque fonction ajoute ses pièces à un Builder à la position
-// donnée : le jeu passe les coordonnées de l'île (world/home/props.js), le catalogue (0, 0, 0).
+// Mobilier du départ : parasol et transats (STR-020), bureau d'étude (STR-021), pont de la rivière
+// (STR-022), pupitre du hibou (STR-023), panneau de la place (STR-024), banc de bois (STR-025), lanterne
+// de jardin (STR-026) et miroir sur pied (sans fiche). Chaque fonction ajoute ses pièces à un Builder à la
+// position donnée. Le pupitre, le panneau, le banc, les lanternes et le miroir sont posés devant la ville et
+// au port (world/PlaceDepart.js) ; les autres, venus de l'ancienne île de départ, restent au catalogue.
 import * as THREE from 'three';
 import { G } from '../../../render/builder.js';
 import { PAL } from '../../kit/palette.js';
 import { segment } from '../../kit/shapes.js';
-import { fiche, ile } from '../../kit/fiches.js';
+import { fiche, ile, DEPART_VILLE } from '../../kit/fiches.js';
 
 // Pupitre, perchoir et chariot de livres du hibou
 export function pupitreHibou(p, o, oy) {
@@ -113,6 +114,18 @@ export function lanterneJardin(b, glass, x, y, z) {
   glass.add(G.box(0.24, 0.3, 0.24, 0.07), PAL.glass, { p: [x, y + 1.72, z] });
 }
 
+// Miroir sur pied, face vers +Z : on y change d'apparence
+export function miroirPied(b) {
+  for (const sx of [-0.3, 0.3]) {
+    b.add(G.box(0.1, 0.06, 0.42, 0.02), PAL.woodDark, { p: [sx, 0.03, 0] });
+    b.add(G.cyl(0.03, 0.035, 0.95, 6), PAL.wood, { p: [sx, 0.5, 0] });
+  }
+  b.add(G.torus(0.36, 0.045, 6, 22), PAL.woodLight, { p: [0, 1.1, 0], s: [0.72, 1, 1] });
+  b.add(G.sphere(0.04, 6, 4), PAL.butter, { p: [0, 1.5, 0.01] });
+  b.add(G.cyl(0.34, 0.34, 0.02, 20), '#dcecf2', { p: [0, 1.1, 0], r: [Math.PI / 2, 0, 0], s: [0.72, 1, 1] });
+  b.add(G.box(0.05, 0.36, 0.012, 0.005), PAL.white, { p: [-0.08, 1.15, 0.016], r: [0, 0, 0.3] });
+}
+
 // Parasol de plage rayé (corail et blanc)
 export function parasolPlage(b, x, y, z) {
   b.add(G.cyl(0.035, 0.04, 2.1, 6), PAL.white, { p: [x, y + 1.05, z] });
@@ -144,8 +157,8 @@ export default [
   }), { tags: ['plage'] }),
   fiche('STR-021', 'bureau-etude', 'Bureau d\'étude', ile('bureauEtude', (b, glass) => bureauEtude(b, glass, 0, 0, 0)), { tags: ['étude', 'lumineux'] }),
   fiche('STR-022', 'pont-riviere', 'Pont de la rivière', ile('pontRiviere', (b) => pontRiviere(b, -2.4, 2.4, 0, 0)), { tags: ['chemins'] }),
-  fiche('STR-023', 'pupitre-hibou', 'Pupitre et perchoir du hibou', ile('pupitreHibou', (b) => pupitreHibou(b, { x: 0, z: 0 }, 0)), { tags: ['hibou'] }),
-  fiche('STR-024', 'panneau-place', 'Panneau de la place', ile('panneauPlace', (b) => panneauPlace(b, 0, 0, 0)), { tags: ['chemins'] }),
-  fiche('STR-025', 'banc-bois', 'Banc de bois', ile('bancBois', (b) => bancBois(b, 0, 0, 0)), { tags: ['assise'] }),
-  fiche('STR-026', 'lanterne-jardin', 'Lanterne de jardin', ile('lanterneJardin', (b, glass) => lanterneJardin(b, glass, 0, 0, 0)), { tags: ['lumineux'] }),
+  fiche('STR-023', 'pupitre-hibou', 'Pupitre et perchoir du hibou', ile('pupitreHibou', (b) => pupitreHibou(b, { x: 0, z: 0 }, 0), undefined, DEPART_VILLE), { tags: ['hibou'] }),
+  fiche('STR-024', 'panneau-place', 'Panneau de la place', ile('panneauPlace', (b) => panneauPlace(b, 0, 0, 0), undefined, DEPART_VILLE), { tags: ['chemins'] }),
+  fiche('STR-025', 'banc-bois', 'Banc de bois', ile('bancBois', (b) => bancBois(b, 0, 0, 0), undefined, DEPART_VILLE), { tags: ['assise'] }),
+  fiche('STR-026', 'lanterne-jardin', 'Lanterne de jardin', ile('lanterneJardin', (b, glass) => lanterneJardin(b, glass, 0, 0, 0), undefined, DEPART_VILLE), { tags: ['lumineux'] }),
 ];
