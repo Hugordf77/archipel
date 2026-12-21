@@ -5,14 +5,16 @@ import * as THREE from 'three';
 import { B } from '../../models/personnage/index.js';
 import { LOCO_FAMILY, GRIMPE_FAMILIES, FAMILY_HALFLIFE, COMBAT_FAMILIES } from '../locomotion/pose.js';
 import { creerAppuis, pasAppuis, direction } from '../locomotion/combatPose.js';
+import { EPEE, hauteurEpee } from './epeeModele.js';
 import { boneToBody, boneToRoot, shoulderInBody, solveArm, solveHand, solveLeg, ankleTarget, hipInBody, ARM_LENGTH, LEG_LENGTH, ANKLE } from '../locomotion/rig.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const BRAS = [B.ARM_L, B.FORE_L, B.HAND_L, B.ARM_R, B.FORE_R, B.HAND_R];
 const PIEDS = { [1]: B.FOOT_R, [-1]: B.FOOT_L };
-// Épée (repère de son groupe, Character.js) : pointe, talon de la lame, prise au milieu de la poignée, seconde main
-export const LAME = { pointe: -0.35, talon: 0.02, prise: 0.115, seconde: 0.19 };
+// Épée (repère de son groupe, epeeModele.js) : pointe, talon de la lame, prise au milieu de la poignée, seconde main
+// (sur le pommeau d'ambre : la poignée est courte)
+export const LAME = { pointe: hauteurEpee(0.8326), talon: hauteurEpee(0.168), prise: EPEE.prise, seconde: hauteurEpee(-0.095) };
 // lâcher la garde : les bras et la lame reviennent à l'animation en douceur (s, demi-vie)
 const RETOUR = 0.09;
 // ranger : durée du geste et moment où l'épée rejoint le dos (s)

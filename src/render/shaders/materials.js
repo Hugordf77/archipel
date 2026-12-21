@@ -123,7 +123,7 @@ varying vec3 vPosO;
 varying vec3 vNorO;
 varying vec3 vCamO;
 #endif
-#ifdef FACE
+#if defined(FACE) || defined(CARTES)
 varying vec2 vUv;
 #endif
 #include <skinning_pars_vertex>
@@ -184,7 +184,7 @@ void main() {
   }
   #endif
   #endif
-  #ifdef FACE
+  #if defined(FACE) || defined(CARTES)
   vUv = uv;
   #endif
   mat4 m = modelMatrix;
@@ -426,6 +426,32 @@ varying vec3 vPosO;
 varying vec3 vNorO;
 varying vec3 vCamO;
 ${VITRES_GLSL}
+#endif
+#ifdef CARTES
+// modèle sculpté à textures cuites (armes) : couleur en sRVB, relief tangent, masques (sans « lumiere » : R rune, V halo, B occlusion)
+uniform sampler2D uCarteCouleur;
+uniform sampler2D uCarteRelief;
+uniform sampler2D uCarteMasques;
+#ifdef CARTES_PBR
+uniform sampler2D uCarteLumiere;
+#endif
+uniform float uTime;
+varying vec2 vUv;
+// normale du relief, repère tangent tiré des dérivées d'écran (aucune tangente à stocker)
+vec3 reliefCarte(vec3 N, vec3 P, vec2 uv) {
+  vec3 dx = dFdx(P);
+  vec3 dy = dFdy(P);
+  vec2 ux = dFdx(uv);
+  vec2 uy = dFdy(uv);
+  vec3 px = cross(dy, N);
+  vec3 py = cross(N, dx);
+  vec3 T = px * ux.x + py * uy.x;
+  vec3 B = px * ux.y + py * uy.y;
+  float k = max(dot(T, T), dot(B, B));
+  if (k < 1e-20) return N;
+  vec3 r = texture(uCarteRelief, uv).xyz * 2.0 - 1.0;
+  return normalize((T * r.x + B * r.y) * inversesqrt(k) + N * max(r.z, 0.1));
+}
 #endif
 #ifdef FACE
 uniform sampler2D uFaceTex;
@@ -726,6 +752,21 @@ void main() {
   #endif
   vec3 V = normalize(cameraPosition - vWorldPos);
   vec3 albedo = uColor * vColor;
+  #ifdef CARTES
+  vec3 masqueC = texture(uCarteMasques, vUv).rgb;
+  #ifdef CARTES_PBR
+  // épée : masques en occlusion, rugosité, métal (comme dans le glTF)
+  // bois (ni métal, ni cuir ou ambre plus lisses) : éclairci, ses creux restent lisibles à la distance de jeu
+  float boisC = (1.0 - masqueC.b) * smoothstep(0.56, 0.68, masqueC.g);
+  albedo *= texture(uCarteCouleur, vUv).rgb * mix(mix(0.5, 0.72, boisC), 1.0, masqueC.r) * (1.0 + 0.45 * boisC);
+  // acier : reflets francs du ciel et du soleil
+  matSpec = mix(0.3, 1.0, masqueC.r) * (1.0 + 1.1 * masqueC.b);
+  #else
+  albedo *= texture(uCarteCouleur, vUv).rgb * mix(0.42, 1.0, masqueC.b);
+  matSpec = masqueC.b * 0.7; // le fond des fissures ne renvoie pas le ciel
+  #endif
+  N = reliefCarte(N, vWorldPos, vUv);
+  #endif
   // position absolue pour les bruits (continue quand l'origine se recentre)
   vec3 wA = vWorldPos + uWorldOffset;
   // variation de pigment, comme une couche de gouache irrégulière
@@ -1248,6 +1289,11 @@ void main() {
   float sh = sampleShadow(vWorldPos, N);
   // rendu réaliste : rugosité et métal du matériau (uRough, uMetal), puis par matière
   matMetal = uMetal;
+  #ifdef CARTES_PBR
+  matRough = masqueC.g * mix(1.0, 0.5, masqueC.b);
+  matMetal = masqueC.b;
+  matNeige = 0.0;
+  #endif
   #ifdef TERRAIN
   matRough = mix(0.92, 0.84, falW);
   #endif
@@ -1334,6 +1380,19 @@ void main() {
   #endif
   #endif
   col += lumiereStyle(uEmissive * mix(1.0, uNight, uEmissiveNight));
+  #ifdef CARTES_PBR
+  // éclat de l'acier : large reflet qui glisse sur la lame quand elle ou la caméra bouge, plus faible à l'ombre et la nuit
+  float eclatC = pow(max(dot(N, normalize(uSunDir + V * 1.3)), 0.0), 26.0) * masqueC.b * masqueC.r;
+  col += lumiereStyle(uSunColor) * eclatC * 0.75 * mix(0.4, 1.0, sh) * mix(1.0, 0.35, uNight);
+  // lueur propre (cœur de l'ambre), un peu plus vive la nuit
+  col += lumiereStyle(texture(uCarteLumiere, vUv).rgb * mix(0.8, 1.3, uNight));
+  #elif defined(CARTES)
+  // runes et yeux : cœur jaune, bords orange, halo sur la pierre ; respiration lente, plus vive la nuit
+  float braise = (0.9 + 0.1 * sin(uTime * 0.9)) * mix(0.85, 1.0, uNight);
+  vec3 feu = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.82, 0.38), smoothstep(0.35, 0.8, masqueC.r));
+  col = mix(col, vec3(0.0), smoothstep(0.1, 0.7, masqueC.r) * 0.85);
+  col += lumiereStyle(feu * (smoothstep(0.05, 0.6, masqueC.r) * 1.35 + 0.24 * masqueC.g * masqueC.g * (1.0 - masqueC.r)) * braise);
+  #endif
   #ifdef EMISSIVE_VCOLOR
   // lueur propre à chaque sommet (maillages fusionnés de plusieurs couleurs)
   col += lumiereStyle(vColor * uEmissiveVC * mix(1.0, uNight, uEmissiveNight));
@@ -1400,6 +1459,9 @@ export function toonMaterial(opts = {}) {
     vitres = false,
     // matières réalistes (attribut aMat, render/builder.js MATIERES ; photos de render/textures.js)
     matieres = false,
+    // modèle sculpté à textures cuites (CARTES) : { couleur, relief, masques }, textures sans espace colorimétrique ;
+    // avec « lumiere » en plus (CARTES_PBR), les masques sont occlusion, rugosité et métal
+    cartes = null,
   } = opts;
   const defines = {};
   if (wind > 0) defines.USE_WIND = '';
@@ -1422,6 +1484,8 @@ export function toonMaterial(opts = {}) {
   if (roche === 'mousse') defines.MOUSSU = '';
   if (vitres) defines.VITRES = '';
   if (matieres) defines.MATIERES = '';
+  if (cartes) defines.CARTES = '';
+  if (cartes?.lumiere) defines.CARTES_PBR = '';
   const texM = matieres ? matieresTextures() : null;
   const mat = new THREE.ShaderMaterial({
     name: 'toon',
@@ -1467,6 +1531,12 @@ export function toonMaterial(opts = {}) {
   if (decor) {
     mat.uniforms.uDecor = { value: decor };
     mat.uniforms.uBroderie = { value: new THREE.Color(broderie) };
+  }
+  if (cartes) {
+    mat.uniforms.uCarteCouleur = { value: cartes.couleur };
+    mat.uniforms.uCarteRelief = { value: cartes.relief };
+    mat.uniforms.uCarteMasques = { value: cartes.masques };
+    if (cartes.lumiere) mat.uniforms.uCarteLumiere = { value: cartes.lumiere };
   }
   if (texM) {
     mat.uniforms.uMatCouleur = { value: texM.couleur };

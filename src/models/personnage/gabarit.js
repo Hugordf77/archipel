@@ -81,11 +81,12 @@ const AVENTURIER_DESSIN = {
   ],
   main: 0.06 * 1.05,
   visee: 0.85,
-  epee: { p: [0.012, 0.15, -0.138], rz: 0.16 },
-  // épée de dos quand le sac est porté : debout sur la droite du sac (repère de l'os BAG, pivot au haut du
-  // sac), à plat sur sa face arrière, penchée comme lui (rx) ; garde au-dessus du sac, lame à côté de la
-  // poche (corps/index.js, SAC). Les mains qui balancent n'y vont pas (|x| < 0,14).
-  epeeSac: { p: [-0.1, 0.024, -0.079], rx: 0.08, ry: -0.9, rz: 0 },
+  // en travers du dos, pommeau au-dessus de l'épaule : plus droite, l'ambre disparaît dans les cheveux
+  epee: { p: [0, 0.07, -0.165], rz: 0.58 },
+  // épée de dos quand le sac est porté : en travers de sa face arrière (repère de l'os BAG, pivot au haut du sac),
+  // à plat contre lui et penchée comme lui (rx) ; place calculée pour ne toucher ni le sac ni le torse
+  // (tests/echarpe-sac.test.js)
+  epeeSac: { p: [-0.05, 0.08, -0.105], rx: 0.08, ry: 0, rz: 0.46 },
   apercu: { cam: 1.1, vise: 0.8 },
   // Bras au repos : les poses au sol écartent déjà les bras de 0,2 rad ; avec l'avant-bras à peine plié,
   // le centre du poing est à x ±0,236, à 6 mm du bassin (r 0,172 à y 0,63, aplati 0,72). La planche

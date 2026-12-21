@@ -32,6 +32,8 @@ import { Interactions } from '../gameplay/Interactions.js';
 import { Collectibles, KINDS } from '../gameplay/collectibles.js';
 import { Inventory } from '../gameplay/Inventory.js';
 import { Gather } from '../gameplay/Gather.js';
+import { arme, armeCombat, rangementDos } from '../gameplay/armes.js';
+import { RouletteArmes } from '../ui/rouletteArmes.js';
 import { pickGround, projectCurved, groundAt, blockedByObstacle, setWaterProvider, obstacleAt, waterDepth, distanceMer, solCharge, setGroundRef } from '../world/navigation.js';
 import { loadSave, writeSave } from '../core/db.js';
 import { migrate, todayKey, relinkDiscoveries } from '../core/state.js';
@@ -184,6 +186,9 @@ export class Game {
       this.hotbar?.render();
     };
     this.hotbar = new Hotbar(this);
+    // roulette d'armes : Tab ou L1 maintenus (ui/rouletteArmes.js, gameplay/armes.js)
+    this.roulette = new RouletteArmes(this);
+    this.character.porterArme(rangementDos(this.state.player.arme));
     this.gather = new Gather(this);
     // faune des îles générées
     this.islands.fauna = new IslandFauna(this);
@@ -416,7 +421,9 @@ export class Game {
   // ---------------------------------------------------------------------------
   frame() {
     const rawDt = this.clock.getDelta();
-    const dt = Math.min(0.05, rawDt);
+    // roulette d'armes ouverte : le monde ralentit (ui/rouletteArmes.js), la roulette garde le temps réel
+    this.roulette?.update(Math.min(0.05, rawDt));
+    const dt = Math.min(0.05, rawDt) * (this.titre?.actif ? 1 : this.roulette?.ralenti ?? 1);
     const st = this.state;
     this.fps = this.fps ? this.fps * 0.95 + (1 / Math.max(rawDt, 1e-3)) * 0.05 : 60;
     // jeu en pause (inventaire plein écran) : le monde n'est plus mis à jour ni redessiné,
@@ -674,7 +681,7 @@ export class Game {
     // l'aide ne s'affiche qu'aux 3 premières visites, ou si l'on reste immobile 20 s
     const idle = performance.now() - (this.input?.lastMove || 0) > 20000 && this.player.vel.lengthSq() < 0.01;
     const showHint = (this.state.launches || 0) <= 3 || idle;
-    const hint = this.pad?.recent ? this.pad.hint() : 'ZQSD : courir · Maj : sprint · Alt : marcher · Espace : sauter · C : roulade · V : épée · X : garde (+ Espace : esquive) · E : interagir · M : carte · glisser : tourner';
+    const hint = this.pad?.recent ? this.pad.hint() : 'ZQSD : courir · Maj : sprint · Alt : marcher · Espace : sauter · C : roulade · V : épée · X : garde (+ Espace : esquive) · Tab : armes · E : interagir · M : carte · glisser : tourner';
     this.ui.setHint(showHint ? hint : '');
   }
 
@@ -684,6 +691,8 @@ export class Game {
   handleKey(code, e) {
     // écran-titre : le menu reçoit les touches (sauf sous le panneau des réglages)
     if (this.titre?.actif && !this.ui.panelOpen) return this.titre.touche(code, e);
+    // roulette d'armes ouverte : ses touches d'abord ; ZQSD et flèches passent (elles visent, voir RouletteArmes.update)
+    if (this.roulette?.ouverte) return this.roulette.touche(code, e);
     if (code === 'Escape') {
       if (this.ui.panelOpen) {
         if (this.ui.panel.dismissable !== false) this.ui.closePanel();
@@ -726,6 +735,14 @@ export class Game {
     }
     if (code === 'KeyV') {
       if (this.peutCombattre()) this.player.attaquer();
+      return true;
+    }
+    // Tab maintenu : roulette d'armes (relâcher prend l'arme visée)
+    if (code === 'Tab') {
+      if (this.peutChoisirArme()) {
+        this.input.keys.add('Tab'); // la touche est consommée ici : on la note tenue pour la roulette
+        this.roulette.ouvrir('clavier');
+      }
       return true;
     }
     if (this.airRide.riding) {
@@ -824,8 +841,28 @@ export class Game {
 
   // Épée, garde et esquives : à pied seulement (ni à bord, ni en vol, ni à la nage, ni assis, ni sur un tronc, ni
   // pendant une action, une pêche ou une pose de décor)
+  // La roulette s'ouvre à pied ou à la nage, hors bateau, vol, placement, pêche, Création et miroir
+  peutChoisirArme() {
+    return !!this.roulette && !this.ui.panelOpen && !this.titre?.actif && !this.player.locked && !this.sailing.aboard
+      && !this.airRide.riding && !this.decor?.placing && !this.gather?.fishing && !this.creation?.actif && !this.mirror;
+  }
+
+  // Arme choisie dans la roulette : gardée dans la sauvegarde ; une arme qui ne frappe pas range l'épée
+  choisirArme(id) {
+    const a = arme(id);
+    this.state.player.arme = a.id;
+    this.markDirty();
+    this.character.porterArme(rangementDos(a.id));
+    // (le geste de rangement, comme après 3 s sans coup : epeeEnMain.js)
+    const e = this.character.epee;
+    if (!a.combat && e?.sortie && e.rangeT < 0) e.rangeT = 0;
+    this.audio?.pop(a.combat ? 1.25 : 0.95);
+    this.ui.toast(a.combat ? `${a.nom} en main` : a.nom, { duration: 1600 });
+  }
+
   peutCombattre() {
     const p = this.player;
+    if (!armeCombat(this.state.player.arme)) return false;
     return !(p.locked || p.mode === 'action' || p.mode === 'seated' || p.climbing || p.swimming
       || this.sailing.aboard || this.airRide.riding || this.decor?.placing || this.gather?.fishing || this.creation?.actif || this.mirror);
   }
@@ -835,7 +872,7 @@ export class Game {
   buildIntent() {
     const I = (this._intent ||= { move: new THREE.Vector3(), stick: { x: 0, y: 0 }, sprint: false, walk: false, jump: false, jumpHeld: false, roll: false, guard: false, armed: true });
     const input = this.input;
-    const blocked = this.ui.panelOpen || this.sailing.aboard;
+    const blocked = this.ui.panelOpen || this.sailing.aboard || !!this.roulette?.ouverte;
     if (blocked) I.move.set(0, 0, 0);
     else input.moveVector(this.rig.forward, I.move);
     // axes bruts, indépendants de la caméra : sur un tronc, haut / bas = monter / descendre

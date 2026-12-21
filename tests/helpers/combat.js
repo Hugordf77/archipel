@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { installCanvasStub } from './canvas.js';
 import { B, REST, GABARIT } from '../../src/models/personnage/index.js';
+import { LAME } from '../../src/entities/character/epeeEnMain.js';
 
 installCanvasStub();
 export const X0 = 300;
@@ -64,8 +65,8 @@ export function jourLame(c) {
   const jour = { tete: Infinity, tronc: Infinity, jambes: Infinity, bras: Infinity };
   const base = new THREE.Vector3();
   const pointe = new THREE.Vector3();
-  c.backSword.localToWorld(base.set(0, 0.03, 0));
-  c.backSword.localToWorld(pointe.set(0, -0.35, 0));
+  c.backSword.localToWorld(base.set(0, LAME.talon, 0));
+  c.backSword.localToWorld(pointe.set(0, LAME.pointe, 0));
   const centre = c.bones[B.HEAD].localToWorld(new THREE.Vector3(0, GABARIT.HC - REST[B.HEAD][1], 0));
   const capsule = (i, j, r, ajout = null) => {
     _l.set(os(c, i, _a), ajout || os(c, j, _b));

@@ -44,7 +44,8 @@ export function createDefaultState() {
     // sauvegarde sans cette marque vient du temps de la petite île, voir quitterAncienneIle)
     world: { seed: randomSeed(), name: 'Mon archipel', createdAt: now, genVersion: GEN_VERSION, depart: 'ville' },
     // position absolue du joueur (l'origine flottante est gérée au rendu)
-    player: { name: 'Mochi', x: DEPART.x, z: DEPART.z },
+    // arme : choix de la roulette (gameplay/armes.js) ; 'epee' par défaut
+    player: { name: 'Mochi', x: DEPART.x, z: DEPART.z, arme: 'epee' },
     shells: 10,
     shellsEarned: 10,
     settings: {

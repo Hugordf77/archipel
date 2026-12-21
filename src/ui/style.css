@@ -3457,3 +3457,87 @@ input[type='range'] {
     animation: none !important;
   }
 }
+
+/* ===================================================================== */
+/*  Roulette d'armes (ui/rouletteArmes.js) : Tab ou L1 maintenus ; noire   */
+/* ===================================================================== */
+#ui > .roulette {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  background: radial-gradient(circle at 50% 50%, rgba(6, 5, 9, 0.45) 0%, rgba(4, 3, 7, 0.72) 60%, rgba(0, 0, 0, 0.86) 100%);
+  backdrop-filter: blur(3px) saturate(0.7);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease, visibility 0s linear 0.14s;
+  z-index: 40;
+  cursor: crosshair;
+  user-select: none;
+}
+#ui > .roulette.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.14s ease;
+}
+.roulette-disque {
+  position: relative;
+  width: min(440px, 78vmin);
+  aspect-ratio: 1;
+  transform: scale(0.9);
+  transition: transform 0.18s cubic-bezier(0.2, 1.4, 0.4, 1);
+  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.7));
+}
+.roulette.on .roulette-disque { transform: scale(1); }
+.roulette-figure { width: 100%; height: 100%; display: block; overflow: visible; }
+.roulette-anneau { fill: rgba(10, 9, 13, 0.82); stroke: rgba(214, 180, 120, 0.35); stroke-width: 1.5; }
+.roulette-case path {
+  fill: rgba(28, 26, 33, 0.94);
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1.5;
+  transition: fill 0.1s ease, stroke 0.1s ease;
+}
+.roulette-icone { pointer-events: none; }
+.roulette-case.vide path { fill: rgba(20, 19, 24, 0.78); stroke: rgba(255, 255, 255, 0.06); }
+.roulette-trou { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 2; stroke-dasharray: 3 4; }
+.roulette-case.visee path { fill: rgba(58, 50, 38, 0.97); stroke: #e3bd72; stroke-width: 3; }
+.roulette-case.visee.vide path { fill: rgba(40, 38, 46, 0.95); stroke: rgba(255, 255, 255, 0.35); }
+.roulette-tenue { fill: transparent; }
+.roulette-case.en-main .roulette-tenue { fill: #e3bd72; stroke: #1a1820; stroke-width: 1.5; }
+.roulette-centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+  background: radial-gradient(circle at 50% 35%, #232029 0%, #0d0c11 100%);
+  border: 2px solid rgba(227, 189, 114, 0.55);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.roulette-nom { font-family: var(--font-title); font-size: var(--fs-l); color: #f3e6cc; line-height: 1.1; }
+.roulette-texte { font-size: 11px; color: rgba(243, 230, 204, 0.62); line-height: 1.25; }
+.sur-vide .roulette-nom { color: rgba(243, 230, 204, 0.55); }
+.roulette-aide {
+  font-family: var(--font-title);
+  font-size: var(--fs-s);
+  color: rgba(243, 230, 204, 0.85);
+  background: rgba(0, 0, 0, 0.6);
+  padding: 5px 14px;
+  border-radius: var(--r-pill);
+  pointer-events: none;
+}

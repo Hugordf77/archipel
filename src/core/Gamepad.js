@@ -396,6 +396,7 @@ export class GamepadInput {
     const g = this.game;
     this.held.clear();
     if (g.ui.panelOpen) {
+      this.l1 = null;
       this.panel(dt);
       return;
     }
@@ -407,6 +408,12 @@ export class GamepadInput {
     }
     this.blur();
     this.sheet = null;
+    // roulette d'armes ouverte : les sticks visent, L1 relâché ou ✕ prend, ◯ annule (ui/rouletteArmes.js)
+    if (g.roulette?.ouverte) {
+      g.roulette.manette(this, BTN);
+      this.l1 = null;
+      return;
+    }
     const key = (code) => g.handleKey(code, { repeat: false });
     const aboard = g.sailing?.aboard;
     const flying = g.airRide?.riding;
@@ -513,9 +520,23 @@ export class GamepadInput {
     }
     // L1 / R1 : objet précédent / suivant (tourner l'objet en placement)
     if (!aboard) {
+      // L1 : un appui bref garde l'objet précédent ; maintenu, il ouvre la roulette d'armes
       if (this.pressed(BTN.L1)) {
         if (placing) g.decor.rotate();
-        else { this.hotbar(-1); this.hapticTap(); }
+        else this.l1 = 0;
+      }
+      if (this.l1 != null) {
+        if (!this.down(BTN.L1)) {
+          this.l1 = null;
+          this.hotbar(-1);
+          this.hapticTap();
+        } else if ((this.l1 += dt) > 0.22) {
+          this.l1 = null;
+          if (g.peutChoisirArme?.()) {
+            g.roulette.ouvrir('manette');
+            this.hapticTap();
+          }
+        }
       }
       if (this.pressed(BTN.R1)) {
         if (placing) g.decor.rotate();
@@ -723,8 +744,8 @@ export class GamepadInput {
           ? "Stick gauche : planer · R2/L3 : piqué · □ ou ↑ : rappeler l'aigle · stick droit : caméra"
           : "Stick gauche : diriger · R2/L2 : altitude · R2 fond : turbo · △ ou ↑ : chute libre · ✕ : atterrir";
       }
-      return 'Stick gauche : courir (L3 : sprint) · ✕ : sauter / interagir · ◯ : roulade · □ : épée (ou outil sur une cible) · L2 : garde (+ ✕ : esquive) · R2 : zoom · △ : sac · L1/R1 : inventaire · ↑ : aigle · Pavé tactile : carte';
+      return 'Stick gauche : courir (L3 : sprint) · ✕ : sauter / interagir · ◯ : roulade · □ : épée (ou outil sur une cible) · L2 : garde (+ ✕ : esquive) · R2 : zoom · △ : sac · L1/R1 : inventaire (L1 maintenu : armes) · ↑ : aigle · Pavé tactile : carte';
     }
-    return 'Stick gauche : courir (à moitié : marcher · enfoncé : sprint) · ✕ : sauter / interagir · ◯ : roulade · □ : épée (ou outil sur une cible) · L2 : garde (+ ✕ : esquive) · R2 : zoom · △ : sac · L1/R1 : objet · ↑ : aigle · stick droit : caméra';
+    return 'Stick gauche : courir (à moitié : marcher · enfoncé : sprint) · ✕ : sauter / interagir · ◯ : roulade · □ : épée (ou outil sur une cible) · L2 : garde (+ ✕ : esquive) · R2 : zoom · △ : sac · L1/R1 : objet (L1 maintenu : armes) · ↑ : aigle · stick droit : caméra';
   }
 }

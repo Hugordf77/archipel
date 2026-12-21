@@ -2,9 +2,11 @@
 // résultat à 30, 60 et 120 images par seconde (moteur pur, puis vrai Player et vrai Character) ; lame hors du corps,
 // pieds sans glisse, arc de la lame et cibles touchées.
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { createMotor, stepMotor, freezeMotor, setProfile } from '../src/entities/locomotion/motor.js';
 import { BASE_TUNING as T } from '../src/entities/locomotion/tuning.js';
 import { arcLame, ciblesTouchees } from '../src/entities/locomotion/arcLame.js';
+import { LAME } from '../src/entities/character/epeeEnMain.js';
 import { banc, jourLame, avantPied, X0, Z0, SOL } from './helpers/combat.js';
 
 const FPS = [30, 60, 120];
@@ -367,11 +369,14 @@ describe('vrai personnage : épée, corps, pieds', () => {
     let avant = null;
     let saut = 0;
     let sorties = 0;
+    // talon de la lame, à 11,5 cm de la prise (l'origine du groupe, elle, dépend du modèle)
+    const talon = new THREE.Vector3();
     b.jouer(5, {
       appuis: [[0, { att: 1 }]],
       chaque: () => {
-        if (b.t > 3.2 && avant) saut = Math.max(saut, Math.hypot(E.p.x - avant[0], E.p.y - avant[1], E.p.z - avant[2]));
-        avant = E.p.toArray();
+        talon.set(0, LAME.prise - 0.115, 0).applyQuaternion(E.q).add(E.p);
+        if (b.t > 3.2 && avant) saut = Math.max(saut, talon.distanceTo(avant));
+        avant = talon.clone();
         if (E.sortie) sorties++;
       },
     });

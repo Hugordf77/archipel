@@ -12,6 +12,21 @@ import { VisageJoueur } from './visageJoueur.js';
 import { EcharpeTissu } from './echarpeTissu.js';
 import { JupeTissu } from './jupeTissu.js';
 import { EpeeEnMain } from './epeeEnMain.js';
+import { equiperEpee } from './epeeModele.js';
+import { equiperSimple } from './hacheModele.js';
+
+// Tenue des armes rangées sur le dos, dans leur place (repère de l'épée : longueur selon −Y depuis la poignée).
+// La hache : tête en haut au-dessus de l'épaule, manche vers le bas (18/12/2026, « la position des armes sur le dos
+// doit être esthétique »).
+export const DOS_ARMES = {
+  hache: { rz: Math.PI, x: 0.07, y: -0.4, z: 0 },
+  // le bouclier à plat sur le dos, par-dessus les armes croisées ; leurs poignées dépassent aux épaules
+  bouclier: { x: 0, y: 0.03, z: -0.012 },
+};
+// avec le sac (GABARIT.epeeSac, os BAG), quand la tenue diffère : le bouclier plus bas, centré sur le sac
+export const DOS_ARMES_SAC = { bouclier: { x: -0.05, y: -0.13, z: -0.01 } };
+// tenue en main quand elle diffère du modèle (repère de la main : l'arme vers −Y) : le bouclier face en avant
+export const MAIN_ARMES = { bouclier: { rx: Math.PI / 2, y: -0.05 } };
 import { CheveuxVivants } from './cheveuxVivants.js';
 import { PERSO } from './reglagesPerso.js';
 import { donneesMeches } from '../../models/personnage/coupes/index.js';
@@ -171,34 +186,24 @@ export class Character {
     this.spin = new THREE.Group();
     this.root.add(this.spin);
     this.spin.add(this.body);
-    // Épée décorative portée dans le dos, indépendante des os et de l'inventaire.
+    // Épée portée dans le dos (modèle : epeeModele.js), indépendante des os et de l'inventaire.
     // Elle suit le corps pendant la marche et les roulades sans modifier le modèle catalogue.
     this.backSword = new THREE.Group();
     this.backSword.name = 'épée de dos';
     this.backSword.position.set(...GABARIT.epee.p);
     this.backSword.rotation.z = GABARIT.epee.rz;
-    const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(0, -0.35);
-    bladeShape.lineTo(0.032, -0.27);
-    bladeShape.lineTo(0.032, 0.028);
-    bladeShape.lineTo(-0.032, 0.028);
-    bladeShape.lineTo(-0.032, -0.27);
-    bladeShape.closePath();
-    const blade = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(bladeShape, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 }),
-      toonMaterial({ color: '#b9d4d7', rim: 0.75, pigment: 0.2 }),
-    );
-    blade.position.z = -0.012;
-    this.backSword.add(blade);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.055), toonMaterial({ color: '#d8a95f', rim: 0.45, pigment: 0.1 }));
-    guard.position.set(0, 0.04, -0.005);
-    this.backSword.add(guard);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.031, 0.19, 8), toonMaterial({ color: '#76513f', rim: 0.35, pigment: 0.15 }));
-    grip.position.set(0, 0.135, 0);
-    this.backSword.add(grip);
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), toonMaterial({ color: '#d8a95f', rim: 0.45, pigment: 0.1 }));
-    pommel.position.set(0, 0.245, 0);
-    this.backSword.add(pommel);
+    // une arme par groupe, une seule visible (porterArme, choix de la roulette : gameplay/armes.js) ; l'épée par défaut
+    this.armes = { epee: new THREE.Group(), hache: new THREE.Group(), bouclier: new THREE.Group() };
+    this.armes.hache.visible = false;
+    this.armes.bouclier.visible = false;
+    for (const g of Object.values(this.armes)) this.backSword.add(g);
+    // trois places sur le dos (placeSword) : chaque arme portée garde la sienne ; l'arme tenue est dans backSword,
+    // posé sur sa place tant qu'elle n'est pas tirée (porterArme)
+    this.fourreaux = [0, 1, 2].map((i) => Object.assign(new THREE.Group(), { name: `arme de dos ${i + 1}` }));
+    this.placeTenue = 0;
+    equiperEpee(this.armes.epee);
+    equiperSimple(this.armes.hache, 'hache');
+    equiperSimple(this.armes.bouclier, 'bouclier');
     // contour « doux » : l'encre suit les frontières entre masses, pas chaque mèche
     this.mat = toonMaterial({ vertexColors: true, aId: true, outline: 0.5, rim: 1.25, pigment: 0.35, character: true, cheveux: true, plis: true });
     // mèches guides de la coupe (shaders/cheveux.js : tangente, brins) et bascule du détail (reglagesPerso.js)
@@ -447,7 +452,20 @@ export class Character {
   placeSword(av = this.avatar) {
     const surSac = av?.back === 'sac' && GABARIT.epeeSac;
     const e = surSac ? GABARIT.epeeSac : GABARIT.epee;
-    const home = { parent: this.bones[surSac ? B.BAG : B.TORSO], position: new THREE.Vector3(...e.p), rotation: new THREE.Euler(e.rx || 0, e.ry || 0, e.rz), scale: new THREE.Vector3(1, 1, 1) };
+    const parent = this.bones[surSac ? B.BAG : B.TORSO];
+    // places : 0 la diagonale de l'épée, 1 la diagonale inverse (en croix), 2 droite au milieu ; un peu plus loin du
+    // dos à chaque rang, pour ne pas se traverser
+    const places = [[e.p[0], e.rz, e.ry || 0, 0], [-e.p[0], -e.rz, -(e.ry || 0), -0.028], [0, 0, 0, -0.05]];
+    this.fourreaux?.forEach((f, i) => {
+      const [x, rz, ry, dz] = places[i];
+      f.parent?.remove(f);
+      parent.add(f);
+      f.position.set(x, e.p[1], e.p[2] + dz);
+      f.rotation.set(e.rx || 0, ry, rz);
+    });
+    if (this.armes) this.orienterArmes();
+    const [px, prz, pry, pdz] = places[this.placeTenue ?? 0];
+    const home = { parent, position: new THREE.Vector3(px, e.p[1], e.p[2] + pdz), rotation: new THREE.Euler(e.rx || 0, pry, prz), scale: new THREE.Vector3(1, 1, 1) };
     if (this._swordHome) {
       Object.assign(this._swordHome, home);
       return;
@@ -456,6 +474,31 @@ export class Character {
     home.parent.add(this.backSword);
     this.backSword.position.copy(home.position);
     this.backSword.rotation.copy(home.rotation);
+  }
+
+  // Armes portées (gameplay/armes.js, rangementDos) : chacune à sa place sur le dos ; l'arme tenue dans le groupe qui
+  // passe en main (backSword), posé sur sa place ; les armes non portées cachées
+  porterArme({ actif, portees = [] }) {
+    for (const [k, g] of Object.entries(this.armes)) {
+      const i = portees.indexOf(k);
+      const lieu = k === actif ? this.backSword : i >= 0 ? this.fourreaux[i] : null;
+      g.visible = !!lieu;
+      if (lieu && g.parent !== lieu) lieu.add(g);
+    }
+    // l'arme tenue se range à sa propre place
+    this.placeTenue = Math.max(0, portees.indexOf(actif));
+    this.placeSword();
+    this.orienterArmes();
+  }
+
+  // Au dos, chaque arme a sa tenue (DOS_ARMES : la hache tête en haut, manche vers le bas) ; en main, celle du modèle
+  orienterArmes() {
+    for (const [k, g] of Object.entries(this.armes)) {
+      const sac = this.avatar?.back === 'sac' && GABARIT.epeeSac;
+      const d = g.parent === this.backSword && this._swordHome ? MAIN_ARMES[k] : (sac && DOS_ARMES_SAC[k]) || DOS_ARMES[k];
+      g.rotation.set(d?.rx ?? 0, d?.ry ?? 0, d?.rz ?? 0);
+      g.position.set(d?.x ?? 0, d?.y ?? 0, d?.z ?? 0);
+    }
   }
 
   drawSword() {
@@ -473,6 +516,7 @@ export class Character {
     this.hand.add(this.backSword);
     this.backSword.position.set(0, -0.015, 0.02);
     this.backSword.rotation.set(-Math.PI / 2, 0, 0);
+    this.orienterArmes();
   }
 
   stowSword() {
@@ -485,6 +529,7 @@ export class Character {
     this.backSword.scale.copy(home.scale);
     if (home.held) home.held.visible = home.heldVisible;
     this._swordHome = null;
+    this.orienterArmes();
   }
 
   // petit rebond squash & stretch (interactions, joie)

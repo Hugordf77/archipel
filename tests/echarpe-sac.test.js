@@ -11,6 +11,7 @@ import { PAN, SAC as R_SAC, hairSpring, stepHair, hairAngles, stepRebond } from 
 import { B, GABARIT, DYN_PANS, DYN_SAC } from '../src/models/personnage/index.js';
 import { versDessin } from '../src/models/personnage/commun.js';
 import { VOLUMES } from '../src/models/personnage/corps/index.js';
+import { geometrieEpee } from './helpers/epee.js';
 
 installCanvasStub();
 
@@ -158,17 +159,37 @@ describe('écharpe à deux pans et sac à dos : butées', () => {
     c.root.updateMatrixWorld(true);
     let pireEpee = Infinity;
     let dansEpee = 0;
+    const v0 = [];
     const v = new THREE.Vector3();
     const sacPts = sommets(c, B.BAG);
-    for (const m of c.backSword.children) {
+    // le vrai modèle, posé dans le groupe comme en jeu
+    // (trois groupes d'armes, sans maillage ici : les fichiers ne se chargent pas dans un test)
+    const maillages = [];
+    c.backSword.traverse((o) => o.isMesh && maillages.push(o));
+    expect(maillages.length).toBe(0);
+    maillages.push(new THREE.Mesh(await geometrieEpee()));
+    c.armes.epee.add(maillages[0]);
+    c.root.updateMatrixWorld(true);
+    for (const m of maillages) {
       const pos = m.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
         pireEpee = Math.min(pireEpee, sac(enDessin(v)), torse(enDessin(v)));
       }
-      m.geometry.computeBoundingBox();
+      // volume de l'épée : boîtes serrées sur ses sommets, case par case (3 cm) ; une seule boîte engloberait le vide
+      // autour de la garde
+      const cases = new Map();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const cle = [v.x, v.y, v.z].map((u) => Math.floor(u / 0.03)).join();
+        if (!cases.has(cle)) cases.set(cle, new THREE.Box3());
+        cases.get(cle).expandByPoint(v);
+      }
       const inv = m.matrixWorld.clone().invert();
-      for (const p of sacPts) if (m.geometry.boundingBox.containsPoint(p.clone().applyMatrix4(inv))) dansEpee++;
+      for (const p of sacPts) {
+        p.clone().applyMatrix4(inv).toArray(v0);
+        for (const b of cases.values()) if (b.containsPoint(v.fromArray(v0))) dansEpee++;
+      }
     }
     console.info(`épée : rayon réduit mini ${pireEpee.toFixed(3)} (sac, torse), ${dansEpee} sommets du sac dans l'épée`);
     expect(pireEpee).toBeGreaterThan(1.0);

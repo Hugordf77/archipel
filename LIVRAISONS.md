@@ -120,6 +120,23 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   pentes, refus, lame hors du corps, pieds sans glisse, rangement, arc et cibles, à 30, 60 et 120 images par seconde),
   banc `tests/helpers/combat.js` ; `tests/gamepad.test.js` (L2, R2, ✕ en garde, □).
 
+### Épée du joueur (sculptée sous Blender)
+
+- **But** : épée de l'image de l'utilisateur (4 vues) : lame ébréchée, panneau vert gravé d'un oiseau, racines en spirale,
+  poignée de cuir, pommeau d'ambre. Elle remplace l'ancienne épée du personnage principal.
+- **Modèle** : `scripts/modeles/epee/blender/` ; `cotes.py` (mesures relevées sur l'image), `etape.sh` (sculpture), `rendu.sh`
+  (matières et rendus), `jeu.sh etape4/epee_04.blend [epee|epee_loin]` (allège, déplie, cuit, exporte), `verifie.py` (relit un
+  .glb et le rend). Sorties non versionnées dans `captures/blender/epee/`.
+- **Version jeu** : `public/modeles/epee.glb` (11 749 triangles, 2,6 Mo, textures 2 048 px) et `epee_loin.glb` (1 448, 0,8 Mo),
+  relayées à 14 m ; quatre cartes : couleur, relief, masques (occlusion, rugosité, métal), lumière (ambre).
+- **En jeu** : `src/entities/character/epeeModele.js` (`EPEE` : longueur 0,9 m, carrure, prise) ; `LAME` (`epeeEnMain.js`) en découle,
+  donc la portée des coups aussi ; place au dos dans `gabarit.js` (`epee`, `epeeSac`). Matière : `toonMaterial`, option `cartes` avec
+  `lumiere` (define `CARTES_PBR`) : acier poli qui renvoie ciel et soleil, sol reflété presque gris (sinon la lame se fond
+  dans l'herbe), racines éclaircies.
+- **Vérifier** : `npx vitest run tests/epee.test.js tests/combat.test.js tests/echarpe-sac.test.js`.
+- **Limites** : avec le sac, une branche de la garde frôle les cheveux ; silhouette un peu anguleuse en très gros plan;
+  rendus 4K de présentation non faits.
+
 ### Sauvegarde
 
 - **Stockage** : `src/core/db.js`, IndexedDB (base `ile-etude`, magasin `kv`, clé `save`) avec repli
@@ -782,8 +799,42 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   tracés, données peintes / annulées ; retraits écrits puis relus, lieu effacé puis remis) ; en jeu (`ile`,
   5174) : K, voler, K ; outil Sélection sur le moulin BAT-013 de `grande-ile~4-4` (418 ; −786) ; outil Chemins.
 
+### Roulette d'armes, hache et armes au dos
+
+- **But** (18/12/2026 ; demandes : « une roulette d'arme qu'on peut ouvrir pour choisir d'autres armes », « détoure la
+  vraie arme », « plus noire », « une hache vite fait pour le switch d'arme », « les armes portées visibles, trois au
+  plus sur le dos »).
+- **Commandes** : Tab maintenu (appui bref : reste ouverte), souris, ZQSD ou flèches pour viser, relâcher Tab, clic,
+  Entrée ou E pour prendre, Échap pour annuler ; manette : L1 maintenu (appui bref : objet précédent, comme avant),
+  un stick vise, relâcher L1 ou ✕ prend, ◯ annule. Le monde ralentit (× 0,18) tant qu'elle est ouverte.
+- **Code** : `src/gameplay/armes.js` (pur : catalogue, `caseVisee`, `armeCombat`, `rangementDos`, `PORTEES_MAX` = 3) ;
+  `src/ui/rouletteArmes.js` (8 cases, noire, portraits) ; `Game.choisirArme`, `peutChoisirArme`, `peutCombattre`
+  (« Mains libres » : ni coup ni garde) ; `Gamepad.dispatch` (L1) ; `state.player.arme` (sauvegardé).
+- **Armes** : Épée (case du haut), Hache (droite), Bouclier (gauche), Mains libres (bas), 4 cases libres.
+- **Armes au dos** (« visibles, trois au plus », « position esthétique ») : chaque arme portée garde SA place
+  (`rangementDos` : rang 0 diagonale de l'épée, 1 en croix, 2 droite au milieu), sur le torse ou sur le sac
+  (`Character.placeSword`, `fourreaux`) ; seule l'arme tenue quitte sa place pour la main (`backSword`, `placeTenue`).
+  Tenue au dos propre à chaque arme (`DOS_ARMES` : la hache tête en haut sur l'omoplate gauche, manche croisé sous
+  l'épée) ; en main, la tenue du modèle (`orienterArmes`, appelé par `porterArme`, `drawSword`, `stowSword`).
+- **Hache** (provisoire, faite vite, hors catalogue des modèles) : `scripts/modeles/hache/blender/hache.py` →
+  `public/modeles/hache.glb` (724 triangles, une matière par partie) ; chargée par `character/hacheModele.js` (0,74 m).
+- **Bouclier** (refait le 21/12/2026 ; « travaille la matière du bois dans Blender pour avoir un hyper réalisme ») :
+  chêne ancien entièrement procédural, sans image (`scripts/modeles/bouclier/blender/bois.py` : cernes d'une vraie bille,
+  pores, mailles, nœuds, fentes, coups, taches de fer autour des clous), et fer forgé ; matières écrites comme des formules
+  (`noeuds.py`). `bouclier.sh rendus` (Cycles) ou `bouclier.sh jeu` (cuisson en 2048 px, environ 4 minutes, écrit
+  `captures/blender/bouclier/bouclier.glb`, à copier dans `public/modeles/`). 4 956 triangles, 1,6 Mo ; chargé par
+  `equiperSimple` (`character/hacheModele.js`, cartes du toonMaterial comme l'épée). Case de gauche ; au dos à plat entre les omoplates, par-dessus les armes
+  croisées (`DOS_ARMES.bouclier`) ; en main face bombée vers l'avant (`MAIN_ARMES`) ; mêmes gestes que l'épée.
+- **Portraits détourés** : `scripts/modeles/epee/blender/icone.py <glb> <png> <taille> [tete] [expo=-2.5]` (bouclier : `expo=-3` ; Cycles,
+  fond transparent), réduits à 256 px dans `public/textures/interface/arme-epee.png`, `arme-hache.png` et `arme-bouclier.png`.
+- **Vérifier** : `npx vitest run tests/armes.test.js tests/gamepad.test.js tests/combat.test.js` ; en jeu, Tab.
+
 ## État courant (30/11/2026)
 
+- **Armes du joueur** (commit du 21/12) : épée sculptée, hache, bouclier de chêne, roulette (Tab ou L1) et armes au dos ;
+  voir « Épée du joueur » et « Roulette d'armes ». Vérifié à part de tout autre travail en cours : jeu lancé, roulette
+  ouverte, chaque arme en main ; `npm test` : échecs antérieurs seulement (`empreintes`, `interieurs` BAT-025, `models`),
+  `echarpe-sac` réparé. Restent hors de ce commit : sons, voix et effets des coups.
 - **Épée et esquives refaites** (08/12 ; demande : « refais les attaques à l'épée et les esquives du joueur ») : voir
   « Coup d'épée ». Non commité. Essayé en jeu dans un Chrome sans fenêtre : à l'arrêt, en course, en pente, contre les
   murs de la ville (360 essais, aucun mur traversé, même arrivée à 30, 60 et 120 images par seconde), vraies touches et
