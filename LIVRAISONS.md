@@ -818,19 +818,28 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   l'épée) ; en main, la tenue du modèle (`orienterArmes`, appelé par `porterArme`, `drawSword`, `stowSword`).
 - **Hache** (provisoire, faite vite, hors catalogue des modèles) : `scripts/modeles/hache/blender/hache.py` →
   `public/modeles/hache.glb` (724 triangles, une matière par partie) ; chargée par `character/hacheModele.js` (0,74 m).
-- **Bouclier** (refait le 21/12/2026 ; « travaille la matière du bois dans Blender pour avoir un hyper réalisme ») :
-  chêne ancien entièrement procédural, sans image (`scripts/modeles/bouclier/blender/bois.py` : cernes d'une vraie bille,
-  pores, mailles, nœuds, fentes, coups, taches de fer autour des clous), et fer forgé ; matières écrites comme des formules
-  (`noeuds.py`). `bouclier.sh rendus` (Cycles) ou `bouclier.sh jeu` (cuisson en 2048 px, environ 4 minutes, écrit
-  `captures/blender/bouclier/bouclier.glb`, à copier dans `public/modeles/`). 4 956 triangles, 1,6 Mo ; chargé par
-  `equiperSimple` (`character/hacheModele.js`, cartes du toonMaterial comme l'épée). Case de gauche ; au dos à plat entre les omoplates, par-dessus les armes
-  croisées (`DOS_ARMES.bouclier`) ; en main face bombée vers l'avant (`MAIN_ARMES`) ; mêmes gestes que l'épée.
+- **Bouclier** (refait deux fois le 21/12/2026 ; « hyper réalisme », puis « une matière de tronc avec profondeur ») :
+  cinq rondins de chêne fendus, écorce crevassée devant, bois scié au dos, poignée sur deux tasseaux, fer forgé. Tout est
+  procédural, sans image (`scripts/modeles/bouclier/blender/bois.py` : `ecorce` pour le devant, `chene` pour le dos ;
+  `noeuds.py` : matières écrites comme des formules). Le grand relief de l'écorce (crevasses jusqu'à 1,6 cm, plaques
+  arrachées, coups) est cuit sur une grille fine et vraiment sculpté dans le maillage (`bouclier.py`), puis reporté : les
+  bosses larges dans le modèle du jeu, le reste dans les textures. Teintes tirées vers le gris, car la lumière du jeu jaunit le bois.
+  `bouclier.sh rendus [vue=face|pres|dos|biais]` (Cycles, environ 40 s) ou `bouclier.sh jeu` (cuisson en 2048 px, environ
+  3 minutes, écrit `captures/blender/bouclier/bouclier.glb`, à copier dans `public/modeles/`). 9 988 triangles, 2,1 Mo ;
+  chargé par `equiperSimple` (`character/hacheModele.js`). Case de gauche ; au dos à plat, par-dessus les armes croisées
+  (`DOS_ARMES.bouclier`) ; en main face en avant et poignée dans le poing (`MAIN_ARMES`, corrigé : il montrait son dos et
+  flottait à 20 cm de la main) ; mêmes gestes que l'épée.
 - **Portraits détourés** : `scripts/modeles/epee/blender/icone.py <glb> <png> <taille> [tete] [expo=-2.5]` (bouclier : `expo=-3` ; Cycles,
   fond transparent), réduits à 256 px dans `public/textures/interface/arme-epee.png`, `arme-hache.png` et `arme-bouclier.png`.
 - **Vérifier** : `npx vitest run tests/armes.test.js tests/gamepad.test.js tests/combat.test.js` ; en jeu, Tab.
 
 ## État courant (30/11/2026)
 
+- **Bouclier en écorce de tronc et fleurs des prés sous Blender** (commit du 21/12) : bouclier refait en rondins à écorce
+  sculptée, tenue en main corrigée (voir « Roulette d'armes ») ; cinq fleurs des prés modélisées dans Blender
+  (`scripts/modeles/fleurs/blender/`, `fleurs.sh rendus|jeu`, modèle `public/modeles/fleurs.glb` : coquelicot, bleuet,
+  marguerite, lupin, bouton d'or, 198 à 710 triangles, portraits de profil). Leur semis en jeu n'est pas dans ce commit :
+  il dépend de l'herbe réaliste, des fleurs blanches et de l'atelier des eaux, encore non commités.
 - **Armes du joueur** (commit du 21/12) : épée sculptée, hache, bouclier de chêne, roulette (Tab ou L1) et armes au dos ;
   voir « Épée du joueur » et « Roulette d'armes ». Vérifié à part de tout autre travail en cours : jeu lancé, roulette
   ouverte, chaque arme en main ; `npm test` : échecs antérieurs seulement (`empreintes`, `interieurs` BAT-025, `models`),

@@ -35,6 +35,9 @@ class V:
     def min(self, b): return self._op("MINIMUM", self, b)
     def max(self, b): return self._op("MAXIMUM", self, b)
     def borne(self): return self.max(0.0).min(1.0)
+    def sin(self): return self._op("SINE", self)
+    def cos(self): return self._op("COSINE", self)
+    def atan2(self, x): return self._op("ARCTAN2", self, x)
 
     def pas(self, a, b):
         """Passage doux de 0 (en a) à 1 (en b) ; a > b : l'inverse."""
@@ -74,6 +77,13 @@ class Atelier:
         self.t.links.new(n.outputs["Object"], s.inputs[0])
         return [V(self.t, o) for o in s.outputs]
 
+    def uv(self, nom="local"):
+        """Coordonnées de texture (u, v) d'une couche du maillage (fleurs : « local », de 0 à 1 dans la pièce)."""
+        n, s = self.noeud("ShaderNodeUVMap"), self.noeud("ShaderNodeSeparateXYZ")
+        n.uv_map = nom
+        self.t.links.new(n.outputs["UV"], s.inputs[0])
+        return V(self.t, s.outputs[0]), V(self.t, s.outputs[1])
+
     def attribut(self, nom):
         n = self.noeud("ShaderNodeAttribute")
         n.attribute_name = nom
@@ -99,12 +109,14 @@ class Atelier:
         n.inputs["Detail"].default_value, n.inputs["Roughness"].default_value = detail, rugosite
         return V(self.t, n.outputs[0])
 
-    def cellules(self, x, y, z, doux=0.0):
-        """Distance au plus proche des points semés au hasard (Voronoï)."""
+    def cellules(self, x, y, z, doux=0.0, bord=False):
+        """Distance au plus proche des points semés au hasard (Voronoï) ; bord : distance à la limite entre deux cellules."""
         n = self.noeud("ShaderNodeTexVoronoi")
         self.t.links.new(self.point(x, y, z), n.inputs["Vector"])
         n.inputs["Scale"].default_value = 1.0
-        if doux:
+        if bord:
+            n.feature = "DISTANCE_TO_EDGE"
+        elif doux:
             n.feature = "SMOOTH_F1"
             n.inputs["Smoothness"].default_value = doux
         return V(self.t, n.outputs["Distance"])
@@ -129,8 +141,8 @@ class Atelier:
         self.relie(k, n.inputs["Scale"])
         return n.outputs[0]
 
-    def finir(self, couleur, rugosite, metal, hauteur):
-        """Surface ; hauteur en mètres. Les sorties sont gardées sur la matière pour la cuisson (bouclier.py)."""
+    def finir(self, couleur, rugosite, metal, hauteur, profondeur=None, alpha=None):
+        """Surface ; hauteur (relief fin) en mètres ; profondeur : grand relief en mètres, sculpté dans le maillage (bouclier.py). Les sorties sont gardées sur la matière pour la cuisson (bouclier.py)."""
         p, s, b = self.noeud("ShaderNodeBsdfPrincipled"), self.noeud("ShaderNodeOutputMaterial"), self.noeud("ShaderNodeBump")
         b.inputs["Distance"].default_value = 1.0
         self.relie(hauteur, b.inputs["Height"])
@@ -139,8 +151,15 @@ class Atelier:
         self.relie(metal, p.inputs["Metallic"])
         self.t.links.new(b.outputs[0], p.inputs["Normal"])
         self.t.links.new(p.outputs[0], s.inputs["Surface"])
+        if alpha is not None:  # découpe (fleurs) : gardée aussi pour la cuisson
+            self.relie(alpha, p.inputs["Alpha"])
         # couleur et (0, rugosité, métal) sur deux émissions débranchées : la cuisson n'a qu'à les relier
-        for nom, src in (("cuire_couleur", couleur), ("cuire_masques", self.point(0.0, rugosite, metal))):
+        sorties = [("cuire_couleur", couleur), ("cuire_masques", self.point(0.0, rugosite, metal))]
+        if alpha is not None:
+            sorties.append(("cuire_alpha", self.point(alpha, alpha, alpha)))
+        if profondeur is not None:
+            sorties.append(("cuire_profondeur", self.point(profondeur * 40.0 + 0.5, 0.0, 0.0)))
+        for nom, src in sorties:
             e = self.noeud("ShaderNodeEmission")
             e.name = nom
             self.t.links.new(src, e.inputs["Color"])

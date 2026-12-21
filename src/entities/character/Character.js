@@ -26,7 +26,7 @@ export const DOS_ARMES = {
 // avec le sac (GABARIT.epeeSac, os BAG), quand la tenue diffère : le bouclier plus bas, centré sur le sac
 export const DOS_ARMES_SAC = { bouclier: { x: -0.05, y: -0.13, z: -0.01 } };
 // tenue en main quand elle diffère du modèle (repère de la main : l'arme vers −Y) : le bouclier face en avant
-export const MAIN_ARMES = { bouclier: { rx: Math.PI / 2, y: -0.05 } };
+export const MAIN_ARMES = { bouclier: { rx: -Math.PI / 2, rz: Math.PI / 2, x: -0.035, y: 0.125, z: 0.07 } };
 import { CheveuxVivants } from './cheveuxVivants.js';
 import { PERSO } from './reglagesPerso.js';
 import { donneesMeches } from '../../models/personnage/coupes/index.js';

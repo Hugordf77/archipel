@@ -4,6 +4,9 @@ import { ARMES, CASES, ARME_PAR_DEFAUT, arme, armeEnCase, armeCombat, caseVisee,
 import { existsSync, readFileSync } from 'node:fs';
 import { ICONES_ARMES, IMAGES_ARMES } from '../src/ui/rouletteArmes.js';
 import { migrate, createDefaultState } from '../src/core/state.js';
+import * as THREE from 'three';
+import { MAIN_ARMES } from '../src/entities/character/Character.js';
+import { EPEE } from '../src/entities/character/epeeModele.js';
 
 describe("catalogue d'armes", () => {
   it("garde l'épée par défaut, chaque arme dans sa case et avec son icône", () => {
@@ -52,8 +55,18 @@ describe('bouclier de chêne', () => {
     const m = j.materials[0];
     expect(m.pbrMetallicRoughness.baseColorTexture && m.pbrMetallicRoughness.metallicRoughnessTexture && m.normalTexture).toBeTruthy();
     const triangles = j.meshes.flatMap((x) => x.primitives).reduce((a, p) => a + j.accessors[p.indices].count / 3, 0);
-    expect(triangles).toBeLessThanOrEqual(5000);
-    expect(f.length).toBeLessThan(2e6);
+    expect(triangles).toBeLessThanOrEqual(10000); // l'épée en a 11 749 ; l'écorce sculptée en prend 7 200
+    expect(f.length).toBeLessThan(2.7e6);
+  });
+  it('se tient face en avant, la poignée dans le poing', () => {
+    const { rx = 0, ry = 0, rz = 0, x = 0, y = 0, z = 0 } = MAIN_ARMES.bouclier;
+    // la face du modèle regarde vers −Z ; en main, l'avant est −Y (sens de la lame)
+    const face = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(rx, ry, rz));
+    expect(face.y).toBeLessThan(-0.99);
+    // le poing est à EPEE.prise au-dessus de l'origine du groupe : juste derrière le bois, à portée de la poignée (24 cm)
+    expect(EPEE.prise - y).toBeGreaterThan(0.02);
+    expect(EPEE.prise - y).toBeLessThan(0.08);
+    expect(Math.hypot(x, z)).toBeLessThan(0.1);
   });
 });
 
