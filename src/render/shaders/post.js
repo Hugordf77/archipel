@@ -8,6 +8,8 @@
 
 import { NOISE } from './chunks.js';
 import { OCCLUSION_LIRE } from './contact.js';
+import { FLOU_LIRE } from './flouLointain.js';
+import { LUMIERE_LIRE } from './lumiere.js';
 
 export const FS_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -195,6 +197,7 @@ void main() {
 export const ASTRE_FRAG = /* glsl */ `
 ${NOISE}
 uniform sampler2D tDepth;
+uniform sampler2D tScene; // alpha, sur le ciel : 1 - opacité des nuages (sky.js)
 uniform vec2 uSoleil;   // place de l'astre à l'écran (uv), éventuellement hors du cadre
 uniform float uAspect;  // largeur / hauteur
 uniform float uRayon;   // étendue de la source autour de l'astre (en hauteur d'écran)
@@ -203,7 +206,7 @@ float source(vec2 uv) {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
   float ciel = step(0.99999, texture2D(tDepth, uv).r);
   vec2 dv = (uv - uSoleil) * vec2(uAspect, 1.0);
-  return ciel * exp(-dot(dv, dv) / (uRayon * uRayon));
+  return ciel * texture2D(tScene, uv).a * exp(-dot(dv, dv) / (uRayon * uRayon));
 }
 void main() {
   const int N = 28;
@@ -224,8 +227,20 @@ void main() {
 }
 `;
 
+// air remué par la lame (Pipeline.rendreAir) : décalage de lecture de l'image ; uAir 0 : aucun coup en cours
+const AIR_REMUE = /* glsl */ `
+uniform sampler2D tAir;
+uniform float uAir;
+vec2 airRemue(vec2 uv) {
+  if (uAir <= 0.0) return vec2(0.0);
+  vec2 d = (texture2D(tAir, uv).rg * 255.0 - 128.0) / 127.0;
+  return abs(d.x) + abs(d.y) < 0.012 ? vec2(0.0) : d * uAir * vec2(0.6, 1.0);
+}
+`;
+
 export const COMPOSITE_FRAG = /* glsl */ `
 ${NOISE}
+${AIR_REMUE}
 uniform sampler2D tAstre;
 uniform vec2 uSoleil;
 uniform vec3 uAstreCol;
@@ -309,7 +324,7 @@ void main() {
   float boil = floor(uTime * 5.0);
   // léger tremblement « papier » de la peinture (statique)
   vec2 pd = vec2(vnoise(vUv * vec2(70.0, 40.0)), vnoise(vUv * vec2(70.0, 40.0) + 7.3)) - 0.5;
-  vec2 puv0 = vUv + pd * px * 2.2 * uWobble;
+  vec2 puv0 = vUv + pd * px * 2.2 * uWobble + airRemue(vUv);
   vec3 col = texture2D(tPaint, puv0).rgb;
   // aplats nets : la peinture, calculée en basse résolution puis étirée, est renforcée par un accent
   // adaptatif (CAS) à l'échelle d'un texel de peinture, borné aux couleurs voisines (jamais de halo)
@@ -477,29 +492,8 @@ void main() {
 }
 `;
 
-export const COMPOSITE_REEL_FRAG = /* glsl */ `
-${NOISE}
-${OCCLUSION_LIRE}
-uniform sampler2D tScene;
-uniform sampler2D tAstre;
-uniform vec2 uSoleil;
-uniform vec3 uAstreCol;
-uniform vec2 uAstre;
-uniform float uAspect;
-uniform float uExposure;
-uniform float uTonemap;
-uniform float uPunch;
-uniform float uVignette;
-uniform float uFocusDim;
-// halo (HALO_*) : somme des niveaux, déjà exposée, divisée par six ; uHalo : force (0 : coupé)
-uniform sampler2D tHalo;
-uniform float uHalo;
-// look de base (avant le tonemapping, en lumière) : contraste autour du gris moyen (0,18, en espace
-// logarithmique) et saturation à luminance constante ; l'étalonnage complet vient à l'étape 3
-uniform float uContraste;
-uniform float uSaturation;
-varying vec2 vUv;
-
+// tonemapping et encodage sRGB, partagés avec l'aperçu de l'inventaire (ui/inventoryPreview.js) ; demande uPunch
+export const ETALONNAGE = /* glsl */ `
 const mat3 REC2020_VERS_SRGB = mat3(
   vec3(1.6605, -0.1246, -0.0182),
   vec3(-0.5876, 1.1329, -0.1006),
@@ -568,8 +562,37 @@ vec3 versSRGB(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
+`;
+
+export const COMPOSITE_REEL_FRAG = /* glsl */ `
+${NOISE}
+${AIR_REMUE}
+${OCCLUSION_LIRE}
+${FLOU_LIRE}
+uniform sampler2D tScene;
+uniform sampler2D tAstre;
+uniform vec2 uSoleil;
+uniform vec3 uAstreCol;
+uniform vec2 uAstre;
+uniform float uAspect;
+${LUMIERE_LIRE}
+uniform float uExposure;
+uniform float uTonemap;
+uniform float uPunch;
+uniform float uVignette;
+uniform float uFocusDim;
+// halo (HALO_*) : somme des niveaux, déjà exposée, divisée par six ; uHalo : force (0 : coupé)
+uniform sampler2D tHalo;
+uniform float uHalo;
+// look de base (avant le tonemapping, en lumière) : contraste autour du gris moyen (0,18, en espace
+// logarithmique) et saturation à luminance constante ; l'étalonnage complet vient à l'étape 3
+uniform float uContraste;
+uniform float uSaturation;
+varying vec2 vUv;
+
+${ETALONNAGE}
 void main() {
-  vec4 sc = texture2D(tScene, vUv);
+  vec4 sc = texture2D(tScene, vUv + airRemue(vUv));
   vec3 col = sc.rgb;
   // ombres de contact : sur la part ambiante (alpha du tampon couleur), à peine sur le soleil ; dans un creux, la
   // lumière rebondit sur la matière même : l'ombre garde sa couleur au lieu de virer au gris
@@ -579,6 +602,16 @@ void main() {
     vec3 aoC = ao + (1.0 - ao) * ao * 0.6 * teinte;
     col *= mix(vec3(1.0), aoC, sc.a >= 0.999 ? 0.0 : 0.12 + 0.88 * (1.0 - sc.a));
   }
+  // lumière renvoyée par les surfaces voisines, sur la matière du point (sa teinte), surtout à l'ombre
+  float volume = 0.0;
+  if (uRebond + uVolumeCol.r > 0.0) {
+    vec3 rebond;
+    lireLumiere(vUv, volume, rebond);
+    vec3 matiere = col / max(max(col.r, max(col.g, col.b)), 1e-4);
+    if (sc.a < 0.999) col += rebond * (0.25 + 0.75 * matiere) * uRebond * (1.15 - sc.a);
+  }
+  // flou du lointain (shaders/flouLointain.js)
+  if (uFlou > 0.0) col = flouLointain(col, vUv);
   // lumière de l'astre : rayons (occultés par le décor) et voile, ajoutés en lumière ; discrets sur le
   // ciel (il a ses halos), francs sur ce qui se dresse devant l'astre
   if (uAstre.x + uAstre.y > 0.0) {
@@ -587,6 +620,16 @@ void main() {
     float r = length((vUv - uSoleil) * vec2(uAspect, 1.0));
     float voile = (exp(-r * 4.0) * 0.6 + exp(-r * 14.0) * 0.4) * vis;
     col += uAstreCol * (a.r * uAstre.x + voile * uAstre.y) * mix(1.0, 0.3, a.b);
+  }
+  // faisceaux de l'air ; discrets sur le ciel, qui a déjà sa lumière
+  bool auCiel = zVue(vUv) > uPlans.y * 0.985;
+  col = max(col + uVolumeCol * volume * (auCiel ? 0.35 : 1.0), col * 0.55);
+  if (uEclats > 0.0) {
+    float vu = soleilVisible(uSoleil, uAspect);
+    // face au soleil l'œil se ferme un peu : le ciel autour du disque n'est plus un grand blanc, l'étoile s'y lit
+    vec2 dS = (vUv - uSoleil) * vec2(uAspect, 1.0);
+    if (auCiel) col *= 1.0 - 0.5 * min(uEclats, 1.0) * vu * exp(-dot(dS, dS) * 5.0);
+    col += eclatsSoleil(vUv, uSoleil, uAspect, vu) * uAstreCol * uEclats;
   }
   col = max(col * uExposure, vec3(0.0));
   if (uHalo > 0.0) col += texture2D(tHalo, vUv).rgb * (uHalo / 6.0);

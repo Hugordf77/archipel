@@ -2,14 +2,18 @@ import * as THREE from 'three';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { LAYER_SHADOW, U } from '../../core/globals.js';
 import { SMOKE_VERT, SMOKE_FRAG } from '../../render/shaders/fumee.js';
-import { defaultAvatar, sanitizeAvatar, SKINS, HAIR_COLORS } from './avatar.js';
+import { defaultAvatar, sanitizeAvatar, SKINS, HAIR_COLORS, CLOTH_COLORS, BIJOU_COLORS, METAUX } from './avatar.js';
 import { FaceAtlas, faceGeometry, EXPRESSIONS, BLINKABLE, EYE, cellUV } from './face.js';
+import { Repos } from '../locomotion/repos.js';
 import { locomotionPose, LOCO_FAMILY, GRIMPE_FAMILIES, murHandTarget, FAMILY_HALFLIFE, COMBAT_FAMILIES, createArmDynamics, stepArmDynamics, handWeightTarget, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
 import { H as MOTOR_STEP } from '../locomotion/motor.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
 import { RESSORT, PAN, SAC, JUPE, VENT, GROUPES, hairSpring, stepHair, hairAngles, stepRebond } from './cheveux.js';
 import { VisageJoueur } from './visageJoueur.js';
+import { VisageMobile } from './visageMobile.js';
 import { EcharpeTissu } from './echarpeTissu.js';
+import { Casquette } from './casquette.js';
+import { Boucles } from './boucles.js';
 import { JupeTissu } from './jupeTissu.js';
 import { EpeeEnMain } from './epeeEnMain.js';
 import { equiperEpee } from './epeeModele.js';
@@ -25,10 +29,14 @@ export const DOS_ARMES = {
 };
 // avec le sac (GABARIT.epeeSac, os BAG), quand la tenue diffère : le bouclier plus bas, centré sur le sac
 export const DOS_ARMES_SAC = { bouclier: { x: -0.05, y: -0.13, z: -0.01 } };
-// tenue en main quand elle diffère du modèle (repère de la main : l'arme vers −Y) : le bouclier face en avant
+// tenue en main quand elle diffère du modèle (repère de la main : l'arme vers −Y) : le bouclier face en avant, fil du
+// bois debout ; remonté vers la main, car le groupe est décalé de la prise de l'épée (EPEE.prise) : le poing tient la poignée,
+// un peu vers l'extérieur (z, le long de la poignée) pour que la jambe ne traverse pas le bord
 export const MAIN_ARMES = { bouclier: { rx: -Math.PI / 2, rz: Math.PI / 2, x: -0.035, y: 0.125, z: 0.07 } };
 import { CheveuxVivants } from './cheveuxVivants.js';
 import { PERSO } from './reglagesPerso.js';
+import { chargerPerso, modelePerso, corpsModele, teteModele, matiereModele, teinteModele } from './persoModele.js';
+import { CheveuxModele } from './chevelureModele.js';
 import { donneesMeches } from '../../models/personnage/coupes/index.js';
 import { NB_MECHES } from '../../render/shaders/cheveux.js';
 import { B, PARENT, REST, ID, tint, HAIR_STYLES, buildAvatarGeometry, GABARIT, TETE_K, versReel, DYN_PANS, DYN_SAC, DYN_JUPE } from '../../models/personnage/index.js';
@@ -137,14 +145,13 @@ class PuffPool {
 }
 
 const BASE = {
-  bodyY: 0, lean: 0, bodyRoll: 0, sx: 1, sy: 1, hipsY: 0, hipsZ: 0, torsoX: 0, torsoY: 0, torsoZ: 0,
+  bodyX: 0, bodyY: 0, bodyZ: 0, lean: 0, bodyRoll: 0, sx: 1, sy: 1, hipsY: 0, hipsZ: 0, torsoX: 0, torsoY: 0, torsoZ: 0,
   neckX: 0, neckY: 0, neckZ: 0,
   headX: 0, headY: 0, headZ: 0,
   armLX: 0, armLZ: -0.2, armRX: 0, armRZ: 0.2, foreL: -0.15, foreR: -0.15,
   wristLX: 0, wristLZ: 0, wristRX: 0, wristRZ: 0,
   thighL: 0, thighR: 0, shinL: 0, shinR: 0, footL: 0, footR: 0,
 };
-const FIDGETS = ['etire', 'ciel', 'tape', 'gratte'];
 const _crown = new THREE.Vector3();
 // Jointures qui plient le tissu (materials.js, PLIS) : [os, son parent (−1 : pas de pli à son pivot), os
 // suivant le long du membre (axe), enfant dont la jointure plie aussi cet os (−1 : aucun)] ; taille (le bas
@@ -233,11 +240,9 @@ export class Character {
     // calotte peinte posée sur le crâne)
     const sculpte = GABARIT.nom !== 'chibi';
     this.atlas = sculpte ? new VisageJoueur() : new FaceAtlas();
-    this.faceMat = toonMaterial({ color: '#ffffff', id: ID.head, rim: 1.25, pigment: 0.2, outline: sculpte ? 0.5 : 0, face: this.atlas.texture, character: true, vertexColors: sculpte });
-    this.face = new THREE.Mesh(sculpte ? teteGeometry() : faceGeometry(), this.faceMat);
-    if (sculpte) this.face.layers.enable(LAYER_SHADOW);
-    this.face.position.set(0, GABARIT.HC - REST[B.HEAD][1], 0);
-    this.bones[B.HEAD].add(this.face);
+    this.modele = null; // modèle renforcé porté en ce moment (persoModele.js)
+    this.niveau = 0; // sa finesse : 0 près, 1 loin
+    this.poserTete();
     this.eyeCell = -1;
     this.mouthCell = -1;
     this.expression = 'neutre';
@@ -257,14 +262,10 @@ export class Character {
     this.speed = 0;
     this.speedAccel = 0;
     this.blinkT = 2;
-    this.lookYaw = 0;
-    this.lookTarget = 0;
-    this.lookTimer = 3;
     this.held = null;
     this.squashImpulse = 0;
     this.idleTime = 0;
-    this.nextFidget = 20;
-    this.fidget = null;
+    this.nextFidget = 0; // au-delà de 1e8 : ni regard ni geste au repos (séries de rendu)
     this.lastStep = 0;
     this.sleepy = false;
     this.clothSprings = {
@@ -304,6 +305,7 @@ export class Character {
     this.fam = null;
     this.famW = 14;
     this.spinCur = 0;
+    this.spinY = this.spinZ = 0; // culbute sur les deux autres axes (projeté en l'air)
     this.liftCur = 0;
     this.lp = { now: 0, startT: 1, breath: 0 };
     this.lx = { spin: 0, lift: 0, expr: null };
@@ -318,6 +320,8 @@ export class Character {
     this.handRise = 0;
     this.handGap = 0;
     this._rig = { spin: this.spin, body: this.body, mesh: this.mesh, bones: this.bones };
+    // pose de repos : appui, respiration, regard, gestes (locomotion/repos.js)
+    this.repos = GABARIT.nom === 'chibi' ? null : new Repos(this._rig);
     this._shoulder = new THREE.Vector3();
     this._handTarget = new THREE.Vector3();
     this.handContact = new THREE.Vector3();
@@ -354,12 +358,99 @@ export class Character {
     this._axisAt = (ds, o) => axisInRoot(this._climbFrame, ds, o);
 
     this.setAvatar(avatar);
+    if (sculpte) {
+      // finesse selon la taille à l'écran : le moteur de rendu appelle update avec sa caméra, comme pour un THREE.LOD
+      const lod = new THREE.Object3D();
+      lod.isLOD = true;
+      lod.autoUpdate = true;
+      lod.update = (camera) => this.choisirFinesse(camera);
+      this.body.add(lod);
+      // le modèle renforcé arrive un peu après : la tenue est alors refaite avec lui
+      if (!modelePerso()) chargerPerso().then((m) => m && PERSO.modele > 0 && this.setAvatar(this.avatar));
+    }
+  }
+
+  // Tête et visage mobile ; modele : le modèle renforcé, ou null (tête de secours, ou calotte peinte du chibi)
+  poserTete(modele = null) {
+    const sculpte = GABARIT.nom !== 'chibi';
+    if (this.face) {
+      this.face.parent.remove(this.face);
+      for (const g of this.tetes) g.dispose();
+      this.face.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+    }
+    const commun = { id: ID.head, rim: 1.25, face: this.atlas.texture, character: true, vertexColors: sculpte, fentes: sculpte };
+    this.faceMat = modele ? matiereModele(modele, 'tete', { ...commun, side: THREE.FrontSide }) : toonMaterial({ color: '#ffffff', pigment: 0.2, outline: sculpte ? 0.5 : 0, ...commun });
+    this.tetes = modele ? [0, 1].map((n) => teteModele(modele, n)) : [sculpte ? teteGeometry() : faceGeometry()];
+    this.face = new THREE.Mesh(this.tetes[0], this.faceMat);
+    if (sculpte) this.face.layers.enable(LAYER_SHADOW);
+    this.face.position.set(0, GABARIT.HC - REST[B.HEAD][1], 0);
+    this.bones[B.HEAD].add(this.face);
+    // visage mobile : peau animée par des muscles ; yeux, sourcils et bouche en volume
+    this.visage = sculpte ? new VisageMobile(this.face.geometry) : null;
+    if (this.visage) {
+      this.visage.percer(this.faceMat);
+      this.face.add(this.visage.group);
+    }
+  }
+
+  // Corps et vêtements du modèle renforcé : un second maillage sur le même squelette ; this.mesh garde le reste (sac,
+  // autres tenues, accessoires)
+  poserCorps(modele) {
+    for (const g of this.corpsGeo ?? []) g.dispose();
+    this.corpsGeo = null;
+    if (!modele) {
+      if (this.corps) this.corps.visible = false;
+      return;
+    }
+    this.defauts ??= new Map(buildAvatarGeometry(defaultAvatar(), true).userData.pieces.map((q) => [q.nom, q]));
+    this.corpsGeo = [0, 1].map((n) => corpsModele(modele, this.mesh.geometry.userData.pieces, this.defauts, n));
+    if (!this.corps) {
+      const mat = matiereModele(modele, 'corps', { aId: true, plis: true });
+      for (const u of ['uPliOs', 'uPliAxe', 'uPeau']) mat.uniforms[u] = this.mat.uniforms[u];
+      this.corps = new THREE.SkinnedMesh(this.corpsGeo[0], mat);
+      this.corps.name = 'corps';
+      this.corps.frustumCulled = false;
+      this.corps.layers.enable(LAYER_SHADOW);
+      this.body.add(this.corps);
+    }
+    this.corps.visible = true;
+    this.corps.geometry = this.corpsGeo[0];
+    // une pièce du look par défaut manque : ce qu'elle cachait est rendu à la lumière
+    const portees = new Set(this.mesh.geometry.userData.pieces.map((q) => q.nom));
+    this.corps.material.uniforms.uJour.value = [...this.defauts.keys()].every((nom) => portees.has(nom)) ? 0 : 0.45;
+  }
+
+  // version proche ou lointaine du modèle, selon la taille du personnage à l'écran (14 m environ en jeu) ; la carte
+  // d'ombre prend celle de l'image
+  choisirFinesse(camera) {
+    if (!this.modele || !camera.isPerspectiveCamera) return;
+    const e = this.root.matrixWorld.elements;
+    const c = camera.matrixWorld.elements;
+    const d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) * Math.tan((camera.fov * Math.PI) / 360);
+    this.finesse(d > (this.niveau ? 5.2 : 5.8) ? 1 : 0);
+  }
+
+  finesse(niveau) {
+    if (niveau === this.niveau) return;
+    this.niveau = niveau;
+    this.corps.geometry = this.corpsGeo[niveau];
+    this.face.geometry = this.tetes[niveau];
+    this.visage.finesse(niveau);
+    this.cheveux?.finesse?.(niveau);
+    this.echarpe?.sculptes?.finesse(niveau);
   }
 
   // Reconstruit le maillage pour une nouvelle apparence (mesure dans lastBuildMs)
   setAvatar(raw) {
     const t0 = performance.now();
     const av = sanitizeAvatar(raw);
+    const modele = GABARIT.nom !== 'chibi' ? modelePerso() : null;
+    if (this.modele) this.finesse(0);
+    if (modele !== this.modele) this.poserTete(modele);
+    this.modele = modele;
     const style = HAIR_STYLES[av.hair];
     // os des cheveux posés par la coupe (positions de dessin), portés au squelette
     REST[B.HAIR_A] = versReel(B.HAIR_A, style.a);
@@ -375,7 +466,9 @@ export class Character {
     const cu = this.mat.uniforms;
     // plis des vêtements : la peau (sa couleur) n'en a pas ; jointures qui plient le tissu (pivot, parent,
     // axe vers le bas du membre, enfant : materials.js, PLIS)
-    const peau = GABARIT.nom === 'chibi' ? SKINS[av.skin] : peauJoueur(SKINS[av.skin]);
+    const defaut = defaultAvatar();
+    const peau = modele ? `#${teinteModele(modele.teintes.Tete[0], peauJoueur(SKINS[av.skin]), peauJoueur(SKINS[defaut.skin])).getHexString()}`
+      : GABARIT.nom === 'chibi' ? SKINS[av.skin] : peauJoueur(SKINS[av.skin]);
     cu.uPeau.value.set(peau);
     for (const [os, parent, suivant, enfant] of PLI_JOINTURES) {
       const p = REST[os];
@@ -391,18 +484,31 @@ export class Character {
       donneesMeches().forEach((v, i) => cu.uMeches.value[i].fromArray(v));
     }
     const old = this.mesh.geometry;
-    this.mesh.geometry = buildAvatarGeometry(av);
+    this.mesh.geometry = buildAvatarGeometry(av, !!modele);
     old.dispose();
+    this.poserCorps(modele);
     this.rebind();
     this.faceMat.uniforms.uColor.value.set(peau);
+    this.visage?.regler({ forme: av.eyes, peau, poil: tint(HAIR_COLORS[av.hairColor], 0.78) });
     this.atlas.draw({ eyes: av.eyes, brow: tint(HAIR_COLORS[av.hairColor], 0.78) });
     // écharpe en vrai tissu (echarpeTissu.js) : ses pans sont des rubans simulés (aventurier)
     this.echarpe?.dispose();
-    this.echarpe = GABARIT.nom !== 'chibi' && av.accessory === 'echarpe' ? new EcharpeTissu(this, av) : null;
+    this.echarpe = GABARIT.nom !== 'chibi' && av.accessory === 'echarpe' ? new EcharpeTissu(this, av, modele) : null;
     // mèches simulées une à une (cheveuxVivants.js) : une coupe à mèches guides seulement (aventurier)
     this.cheveux?.dispose();
-    this.avatarBob = av.accessory === 'bob';
-    this.cheveux = style.cap ? new CheveuxVivants(this) : null;
+    this.avatarBob = !!av.head; // haut de la tête couvert (bob ou casquette)
+    if (modele) this.faceMat.uniforms.uJour.value = this.avatarBob ? 0.9 : 0; // front sous la frange coupée
+    this.cheveux = null;
+    if (modele) {
+      this.cheveux = new CheveuxModele(this, modele, { couleur: HAIR_COLORS[av.hairColor], defaut: HAIR_COLORS[defaut.hairColor], chapeau: av.head });
+      this.bones[B.HEAD].add(this.cheveux.mesh);
+    } else if (style.cap) this.cheveux = new CheveuxVivants(this);
+    // casquette : une pièce à part, qui saute un peu à la course (casquette.js)
+    this.casquette?.dispose();
+    // anneaux d'oreille : de petits pendules (boucles.js)
+    this.boucles?.dispose();
+    this.boucles = GABARIT.nom !== 'chibi' && av.ears ? new Boucles(this, BIJOU_COLORS[av.earsColor], av.earsColor < METAUX, av.ears === 'anneau' ? [1] : [1, -1]) : null;
+    this.casquette = GABARIT.nom !== 'chibi' && av.head === 'casquette' ? new Casquette(this, CLOTH_COLORS[av.headColor]) : null;
     this.avatar = av;
     // jupe et robe en vrai tissu (jupeTissu.js ; bascule tissus, reglagesPerso.js)
     this.majJupe(true);
@@ -425,14 +531,19 @@ export class Character {
 
   // Recalcule la pose de liaison (les os des cheveux changent selon la coupe)
   rebind() {
-    const saved = this.bones.map((b) => b.quaternion.clone());
+    // (écharpe et jupe en tissu réduisent leurs os à presque rien : lier dans cet état étirerait les sommets voisins)
+    const saved = this.bones.map((b) => [b.quaternion.clone(), b.scale.clone()]);
     this.bones.forEach((b, i) => {
       b.position.copy(this.restLocal[i]);
       b.quaternion.identity();
+      b.scale.setScalar(1);
     });
-    this.bones[B.HEAD].scale.setScalar(1);
     this.mesh.bind(this.skeleton);
-    this.bones.forEach((b, i) => b.quaternion.copy(saved[i]));
+    this.corps?.bind(this.skeleton, this.mesh.bindMatrix);
+    this.bones.forEach((b, i) => {
+      b.quaternion.copy(saved[i][0]);
+      b.scale.copy(saved[i][1]);
+    });
     // tête à la taille du gabarit (planche du 06/12/2026) : liée à sa taille de dessin, puis réduite par son os
     // (crâne, visage, coupe et filaments ensemble)
     if (GABARIT.tete) this.bones[B.HEAD].scale.fromArray(GABARIT.tete);
@@ -558,7 +669,31 @@ export class Character {
     this.dustPool.spawn(p.x, p.y, p.z, { size: 0.16 * (0.7 + Math.random() * 0.4), life: 0.55 + Math.random() * 0.15, vy: 0.4 });
   }
 
+  // coup reçu : tout le corps s'allume de rouge, puis s'éteint (force de 0 à 1)
+  rougir(force) {
+    if (!this.lueurs) {
+      const vus = new Set();
+      this.root.traverse((o) => {
+        for (const m of [o.material].flat()) if (m?.uniforms?.uEmissive) vus.add(m.uniforms.uEmissive);
+      });
+      this.lueurs = [...vus].map((u) => ({ u, repos: u.value.clone() }));
+    }
+    this.rougeK = Math.max(this.rougeK || 0, force);
+  }
+
+  updateRouge(dt) {
+    if (!this.rougeK) return;
+    this.rougeK = this.rougeK < 0.01 ? 0 : this.rougeK * Math.exp(-3.2 * dt);
+    for (const { u, repos } of this.lueurs) {
+      u.value.copy(repos);
+      u.value.r += 0.85 * this.rougeK;
+      u.value.g += 0.03 * this.rougeK;
+      u.value.b += 0.04 * this.rougeK;
+    }
+  }
+
   updateDust(dt) {
+    this.updateRouge(dt);
     this.dustPool.update(dt);
     this.foamPool.update(dt);
   }
@@ -578,6 +713,7 @@ export class Character {
     const breathe = Math.sin(now * ((Math.PI * 2) / 3));
     let expr = this.sleepy ? 'somnolent' : 'neutre';
     const walk = Math.min(1, sp * 1.4);
+    let repos = false; // debout et immobile
 
     const L = motion?.loco;
     // position et cap rendus (Player, interpolés entre les pas du moteur) : la grimpe s'y cale
@@ -588,7 +724,10 @@ export class Character {
       this.handW = Math.max(0, this.handW - dt * 8);
       this.climbW = Math.max(0, this.climbW - dt * 8);
     }
-    if (useLoco) expr = this.locoPose(T, L, dt, now) || expr;
+    if (useLoco) {
+      expr = this.locoPose(T, L, dt, now) || expr;
+      repos = this.idleTime > 0 && !L.swim;
+    }
     else switch (this.pose) {
       case 'walk':
       case 'run':
@@ -602,13 +741,12 @@ export class Character {
           ? 8.8 + THREE.MathUtils.clamp(sp, 0, 1.15) * 3
           : 2.6 + sp * 7.2 + run * 1.2);
         const s = Math.sin(this.phase);
-        const still = 1 - walk;
         // En course, le bassin absorbe chaque impact et le torse reste plus stable.
         T.bodyY = Math.abs(s) * (0.04 + 0.018 * run) * walk;
-        T.sy = 1 + breathe * 0.012 * still + Math.cos(this.phase * 2) * (0.018 + 0.012 * run) * walk;
+        T.sy = 1 + Math.cos(this.phase * 2) * (0.018 + 0.012 * run) * walk;
         T.lean = (0.09 + 0.13 * run) * walk + THREE.MathUtils.clamp(this.speedAccel * 0.035, -0.07, 0.07);
         T.bodyRoll = THREE.MathUtils.clamp(-turnRate * sp * 0.022, -0.1, 0.1);
-        T.hipsZ = s * (0.025 + 0.018 * run) * walk + Math.sin(now * 1.05) * 0.035 * still;
+        T.hipsZ = s * (0.025 + 0.018 * run) * walk;
         // Foulée plus ample en course, avec une flexion du genou pendant le retour du pied.
         T.thighL = s * (0.5 + 0.28 * run) * walk;
         T.thighR = -T.thighL;
@@ -626,7 +764,7 @@ export class Character {
         T.neckX = -T.lean * 0.16;
         T.neckZ = -T.bodyRoll * 0.2;
         T.headX = -T.lean * 0.42 + Math.sin(this.phase * 2) * 0.012 * walk;
-        T.headZ = -T.bodyRoll * 0.55 + s * 0.018 * walk + Math.sin(now * 0.9) * 0.04 * still;
+        T.headZ = -T.bodyRoll * 0.55 + s * 0.018 * walk;
         // La cheville prolonge la ligne du tibia puis relève les orteils au retour.
         T.footL = (-Math.max(0, s) * 0.16 + Math.max(0, -s) * 0.2) * walk;
         T.footR = (-Math.max(0, -s) * 0.16 + Math.max(0, s) * 0.2) * walk;
@@ -638,14 +776,6 @@ export class Character {
         T.armLX += startAccent * 0.16 + brake * 0.12;
         T.armRX += startAccent * 0.16 + brake * 0.12;
         // Le regard reste porté vers l'avant pendant la course.
-        // regard qui flâne au repos
-        this.lookTimer -= dt;
-        if (this.lookTimer < 0) {
-          this.lookTarget = (Math.random() - 0.5) * 1.0;
-          this.lookTimer = 2 + Math.random() * 4;
-        }
-        this.lookYaw += (this.lookTarget * still - this.lookYaw) * damp(3, dt);
-        T.headY = this.lookYaw;
         if (run > 0.3) expr = 'content';
         // poussière à chaque pas de course
         const step = Math.floor(this.phase / Math.PI);
@@ -653,17 +783,10 @@ export class Character {
           this.lastStep = step;
           if (run > 0.5) this.spawnDust(step % 2 ? 1 : -1);
         }
-        // petites occupations après 20 s d'immobilité
-        if (walk < 0.05 && this.pose === 'idle') this.idleTime += dt;
-        else {
-          this.idleTime = 0;
-          this.nextFidget = 20;
-          this.fidget = null;
-        }
-        if (!this.fidget && this.idleTime > this.nextFidget) {
-          this.fidget = { name: FIDGETS[Math.floor(Math.random() * FIDGETS.length)], t: 0, dur: 2.6 };
-        }
-        if (this.fidget) expr = this.applyFidget(T, dt) || expr;
+        if (walk < 0.05 && this.pose === 'idle') {
+          this.idleTime += dt;
+          repos = true;
+        } else this.idleTime = 0;
         break;
       }
       case 'sit':
@@ -1002,6 +1125,19 @@ export class Character {
         break;
     }
 
+    // repos : appui, respiration, regard et petits gestes (locomotion/repos.js)
+    if (this.repos) {
+      this.repos.pose(T, dt, {
+        actif: repos,
+        mainsLibres: !this.epee.sortie && this.epee.rangeT < 0 && !this.held && !this.sleepy,
+        essouffle: this.breath,
+        soupir: Math.max(0, this.visage?.poitrine || 0),
+        fige: this.nextFidget > 1e8,
+      });
+      expr = (repos && this.repos.expr) || expr;
+      if (this.repos.cligne) this.blinkT = Math.min(this.blinkT, 0);
+    }
+
     // impulsion de rebond
     if (this.squashImpulse > 0.001) {
       const k = this.squashImpulse;
@@ -1051,7 +1187,18 @@ export class Character {
     // roulade : rotation autour du centre du corps ; hors roulade, retour par le plus court
     const X = this.lx;
     const perch = useLoco && LOCO_FAMILY[L.state] === 'perch';
-    if (useLoco && (LOCO_FAMILY[L.state] === 'roll' || LOCO_FAMILY[L.state] === 'salto')) {
+    const projete = useLoco && L.state === 'TRIP' && L.projete;
+    if (projete) {
+      // culbute sur trois axes, qui change de sens à chaque rebond
+      const a = L.projAlea * Math.PI * 2;
+      const n = L.projete;
+      const r = 1 - 0.14 * (n - 1);
+      this.spinCur += (12 * (n % 2 ? 1 : -1) + 5 * Math.sin(L.t * 3.1 + a)) * r * dt;
+      this.spinY += 8 * Math.sin(L.t * 2.3 + a * 2 + n) * r * dt;
+      this.spinZ += 9 * Math.cos(L.t * 2.9 + a * 3 + n * 2) * r * dt;
+      this.flipT = 0;
+      this.perchSpin = false;
+    } else if (useLoco && (LOCO_FAMILY[L.state] === 'roll' || LOCO_FAMILY[L.state] === 'salto')) {
       this.spinCur = X.spin;
       this.flipT = 0;
       this.perchSpin = false;
@@ -1067,6 +1214,14 @@ export class Character {
       if (d < -Math.PI) d += Math.PI * 2;
       this.spinCur = Math.abs(d) < 0.01 ? 0 : d * Math.exp(-26 * dt);
     }
+    if (!projete && (this.spinY || this.spinZ)) {
+      const rendre = (v) => {
+        const d = Math.atan2(Math.sin(v), Math.cos(v));
+        return Math.abs(d) < 0.01 ? 0 : d * Math.exp(-22 * dt);
+      };
+      this.spinY = rendre(this.spinY);
+      this.spinZ = rendre(this.spinZ);
+    }
     const liftT = useLoco ? X.lift : 0;
     // poirier : le pivot est posé d'emblée à hauteur de poitrine et y reste jusqu'au retour complet de
     // la bascule (sans rotation, la hauteur du pivot ne déplace rien) ; ailleurs, il suit la pose
@@ -1075,12 +1230,16 @@ export class Character {
     else if (useLoco && L.state === 'FLIP') this.liftCur = liftT;
     else this.liftCur += (liftT - this.liftCur) * damp(30, dt);
     this.spin.position.y = this.liftCur;
-    this.spin.rotation.x = this.spinCur;
+    this.spin.rotation.set(this.spinCur, this.spinY, this.spinZ);
 
     const bn = this.bones;
     // à pied, l'inclinaison pivote sous le pied intérieur (locomotion/rig.js) ; sur un tronc, aux pieds
     const onTrunk = useLoco && GRIMPE_FAMILIES.has(LOCO_FAMILY[L.state]);
     applyJoints(this.body, bn, j, this.liftCur, useLoco && !onTrunk);
+    if (this.repos) {
+      const sol = useLoco && !L.swim ? L.sol : null;
+      this.repos.os(dt, { sol, pos: motion?.pos || this.root.position, cap: motion?.facing ?? this.root.rotation.y });
+    }
     // mains, lame et pieds des coups et des esquives
     this.epee.update(dt, useLoco ? L : null, X, motion?.pos || this.root.position, motion?.facing ?? this.root.rotation.y);
     // main au sol : le bras intérieur va chercher le sol sous l'épaule (cinématique inverse) ;
@@ -1233,6 +1392,8 @@ export class Character {
       for (const os of OS_CHEVEUX) bn[os].quaternion.identity();
       this.cheveux.update(dt, now, [worldWindX, 0, worldWindZ], motion?.vel);
     } else this.cheveux?.rendre();
+    this.casquette?.update(dt);
+    this.boucles?.update(dt);
     if (hairDyn && !simule) {
       this.hairPush(dt, totalWindX, totalWindY, totalWindZ, motion?.vel);
       const H = this._hairDyn;
@@ -1372,16 +1533,29 @@ export class Character {
 
     // visage : expression + clignement toutes les 2 à 5 s
     this.blinkT -= dt;
-    if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
     const [eye0, mouth] = EXPRESSIONS[expr];
-    const eye = this.blinkT < 0.12 && BLINKABLE.has(eye0) ? EYE.fermes : eye0;
-    if (eye !== this.eyeCell) {
-      cellUV(eye, this.faceMat.uniforms.uEyeCell.value);
-      this.eyeCell = eye;
-    }
-    if (mouth !== this.mouthCell) {
-      cellUV(mouth, this.faceMat.uniforms.uMouthCell.value);
-      this.mouthCell = mouth;
+    if (this.visage) {
+      // visage mobile (expressions.js) : la paupière descend, les muscles passent d'une expression à l'autre
+      if (this.blinkT < 0) {
+        this.blinkT = Math.random() < 0.15 ? 0.26 : 2 + Math.random() * 3; // parfois deux clignements de suite
+        if (BLINKABLE.has(eye0)) this.visage.yeux.cligner();
+      }
+      const cap = this.bones[B.HEAD].rotation.y;
+      const tourne = dt > 0 ? (cap - (this._capTete ?? cap)) / dt : 0;
+      this._capTete = cap;
+      this.visage.update(dt, expr, { souffle: this.breath, calme: this.idleTime > 1 && !this.repos?.geste, tourne });
+    } else {
+      // visage peint (chibi) : une case d'yeux, une case de bouche
+      if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
+      const eye = this.blinkT < 0.12 && BLINKABLE.has(eye0) ? EYE.fermes : eye0;
+      if (eye !== this.eyeCell) {
+        cellUV(eye, this.faceMat.uniforms.uEyeCell.value);
+        this.eyeCell = eye;
+      }
+      if (mouth !== this.mouthCell) {
+        cellUV(mouth, this.faceMat.uniforms.uMouthCell.value);
+        this.mouthCell = mouth;
+      }
     }
     this.expression = expr;
     this.updateDust(dt);
@@ -1437,7 +1611,7 @@ export class Character {
   }
 
   // Locomotion pilotée par le moteur : pose pure (locomotion/pose.js) + regard qui flâne,
-  // petites occupations au repos, essoufflement après un long sprint
+  // essoufflement après un long sprint
   locoPose(T, L, dt, now) {
     const speed = Math.hypot(L.v, L.vLat);
     if (speed > 0.3 && !this.moving) {
@@ -1501,64 +1675,12 @@ export class Character {
       T.armRZ += dyn.armRZ;
     }
     let expr = this.lx.expr;
-    // au repos : le regard flâne, puis de petites occupations après 20 s
-    const still = L.state === 'IDLE' && speed < 0.1;
-    if (still) {
-      this.lookTimer -= dt;
-      if (this.lookTimer < 0) {
-        this.lookTarget = (Math.random() - 0.5) * 1.0;
-        this.lookTimer = 2 + Math.random() * 4;
-      }
-      this.lookYaw += (this.lookTarget - this.lookYaw) * damp(3, dt);
-      T.headY += this.lookYaw;
+    // au repos (locomotion/repos.js) : appui, respiration, regard, petits gestes
+    if (L.state === 'IDLE' && speed < 0.1) {
       this.idleTime += dt;
-    } else {
-      this.lookYaw += (0 - this.lookYaw) * damp(6, dt);
-      this.idleTime = 0;
-      this.nextFidget = 20;
-      this.fidget = null;
-    }
-    if (!this.fidget && this.idleTime > this.nextFidget) {
-      this.fidget = { name: FIDGETS[Math.floor(Math.random() * FIDGETS.length)], t: 0, dur: 2.6 };
-    }
-    if (this.fidget) expr = this.applyFidget(T, dt) || expr;
-    return expr;
-  }
-
-  // petites animations de repos : s'étire, regarde le ciel, tapote du pied, se gratte la tête
-  applyFidget(T, dt) {
-    const f = this.fidget;
-    f.t += dt;
-    const k = Math.sin(Math.min(1, f.t / f.dur) * Math.PI);
-    let expr = null;
-    if (f.name === 'etire') {
-      T.armLX = T.armRX = -2.9 * k;
-      T.armLZ = -0.2 - 0.15 * k;
-      T.armRZ = 0.2 + 0.15 * k;
-      T.foreL = T.foreR = -0.15 * (1 - k);
-      T.headX = -0.3 * k;
-      T.sy += 0.05 * k;
-      if (k > 0.3) expr = 'baillement';
-    } else if (f.name === 'ciel') {
-      T.headX = -0.55 * k;
-      T.torsoX = -0.1 * k;
-      if (k > 0.3) expr = 'content';
-    } else if (f.name === 'tape') {
-      T.thighR = -0.25 * k;
-      T.shinR = (0.4 + Math.sin(f.t * 14) * 0.25) * k;
-      T.armLZ = -0.2 - 0.25 * k;
-      T.foreL = -1.2 * k;
-    } else if (f.name === 'gratte') {
-      T.armRZ = 0.2 + 1.9 * k;
-      T.armRX = -0.4 * k;
-      T.foreR = -1.7 * k + Math.sin(f.t * 16) * 0.12 * k;
-      T.headZ = 0.12 * k;
-      if (k > 0.3) expr = 'surpris';
-    }
-    if (f.t >= f.dur) {
-      this.nextFidget = this.idleTime + 12 + Math.random() * 10;
-      this.fidget = null;
-    }
+      // soupir (expressions.js) : la poitrine se remplit (repos.js), puis la tête retombe
+      T.headX -= 0.11 * (this.visage?.poitrine || 0);
+    } else this.idleTime = 0;
     return expr;
   }
 }

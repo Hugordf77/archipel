@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ARCHIPEL } from '../archipel.js';
 import { buildCielMesh, placeCiel, ruisseauDe, STRIDE } from './relief.js';
 import { KINDS, KIND_RADIUS, TREES } from '../islands/gen/kinds.js';
+import { sansArbres } from '../arbres.js';
 import { kindModel, ROCKY } from '../../models/vegetation.js';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { ecorceTexture } from '../../render/textures.js';
@@ -101,7 +102,8 @@ export class IlesCelestes {
 
   // arbres et décor (items de placeCiel) instanciés par espèce dans g ; obstacles (pour qui marche sur
   // l'île seulement, ymin ; ymax : pas pour qui marche sur une île plus haute) ajoutés à obstacles
-  planter(g, c, items, obstacles) {
+  planter(g, c, tous, obstacles) {
+    const { items } = sansArbres({ items: tous });
     const byKind = new Map();
     for (let k = 0; k < items.length; k += STRIDE) {
       const ki = items[k];
@@ -131,7 +133,7 @@ export class IlesCelestes {
         }
         const r = KIND_RADIUS[kind];
         // obstacle pour qui marche sur l'île seulement (pas pour le bateau qui passe dessous)
-        if (r > 0) obstacles.push({ x: c.x + items[k + 1], z: c.z + items[k + 3], r: r * sc, ymin: c.alt - 12, ...(c.posee ? { ymax: c.alt + 40 } : {}), low: !TREES.has(kind) });
+        if (r > 0) obstacles.push({ x: c.x + items[k + 1], z: c.z + items[k + 3], r: r * sc, ymin: c.alt - 12, ...(c.posee ? { ymax: c.alt + 40 } : {}), low: !TREES.has(kind), modele: { kind, x: c.x + items[k + 1], y: items[k + 2] - 0.04, z: c.z + items[k + 3], rot: items[k + 4], sc } });
       });
       for (const [role, im] of parts) {
         im.name = kind;

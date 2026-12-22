@@ -5,27 +5,35 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G } from '../../../render/builder.js';
-import { SKINS, HAIR_COLORS, CLOTH_COLORS, SHOE_COLORS } from '../../../entities/character/avatar.js';
+import { SKINS, HAIR_COLORS, CLOTH_COLORS, SHOE_COLORS, BIJOU_COLORS, METAUX } from '../../../entities/character/avatar.js';
 import { FACE } from '../../../entities/character/face.js';
 import { limb } from '../../kit/formes.js';
 import { HC, CREAM, B, ID, GABARIT, MAT, TETE_K as K, box, tint, mixHex, Parts } from '../commun.js';
 import { HAIR_STYLES, onCap } from '../coupes/index.js';
 import { TORSO, ZT, HAUT, HIPS, ZH, radiusAt, shoulderTop, surf, angle, surTorse } from './torse.js';
-import { peauJoueur, cou, mains, pull, pantalon, salopette, bottes, echarpe } from './sculpte.js';
+import { tshirtAmple } from './tshirtAmple.js';
+import { couNu, poignetNu } from './peauNue.js';
+import { bracelet } from '../accessoires/bijoux.js';
+import { peauJoueur, cou, mains, pull, tshirt, pantalon, salopette, ceinture, CUIR_JEAN, bottes, echarpe, poidsManche, MANCHE_COURTE, ENCOLURE, COU } from './sculpte.js';
 import { buildChibiGeometry } from './chibi.js';
+import { versDessin } from '../gabarit.js';
 import { fiche } from '../../kit/fiches.js';
 import { Character } from '../../../entities/character/Character.js';
 import { perso } from '../fiche.js';
 
-export function buildAvatarGeometry(av) {
+// modele : vrai si le modèle renforcé (entities/character/persoModele.js) fournit les pièces sculptées, la coupe et les pans
+// de l'écharpe ; la géométrie rendue n'a plus que le reste, et userData.pieces dit quelles pièces prendre
+export function buildAvatarGeometry(av, modele = false) {
   // le chibi ne connaît pas les bottes de marche (pièce du personnage 2.0) : il garde ses baskets ; il ne
   // porte qu'une pièce d'accessoire, et le sac (emplacement « dos ») seulement s'il n'en a pas d'autre
   if (GABARIT.nom === 'chibi') {
     const chibi = { ...av, shoes: av.shoes === 'marche' ? 'baskets' : av.shoes };
-    if (!av.accessory && av.back === 'sac') Object.assign(chibi, { accessory: 'sac', accessoryColor: av.backColor });
+    // (il n'a pas d'emplacement « tête » : le bob reste son accessoire, la casquette n'existe pas pour lui)
+    if (av.head === 'bob') Object.assign(chibi, { accessory: 'bob', accessoryColor: av.headColor });
+    else if (!av.accessory && av.back === 'sac') Object.assign(chibi, { accessory: 'sac', accessoryColor: av.backColor });
     return buildChibiGeometry(chibi);
   }
-  return buildAventurier(av);
+  return buildAventurier(av, modele);
 }
 
 // ---------------------------------------------------------------------------
@@ -367,8 +375,8 @@ function ruban(b, color, ctrl, w = 0.017, t = 0.0042, sides = 6, n = 10) {
   b.add(g, color);
 }
 
-function buildAventurier(av) {
-  const P = new Parts();
+function buildAventurier(av, modele) {
+  const P = new Parts(modele ? [] : null);
   const skin = peauJoueur(SKINS[av.skin]);
   const hair = HAIR_COLORS[av.hairColor];
   const hairDark = tint(hair, 0.86);
@@ -378,20 +386,29 @@ function buildAventurier(av) {
   const dress = av.top === 'robe';
   const pants = !dress && (av.bottom === 'pantalon' || av.bottom === 'salopette');
   const overalls = !dress && av.bottom === 'salopette';
+  // t-shirt oversize, porté par-dessus le jean ou le short ; ajusté sous la salopette et dans la jupe
+  const ample = av.top === 'tshirt' && (av.bottom === 'pantalon' || av.bottom === 'short');
 
   // --- tête : crâne, visage et oreilles sont un maillage à part, sous l'os HEAD (./sculpte.js teteGeometry, posé par
   // Character.js avec le visage peint) ; ici, la coupe et les accessoires ---
   const Acc = P.on(B.HEAD, ID.limb);
-  HAIR_STYLES[av.hair].build(P, hair, hairDark, av);
+  if (!modele) HAIR_STYLES[av.hair].build(P, hair, hairDark, av);
 
-  cou(P, skin, ENC.membre);
+  if (av.top !== 'tshirt') cou(P, skin, ENC.membre);
+  else {
+    // le cou du modèle porte dans son relief l'empreinte du col roulé, qui la cachait : peau lisse à sa place, sous le menton
+    cou(P, skin, ENC.membre, (x, y) => y > 1.112);
+    couNu(P, skin, { os: B.NECK, id: ENC.membre, mat: MAT.peau, poids: COU });
+  }
 
   // --- torse : le haut en tranches du profil (rayures du pull), le bas de la salopette en dessous de la
   // ceinture ---
   const T = P.on(B.TORSO, ENC.pull, true);
   const y0 = TORSO[0][0];
-  if (av.top === 'pull') pull(P, top, ENC);
-  else band(T, TORSO, overalls ? TAILLE : y0, HAUT, top, ZT, 24);
+  if (av.top === 'pull') pull(P, top, ENC, !overalls);
+  else if (ample) tshirtAmple(P, top, { id: ENC.ceinture, idCol: ENC.col, mat: MAT.fil, col: av.accessory === 'echarpe' ? null : mixHex(top, CREAM, 0.07) }); // (fil : étoffe lisse, sans mailles)
+  else if (av.top === 'tshirt') tshirt(P, top, ENC, !overalls);
+  else band(T, TORSO, pants ? TAILLE : y0, HAUT, top, ZT, 24);
   if (av.top === 'gilet') {
     // gilet ouvert sur un t-shirt crème : patte crème sur le devant, trois boutons
     coque(P.on(B.TORSO, ENC.patte), CREAM, 0, 0.94, 0.03, 0.13, 0.004, 0, 16, [0.5, 0.85, 1]);
@@ -404,10 +421,16 @@ function buildAventurier(av) {
   }
   // col rond (au pied du cou, là où le torse se referme) ; caché par l'écharpe
   const yCol = HAUT - 0.024;
-  const collar = av.top === 'pull' || av.top === 'robe' ? CREAM : mixHex(top, CREAM, 0.45);
+  const collar = av.top === 'pull' || av.top === 'robe' ? CREAM : mixHex(top, CREAM, av.top === 'tshirt' ? 0.07 : 0.45);
   // (assez haut et épais pour envelopper la base du cou : de face, pas de peau entre le col et le menton)
-  if (av.accessory !== 'echarpe') P.on(B.TORSO, ENC.col).add(G.torus(0.064, 0.016, 6, 16), collar, { p: [0, yCol + 0.006, 0.004], r: [Math.PI / 2, 0, 0], s: [1.12, 0.95, 1] });
+  if (ample) {
+    // col compris dans le t-shirt oversize (tshirtAmple.js)
+  } else if (av.accessory !== 'echarpe' && av.top === 'tshirt') {
+    // t-shirt : col rond et fin, posé sur le bord coupé du torse (sculpte.js), le cou reste nu
+    P.on(B.TORSO, ENC.col, MAT.tricot).add(G.torus(0.0575, 0.0115, 10, 40), collar, { p: [0, (ENCOLURE - 0.005) / GABARIT.corps, -0.002], r: [Math.PI / 2, 0, 0], s: [1.08, 0.94, 1] });
+  } else if (av.accessory !== 'echarpe') P.on(B.TORSO, ENC.col).add(G.torus(0.064, 0.016, 6, 16), collar, { p: [0, yCol + 0.006, 0.004], r: [Math.PI / 2, 0, 0], s: [1.12, 0.95, 1] });
   if (overalls) salopette(P, bot, ENC);
+  else if (pants && !ample) ceinture(P, bot, ENC, CUIR_JEAN); // (le t-shirt oversize la cacherait)
 
   // --- bassin, jupe, robe ---
   if (pants) pantalon(P, bot, skin, ENC, { marche: av.shoes === 'marche' });
@@ -440,24 +463,29 @@ function buildAventurier(av) {
       limb(A, top, [[xm, (sy0 + yb) / 2, 0], [xm, sy0, 0]], [0.062, 0.06], { sides: 16, rings: 2, end: 'round' });
       limb(A, top, [[xm, (sy0 + yb) / 2, 0], [xm, yb, 0]], [0.062, 0.054], { sides: 16, rings: 2, end: 'round' });
     } else if (av.top === 'tshirt') {
-      // bras nu, manche courte (manchon un peu plus large, bord rond) et épaule de la couleur du haut
-      const S = P.on(L ? B.ARM_L : B.ARM_R, ENC.pull, true);
-      S.add(G.sphere(0.06, 10, 7), top, { p: [sx0 - sx * 0.004, sy0 - 0.002, 0], s: [1, 0.95, 1] });
-      tube(S, top, [[sx0, sy0, 0], [sx0 + sx * 0.006, sy0 - 0.1, 0]], [0.062, 0.06], 10, 2);
-      tube(A, skin, [[sx0, sy0, 0], [sx0 + sx * 0.003, (sy0 + ey) / 2, 0], [ex, ey, 0]], [0.05, 0.048, 0.045], 10, 3);
+      // manche courte : sculpte.js, tshirt ; ourlet au bord ; bras nu d'un seul tenant, plié au coude comme la manche
+      const os = L ? B.ARM_L : B.ARM_R;
+      const poids = poidsManche(sx);
+      const yb = MANCHE_COURTE / GABARIT.corps;
+      const xb = sx * 0.1655;
+      if (!ample) bourrelet(P.on(os, ENC.reversManche, MAT.tricot, poids), tint(top, 0.92), [xb, yb, 0], 0.036, 0.0525, 0.016, 28);
+      limb(P.on(os, ENC.membre, MAT.peau, poids), skin, [[sx * 0.1625, yb + 0.055, 0], [xb, yb, 0.001], [ex + sx * 0.001, ey, 0.001], [(ex + hx) / 2 + sx * 0.002, (ey + hy) / 2 + 0.02, 0.004], [hx, hy + 0.09, hz * 0.8], [hx, hy + 0.03, hz]], [0.034, 0.0395, 0.0365, 0.037, 0.0335, 0.031], { sides: 20, rings: 11, end: 'round' });
+      poignetNu(P, skin, { sx, id: ENC.membre, mat: MAT.peau });
     } else {
       // robe : manche bouffante courte, bras nu
       P.on(L ? B.ARM_L : B.ARM_R, ENC.pull, true).add(G.sphere(0.07, 10, 7), top, { p: [sx0 - sx * 0.006, sy0 - 0.006, 0], s: [1, 0.88, 1] });
       tube(A, skin, [[sx0, sy0, 0], [sx0 + sx * 0.003, (sy0 + ey) / 2, 0], [ex, ey, 0]], [0.05, 0.048, 0.045], 10, 3);
     }
     // avant-bras : manche longue du gilet (revers crème au poignet), ou bras nu
-    if (av.top !== 'pull') {
+    if (av.top !== 'pull' && av.top !== 'tshirt') {
       const longue = av.top === 'gilet';
       tube(longue ? F : P.on(L ? B.FORE_L : B.FORE_R, ENC.membre, MAT.peau), longue ? top : skin, [[ex, ey + 0.01, 0], [(ex + hx) / 2, (ey + hy) / 2 + 0.01, 0.002], [hx, hy + 0.03, hz]], longue ? [0.05, 0.047, 0.042] : [0.044, 0.04, 0.034], 16, 4);
       if (longue) bourrelet(P.on(L ? B.FORE_L : B.FORE_R, ENC.reversManche), CREAM, [hx, hy + 0.05, hz * 0.6], 0.034, 0.054, 0.028, 18);
     }
   }
-  mains(P, skin, ENC.membre);
+  mains(P, skin, ENC.membre, av.top === 'tshirt' ? 0.641 : undefined);
+
+  if (av.wrist === 'bracelet') bracelet(P, BIJOU_COLORS[av.wristColor], av.wristColor < METAUX, av.top);
 
   // --- jambes et chaussures ---
   const bare = dress || av.bottom === 'jupe';
@@ -511,40 +539,40 @@ function buildAventurier(av) {
   // --- accessoire (teinte au choix) ---
   const acc = av.accessory;
   const ac = CLOTH_COLORS[av.accessoryColor];
+  if (av.head === 'bob') {
+    // dessiné pour le crâne chibi, à l'échelle de la tête ; dôme calé sur la calotte des cheveux (la casquette est une
+    // pièce à part, qui bouge : entities/character/casquette.js)
+    const hc = CLOTH_COLORS[av.headColor];
+    Acc.add(G.cyl(0.36 * K, 0.38 * K, 0.03 * K, 18), hc, { p: [0, HC + 0.17 * K, -0.02 * K], r: [-0.12, 0, 0], s: [FACE.SX, 1, 1] });
+    Acc.add(G.sphere(0.27 * K, 14, 8), hc, { p: [0, HC + 0.2 * K, -0.085 * K], s: [1.2, 0.74, 1.24] });
+    Acc.add(G.torus(0.285 * K, 0.022 * K, 6, 20), CREAM, { p: [0, HC + 0.22 * K, -0.08 * K], r: [Math.PI / 2 - 0.12, 0, 0], s: [1.19, 1.23, 1] });
+  }
   if (acc === 'echarpe') {
     // tours plissés et bague de cuir : sculpte.js ; pans sur leurs os à ressort (SCARF, SCARF_B), remplacés
     // par du vrai tissu en jeu (echarpeTissu.js)
     echarpe(P, ac, { id: ENC.col, idBague: ENC.bague });
-    PANS.forEach((pan, i) => panFlottant(P.on(pan.os, ENC.pan[i]), i ? tint(ac, 0.93) : ac, R[pan.os], pan));
-  } else if (acc === 'bob') {
-    // dessiné pour le crâne chibi, à l'échelle de la tête ; dôme calé sur la calotte des cheveux
-    Acc.add(G.cyl(0.36 * K, 0.38 * K, 0.03 * K, 18), ac, { p: [0, HC + 0.17 * K, -0.02 * K], r: [-0.12, 0, 0], s: [FACE.SX, 1, 1] });
-    Acc.add(G.sphere(0.27 * K, 14, 8), ac, { p: [0, HC + 0.2 * K, -0.085 * K], s: [1.2, 0.74, 1.24] });
-    Acc.add(G.torus(0.285 * K, 0.022 * K, 6, 20), CREAM, { p: [0, HC + 0.22 * K, -0.08 * K], r: [Math.PI / 2 - 0.12, 0, 0], s: [1.19, 1.23, 1] });
-  } else if (acc === 'barrette') {
+    if (!modele) PANS.forEach((pan, i) => panFlottant(P.on(pan.os, ENC.pan[i]), i ? tint(ac, 0.93) : ac, R[pan.os], pan));
+  } else if (acc === 'barrette' && !av.head) {
     const p = onCap(0.8, 0.15 * K, 0.05 * K); // posée sur les mèches de la coupe, au-dessus de la tempe droite
     const r = 0.036 * K;
     Acc.add(G.sphere(r, 10, 6), ac, { p: [p[0] - 0.03 * K, p[1], p[2]], s: [1.3, 0.8, 0.5], r: [0, 0.6, 0.2] });
     Acc.add(G.sphere(r, 10, 6), ac, { p: [p[0] + 0.03 * K, p[1] - 0.012 * K, p[2] - 0.02 * K], s: [1.3, 0.8, 0.5], r: [0, 0.6, -0.2] });
     Acc.add(G.sphere(0.018 * K, 10, 6), '#fffaf0', { p: [p[0], p[1] - 0.006 * K, p[2] + 0.004 * K] });
   } else if (acc === 'lunettes') {
-    // verres sur une sphère un peu plus grande que le crâne ; branches du bord extérieur du verre jusqu'au
-    // dessus de l'oreille, tout depuis FACE (rayon, aplatissement)
-    const Rv = FACE.R + 0.026 * K;
-    const ecart = 0.098 * K; // demi-écart des verres, le long du crâne
-    const rv = 0.052 * K; // rayon d'un verre
-    const fil = 0.008 * K;
+    // verres devant les yeux, branches du bord extérieur du verre jusqu'au dessus de l'oreille
     const verre = tint(ac, 0.8);
+    const fil = 0.0065;
+    // cotes affichées (yeux de yeuxVolume.js, joue et sourcils en relief) ; la tête est réduite par son os
+    const e3 = GABARIT.tete;
+    const lieu = (x, y, z) => versDessin(B.HEAD, [x, y, z].map((v, k) => (v - GABARIT.REST[B.HEAD][k]) / e3[k] + GABARIT.REST[B.HEAD][k]));
     for (const sx of [-1, 1]) {
-      const phi = (sx * ecart) / (FACE.R * FACE.SX);
-      Acc.add(G.torus(rv, fil, 6, 18), verre, { p: [Math.sin(phi) * Rv * FACE.SX, HC - 0.012 * K, Math.cos(phi) * Rv], r: [0, phi, 0] });
-      const phiB = (sx * (ecart + rv * 0.94)) / (FACE.R * FACE.SX);
-      const a = new THREE.Vector3(Math.sin(phiB) * (FACE.R + 0.012 * K) * FACE.SX, HC - 0.006 * K, Math.cos(phiB) * (FACE.R + 0.012 * K));
-      const b = new THREE.Vector3(sx * (FACE.R * FACE.SX + 0.005 * K), HC + 0.004 * K, -0.07 * FACE.R);
+      Acc.add(G.torus(0.047 / e3[1], fil, 6, 24), verre, { p: lieu(sx * 0.073, 1.186, 0.161), r: [0, sx * 0.42, 0] });
+      const a = new THREE.Vector3(...lieu(sx * 0.117, 1.19, 0.142));
+      const b = new THREE.Vector3(...lieu(sx * 0.16, 1.222, 0));
       const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
       Acc.add(G.cyl(fil * 0.75, fil * 0.75, a.distanceTo(b), 8), verre, { p: a.clone().add(b).multiplyScalar(0.5).toArray(), r: [e.x, e.y, e.z] });
     }
-    Acc.add(G.cyl(fil * 0.75, fil * 0.75, 0.05 * K, 8), verre, { p: [0, HC, Rv + 0.002 * K], r: [0, 0, Math.PI / 2] });
+    Acc.add(G.cyl(fil * 0.75, fil * 0.75, 0.066, 8), verre, { p: lieu(0, 1.19, 0.179), r: [0, 0, Math.PI / 2] });
   }
 
   // --- dos : sac à dos (teinte au choix), os BAG ---
@@ -560,18 +588,21 @@ function buildAventurier(av) {
     // bretelles : rubans plats sur le torse, du haut du sac (enfouies dedans) par-dessus l'épaule, sous les
     // bretelles de la salopette (moins décollées), jusque sous le bras ; points [y, x, décollement]
     const ys = shoulderTop(0.108);
+    const [e0, e1, e2] = ample ? [0.027, 0.026, 0.018] : [0.003, 0.003, 0.003]; // par-dessus le t-shirt oversize
     for (const sx of [-1, 1]) {
       const dos = (y, x, e) => [y, sx * (Math.PI - Math.asin(Math.min(1, x / radiusAt(TORSO, y)))), e];
       const ctrl = [
-        [0.872, angle(0.872, sx * 0.148), 0.003], [0.94, angle(0.94, sx * 0.128), 0.003], [1.0, angle(1.0, sx * 0.112), 0.003],
-        [ys, sx * Math.PI / 2, 0.003],
-        dos(1.02, 0.1, 0.003), dos(0.985, 0.088, 0.03), dos(0.97, 0.082, 0.06),
+        [0.872, angle(0.872, sx * 0.148), e0], [0.94, angle(0.94, sx * 0.128), e1], [1.0, angle(1.0, sx * 0.112), e2],
+        [ys, sx * Math.PI / 2, ample ? 0.007 : 0.003],
+        dos(1.02, 0.1, ample ? 0.014 : 0.003), dos(0.985, 0.088, 0.03), dos(0.97, 0.082, 0.06),
       ];
-      ruban(P.on(B.TORSO, ENC.sangle), tint(sc, 0.82), ctrl, 0.014, 0.0035, 5, 6);
+      ruban(P.on(B.TORSO, ENC.sangle), tint(sc, 0.82), ctrl, 0.014, 0.0035, 5, ample ? 14 : 6);
     }
   }
 
-  return P.build();
+  const geo = P.build();
+  if (modele) geo.userData.pieces = P.modele;
+  return geo;
 }
 // Pour les tests (tests/echarpe-sac.test.js) : profil du torse, sac, nœud et pans de l'écharpe (positions
 // de dessin)

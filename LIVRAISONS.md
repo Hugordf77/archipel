@@ -120,7 +120,7 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   pentes, refus, lame hors du corps, pieds sans glisse, rangement, arc et cibles, à 30, 60 et 120 images par seconde),
   banc `tests/helpers/combat.js` ; `tests/gamepad.test.js` (L2, R2, ✕ en garde, □).
 
-### Épée du joueur (sculptée sous Blender)
+### Épée du joueur (sculptée sous Blender) et ses sons
 
 - **But** : épée de l'image de l'utilisateur (4 vues) : lame ébréchée, panneau vert gravé d'un oiseau, racines en spirale,
   poignée de cuir, pommeau d'ambre. Elle remplace l'ancienne épée du personnage principal.
@@ -133,9 +133,15 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   donc la portée des coups aussi ; place au dos dans `gabarit.js` (`epee`, `epeeSac`). Matière : `toonMaterial`, option `cartes` avec
   `lumiere` (define `CARTES_PBR`) : acier poli qui renvoie ciel et soleil, sol reflété presque gris (sinon la lame se fond
   dans l'herbe), racines éclaircies.
-- **Vérifier** : `npx vitest run tests/epee.test.js tests/combat.test.js tests/echarpe-sac.test.js`.
-- **Limites** : avec le sac, une branche de la garde frôle les cheveux ; silhouette un peu anguleuse en très gros plan;
-  rendus 4K de présentation non faits.
+- **Son de la lame** : `src/audio/sonLame.js`, calculé d'après la physique (tourbillons de chaque tranche de lame) ; cinq
+  gestes, quatre prises chacun. **Voix d'effort du garçon** : `src/audio/voixEffort.js`, sept cris poussés (« hya », « tya », « hyaaa »…), synthétisés, deux
+  voix chacun, jamais le même deux fois de suite. Mixage : `mixCombat()` dans
+  `AudioEngine.js` (voix dans le médium avec son propre écho de cour, `echoCri`, lame dans l'aigu et effacée pendant le cri,
+  compresseur commun) ; niveaux `NIVEAU_LAME` et
+  `NIVEAU_VOIX`, canal « Effets ».
+- **Vérifier** : `npx vitest run tests/epee.test.js tests/son-lame.test.js tests/voix-effort.test.js tests/combat.test.js tests/echarpe-sac.test.js`.
+- **Limites** : avec le sac, une branche de la garde frôle les cheveux ; silhouette un peu anguleuse en très gros plan ; voix de synthèse,
+  pas un enregistrement ; rendus 4K de présentation non faits.
 
 ### Sauvegarde
 
@@ -277,15 +283,49 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 
 - **Personnage de la planche** (06/12/2026 ; demandes : « modelise mieux le personnage principal avec ce design a la
   lettre près », « utilise blender ») : corps, vêtements et tête sculptés dans Blender
-  (`scripts/modeles/personnage/blender/` → `corps/sculpte.gen.js`, posé par `corps/sculpte.js`) ; visage peint
-  `src/entities/character/visageJoueur.js` ; matières du joueur `motifJoueur` (`materials.js`) ; pans de l'écharpe
+  (`scripts/modeles/personnage/blender/` → `corps/sculpte.gen.js`, posé par `corps/sculpte.js`) ; visage
+  (peint à l'origine, mobile et en volume depuis le 14/12 : « Visage mobile du joueur ») ; matières du joueur `motifJoueur` (`materials.js`) ; pans de l'écharpe
   plissés à franges (`echarpeTissu.js`) ; look par défaut v2, sans sac (les sauvegardes restées au look d'origine y
   passent, les choix du miroir restent). Budget 40 000 accordé, 38 441 utilisés. Les PNJ ne changent pas.
 - **Cheveux en filaments** (06/12/2026) : même coupe, une courbe simulée par mèche (`mechesSim.js`,
   `cheveuxVivants.js`), filaments affichés (`filaments.js`, `shaders/fils.js`).
+- **Cheveux un par un sur le modèle renforcé** (21/12/2026, non commité ; demande : « remets la physique cheveu par cheveu,
+  avec quelques cheveux flous ») : 9 000 cheveux couchés sur les 88 mèches sculptées (`semisModele.js`), dessinés et pliés
+  par la carte graphique (`filaments.js`, `shaders/fils.js`) ; chacun suit sa mèche simulée avec son propre retard et sa
+  souplesse, et revient à sa place au calme ; environ 900 cheveux fous aux bords flous (`DUVET`, `materials.js`). La coupe
+  ne change pas. Moins de cheveux, plus larges, avec la distance (`FILS.pres`). Coût mesuré, jeu ouvert à côté : ≈ 1 ms par
+  image à 5 m, ≈ 6 ms en très gros plan (1 m). Bascule `fils`. Test : `tests/cheveux-un-par-un.test.js`.
 - **Vérifier** (06/12) : `node scripts/modeles/mesure.mjs PER-001 --json` ; `npx vitest run tests/corps-sculpte.test.js
   tests/meches-sim.test.js tests/avatar-dos.test.js tests/echarpe-sac.test.js` ; vues
   `scripts/rendu/planche_vues.js`.
+
+### Lumières du personnage en réaliste (14/12/2026)
+
+- **But** : reflets et liseré qui donnent du réalisme au personnage (demande, d'après un rendu de jeu récent). En réaliste, il
+  n'avait que l'éclairage des murs (`eclaire`) : ses lumières propres ne servaient qu'au style peint.
+- **Où** : `personnageReel` dans `src/render/shaders/materials.js` (define `CHARACTER`, donc aussi les PNJ) : peau translucide (ombre
+  douce, oreilles et nez traversés à contre-jour), film satiné, œil mouillé, duvet des étoffes, liseré du soleil et du ciel ; carnation un
+  peu moins jaune. Tout vient de l'astre et du ciel de la scène ; `uJoueur` à 0 coupe l'ensemble.
+- **Limites** : coût non mesuré sur téléphone.
+
+### Visage mobile du joueur : yeux, sourcils et bouche en volume (14/12/2026)
+
+- **But** : de vrais yeux, puis un visage qui vit (froncer les sourcils, ouvrir la bouche pour soupirer, petits détails). Avant, les
+  traits étaient des images peintes qu'on échangeait. Le chibi et les habitants gardent leur visage peint (`face.js`).
+- **Yeux** (`src/entities/character/yeuxVolume.js`, shader `src/render/shaders/oeil.js`) : la peau est percée de deux fentes ; derrière,
+  deux globes (iris creusé sous la cornée, pupille plus profonde, reflets) ; paupières et cils refaits quand la fente change. Regard,
+  petits sauts de l'œil, clignement continu, clin d'œil d'un seul côté.
+- **Muscles** (`src/entities/character/visageMobile.js`, shader `src/render/shaders/visage.js`) : 14 réglages (`uMuscle`) déplacent la
+  peau : coins des lèvres, mâchoire, joues, narines, front. `deplacerPeau`, `bordsBouche` et `bordsOeil` existent en double (GLSL et
+  JavaScript) : les changer ensemble, les tests les comparent. Bouche : fente, lèvres, deux rangées de dents, langue. Sourcils en relief.
+- **Expressions et vie** (`src/entities/character/expressions.js`, pur) : une expression est un réglage (`VISAGES`), jointe par ressorts ;
+  gestes au repos (`GESTES_VIE` : soupir, sourcils froncés, sourcil levé, sourire, moue, joues gonflées, pensif, clin d'œil ; la nuit,
+  `GESTES_NUIT` : bâille, pique du nez) ; frémissements, narines et rougeur suivent le souffle. Pour en ajouter : une ligne dans ces tables.
+- **Liens** : le coup d'épée ouvre la bouche avec le cri (`Feedback.crier`) ; le soupir soulève la poitrine (`Character.locoPose`) et
+  s'entend (`AudioEngine.soupir`). `visageJoueur.js` ne peint plus que le fard (joues, nez, lèvre) : atlas de 2048 × 2560 à 512 × 256.
+- **Vérifier** : `tests/yeux.test.js`, `tests/visage.test.js` ; en jeu, `__ile.game.character.visage.vivant.jouer('soupir')` au repos,
+  `.visage.figer('cri')` en pause. Coût mesuré sur le Mac : 0,07 ms par image au repos, 0,3 ms quand l'expression change.
+- **Limites** : la bouche n'articule pas les dialogues ; pli de la paupière un peu irrégulier de très près ; non essayé sur téléphone.
 
 ### Cheval d'essai (modèle Meshy, rig repris)
 
@@ -310,6 +350,54 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   `__ile.cheval.ici()` amène le cheval devant le joueur, `__ile.cheval.allure('galop')` force une allure.
 - **Limites** : le cou du modèle est court, le nez ne descend qu'à 0,5 unité (≈ 0,7 m) en broutant ; pas
   monture (on ne le monte pas encore) ; un seul cheval, pré autour du départ de la Grande Île.
+
+### Vieux chênes, anciens arbres et buissons retirés
+
+- **But** : un chêne sculpté sous Blender d'après l'image de l'utilisateur remplace tous les arbres de la carte.
+- **Modèle** : `scripts/modeles/chene/blender/` ; `jeu.sh` donne `public/modeles/chene.glb` (4,3 Mo). Branches ajoutées sur les côtés plats
+  (`etoffe.py`).
+- **En jeu** : `src/world/chenes/Chenes.js` (quatre niveaux de détail, ombres, un obstacle par tronc) ; places calculées par
+  `node scripts/modeles/chene/planter.mjs` (`CARTE=1` : plan en texte) : 312 chênes de 7 à 10 m dans un rayon de 420 m autour du départ, et une
+  ceinture serrée de 144 autour de la ronde du golem, pour une clairière isolée.
+- **Anciens arbres et buissons** : masqués, pas effacés ; interrupteurs `ANCIENS_ARBRES` et `BUISSONS` dans `src/world/arbres.js`. Donc plus de
+  bois ni de baies à récolter sur eux. Restent cactus, champignons géants, bois mort, fougères et rochers.
+- **Vérifier** : `npx vitest run tests/chenes.test.js`.
+
+### Golem de pierre (sculpté sous Blender)
+
+- **But** : grand golem moussu à runes d'ambre, d'après la planche de l'utilisateur (4 vues) ; 18 m,
+  gardien de la ville, qui fait sa ronde et frappe qui s'approche, sur le replat à gauche de l'entrée sud (`GOLEM` dans `src/world/depart.js` : place, sens, hauteur).
+- **Modèle détaillé** : `scripts/modeles/golem/blender/` ; `cotes.py` (101 blocs relevés sur l'image), `forge.sh [bloc…]`
+  (sculpture, cache par bloc), `complet.sh <échantillons> <%>` (pierre, mousse, lierre, fougère, 90 fleurs ; rendus et
+  comparaison à l'image). Sorties non versionnées dans `captures/blender/golem/`.
+- **Version jeu** : `jeu.sh [fichier.blend]` (environ 11 min, puis `rig.py`) : retourne les faces (la sculpture sort d'OpenVDB à
+  l'envers), allège, déplie chaque bloc en six projections, cuit couleur, relief, masques (R rune, V halo, B occlusion),
+  donne `public/modeles/golem.glb` (9,7 Mo, textures WebP) : `golem_corps` 48 000 triangles, `golem_plantes` 42 500
+  (couleurs par sommet), `golem_loin` 9 000 (au-delà de 220 m, et ombre portée à toute distance).
+- **Squelette** : `rig.py` (`jeu.sh rig`, 1 min 30, sans refaire la cuisson) ; 39 os (racine, bassin, torse, poitrine, tête,
+  épaules, bras, avant-bras, mains, deux os par doigt, cuisses, tibias, pieds ; suffixes `_D` et `_G` : côtés du golem).
+  Chaque pierre suit un seul os, sans se déformer ; mousse et noyau sont partagés ; feuilles et fleurs suivent d'une pièce.
+  Pierre de cou et doublure de la tête ferment les creux qu'elle découvre en tournant. Poses d'essai :
+  `captures/blender/golem/etape8/pose_*.png` ; fichier articulé : `golem_09_rig.blend`.
+- **Regard** (`REGARD` dans `Golem.js`) : à moins de 70 m, la tête se tourne vers le joueur, jusqu'à 46° de côté et 15° vers
+  le bas, en prenant son élan ; elle revient de face s'il s'éloigne ou passe derrière.
+- **Animation de repos** (`poseRepos(t)` dans `Golem.js`, calculée, sans clip) : souffle de 6,5 s, bras, avant-bras et mains
+  qui balancent en décalé, doigts qui plient, et toutes les 23 s un roulement d'épaules, poings serrés. Rien ne bouge sous le
+  bassin ; la tête compense le tronc, le regard ne tangue pas. Figée au-delà de 220 m. Aperçu :
+  `captures/blender/golem/etape8/golem_repos.mp4` (non versionné).
+- **En jeu** : `src/entities/golem/Golem.js`, branché dans `Game.installerVille` ; `toonMaterial`, option `cartes`
+  (couleur, relief sans tangentes, runes qui respirent doucement). Obstacles ronds aux pieds : on passe entre les
+  jambes et sous les poings. Sans le fichier, le jeu tourne sans lui.
+- **Vérifier** : `npx vitest run tests/golem.test.js` ; en jeu, il est visible dès le départ, à gauche de la ville.
+- **Ronde** (`src/entities/golem/marche.js`, `RONDE_GOLEM` dans `depart.js`) : boucle de 200 m à l'ouest du départ, deux haltes ; pieds
+  plantés au sol, obstacles qui suivent les pieds ; chaque pas gronde, fait trembler l'image et la manette, lève de la poussière.
+- **Revers** (`src/entities/golem/revers.js`, réglages `REVERS`) : à moins de 12,5 m et pas dans son dos, il arme un bras (1,4 s pour
+  fuir), se penche et fauche. Touché : deux cœurs, écran bordé de rouge et personnage qui rougit (`Game.blessure`, pour tout dégât),
+  envol chahuté par le vent (12 à 17 m de haut, rebonds, ricochets sur les arbres), puis relevé pénible de 4,6 s. Une esquive ou un
+  salto au bon moment annule le coup. La chute de l'envol ne coûte rien de plus.
+  Moteur : `projeterMotor` (`motor.js`, réglages `proj…`, `sonneTime`, `peine…`) ; pose `PEINE` (`pose.js`) ; sons `golem…`, `souffleVol`, `peine`.
+- **Limites** : on ne peut pas le blesser ; on ne l'escalade pas ; couleur en 3 072 px, relief et masques en 2 048 px
+  (environ 90 Mo de mémoire graphique), pas essayé sur téléphone ; rendus de présentation Blender (étape 7) non faits.
 
 ### PNJ (fabrication et personnalisation des habitants)
 
@@ -475,7 +563,57 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   jeu n'en décrit encore. Banc d'essai : l'île d'essai à forme `tests/fixtures/ile-essai.js` (absente du
   jeu, 3 zones réelles, 5 variantes). La recette s'applique à l'île entière : pour une zone de la Grande
   Île (Plateau venté), il faudra la borner à la zone.
-- Carte : `src/ui/mapPanel.js`, brouillard `src/world/fog.js` ; minicarte `src/ui/minimap.js`.
+- Carte : `src/ui/mapPanel.js`, brouillard `src/world/fog.js` ; mini-carte : voir « Manette, audio, interface ».
+- **Herbe réaliste et lumière des prés** (21/12/2026, non commité ; remplace la forme, la densité, la lumière et les
+  couleurs décrites plus bas, qui restent celles du style peint) :
+  - Brins : feuille fine en courbe de Bézier (4 à 6 cm de près, jamais sous un pixel ou deux au loin), profil par anneau
+    (`RANGS` de `placement.js` : 9, 7 et 5 sommets), 560 / 230 / 54 brins par carreau de 2 m en Moyen, 800 / 300 / 68 en
+    Haut ; brins courts, courants et longs, épis et petites fleurs des champs par plages ; hauteur ondulée par un bruit,
+    jamais de touffes rondes. Lumière (`materiau.js`) : pied à l'ombre, pointe claire, contre-jour qui traverse la feuille,
+    satin le long de la lame. Sous le tapis, le sol s'assombrit (`uTapis`) ; au-delà, il porte le grain de l'herbe.
+  - Ombres des nuages au sol : `src/world/env/ombresNuages.js` (vent, couverture, force) et `ombreNuage` de SHADOW
+    (`shaders/chunks.js`), lues par tout ce qui reçoit l'ombre du soleil ; réaliste seulement, rien la nuit ni sous la pluie.
+  - Verts : `herbeReel` moins saturé (× 1,3 au lieu de 1,6, plus de bleu gardé), plaques plus contrastées en réaliste.
+  - Résolution adaptative : `src/render/adaptation.js` (pur) compte la part d'images lentes. Avant, l'image ne redevenait
+    nette que sous 15,2 ms par image, ce qu'un écran à 60 Hz n'atteint jamais ; elle ne baisse plus non plus quand la
+    résolution n'est pas ce qui ralentit. Tests : `tests/adaptation.test.js`, `tests/herbe.test.js` (chiffres mis à jour).
+  - Éclat du soleil (même jour, demande de l'utilisateur : « il manque des saturations de lumière sur les cheveux, les
+    montagnes, et des halos entre les nuages ») : bords éclairés en vue rasante (`eclaire` de `chunks.js`, hors
+    personnage), roche plus claire et plus chaude au soleil (`matEclat`), reflets des cheveux doublés et couronne de
+    contre-jour (`shaders/cheveux.js`), halo 0,7 → 0,95 (`REALISTE.halo`), rayons entre les nuages jusqu'à 1,8 km
+    (`VOLUME_FRAG` de `shaders/lumiere.js`, même motif que les ombres au sol).
+  - Captures : `captures/herbe-reelle-{avant,jour,soir,dessus}.jpg`. Suite proposée : lointain, raccords, arbres.
+  - Herbe lointaine (même jour, demande : « de loin l'herbe n'est pas visible mais je veux pas que ça consomme de fou ») :
+    `src/render/herbe/herbeLoin.js`, branché dans `Game.js`. Des touffes (5 puis 3 brins) sur le relief de 4 m réellement
+    dessiné, de la fin du tapis jusqu'à 290 m, par cellules de 16 m triées selon le champ de vue et la part d'herbe (sol
+    vert, peu pentu, hors eau et chemins) ; elles apparaissent entre 0,55 et 0,98 fois la fin du tapis. Un relief lu par
+    image. Mesuré sur le pré d'essai : 100 000 à 109 000 triangles, placement en 0,2 à 0,5 ms. Pas encore vu sur une
+    colline (seulement sur le pré plat, où il ne change rien de visible).
+- **Fleurs des prés** (21/12/2026, non commité ; demande : « les plus belles fleurs existantes sur terre, sur mesure, sur
+  Blender, partout, très vivant, très Vinland paradise ») : coquelicot, bleuet, marguerite, lupin, bouton d'or.
+  - Blender : `scripts/modeles/fleurs/blender/` (`fleurs.sh rendus [vue=especes|gros|pre]`, `fleurs.sh jeu`). Plantes
+    construites pièce par pièce (`fleurs.py` : tiges, pétales courbés et froissés, capsules, couronnes d'étamines,
+    feuilles), matières procédurales dans le repère de chaque pièce (`matieres.py` : soie froissée et tache noire du
+    coquelicot, fleurons frangés du bleuet, rayons crantés de la marguerite, étendard taché du lupin, laque du bouton
+    d'or, feuilles découpées), outils de nœuds du bouclier (`noeuds.py` : `uv`, `sin`, `atan2`, sortie `cuire_alpha`).
+    Version fine pour les rendus (4 000 à 33 000 triangles), version jeu de 198 à 710 triangles dont le contour vient de
+    la découpe de l'image. Une seule image de 2048 px (22 cases de matière et le portrait de profil de chaque plante).
+    Modèle : `public/modeles/fleurs.glb` (369 Ko : 5 plantes et 5 portraits sur deux plans croisés).
+  - En jeu : `src/render/herbe/especes.js`, branché dans `HerbeSystem.js`. Répartition cohérente (même jour : « pas
+    des fleurs partout, que ça garde une certaine cohérence ») : environ un pré sur trois est fleuri (`abondance`), et
+    chacun porte une communauté (`communaute`, taches de 340 m) : champ de coquelicots semé de bleuets, massifs de lupins,
+    ou pré de fauche de marguerites et de boutons d'or ; dedans, chaque espèce pousse en nappes, avec quelques fleurs
+    isolées autour. Ailleurs, l'herbe seule. Carte vue de haut : `captures/fleurs/carte-repartition.png`. Têtes
+    agrandies dans Blender (`GROS` de `fleurs.py` : × 1,3 à 1,85, tiges et feuilles inchangées), demande « les pétales
+    plus gros et visibles ». Densités calculées une fois par tuile. Premier anneau d'herbe : plantes en relief (une géométrie
+    par espèce) ; deux autres anneaux : portraits (un seul tracé par tuile). Chaque plante pousse jusqu'à dépasser
+    l'herbe d'à côté (lupin nettement). Même vent, mêmes pas, même fauche que les brins. Au-delà (46 à 66 m), le sol
+    prend la couleur des nappes, en touffes (`fleursPres` de `shaders/chunks.js`, appelé dans la branche TERRAIN de
+    `materials.js`), aux mêmes places que les plantes.
+  - Coût mesuré au pré le plus fleuri (Moyen) : 10 appels de dessin, passe principale 9,1 à 9,3 ms avec contre 9,2 à
+    9,8 ms sans (sous le bruit de mesure), image complète + 0,2 à 0,4 ms ; mise à jour des cellules 0,3 à 0,6 ms.
+  - Tests : `tests/fleurs-pres.test.js` (couverture, accord du voile du sol avec les nappes, densités, budget du modèle).
+    Captures : `captures/blender/fleurs/` (rendus), `captures/fleurs/jeu-{pres,vallee}.jpg`.
 - **Herbe en tapis** (refonte « façon Breath of the Wild / Genshin », V2 livrée le 21/10/2026) : brins
   procéduraux générés par le shader (`src/render/herbe/` : `placement.js` pur, `materiau.js`,
   `HerbeSystem.js`), trois anneaux de densité autour du joueur selon la qualité (Haut 96 → 24 → 6
@@ -510,6 +648,26 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
     `tests/herbe-champ.test.js`. Captures et mesures : `captures/herbe-v2-*.png`,
     `captures/references-herbe/mesure-couleurs.py` (aide de cadrage : `captures/_herbe2.js`).
 - Agents : `archipel-calibrateur` (corrections ciblées d'une île) et `archipel-critique` (revue).
+
+### Montagnes du fleuve et sentiers (22/12/2026)
+
+- **Terrain refait** (demande : « refaire un terrain homogène », « vers le fleuve des chaînes de montagnes très
+  impressionnantes ») : plaine régulière et trois massifs autour du bras d'eau au sud du village, sommet à 474 m. Fabrique :
+  `scripts/monde/` (`base.mjs`, `massifs.mjs`, `erosion.mjs`, `fleuve.mjs`), lancée par
+  `npx vite-node scripts/monde/construire.mjs -- --ecrire` (environ 20 s : `terrain.json`, `sentiers.json`, hauteurs de
+  `poses.json`). Ancien monde gardé dans `docs/atelier-monde/sauvegardes/2026-12-22-avant-montagnes/`.
+- **Moteur de sentiers** : `src/world/chemins/traceur.js` cherche le passage le moins raide, dessine les lacets et taille le
+  replat dans le relief ; `sentiers.js` dit où l'on est et ce qui est permis ; `Balises.js` pose panneaux, bancs et cairns.
+  Sept sentiers, 6,2 km, pente bornée à 0,34. Dans un massif, hors sentier, une montée de pente supérieure à 0,75 est
+  refusée et l'on glisse dès 42° (`Player.js`, `motor.js`) ; descendre ou suivre un replat reste possible.
+- **Terre des sentiers** (« une matière procédurale de terre très réaliste », « plus de profondeur sur les grains ») : nœuds
+  Blender `scripts/modeles/terre/blender/terre.py` (`terre.sh 2048 apercu`, puis `terre.sh installer`), carreau de 2,4 m sans
+  raccord, couleur et relief en 2048². En jeu `src/render/shaders/terre.js` : bord calculé au pixel sur une carte de distance,
+  profondeur par parcours du regard jusqu'à 24 m, ombres portées des grains, grain fin à moins de 8 m, creux humides, neige
+  foulée en altitude. Coût mesuré, terre en gros plan : environ 1 ms par image. Réglages : `uTerreTon` (valeur, saturation,
+  éclat), `uTerreProf` (0 = sans profondeur).
+- Vérifier : `tests/sentiers.test.js` ; marche simulée en jeu sur le sentier des Aiguilles (70 points sur 70, 71 m de montée
+  en 59 s, au plus 0,5 m du sentier).
 
 ### Production de l’open world (workflow, checklist des 19 zones, carte de chantier)
 
@@ -547,15 +705,27 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   Un panneau peut lire lui-même la manette : `sheet.padScreen(pad, dt)` (utilisé par l'inventaire V2).
 - Sons doux de l'inventaire : `AudioEngine.menu(kind)` (ouverture, fermeture, curseur, onglet, refus).
 - Audio procédural : `src/audio/AudioEngine.js`.
+- **Mini-carte** (16/12 ; demande : « une carte en bas à droite mieux travaillée ») : ronde, en bas à droite, visible
+  aussi dans l'interface épurée. Le monde vu du dessus, nord en haut : relief ombré, courbes de niveau, mer par profondeur,
+  rivières, lacs, chemins, bâtiments, arbres ; brume sur ce qui n'est pas découvert ; flèche du joueur, cône du regard,
+  repères (ville, port, bateau, golem, épingles, trésors, lieux vus), les principaux ramenés au bord quand ils sont loin ;
+  cadre d'argent assorti aux cœurs, nom de la zone sur un ruban. L'échelle s'élargit en bateau et en vol ; la taille suit
+  celle de l'écran (`--mini`, `style.css`). `src/ui/minimap.js` (dessin, 30 images/s), `src/ui/carteFond.js` (fond par
+  carreaux de 128 m, peints par petites étapes et gardés en mémoire). Réglage `settings.minicarte` (Réglages ›
+  Déplacements › Mini-carte). Corrigé au passage : l'ancienne flèche tournait à l'envers. Tests : `tests/minicarte.test.js`.
 - **Interface épurée et jauge de cœurs** (30/11) : en jeu, l'écran ne montre que le monde et la vie en cœurs.
   `UI.setHud('epure' | 'complet')` (`#ui[data-hud]`) masque tout ce qui porte `.hud` (coquillages, heure, boussole,
-  boutons ronds, jauges du bateau, mini-carte, non redessinée, aide des touches, barre rapide) et les noms des
+  boutons ronds, jauges du bateau, aide des touches, barre rapide, mais plus la mini-carte depuis le 16/12) et les noms des
   PNJ ; restent à la demande : panneaux par leurs touches (I, M, J, P, N) ; Échap (bouton Retour du téléphone),
   rien d'ouvert, ouvre le menu à onglets (`inventoryScreen.js`, onglets Carnet, Carte, nouveau, Inventaire, Atelier,
   Réglages) ; invites d'interaction, toasts, nom de
   zone, pêche, bulles. Réglage `settings.hud` (Réglages › Déplacements › Interface en jeu ; « Complète » rend
-  l'ancien HUD, cœurs en bas à gauche). Jauge `src/ui/coeurs.js` : cœurs SVG originaux (corail bombé, reflet
-  crème, contour prune `#5b4a63`, vide en crème rosée), demi-cœurs, perte (tressaille, blanchit, éclat, secousse),
+  l'ancien HUD, cœurs en bas à gauche). Jauge `src/ui/coeurs.js` : cœurs SVG originaux, redessinés le 09/12
+  (écrin d'argent nacré en forme de cœur, hérissé d'épines fines et recourbées, calculées une fois sur la courbe du
+  cœur : `EPINES` = position, longueur, biais ; moitié gauche en miroir ; une perle à la fente, une épine qui pend
+  à la pointe ; au creux, un rubis bombé à reflet en croissant ; vide : creux prune sombre, l'écrin reste ; un
+  seul contour d'encre `#3d3049` sous l'ensemble ; cœurs de 50 × 42 px qui se chevauchent de 7 px), demi-cœurs
+  (moitié gauche du rubis), perte (tressaille, blanchit, éclat, secousse),
   gain (palpite, lueur), dernier cœur qui bat à 1,5 cœur ou moins ; masquée en mode Création. Vie
   `src/gameplay/Vie.js` (`state.vie = { coeurs: 5, pv: 10 }`, demi-cœurs) : seules les chutes blessent, à la
   hauteur réelle (sommet suivi sur `player.motor.y` ; le moteur plafonne la vitesse dès 7,4 m) : rien sous 5 m,
@@ -567,14 +737,10 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 
 ### Écran-titre (menu de démarrage)
 
-- **Livré le 22/11/2026** : au lancement, le héros se tient sur le rebord est du Plateau venté
-  (866, −881), à l'aube (heure forcée 6,65), et regarde le large ; caméra lente en quatre plans (le large, le
-  vent, l'archipel, le profil ; 65 s en boucle, fondu au papier entre deux plans) ; vent du large forcé
-  (cheveux et écharpe par la physique existante, `VENT.brise` 6,5) ; nom « Archipel » et sous-titre
-  « L'archipel des souvenirs », « Appuyez sur une touche », puis Continuer (si une partie existe), Nouvelle
-  partie (confirmation si une partie existe : monde vierge, réglages gardés, la page recharge sans titre),
-  Options (panneau des réglages). Clavier (flèches, ZQSD, Entrée, Échap), souris (survol, clic) et manette
-  (croix, stick, ✕, ◯). Le Moulin du Large, à 10 m au sud, reste hors du cadre (test).
+- **Refait simple le 22/12/2026** (non commité) : fond noir, nom « Archipel », puis Continuer (si une partie existe),
+  Nouvelle partie (confirmation si une partie existe) et Options ; au lancement, un logo de chargement
+  (`src/ui/chargement.js`) couvre les premières images. L'ancienne scène à l'aube et ses quatre plans de caméra
+  (22/11/2026) sont retirés ; dernière version : commit 272222c. Clavier, souris et manette comme avant.
 - **Où** : scène et orchestration `src/app/Titre.js` ; logique pure (lieu, plans, menu) `src/ui/titreLogic.js` ;
   habillage `src/ui/titreScreen.js` et styles « Écran-titre » de `src/ui/style.css` ; démarrage `Game.js`
   (`titre`, `demarrerPartie`, boucle du titre dans `frame`, touches, clics) ; manette `Gamepad.dispatch` ;
@@ -835,15 +1001,138 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 
 ## État courant (30/11/2026)
 
-- **Bouclier en écorce de tronc et fleurs des prés sous Blender** (commit du 21/12) : bouclier refait en rondins à écorce
-  sculptée, tenue en main corrigée (voir « Roulette d'armes ») ; cinq fleurs des prés modélisées dans Blender
-  (`scripts/modeles/fleurs/blender/`, `fleurs.sh rendus|jeu`, modèle `public/modeles/fleurs.glb` : coquelicot, bleuet,
-  marguerite, lupin, bouton d'or, 198 à 710 triangles, portraits de profil). Leur semis en jeu n'est pas dans ce commit :
-  il dépend de l'herbe réaliste, des fleurs blanches et de l'atelier des eaux, encore non commités.
-- **Armes du joueur** (commit du 21/12) : épée sculptée, hache, bouclier de chêne, roulette (Tab ou L1) et armes au dos ;
-  voir « Épée du joueur » et « Roulette d'armes ». Vérifié à part de tout autre travail en cours : jeu lancé, roulette
-  ouverte, chaque arme en main ; `npm test` : échecs antérieurs seulement (`empreintes`, `interieurs` BAT-025, `models`),
-  `echarpe-sac` réparé. Restent hors de ce commit : sons, voix et effets des coups.
+- **Montagnes, sentiers, terre et clarté** (22/12, non commité) : voir « Montagnes du fleuve et sentiers ».
+  - Image éclaircie (« tout est trop sombre ») : `REALISTE` de `Pipeline.js`, exposition de jour 0,85 → 1,12, ciel 0,7 → 0,88,
+    lumière du sol 2,2 → 2,85. Contrôlé à 10 h, midi, soir, nuit et sur la neige : aucun blanc brûlé.
+  - En altitude, la neige pâle ne reçoit plus les touches vertes de l'herbe (`materials.js`) ; la roche y porte du givre au
+    lieu de mousse (`roche.js`).
+  - Reste : deux BAT-025 posés dans l'eau du fleuve, à (86 ; −1) et (76 ; 5), déjà ainsi avant.
+  - Échecs de `tests/world.test.js` dus au continent agrandi à la main (emprise 9 336 m au lieu de 6 200, `place-des-os`,
+    limites du monde) : identiques avec l'ancien terrain ; attentes du test à revoir.
+  - Suite complète le 22/12, avant commit : 955 réussis, 12 échecs, tous dans des fichiers déjà signalés : `world` (4,
+    ci-dessus), `models` (4 : PER-001 et PER-028), `ile-verte` (2 : POI-11 et `sapin_neige`), `empreintes` (1),
+    `interieurs` BAT-025 (1). `echarpe-sac` passe.
+- **Petite faune des prés** (22/12, non commité) : sauterelles, moucherons et oiseaux dans l'herbe, `src/entities/fauna/`
+  (`PetiteFaune.js`, `petiteFauneLogique.js`, `petiteFauneModeles.js`). Vérifier : `tests/petite-faune.test.js`.
+- **PNJ du pré** (22/12, non commité) : Guilhem et Barnabé (PNJ-051) placés dans le champ de départ.
+- **Fluidité** (22/12, non commité) : herbe, touffes lointaines et fleurs calculées une fois sur la carte graphique puis relues
+  (`render/herbe/cuisson.js`, `herbeLoin.js`, `fleursLoin.js`), matrices et ordre de dessin allégés (`render/matrices.js`),
+  sans changement d'image. Mesurer : `scripts/rendu/cadence.js` ; vérifier : `tests/cadence.test.js`.
+- **Garde-robe du joueur : tenue noire, jean, t-shirt oversize, casquette, bijoux** (21 et 22/12, non commité) : touche H ou
+  onglet « Tenue » de l'inventaire, à tout moment ; mettre, retirer (« Rien ») et teindre chaque pièce.
+  - Onglet : `src/ui/tenueLogic.js` (rayons `CATS_TENUE`, tenues toutes prêtes `TENUES`), `inventoryScreen.js` ; aperçu
+    `inventoryPreview.js`. Pièces, couleurs, pièces offertes et emplacements facultatifs : `avatar.js` (nouvelle couleur
+    toujours à la fin : les sauvegardes gardent des indices).
+  - Casquette à l'envers PER-028 : `accessoires/casquette.js` ; elle saute sur la tête (`entities/character/casquette.js`).
+  - T-shirt oversize sur le jean ou le short : `corps/tshirtAmple.js`, buste et manches en une seule surface dessinée bras
+    écartés ; t-shirt ajusté avec salopette ou jupe. Cou et poignets nus : `corps/peauNue.js`.
+  - Bijoux : deux anneaux PER-029, un seul anneau PER-031 (oreille gauche), bracelet tressé PER-030 (poignet gauche), dans
+    `accessoires/bijoux.js` ; rayons « Oreilles » et « Poignet », vides par défaut, offerts ; palette `BIJOU_COLORS` (or,
+    argent, or rose en métal, puis cinq teintes). Les anneaux pendent et se balancent (`entities/character/boucles.js`).
+  Vérifier : `tests/bijoux.test.js`, `casquette.test.js`, `tshirt-ample.test.js` ; planches `bijoux-*`, `course-*`, `ample-*`
+  dans `captures/repos/` (`planche` et `course` de `scripts/rendu/repos.js`, depuis `/catalogue.html`).
+  Limites : budget du modèle presque atteint (60 000 triangles de près) ; bob, short et baskets moins détaillés.
+- **Pose de repos du joueur** (21/12, non commité ; « travailler sur la idle pose, un truc 10x plus convaincant ») :
+  `src/entities/locomotion/repos.js` (classe `Repos`, réglages `REPOS`, gestes `GESTES`), appelée par `Character.update` ;
+  remplace les petits balancements de `groundPose` et les anciens gestes (`FIDGETS`) de `Character.js` :
+  - poids sur une jambe : bassin déporté et incliné, genou libre plié, épaules à l'inverse, pieds posés au sol par
+    cinématique inverse (pente comprise) ; changement de jambe toutes les 5 à 11 s ;
+  - souffle dans la poitrine et les épaules, regard qui se promène ; tout s'efface en moins de 0,4 s au départ ;
+  - sept gestes, un toutes les 7 à 15 s : `bretelles`, `horizon`, `nuque`, `etire`, `pied`, `hanches`, `epaules`. Pas de
+    geste des bras quand une arme est en main. En jeu : `__ile.game.character.repos.lancer('etire', 1)`.
+  Vérifier : `tests/repos.test.js` ; planches par `scripts/rendu/repos.js` (dans `/catalogue.html`), images
+  `captures/repos/`. Séries de rendu (`nextFidget` > 1e8) : appui figé, pour des images comparables. Le test de la jupe
+  retire la pose de repos (il compare à la jupe dessinée, corps droit). Limite : la main n'a pas de forme ouverte, la
+  visière de `horizon` se fait donc poing fermé ; bras trop courts pour s'étirer au-dessus de la tête.
+- **Herbe, brume et raccords** (21/12, non commité ; « Oui, herbe et brume », « Oui, corrige », puis boucle de critique sur
+  captures ; références du remake d'Ocarina of Time dans `captures/references-realisme/`) :
+  - brins courts et fins (0,026 m, six par pied) en touffes (`herbeTouffe`), plaques rases et sèches (`herbeRase`) ; même
+    calcul pour les brins, les touffes lointaines et le sol ; vert moins saturé et moins jaune (`herbeReel`) ;
+  - lointains bleuis par le ciel (`applyFog`), bancs de brume au sol (`U.uNappe`, posé par le Pipeline), plafonnés ;
+  - raccord herbe / roche : le liseré gris autour des parois est devenu de la pierre (`passage`, `shaders/roche.js`) ; la
+    roche perce la neige des pics blancs ; l'éclat des bords s'éteint au loin (`gEclat`, `chunks.js`, `materials.js`) ;
+  - fleurs en massifs au lieu d'un semis égal (`massif` dans `especes.js`, `fleursMassif` en GLSL, mêmes valeurs) ;
+  - rochers ROC-001 et ROC-002 : granit gris tacheté au lieu de crème (part de lumière `matEclat` ramenée à 0,05).
+  Reste à voir : sol « camouflage » entre les touffes de près, pics lointains un peu mous, pétales délavés au soleil,
+  taches rouges sur les collines, plaques claires à bords nets, arbres tous semblables. Coût GPU non établi (mesures
+  trop bruitées). Images : `captures/herbe-brume/`. Le réglage « brume » du lot lumière coupe tout l'air bleu et les bancs.
+- **Rochers sculptés sous Blender** (21/12, non commité ; audit du réalisme, « Oui, les rochers ») : ROC-001 et ROC-002
+  refaits en granit sculpté par le calcul (`scripts/modeles/rochers/blender/`, `rochers.sh rendus [vue=pre|gros|jeu]` ou
+  `rochers.sh jeu`, qui écrit `src/models/rochers/blocs/sculptes.js`) : plans de fracture, encoches, fissure, strates,
+  arêtes usées, pied enfoui, éclat et cailloux ; 764 triangles chacun, occlusion cuite dans la couleur des sommets ; la
+  matière reste celle du shader ROCHE. Bloc bas et couché d'après les références (`captures/references-realisme/`).
+  Toutes les règles de `mesure.mjs` passent (l'écart de pied de ROC-001 est corrigé). Test : `tests/rochers-sculptes.test.js`.
+  Rendus : `captures/blender/rochers/`. Vu en jeu (rocher éclaté) avant l'aplatissement
+  et l'éclaircissement, à revoir ; raccords herbe / roche du terrain pas encore faits ; `npm run modeles:empreinte`
+  plante sur l'épée (`import.meta.env` hors Vite), et `tests/empreintes.test.js` s'arrête sur le compte du registre
+  (284 au lieu de 282) : empreintes non réécrites.
+- **Fleurs des prés et herbe lointaine** (21/12, non commité) : voir « Fleurs des prés » et « Herbe réaliste et lumière des
+  prés ». Vues en vraie partie, de près et sur la vallée. Reste à voir l'herbe lointaine sur une colline.
+- **Bouclier en écorce de tronc** (21/12, non commité) : voir « Roulette d'armes, hache et armes au dos ». Vu en vraie partie,
+  au dos et en main. La première version (planches de chêne) et les autres armes sont commitées (`3f12dbe`).
+- **Cheveux ramenés au brun** (21/12, non commité) : leurs reflets tiraient à l'orange et au blanc en jeu ; éclat réduit
+  (`cheveux.js`, `materials.js`, `filaments.js`).
+- **Herbe réaliste, ombres de nuages, image plus nette** (21/12, non commité) : voir « Herbe réaliste et lumière des
+  prés ». Premier lot d'un audit du réalisme demandé sur capture ; restent le lointain, les raccords herbe / roche et la
+  variété des arbres.
+- **Volcan éveillé, refait et reculé** (20/12, non commité) : l'île `volcan-endormi` (`src/world/archipel.js`) porte un cône
+  concave d'environ 650 m (900 m de relief, profil 1,9, 17 ravines) qui descend jusqu'à la mer, cratère de 112 m à lac de
+  lave, lèvre ébréchée vers la plaine et deux coulées de lave vive sur ce flanc, amas au pied ; île arrondie, reculée au
+  nord-est (cratère en 2 300, −2 488 : 2,9 km du départ) ; emprise du monde agrandie à 6,2 × 4,6 km (bounds maxX 3 200,
+  minZ −3 400 ; le brouillard de carte est rangé par régions fixes, les sauvegardes ne bougent pas). Repris du chantier
+  `.claude/worktrees/volcan` : brèche, lac et coulées de lave, amas (`gen/forme.js`), île sèche (`gen/terrain.js`), lave
+  vive et cendres (`gen/zones.js`), lueur du cratère `src/world/volcan/Chaleur.js` (calque superposé, branchée dans
+  `Game.js`, halo resserré). Nouveau : basalte sombre gardé par la roche des parois et lave jamais couverte de pierre
+  (`shaders/roche.js`), même couleurs dans la silhouette lointaine (`gen/surface.js` buildLOD2). Tests : `world.test.js`
+  (emprise, bords), `raccords-grande-ile.test.js` (section `volcan-endormi~0-3`) mis à jour ; `ile-verte` échoue comme
+  avant (arbre de neige de rang 2 dans une zone de la Grande Île).
+- **Château du Sommet de Blender, version provisoire, posé dans le monde** (20/12) : remplace le dessin v1 de MON-015.
+  `public/modeles/chateau.glb` (export `scripts/modeles/chateau/blender/jeu_provisoire.py` : bâti 150 000 triangles,
+  neige simplifiée, couleur par sommet « teinte » = famille de pierre ou d'ardoise par pièce, coulures, pied
+  encrassé, occlusion cuite), chargé par `world/env/chateau.js` (matières peintes : pierre blanc chaud, ardoise bleu
+  nuit, or vif, vitraux qui s'allument la nuit). Physique `chateau-sommet/physique-blender.js` (variante v: 1 :
+  tours, courtines, frontispice, logis ; planchers de l'escalier d'approche, de la cour à 10 m, du grand escalier et
+  du perron à 22,6 m). Plate-forme portée à 76 m (`archipel.js`). `IslandManager.heightAt` compte aussi les
+  planchers d'une section voisine (la moitié avant du château déborde de sa section). Élan « féerique » demandé
+  ensuite (« je veux vraiment que ça aille haut ») : tours d'angle rehaussées de 18 à 24 m, second rang de 30 à 32 m,
+  tourelles du logis de 24 m, grande tour de 24 m, cônes 2,3 fois plus hauts (poivrières 2,2), flèche de 44 m :
+  `REHAUSSE`, `ELAN_TOUR`, `ELAN_CONE` dans `pieces.py`. Murs blancs (`#fcfaf6`). Sommet escarpé : butte de 50 m,
+  raccord de 30 m (falaise sous les murs) et arête praticable à 22° devant le portail (option `rampe` des poses,
+  `gen/pois.js` ; test `plateau-vente-poses` étendu au couloir de l'arête). Brume réduite sur le château seul
+  (option `brume` de `toonMaterial`, 0,55). Non commité. `npm test` : échecs antérieurs à ce travail (`empreintes`, `models`,
+  `interieurs` BAT-025, `echarpe-sac`, `ile-verte` pin givré, `herbe` sous charge), aucun nouveau. L'étape 7 du
+  plan (textures cuites, version lointaine) remplacera ce glb.
+
+- **Roulette d'armes, hache et armes au dos** (18/12) : voir ce domaine. Commité le 21/12 avec l'épée et le bouclier. Vérifié en jeu (ouvrir, viser,
+  prendre, annuler, hache en main et en garde, épée au dos). Tests ciblés verts (armes 9, manette, combat) ; suite
+  complète non relancée. Lot « nuit céleste » (aurores, galaxies, reflets de lune) écrit mais interrompu, non vérifié
+  en entier : `world/env/nuitCeleste.js`.
+
+- **Mini-carte** (16/12) : voir « Manette, audio, interface ». Non commité. Vérifié en jeu à pied sur le Plateau venté, sans erreur ;
+  port, rivière et échelle du vol contrôlés sur des cartes d'essai, pas en naviguant ni en volant. Coût : 0,3 ms par dessin en
+  médiane, 16 ms au pire (un carreau). `npm test` complet et graphe : pas relancés.
+- **Visage mobile du joueur** (14/12 ; demandes : de vrais yeux, puis un visage articulé, des expressions et de petits détails vivants) :
+  voir « Visage mobile du joueur ». Non commité. Vérifié en jeu : expressions, soupir, cri au coup d'épée, gestes au repos. `npm test` :
+  les échecs déjà connus (`empreintes`, `interieurs` BAT-025, `models`), plus `herbe` et `pnj` quand la machine est chargée (ils passent seuls).
+- **Nouvelle épée du joueur, sons de lame et voix d'effort** (13/12 ; demandes : remplacer l'épée du personnage principal par celle
+  sculptée d'après l'image, la grossir, plus de reflets de métal, racines plus claires, bruits de lame réalistes dans le vide, cris
+  d'effort du garçon) : voir « Épée du joueur ». Modèle commité le 21/12 ; sons, voix et effets des coups non commités. Vérifié en jeu : au dos, avec le sac, en main, coups et sons.
+- **Chênes, golem qui marche et qui frappe** (14 et 15/12 ; demandes : le chêne en jeu à la place de tous les arbres, plus de buissons, golem
+  qui marche en faisant trembler le sol, revers qui envoie voler, dégâts visibles, relevé difficile, clairière isolée) : voir « Vieux chênes »
+  et « Golem de pierre ». Non commité. Essayés puis abandonnés à sa demande : séquoias, chênes géants. Tests ciblés verts (`chenes`,
+  `golem`, `locomotion`, `vie`, `combat`) ; `npm test` complet pas relancé. Pas encore vus en jeu : le relevé pénible, la ceinture de
+  chênes à taille normale ni la fluidité avec elle. Connu : avertissement WebGL des cascades célestes (`IlesCelestes.js`), antérieur.
+- **Golem de pierre près de la ville** (13/12 ; demande : intégrer la première version, assez grosse, près du village ; puis agrandi de 12 à 18 m,
+  articulé, animé au repos, et qui regarde le joueur) :
+  voir « Golem de pierre ». Non commité. Vérifié en jeu de jour, de nuit et de loin ; le joueur bute contre les pieds ;
+  temps d'image identique avec et sans lui (33 ms). `npm test` : les 3 échecs déjà connus (`empreintes`,
+  `interieurs` BAT-025, `models`), identiques sur une copie du dernier commit.
+- **Cœurs de vie à épines** (09/12 ; demande : un cœur élégant entouré d'épines fines et courbes, esprit emblème
+  d'aventure, sans être trop gothique ni recopier un emblème connu) : voir « Interface épurée » (`src/ui/coeurs.js`,
+  section cœurs de `src/ui/style.css`). Non commité. Vérifié en jeu sur ordinateur et en mobile (375 px) : vie
+  pleine, demi-cœur, vie basse qui bat, éclat et secousse à la perte, lueur au gain ; captures non versionnées
+  `captures/coeurs-epines-*.{jpg,png}`. `npm test` : les 3 échecs déjà connus, aucun nouveau (l'herbe chronométrée
+  et deux tests de `world` dépassent leur délai quand la machine est chargée, verts seuls).
 - **Épée et esquives refaites** (08/12 ; demande : « refais les attaques à l'épée et les esquives du joueur ») : voir
   « Coup d'épée ». Non commité. Essayé en jeu dans un Chrome sans fenêtre : à l'arrêt, en course, en pente, contre les
   murs de la ville (360 essais, aucun mur traversé, même arrivée à 30, 60 et 120 images par seconde), vraies touches et

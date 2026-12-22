@@ -44,7 +44,8 @@ export function applyJoints(body, bones, j, liftCur = 0, footPivot = false) {
   const px = !footPivot ? 0 : j.bodyRoll < 0 ? FOOT_HALF_GAP : j.bodyRoll > 0 ? -FOOT_HALF_GAP : 0;
   const share = clamp(Math.abs(j.bodyRoll) / 0.12, 0, 1); // transition douce autour de zéro
   _p.set(px * share, 0, 0).applyQuaternion(_q);
-  body.position.set(px * share - _p.x, j.bodyY * BODY_Y_K - liftCur - _p.y, -_p.z);
+  // (bodyX, bodyZ : bassin porté au-dessus de la jambe d'appui, au repos ; repos.js)
+  body.position.set(px * share - _p.x + (j.bodyX || 0), j.bodyY * BODY_Y_K - liftCur - _p.y, -_p.z + (j.bodyZ || 0));
   body.rotation.copy(_e);
   body.scale.set(j.sx, j.sy, j.sx);
   bones[B.HIPS].rotation.set(0, (j.hipsY || 0) - j.torsoY * 0.4, j.hipsZ);

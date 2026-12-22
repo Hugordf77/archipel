@@ -7,7 +7,8 @@ export const FOG_CELL = 32;
 const B = ARCHIPEL.bounds;
 const inBounds = (x, z) => x >= B.minX && x <= B.maxX && z >= B.minZ && z <= B.maxZ;
 // nombre de cases de l'archipel (pour le pourcentage de découverte)
-export const FOG_TOTAL = Math.round(((B.maxX - B.minX) / FOG_CELL) * ((B.maxZ - B.minZ) / FOG_CELL));
+// (relu à chaque fois : l'emprise grandit avec les terres nouvelles, islands/regions.js, majEmprise)
+export const fogTotal = () => Math.round(((B.maxX - B.minX) / FOG_CELL) * ((B.maxZ - B.minZ) / FOG_CELL));
 const PER = 16; // cases par côté de région
 const REGION = FOG_CELL * PER;
 
@@ -75,7 +76,7 @@ export function revealedCount(fog) {
 
 // part de l'archipel découverte (0 à 1)
 export function fogShare(fog) {
-  return Math.min(1, revealedCount(fog) / FOG_TOTAL);
+  return Math.min(1, revealedCount(fog) / fogTotal());
 }
 
 // retire les cases hors de l'emprise (sauvegardes du monde infini)

@@ -64,6 +64,10 @@ float brinsMeche(vec4 m, out float occl, out float pente) {
   pente = (touffes - 0.5) * 0.7 + (fin1 - 0.5) * k1 + (fin2 - 0.5) * 0.5 * k2;
   return clamp(b, 0.0, 1.0);
 }
+`;
+
+// lumière le long des brins (aussi pour la coupe du modèle renforcé, materials.js BRINS_CUITS)
+export const CHEVEUX_LUMIERE = /* glsl */ `
 // lobe de Kajiya-Kay, normalisé : reflet étiré le long des brins (T), demi-vecteur H, exposant p
 float lobeBrin(vec3 T, vec3 H, float p) {
   float th = dot(T, H);
@@ -85,19 +89,27 @@ vec3 cheveuxReel(vec3 albedoAff, vec3 N, vec3 V, vec3 T, float brins, float t, f
   // mèches latérales de la frange). R ne garde donc que les fils clairs (décalés brin à brin : des éclats, pas
   // une plaque) ; TRT reste large et teinté, au plus un tiers de la lumière diffuse.
   float fils = smoothstep(0.5, 0.85, brins);
-  vec3 R = vec3(0.012) * lobeBrin(T1, H, 120.0) * fils * fils;
-  vec3 TRT = a * 0.06 * lobeBrin(T2, H, 30.0) * (0.3 + 1.2 * brins);
+  // 21/12/2026 : reflets doublés (demande de l'utilisateur : « saturations de lumière sur les cheveux »), toujours par fils
+  vec3 R = vec3(0.028) * lobeBrin(T1, H, 120.0) * fils * fils;
+  vec3 TRT = a * 0.11 * lobeBrin(T2, H, 30.0) * (0.3 + 1.2 * brins);
   #ifdef FILS
   // filaments (filaments.js) : de vrais brins, chacun son reflet ; plus de plaque à craindre
-  R = vec3(0.016) * lobeBrin(T1, H, 90.0) * (0.35 + 0.9 * brins);
-  TRT = a * 0.17 * lobeBrin(T2, H, 22.0) * (0.4 + 1.2 * brins);
+  R = vec3(0.013, 0.0105, 0.008) * lobeBrin(T1, H, 90.0) * (0.2 + 1.6 * brins * brins);
+  TRT = a * vec3(0.95, 0.84, 0.72) * 0.17 * lobeBrin(T2, H, 22.0) * (0.4 + 1.2 * brins);
   #endif
   vec3 col = (R + TRT) * soleil * lumiere;
+  // lumière qui traverse : dorée (racine de l'albédo) ; un cheveu seul reste plus près de sa couleur, sinon il verdit
+  vec3 travers = sqrt(a);
+  #ifdef FILS
+  travers *= vec3(0.62, 0.5, 0.4);
+  #endif
   // TT : en contre-jour, la lumière traverse les mèches, plus aux pointes (fines) qu'aux racines
   float dos = pow(clamp(dot(-V, L), 0.0, 1.0), 3.0);
   float fin = mix(0.15, 1.0, smoothstep(0.3, 1.0, t));
-  // teinte : racine carrée de l'albédo (un brun traversé devient doré, pas rouge sang)
-  col += soleil * sqrt(a) * 0.3 * dos * fin * mix(0.45, 1.0, sh);
+  col += soleil * travers * 0.5 * dos * fin * mix(0.35, 1.0, sh);
+  // couronne : le bord de la coiffure tourné vers le soleil s'allume, surtout en contre-jour
+  float bord = pow(1.0 - max(dot(N, V), 0.0), 3.0) * smoothstep(-0.3, 0.25, dot(N, L));
+  col += soleil * mix(travers, vec3(1.0), 0.2) * bord * (0.12 + 0.9 * dos) * mix(0.2, 1.0, sh);
   return col;
 }
 `;

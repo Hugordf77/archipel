@@ -38,7 +38,7 @@ describe('corps sculpté', () => {
   });
 
   it('toutes les pièces du miroir se construisent avec ce corps', () => {
-    for (const [champ, vide] of [['top', false], ['bottom', false], ['shoes', false], ['accessory', true], ['back', true]]) {
+    for (const [champ, vide] of [['top', false], ['bottom', false], ['shoes', false], ['head', true], ['accessory', true], ['back', true]]) {
       for (const p of [...piecesOf(champ), ...(vide ? [null] : [])]) verifie(buildAvatarGeometry({ ...defaultAvatar(), [champ]: p }), `${champ} ${p}`);
     }
   });

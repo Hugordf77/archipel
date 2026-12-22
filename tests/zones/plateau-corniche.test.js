@@ -20,7 +20,12 @@ const SOL_MAX = 1.11; // tan 48°, slideExitAngle
 
 let d, p, p0, surf, hW, tr, route;
 
+// butte du Plateau venté et corniche retirées le 20/12/2026 (demande de l'utilisateur) : ces contrôles ne
+// s'appliquent que si la corniche revient dans src/world/archipel.js
+const AVEC_CORNICHE = !!ILE_BY_ID.get('grande-ile').terrassements?.some((t) => t.t === 'corniche');
+
 beforeAll(() => {
+  if (!AVEC_CORNICHE) return;
   d = ILE_BY_ID.get('grande-ile');
   p = buildPlan(d);
   // même île sans terrassement : référence du relief naturel
@@ -47,7 +52,7 @@ function pas() {
   return out;
 }
 
-describe('Plateau venté : montée de la corniche du Vent (BRF-PV-02)', () => {
+describe.skipIf(!AVEC_CORNICHE)('Plateau venté : montée de la corniche du Vent (BRF-PV-02)', () => {
   it('va du pied P0 (350, −936) à l’arrivée A (432, −728) avec des virages arrondis', () => {
     const [x0, z0] = route[0];
     const [x1, z1] = route[route.length - 1];

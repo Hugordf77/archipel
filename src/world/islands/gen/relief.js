@@ -20,7 +20,8 @@ export function reliefContext(desc) {
 
 // hauteur de base (m) en coordonnées locales à l'île, avant érosion et rivières
 export function baseHeight(c, lx, lz) {
-  return formeHeight(c, lx, lz);
+  // la mer de l'Atelier (mer.js) a son propre relief, en coordonnées du monde
+  return c.hauteurEn ? c.hauteurEn(lx, lz) : formeHeight(c, lx, lz);
 }
 
 // grille de 4 m du relief de base (pas exact : les sections se taillent dans la grille)

@@ -693,10 +693,29 @@ export function poserLieux(P) {
   P.placed ||= [];
   // haut : plate-forme surélevée de haut m au-dessus de la hauteur moyenne du site (butte) ; chute : largeur
   // du raccord au relief (m, 6 par défaut)
-  return desc.poses.map(({ t, at: [x, z], rot = 0, r = 4, nom, v, haut = 0, chute = 6 }) => {
+  // rampe : arête praticable devant le portail (+Z du modèle, pièce orientée comme DIRZ de models/lieux.js :
+  // angle π/2 − rot) qui descend de la plate-forme jusqu'au relief, { pas, descente, r } en m (château du Sommet,
+  // 20/12/2026 : sommet escarpé, accès à pied par cette arête)
+  return desc.poses.map(({ t, at: [x, z], rot = 0, r = 4, nom, v, haut = 0, chute = 6, rampe = null }) => {
     let y = hAt(x, z);
     for (let a = 0; a < 8; a++) y += hAt(x + Math.cos(a * 0.785) * r * 0.7, z + Math.sin(a * 0.785) * r * 0.7);
     y = y / 9 + haut;
+    if (rampe) {
+      const ry = Math.PI / 2 - rot;
+      const dx = Math.sin(ry);
+      const dz = Math.cos(ry);
+      const { pas = 8, descente = 3.2, r: rr = 9 } = rampe;
+      // posées de bas en haut : chaque marche de l'arête recouvre le raccord de la précédente
+      const marches = [];
+      for (let k = 1, yk = y - descente; k < 40; k++, yk -= descente) {
+        const d = r - rr * 0.5 + k * pas;
+        const mx = x + dx * d;
+        const mz = z + dz * d;
+        if (yk <= hAt(mx, mz) + 0.5) break;
+        marches.push({ x: mx, z: mz, r: rr, y: yk, fall: rr * 1.6 });
+      }
+      P.stamps.push(...marches.reverse());
+    }
     P.stamps.push({ x, z, r, y, fall: chute });
     P.placed.push({ x, z, r });
     // v : variante de la pièce (chateau_fondations : 1 = physique seule, le dessin est un repère du monde)

@@ -1,7 +1,8 @@
 // PAYSAGES LOINTAINS FACTICES (24/11/2026, demande de l'utilisateur : « créer des faux paysages ultra loin pour
 // faire l'illusion que l'open world est immense »). Trois anneaux de silhouettes peintes, centrés sur la
-// caméra (ils ne se rapprochent jamais, comme un ciel), juste en deçà du plan lointain (4,5 km) : îles et
-// collines coupées par la mer à 3,8 km, chaînes à 4,1 km, grands massifs enneigés à 4,4 km. Chaque plan se
+// caméra (ils ne se rapprochent jamais, comme un ciel), juste en deçà du plan lointain (VUE.plan, 7 km) : îles
+// et collines coupées par la mer à 5,9 km, chaînes à 6,4 km, grands massifs enneigés à 6,8 km (17/12/2026 : agrandis
+// d'un bloc, même taille à l'écran, pour passer derrière les vraies îles de la vue étendue). Chaque plan se
 // fond un peu plus dans la couleur de l'horizon (perspective aérienne) ; la base se perd dans la brume de la
 // mer, le haut des plus lointains garde un liseré de neige. Le relief réel de l'archipel est plus près : il
 // passe devant. Décor seul (pas d'ombre, pas d'obstacle) ; identifiant 0 du G-buffer (comme le ciel : pas
@@ -9,13 +10,16 @@
 import * as THREE from 'three';
 import { U } from '../../core/globals.js';
 import { CURVE, MRT_OUT, NOISE } from '../../render/shaders/chunks.js';
+import { VUE } from './portee.js';
 
-// rayon (m), hauteurs (min, max, m), brume (part de l'horizon), mer (cols sous l'eau : îles), segments
+// avant agrandissement (ECHELLE) : rayon (m), hauteurs (min, max, m), brume (part de l'horizon), mer (cols sous l'eau : îles), segments
 export const PLANS = [
   { R: 3800, h: [-30, 300], brume: 0.16, mer: 0.3, graine: 3, segments: 420 },
   { R: 4100, h: [60, 560], brume: 0.3, mer: 0.08, graine: 11, segments: 360 },
   { R: 4400, h: [200, 900], brume: 0.44, mer: 0, graine: 29, segments: 300 },
 ];
+
+export const ECHELLE = VUE.decor / PLANS[0].R;
 
 // silhouette : crêtes (|sin| retournés) de plusieurs périodes, pics aigus, cols ; t : angle (0 à 2π)
 export function profil(t, P) {
@@ -82,6 +86,7 @@ uniform vec3 uSkyHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uNight;
+uniform float uRain;
 uniform float uBrume[3];
 uniform float uHaut[3];
 in vec2 vPlan;
@@ -97,13 +102,15 @@ void main() {
   roche *= 0.94 + n * 0.1;
   // flanc tourné vers le soleil un peu réchauffé (le jour)
   float face = max(dot(normalize(vec3(vDir.x, 0.0, vDir.z)), -normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0);
-  roche = mix(roche, roche * (0.9 + 0.25 * uSunColor), face * 0.35 * (1.0 - uNight));
+  roche = mix(roche, roche * (0.92 + 0.42 * uSunColor), face * 0.7 * (1.0 - uNight) * (1.0 - uRain));
   // neige sur les hauts du plan le plus lointain
   float neige = smoothstep(uHaut[k] * 0.72, uHaut[k] * 0.9, vY + n * 30.0) * step(1.5, float(k));
   roche = mix(roche, mix(uSkyHorizon, vec3(1.0), 0.55), neige * 0.6);
+  // réaliste : sous la lune ou l'averse, les reliefs lointains restent plus sombres que le ciel
+  roche *= 1.0 - (0.5 * uNight + 0.3 * uRain) * uStyle;
   // perspective aérienne : le plan se fond dans l'horizon, la base dans la brume de la mer
   float base = smoothstep(80.0 + float(k) * 40.0, -20.0, vY);
-  vec3 col = mix(roche, uSkyHorizon, clamp(brume + base * 0.35, 0.0, 0.9));
+  vec3 col = mix(roche, uSkyHorizon * (1.0 - (0.2 * uNight + 0.3 * uRain) * uStyle), clamp(brume + base * 0.35, 0.0, 0.9));
   writeGBuffer(col, vec3(0.0, 1.0, 0.0), 0.0, 0.0);
 }
 `;
@@ -141,6 +148,7 @@ export class Lointain {
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.name = 'lointain';
     this.mesh.frustumCulled = false;
+    this.mesh.scale.setScalar(ECHELLE);
     scene.add(this.mesh);
   }
 

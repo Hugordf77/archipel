@@ -55,6 +55,10 @@ const PIECE_PATHS = {
   sandales: '<ellipse cx="16" cy="23" rx="11" ry="3.5"/><path d="M9 21c2-5 12-5 14 0" fill="none"/>',
   marche: '<path d="M9 6h10v11l6 2.5c1.8.8 3 2.3 3 4V25H6V9c0-1.7 1.3-3 3-3z"/><path d="M6 25.5h22" stroke="#fffaf0" stroke-width="2.4"/><path d="M14 13h5M15 17h5" fill="none" stroke="#fffaf0" stroke-width="1.6"/>',
   echarpe: '<path d="M7 8c3 3 15 3 18 0v5c-3 3-15 3-18 0z"/><path d="M18 14v12h5V13"/>',
+  casquette: '<path d="M7 19c0-6.5 4-11 9.5-11S26 12.5 26 19z"/><path d="M7 19c-3 .3-5 1.600-5.500 3.800 3.500.4 8-.6 11.500-3.800z"/><path d="M16.500 8v11M12 9.500c-1.200 2.800-1.700 6-1.600 9.500" fill="none" stroke-opacity=".5"/><circle cx="16.500" cy="7.600" r="1.300"/>',
+  anneaux: '<g fill="none" stroke-width="6.400"><circle cx="10.500" cy="18" r="6"/><circle cx="22.500" cy="18" r="6"/></g><g fill="none" stroke="COULEUR" stroke-width="3.200"><circle cx="10.500" cy="18" r="6"/><circle cx="22.500" cy="18" r="6"/></g><circle cx="10.500" cy="9.500" r="2"/><circle cx="22.500" cy="9.500" r="2"/>',
+  anneau: '<circle cx="16" cy="18.500" r="8" fill="none" stroke-width="7"/><circle cx="16" cy="18.500" r="8" fill="none" stroke="COULEUR" stroke-width="3.600"/><circle cx="16" cy="7.500" r="2.400"/>',
+  bracelet: '<ellipse cx="16" cy="16" rx="10.500" ry="7.500" fill="none" stroke-width="7.400"/><ellipse cx="16" cy="16" rx="10.500" ry="7.500" fill="none" stroke="COULEUR" stroke-width="4"/><ellipse cx="16" cy="16" rx="10.500" ry="7.500" fill="none" stroke-width="1.200" stroke-dasharray="1.500 3"/><circle cx="16" cy="23.500" r="3.200" fill="#f2c14e"/>',
   bob: '<path d="M9 17c0-6 3.2-10 7-10s7 4 7 10z"/><path d="M4 18h24c0 2-4 3.5-12 3.5S4 20 4 18z"/>',
   barrette: '<path d="M16 16L6 10v12zM16 16l10-6v12z"/><circle cx="16" cy="16" r="2.6" fill="#fffaf0"/>',
   lunettes: '<circle cx="10" cy="17" r="5" fill="#fffaf0"/><circle cx="22" cy="17" r="5" fill="#fffaf0"/><path d="M15 16.5h2M5 15l-2-2M27 15l2-2" fill="none"/>',
@@ -62,7 +66,7 @@ const PIECE_PATHS = {
 };
 
 export function pieceIcon(kind, color = '#e8705f') {
-  return S(`<g fill="${color}" stroke="#6b5a72" stroke-width="1.8">${PIECE_PATHS[kind] || ''}</g>`);
+  return S(`<g fill="${color}" stroke="#6b5a72" stroke-width="1.8">${(PIECE_PATHS[kind] || '').replaceAll('COULEUR', color)}</g>`);
 }
 
 ICON.map = S(`<path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#fff4e2" stroke="#9f6b48" stroke-width="2"/><path d="M11 5v19M21 8v19" stroke="#c9a37e" stroke-width="1.6"/><path d="M14 13l3 3m0-3l-3 3" stroke="#e98a74" stroke-width="2"/><path d="M6.5 18c2-1 3 .5 4.5-.5" stroke="#8fc4ec" stroke-width="1.6" fill="none"/>`);

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { notesMiddleware } from './catalogue/notesStore.js';
 import { productionMiddleware } from './scripts/production/actions.mjs';
+import { lireCouche, versJSON, formaterCouche } from './src/world/edition/couche.js';
 
 // Petit plugin de dev : POST /__capture?name=xxx enregistre un PNG dans ./captures
 // (sert à produire les captures de chaque étape directement depuis le canvas).
@@ -128,6 +129,17 @@ function formaterChemins(data) {
 }
 
 const FICHIERS_MONDE = {
+  // couche d'édition du relief (Atelier du monde, outil « 6 · Monde » du mode Création) : un carreau de 256 m par
+  // ligne ; relue et vérifiée (carreaux, base64) avant d'être écrite
+  '/__terrain': {
+    fichier: 'src/world/terrain.json',
+    vide: '{"version":1,"empreinte":"811c9dc5","relief":{"carreaux":{}}}',
+    ecrire(data) {
+      if (data?.version !== 1 || typeof data.relief?.carreaux !== 'object') throw new Error('couche invalide');
+      const c = lireCouche(data);
+      return formaterCouche(versJSON(c));
+    },
+  },
   '/__poses': {
     fichier: 'src/world/poses.json',
     vide: '{"version":1,"poses":[],"retraits":[],"lieux":[]}',
@@ -223,6 +235,9 @@ function mondePlugin() {
             try {
               const lire = () => JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : def.vide);
               fs.writeFileSync(file, def.ecrire(JSON.parse(Buffer.concat(chunks).toString()), lire));
+              // fichier ignoré par la surveillance : sans cela, un rechargement relirait l'ancienne version gardée par
+              // Vite (terrain.json est importé par le jeu et par le Worker de génération)
+              for (const m of server.moduleGraph.getModulesByFile(file) || []) server.moduleGraph.invalidateModule(m);
               res.end('ok');
             } catch (e) {
               res.statusCode = 400;
@@ -239,7 +254,7 @@ export default defineConfig({
   plugins: [capturePlugin(), bancPlugin(), catalogueNotesPlugin(), productionPlugin(), mondePlugin()],
   // IPv4 explicite : « localhost » et 127.0.0.1 fonctionnent dans tous les navigateurs ;
   // les notes du catalogue s'écrivent sans recharger la page
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, watch: { ignored: ['**/catalogue/notes.json', '**/production/journal.jsonl', '**/production/.journal.lock', '**/src/world/poses.json', '**/src/world/chemins.json', '**/src/world/bourgs.json', '**/src/world/ciel.json'] } },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, watch: { ignored: ['**/catalogue/notes.json', '**/production/journal.jsonl', '**/production/.journal.lock', '**/src/world/poses.json', '**/src/world/chemins.json', '**/src/world/bourgs.json', '**/src/world/ciel.json', '**/src/world/terrain.json'] } },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500,

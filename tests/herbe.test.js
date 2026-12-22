@@ -2,7 +2,7 @@
 // préréglage sur un balayage de caméra, coût et seuil des mises à jour.
 import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
-import { CELL, BLADES, HERBE_PRESETS, bladesAt, r2, ringOf, cellsForTile, bladesDrawn, bladeWidth, couverture, placeBrin, touffe, TOUFFE, PULL, JIT } from '../src/render/herbe/placement.js';
+import { CELL, BLADES, HERBE_PRESETS, bladesAt, r2, ringOf, cellsForTile, bladesDrawn, bladeWidth, couverture, placeBrin, pied, JIT, SEULS, PAR_PIED, RAYON } from '../src/render/herbe/placement.js';
 import { HerbeSystem, champDeSecours } from '../src/render/herbe/HerbeSystem.js';
 import { ORIGIN } from '../src/core/globals.js';
 
@@ -77,7 +77,7 @@ describe('herbe en tapis : placement', () => {
     }
   });
 
-  it('les brins restent près de leur cellule, et la touffe d’un brin est bien la plus proche', () => {
+  it('les brins restent près de leur cellule, en petites touffes de même pied', () => {
     for (let c = 0; c < 40; c++) {
       const ax = 2 * ((c * 7) % 23) - 20;
       const az = 2 * ((c * 11) % 19) - 18;
@@ -85,36 +85,34 @@ describe('herbe en tapis : placement', () => {
         const b = placeBrin(ax, az, i);
         expect(Math.abs(b.x0 - ax - 1)).toBeLessThanOrEqual(1 + 2 * JIT + 1e-9);
         expect(Math.abs(b.z0 - az - 1)).toBeLessThanOrEqual(1 + 2 * JIT + 1e-9);
-        expect(Math.hypot(b.x - b.x0, b.z - b.z0)).toBeLessThanOrEqual(PULL * TOUFFE * 1.5);
-        for (const [dx, dz] of [[TOUFFE, 0], [-TOUFFE, 0], [0, TOUFFE], [0, -TOUFFE]]) {
-          expect(touffe(b.x0 + dx * 0.01, b.z0 + dz * 0.01).d).toBeGreaterThanOrEqual(0);
+        expect(Math.hypot(b.x - b.x0, b.z - b.z0)).toBeLessThanOrEqual(i < SEULS ? 0 : RAYON);
+      }
+      // PAR_PIED brins par pied, tous au même endroit du sol
+      const [u, v] = [placeBrin(ax, az, SEULS), placeBrin(ax, az, SEULS + PAR_PIED - 1)];
+      expect(u.q).toBe(v.q);
+      expect(u.x0).toBe(v.x0);
+      expect(placeBrin(ax, az, SEULS + PAR_PIED).q).toBe(u.q + 1);
+    }
+    expect(pied(BLADES - 1) / (CELL * CELL)).toBeGreaterThan(35); // un pied tous les 17 cm au plus fort
+  });
+
+  it('les pieds des touffes restent répartis uniformément : pas de grands groupes ronds (carrés de 45 cm)', () => {
+    // indice de dispersion (variance / moyenne des comptes) des pieds sur 12 × 12 m : 1 pour un semis au hasard
+    const bins = new Map();
+    for (let az = 0; az < 12; az += CELL) {
+      for (let ax = 0; ax < 12; ax += CELL) {
+        for (let i = 0; i < BLADES; i += i < SEULS ? 1 : PAR_PIED) {
+          const b = placeBrin(ax, az, i);
+          const k = `${Math.floor(b.x0 / 0.45)},${Math.floor(b.z0 / 0.45)}`;
+          bins.set(k, (bins.get(k) || 0) + 1);
         }
       }
     }
-  });
-
-  it('les brins restent répartis uniformément : pas de groupes (comptes par carré de 45 cm)', () => {
-    // indice de dispersion (variance / moyenne des comptes) sur 12 × 12 m, 96 brins par m²
-    const disp = (key) => {
-      const bins = new Map();
-      for (let az = 0; az < 12; az += CELL) {
-        for (let ax = 0; ax < 12; ax += CELL) {
-          for (let i = 0; i < BLADES; i++) {
-            const b = placeBrin(ax, az, i);
-            const k = `${Math.floor(b[key[0]] / 0.45)},${Math.floor(b[key[1]] / 0.45)}`;
-            bins.set(k, (bins.get(k) || 0) + 1);
-          }
-        }
-      }
-      const v = [...bins.values()];
-      const m = v.reduce((a, b) => a + b, 0) / v.length;
-      return v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length / m;
-    };
-    const avant = disp(['x0', 'z0']);
-    const apres = disp(['x', 'z']);
-    console.info(`dispersion des brins : ${avant.toFixed(2)} sans touffes, ${apres.toFixed(2)} avec`);
-    // tapis uniforme (PULL 0, 21/11/2026) : aucun regroupement des brins
-    expect(apres).toBeLessThan(avant * 1.2);
+    const v = [...bins.values()];
+    const m = v.reduce((a, b) => a + b, 0) / v.length;
+    const disp = v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length / m;
+    console.info(`dispersion des pieds : ${disp.toFixed(2)}`);
+    expect(disp).toBeLessThan(1);
   });
 
   it('aucune cellule ne répète le motif d’une autre (symétries et décalage par brin)', () => {
@@ -183,8 +181,10 @@ describe('herbe en tapis : placement', () => {
 });
 
 describe('herbe en tapis : forme et couverture', () => {
-  it('les brins couvrent le sol d’une prairie à chaque anneau (≥ 1,5 / 1,0 / 0,7 m² par m² en Haut)', () => {
-    // prairie la moins dense (R = 0,85) et brins de 0,36 m (moyenne de la prairie : 0,30 à 0,45 m)
+  it('les brins couvrent le sol d’une prairie à chaque anneau (≥ 0,8 / 0,7 / 0,55 m² par m²)', () => {
+    // prairie la moins dense (R = 0,85) et brins de 0,36 m : hauteur donnée par la carte d'herbe (0,30 à 0,45 m). Depuis
+    // le 21/12/2026 le shader raccourcit les brins (0,27 m en moyenne, herbeTouffe) : la couverture vue est d'environ
+    // 25 % plus basse, et le sol dessous a la couleur de l'herbe. Ce test garde la densité, pas la hauteur dessinée
     const R = 0.85;
     const L = 0.36;
     const report = {};
@@ -200,15 +200,16 @@ describe('herbe en tapis : forme et couverture', () => {
       report[name] = [ring(0, rA * (1 - f)), ring(rA, rB * (1 - f)), P.blades[2] ? ring(rB, rC * (1 - f)) : 0];
     }
     console.info(`couverture (m² de brins par m²) : ${Object.entries(report).map(([k, v]) => `${k} ${v.map((x) => x.toFixed(2)).join(' / ')}`).join(' ; ')}`);
-    expect(report.high[0]).toBeGreaterThanOrEqual(1.5);
-    expect(report.high[1]).toBeGreaterThanOrEqual(1.0);
-    expect(report.high[2]).toBeGreaterThanOrEqual(0.7);
-    // Moyen : mêmes cibles aux deux premiers anneaux
-    expect(report.medium[0]).toBeGreaterThanOrEqual(1.5);
-    expect(report.medium[1]).toBeGreaterThanOrEqual(1.0);
-    // largeur au pied dans l'anneau A (Haut) : 7 à 10 cm ; plus large au loin, sans saut
-    expect(bladeWidth(HERBE_PRESETS.high.blades[0])).toBeGreaterThanOrEqual(0.07);
-    expect(bladeWidth(HERBE_PRESETS.high.blades[0])).toBeLessThanOrEqual(0.1);
+    // seuils abaissés le 21/12/2026 (1,5 / 1,0 / 0,7 avant) : des brins deux fois plus fins couvrent moins, par choix ;
+    // entre les touffes, le sol porte le chaume et la couleur du pré (materials.js, presSol)
+    for (const p of [report.high, report.medium]) {
+      expect(p[0]).toBeGreaterThanOrEqual(0.8);
+      expect(p[1]).toBeGreaterThanOrEqual(0.7);
+      expect(p[2]).toBeGreaterThanOrEqual(0.55);
+    }
+    // largeur d'un brin dans l'anneau A : 2 à 3,5 cm (4 à 6 cm d'abord : des feuilles de tulipe, retour du 21/12/2026) ; plus large au loin, sans saut
+    expect(bladeWidth(HERBE_PRESETS.high.blades[0])).toBeGreaterThanOrEqual(0.02);
+    expect(bladeWidth(HERBE_PRESETS.medium.blades[0])).toBeLessThanOrEqual(0.035);
     expect(bladeWidth(24)).toBeGreaterThan(bladeWidth(96));
   });
 
@@ -224,8 +225,9 @@ describe('herbe en tapis : forme et couverture', () => {
 
 describe('herbe en tapis : budgets et mises à jour', () => {
   it('reste sous le plafond de brins de chaque préréglage sur un balayage de caméra', () => {
-    // pré fourni façon BotW (21/11/2026) : l'herbe coûte peu au GPU (≈ 0,4 ms pour 36 000 brins)
-    const caps = { high: 200000, medium: 130000, low: 30000 };
+    // herbe réaliste (21/12/2026) : brins deux fois plus fins et deux fois plus nombreux. Pire cas d'une vue plongeante ;
+    // en jeu, Moyen dessine 50 000 à 120 000 brins (≈ 4 à 5 ms sur un M2)
+    const caps = { high: 330000, medium: 240000, low: 50000 };
     const worst = {};
     for (const [name, cap] of Object.entries(caps)) {
       const { H, cam } = system(name);
@@ -284,7 +286,7 @@ describe('herbe en tapis : budgets et mises à jour', () => {
     expect(c[4]).toBe(0);
     expect(c[8]).toBe(0);
     expect(c[12]).toBe(0);
-    expect(BLADES).toBe(384);
+    expect(BLADES).toBe(800);
   });
 
   it('l’épée fauche l’herbe d’un disque, qui ne se fauche pas deux fois et repousse en deux minutes', () => {

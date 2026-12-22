@@ -82,6 +82,16 @@ export function formeContext(desc) {
     zones,
     reliefs: F.reliefs,
     volcan: F.reliefs.find((f) => f.t === 'volcan') || null,
+    // coulées de lave vive (avec leur boîte englobante) et lacs de lave
+    coulees: F.coulees
+      ? F.coulees.map((cl) => {
+          const xs = cl.pts.map((p) => p[0]);
+          const zs = cl.pts.map((p) => p[1]);
+          const m = cl.w * 2.5;
+          return { ...cl, box: [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m] };
+        })
+      : null,
+    lacsLave: F.lacsLave || [],
     // îles faites d'un piton ou d'un plateau seulement : dessus lisse
     flat: F.reliefs.length > 0 && F.reliefs.every((f) => f.t === 'piton' || f.t === 'plateau'),
     n1: makeNoise(s ^ 0x11111111),
@@ -149,7 +159,8 @@ function zoneWeights(c, x, z, out) {
 
 // reliefs posés (m au-dessus de la plaine), sur des coordonnées déformées : bords organiques
 const W8 = new Float64Array(16);
-function reliefs(c, x, z) {
+// (aussi : dessin des formes de l'Atelier, world/edition/formes.js)
+export function reliefs(c, x, z) {
   // déformation commune des formes (plateaux, cuvettes, masses des montagnes)
   const wx = x + 55 * fbm(c.n5, x / 260 + 1.3, z / 260 - 4.1, 2) + 16 * c.n6(x / 70, z / 70);
   const wz = z + 55 * fbm(c.n5, x / 260 - 7.7, z / 260 + 2.2, 2) + 16 * c.n6(x / 70 + 5, z / 70 - 3);
@@ -201,21 +212,53 @@ function reliefs(c, x, z) {
         break;
       }
       case 'volcan': {
-        const dd = Math.hypot(x - f.x, z - f.z);
+        // flancs déformés comme les autres formes, cratère net (pas de déformation près de la lèvre)
+        const d0 = Math.hypot(x - f.x, z - f.z);
+        const kw = f.breche ? 0.3 * smooth(f.cratere * 1.4, f.cratere * 3, d0) : 0;
+        const dd = Math.hypot(x + (wx - x) * kw - f.x, z + (wz - z) * kw - f.z);
         const d = dd / f.r;
         if (d >= 1) break;
         const u = 1 - d;
-        let h = f.h * (0.1 * u + 0.9 * Math.pow(u, 2.2));
+        // profil : exposant de la concavité des flancs (2,2 par défaut ; plus bas, cône plus plein)
+        const pr = f.profil ?? 2.2;
+        let h = f.h * (0.1 * u + 0.9 * Math.pow(u, pr));
         // ravines rayonnantes sur les flancs
         const a = Math.atan2(z - f.z, x - f.x);
-        h *= 1 - 0.12 * Math.pow(Math.abs(Math.sin(a * 9 + fbm(c.n4, x / 90, z / 90, 2) * 3)), 3) * smooth(0.15, 0.6, d);
-        const dc = dd / f.cratere;
+        h *= 1 - (f.ravines ?? 0.12) * Math.pow(Math.abs(Math.sin(a * (f.sillons ?? 9) + fbm(c.n4, x / 90, z / 90, 2) * 3)), 3) * smooth(0.15, 0.6, d);
+        const dc = d0 / f.cratere;
+        const rim = f.h * Math.pow(1 - f.cratere / f.r, pr) * 0.98;
         if (dc < 1.35) {
-          const rim = f.h * Math.pow(1 - f.cratere / f.r, 2.2) * 0.98;
-          h = Math.max(h, rim * smooth(1.35, 1.0, dc));
+          h = Math.max(h, rim * smooth(f.breche ? 1.7 : 1.35, 1.0, dc));
           if (dc < 1) h = rim - Math.pow(1 - dc, 1.1) * f.h * 0.22;
         }
+        if (f.breche) {
+          // lèvre ébréchée d'un côté (la lave déborde) et sillon qui descend le flanc dans l'axe
+          const B = f.breche;
+          const da = Math.abs(Math.atan2(Math.sin(a - B.a), Math.cos(a - B.a)));
+          h -= smooth(B.w, B.w * 0.3, da) * smooth(1.9, 1.05, dc) * B.p;
+          h -= smooth(B.w * 0.6, B.w * 0.15, da) * B.p * 0.3 * smooth(0.9, 0.2, d) * smooth(1, 1.4, dc);
+        }
+        if (f.lave && dc < 1) {
+          // lac de lave : fond plat au niveau de la brèche, parois raides
+          const lac = rim - (f.breche ? f.breche.p : 8) - 2;
+          h = Math.max(lac, rim - Math.pow(1 - dc, 0.5) * (rim - lac + 10));
+        }
         peak = Math.max(peak, h);
+        break;
+      }
+      case 'amas': {
+        // socle d'amas de lave : lobes de « pâte qui a coulé » empilés (front raide et arrondi,
+        // bourrelet au bord, dessus bombé), bords bosselés
+        const bump = 0.12 * fbm(c.n3, x / 70 + 2.3, z / 70 - 6.1, 2);
+        for (const [lx, lz, rx, rz, h, rot] of f.lobes) {
+          const dx = wx - lx;
+          const dz = wz - lz;
+          const cr = Math.cos(rot);
+          const sr = Math.sin(rot);
+          const e = Math.hypot((dx * cr + dz * sr) / rx, (-dx * sr + dz * cr) / rz) + bump;
+          if (e > 1.2) continue;
+          add += h * (smooth(1.0, 0.68, e) * (1 + 0.12 * (1 - e)) + 0.2 * Math.exp(-(((e - 0.84) / 0.07) ** 2)));
+        }
         break;
       }
       case 'piton': {
@@ -236,6 +279,7 @@ function reliefs(c, x, z) {
         break;
     }
   }
+  if (c.coulees) add += couleesRelief(c, x, z);
   // massif : arêtes et vallées du relief alpin, plus marquées vers le haut
   if (massif > 1) {
     const a = alpine(c.n4, wx / 280, wz / 280);
@@ -258,6 +302,62 @@ function reliefs(c, x, z) {
     add += ch * Math.pow(v, 1.7) * 1.6;
   }
   return peak + add - sub;
+}
+
+// distance (m) au lit de la coulée la plus proche, et sa demi-largeur
+function couleePres(c, x, z) {
+  let best = Infinity;
+  let w = 0;
+  for (const cl of c.coulees) {
+    if (x < cl.box[0] || x > cl.box[2] || z < cl.box[1] || z > cl.box[3]) continue;
+    for (let k = 0; k < cl.pts.length - 1; k++) {
+      const [d] = segDist(x, z, cl.pts[k][0], cl.pts[k][1], cl.pts[k + 1][0], cl.pts[k + 1][1]);
+      if (d / cl.w < best / (w || 1)) {
+        best = d;
+        w = cl.w;
+      }
+    }
+  }
+  return [best, w];
+}
+
+// coulées de lave vive : lit creusé de 3 m entre deux levées de 2,5 m ; lacs de lave en cuvette bordée
+function couleesRelief(c, x, z) {
+  let h = 0;
+  const [d, w] = couleePres(c, x, z);
+  if (w) h += 2.5 * Math.exp(-(((d - w) / (0.55 * w)) ** 2)) - 3 * smooth(w * 1.05, 0.45 * w, d);
+  for (const [lx, lz, r] of c.lacsLave) {
+    const dl = Math.hypot(x - lx, z - lz);
+    if (dl < r * 1.8) h += 2 * Math.exp(-(((dl - r) / (0.3 * r)) ** 2)) - 3 * smooth(r, 0.7 * r, dl);
+  }
+  return h;
+}
+
+// lave vive au point (coordonnées locales) : lit des coulées, lacs de lave, cratères en activité
+export function laveVive(c, x, z) {
+  if (!c.coulees) return false;
+  const [d, w] = couleePres(c, x, z);
+  if (w && d < w * 0.85) return true;
+  for (const [lx, lz, r] of c.lacsLave) if (Math.hypot(x - lx, z - lz) < r * 0.85) return true;
+  for (const f of c.reliefs) if (f.t === 'volcan' && f.lave && Math.hypot(x - f.x, z - f.z) < f.cratere * 0.85) return true;
+  return false;
+}
+
+// socle d'amas de lave au point (m au-dessus de la plaine) : champs de lave refroidie
+export function amasAt(c, x, z) {
+  const f = c.reliefs.find((r) => r.t === 'amas');
+  if (!f) return 0;
+  const wx = x + 55 * fbm(c.n5, x / 260 + 1.3, z / 260 - 4.1, 2) + 16 * c.n6(x / 70, z / 70);
+  const wz = z + 55 * fbm(c.n5, x / 260 - 7.7, z / 260 + 2.2, 2) + 16 * c.n6(x / 70 + 5, z / 70 - 3);
+  const bump = 0.12 * fbm(c.n3, x / 70 + 2.3, z / 70 - 6.1, 2);
+  let s = 0;
+  for (const [lx, lz, rx, rz, h, rot] of f.lobes) {
+    const dx = wx - lx;
+    const dz = wz - lz;
+    const e = Math.hypot((dx * Math.cos(rot) + dz * Math.sin(rot)) / rx, (-dx * Math.sin(rot) + dz * Math.cos(rot)) / rz) + bump;
+    if (e < 1.2) s += h * smooth(1.0, 0.68, e);
+  }
+  return s;
 }
 
 // hauteur de base (m) en coordonnées locales à l'île, avant érosion et rivières
@@ -308,6 +408,7 @@ export function coastGrid(c) {
 
 // zone de l'île au point (indice dans c.zones) : la plus proche, bord bruité
 export function formeZone(c, x, z) {
+  if (c.zoneEn) return c.zoneEn(x, z);
   const Z = c.zones;
   if (Z.length === 1) return 0;
   const j = 0.18 * fbm(c.nz, x / 150, z / 150, 2);

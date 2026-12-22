@@ -41,7 +41,16 @@ const ombre = (c, ao, peau) => {
 
 const _c = new THREE.Color();
 // pose les triangles d'une pièce dans le Builder b ; garde(x, y, z) : centre du triangle (m affichés) à prendre
-function pose(b, nom, couleur, { couleur2 = couleur, garde = null, peau = false } = {}) {
+// Avec le modèle renforcé (Parts.modele), la pièce est seulement notée : elle sera prise dans le fichier, plus détaillée
+// (entities/character/persoModele.js, corpsModele).
+// nu : sans le relief ni les ombres cuites (le torse garde l'empreinte de la bavette qui le couvrait) ; uni : une seule
+// teinte, sans les rayures du pull
+function pose(b, nom, couleur, { couleur2 = couleur, garde = null, peau = false, nu = false, uni = false } = {}) {
+  if (b.modele) {
+    b.modele.push({ nom, id: b.defaultId, mat: b.tissu, poids: b.poids, garde, couleur, couleur2, nu, uni });
+    return;
+  }
+  if (!PIECES[nom]) return; // pièce du modèle renforcé seulement
   const g = piece(nom);
   const tri = [];
   for (let i = 0; i < g.idx.length; i += 3) {
@@ -91,7 +100,7 @@ const PANTALON = {
   },
 };
 const R = GABARIT.dessin.REST;
-const poidsManche = (sx) => {
+export const poidsManche = (sx) => {
   const [BR, AV] = sx < 0 ? [B.ARM_L, B.FORE_L] : [B.ARM_R, B.FORE_R];
   const yE = R[BR][1];
   const yC = R[AV][1];
@@ -114,7 +123,7 @@ const poidsBotte = (sx) => {
     },
   };
 };
-const COU = {
+export const COU = {
   nom: 'cou',
   f: (x, y) => {
     const t = lisse(1.075, 1.035, y);
@@ -133,19 +142,20 @@ export const peauJoueur = (hex) => {
 };
 const TAILLE = 0.766; // sous cette hauteur (m affichés), coutures et poches sont au pantalon ; au-dessus, à la salopette
 
-export function cou(P, peau, id) {
-  pose(P.on(B.NECK, id, MAT.peau, COU), 'Cou', peau, { peau: true });
+export function cou(P, peau, id, garde = undefined) {
+  pose(P.on(B.NECK, id, MAT.peau, COU), 'Cou', peau, { peau: true, ...(garde && { garde }) });
 }
 
-export function mains(P, peau, id) {
+// haut : bras nu, le bord effrangé de la main (caché par les poignets du pull) est coupé à cette hauteur
+export function mains(P, peau, id, haut = Infinity) {
   cotes((sx, garde) => {
     const os = sx < 0 ? B.HAND_L : B.HAND_R;
-    pose(P.on(os, id, MAT.peau, rigide(os)), 'Mains', peau, { garde, peau: true });
+    pose(P.on(os, id, MAT.peau, rigide(os)), 'Mains', peau, { garde: (x, y) => garde(x) && y < haut, peau: true });
   });
 }
 
-export function pull(P, top, ids) {
-  pose(P.on(B.TORSO, ids.pull, MAT.tricot, TORSE), 'Torse', top, { couleur2: LAINE });
+export function pull(P, top, ids, nu = false) {
+  pose(P.on(B.TORSO, ids.pull, MAT.tricot, TORSE), 'Torse', top, { couleur2: LAINE, nu });
   cotes((sx, garde) => {
     const [BR, AV] = sx < 0 ? [B.ARM_L, B.FORE_L] : [B.ARM_R, B.FORE_R];
     pose(P.on(BR, ids.membre, MAT.tricot, poidsManche(sx)), 'Manches', top, { couleur2: LAINE, garde });
@@ -153,28 +163,49 @@ export function pull(P, top, ids) {
   });
 }
 
+// T-shirt : le torse et les manches du pull, d'une seule couleur, manches coupées au-dessus du coude ; dessous, le bras nu
+// d'un seul tenant, de l'épaule à la main (index.js, bras). Positions affichées.
+export const MANCHE_COURTE = 0.8;
+export const ENCOLURE = 1.008; // le torse du pull monte en col roulé : coupé là, à la base du cou
+export function tshirt(P, top, ids, nu = false) {
+  pose(P.on(B.TORSO, ids.pull, MAT.tricot, TORSE), 'Torse', top, { couleur2: top, uni: true, nu, garde: (x, y) => y < ENCOLURE });
+  cotes((sx, garde) => {
+    const BR = sx < 0 ? B.ARM_L : B.ARM_R;
+    pose(P.on(BR, ids.membre, MAT.tricot, poidsManche(sx)), 'Manches', top, { couleur2: top, uni: true, garde: (x, y) => garde(x) && y > MANCHE_COURTE });
+  });
+}
+
 // marche : bottes de la planche (la cheville s'arrête dans leur tige)
 export function pantalon(P, bot, peau, ids, { marche = true } = {}) {
   const bas = (x, y) => y < TAILLE;
-  pose(P.on(B.HIPS, ids.pull, MAT.jean, PANTALON), 'Pantalon', bot);
-  pose(P.on(B.HIPS, ids.pull, MAT.jean, PANTALON), 'Salopette', bot, { garde: bas });
+  pose(P.on(B.HIPS, ids.pull, MAT.jean, PANTALON), 'Pantalon', bot, { couleur2: TEINTES.fil });
+  pose(P.on(B.HIPS, ids.pull, MAT.jean, PANTALON), 'Salopette', bot, { couleur2: TEINTES.fil, garde: bas });
   pose(P.on(B.HIPS, ids.pull, MAT.fil, PANTALON), 'FilJean', TEINTES.fil, { garde: bas });
   const clair = mixHex(bot, '#c9cedb', 0.6); // envers délavé du denim
   cotes((sx, garde) => {
     const os = sx < 0 ? B.SHIN_L : B.SHIN_R;
-    pose(P.on(os, ids.reversJambe, MAT.jean, rigide(os)), 'Revers', clair, { garde });
+    pose(P.on(os, ids.reversJambe, MAT.jean, rigide(os)), 'Revers', clair, { couleur2: TEINTES.fil, garde });
     if (marche) pose(P.on(os, ids.membre, MAT.peau, rigide(os)), 'Chevilles', peau, { garde, peau: true });
   });
 }
 
-// bavette, dos, bretelles, boutons ; ceinture, boucle et passants
+// bavette, dos, bretelles, boutons ; ceinture
 export function salopette(P, bot, ids) {
   const haut = (x, y) => y >= TAILLE;
   const T = (id, mat) => P.on(B.TORSO, id, mat, TORSE);
-  pose(T(ids.bavette, MAT.jean), 'Salopette', bot, { garde: haut });
+  pose(T(ids.bavette, MAT.jean), 'Salopette', bot, { couleur2: TEINTES.fil, garde: haut });
+  pose(T(ids.bavette, MAT.jean), 'Repli', bot, { couleur2: TEINTES.fil });
+  pose(T(ids.metal, MAT.laiton), 'BoucleBretelle', TEINTES.laiton);
   pose(T(ids.bavette, MAT.fil), 'FilJean', TEINTES.fil, { garde: haut });
   pose(T(ids.metal, MAT.laiton), 'Boutons', TEINTES.laiton);
-  pose(T(ids.ceinture, MAT.cuir), 'Ceinture', TEINTES.ceinture, { couleur2: tint(bot, 0.94) });
+  ceinture(P, bot, ids);
+}
+
+// ceinture, boucle et passants ; avec le jean seul, elle est de cuir brun et cache le bas du haut, rentré dans le jean
+export const CUIR_JEAN = '#6e4326';
+export function ceinture(P, bot, ids, cuir = TEINTES.ceinture) {
+  const T = (id, mat) => P.on(B.TORSO, id, mat, TORSE);
+  pose(T(ids.ceinture, MAT.cuir), 'Ceinture', cuir, { couleur2: tint(bot, 0.94) });
   pose(T(ids.passant, MAT.cuir), 'Passants', TEINTES.passant, { couleur2: TEINTES.empiece });
   pose(P.on(B.TORSO, ids.passant, MAT.jean, PANTALON), 'PassantsJean', bot);
   // les deux gros rivets des passants sont laqués d'orange
@@ -190,7 +221,7 @@ export function bottes(P, cuir, ids) {
     const on = (id, mat) => P.on(os, id, mat, poidsBotte(sx));
     pose(on(ids.pied, MAT.cuir), 'Bottes', cuir, { couleur2: TEINTES.dedans, garde });
     pose(on(ids.pied, MAT.fil), 'FilCuir', TEINTES.filCuir, { garde });
-    pose(on(ids.semelle, MAT.gomme), 'Semelles', TEINTES.gomme, { garde });
+    pose(on(ids.semelle, MAT.gomme), 'Semelles', TEINTES.gomme, { couleur2: TEINTES.filCuir, garde });
     pose(on(ids.lacet, MAT.laiton), 'Oeillets', TEINTES.laiton, { garde });
     pose(on(ids.lacet, MAT.fil), 'Lacets', TEINTES.lacet, { garde });
   });
@@ -199,6 +230,7 @@ export function bottes(P, cuir, ids) {
 // deux tours de laine et la bague de cuir ; les pans sont du tissu simulé (entities/character/echarpeTissu.js)
 export function echarpe(P, ac, { id, idBague }) {
   pose(P.on(B.TORSO, id, MAT.laine, TORSE), 'Echarpe', ac);
+  pose(P.on(B.TORSO, id, MAT.laine, TORSE), 'Serre', ac);
   pose(P.on(B.TORSO, idBague, MAT.cuir, TORSE), 'Bague', TEINTES.bague);
 }
 
@@ -231,7 +263,11 @@ export function teteGeometry() {
     uv[i * 2 + 1] = borne((y - y0) / (y1 - y0));
     const rose = 0.45 * Math.exp(-(((Math.abs(x) - 0.16) ** 2 + (y - 1.166) ** 2) / 0.02 ** 2)) * (Math.abs(x) > 0.142 ? 1 : 0);
     _c.setRGB(1 - 0.07 * rose, 1 - 0.27 * rose, 1 - 0.29 * rose);
-    ombre(_c, g.at[i * 2] / 255, true);
+    // autour des yeux, l'occlusion du pli, plus fine que le maillage, ferait des pointillés : le shader la refait
+    const oe = Math.hypot((Math.abs(x) - 0.07) / 0.0365, (y - 1.185) / 0.036);
+    const lisse = z > 0.035 ? Math.min(1, Math.max(0, (1.75 - oe) / 0.35)) : 0;
+    const occ = g.at[i * 2] / 255;
+    ombre(_c, occ + (Math.max(occ, 0.96) - occ) * lisse, true);
     _c.toArray(col, i * 3);
   }
   const geo = new THREE.BufferGeometry();

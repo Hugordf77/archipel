@@ -4,8 +4,12 @@
 import { ORIGIN } from '../../core/globals.js';
 import { bodyBank } from './pose.js';
 import { BASE_TUNING } from './tuning.js';
+import { freezeMotor } from './motor.js';
 
 // seuils rapportés aux allures réglées (valeurs d'origine à 5,4 m/s de course)
+// pas du golem (m) : on les entend jusqu'à, on les sent jusqu'à
+const GOLEM_LOIN = 260;
+const GOLEM_TREMBLE = 95;
 const RUN_DUST = BASE_TUNING.run * (3.6 / 5.4); // poussière au talon au-delà
 const TURN_DUST_BANK = 0.18; // rad : le pied extérieur pousse de la poussière
 // grimpe : rappel des commandes aux premières accroches (compte gardé dans la sauvegarde)
@@ -26,6 +30,8 @@ export class LocoFeedback {
     this.pantT = 0;
     this.handT = 0;
     this.barkT = 0;
+    this.volT = 0;
+    this.volR = 0;
   }
 
   get shakeOn() {
@@ -47,6 +53,12 @@ export class LocoFeedback {
 
   rumble(strong, weak, ms) {
     this.game.pad?.rumble(strong, weak, ms);
+  }
+
+  // cri d'effort : la voix, et la bouche avec elle
+  crier(coup, dans = 0) {
+    this.game.audio?.effort(coup, dans);
+    this.game.character?.visage?.crier(coup >= 4 ? 0.56 : 0.26, dans, coup >= 4 ? 1 : 0.8);
   }
 
   // Point où la main touche le sol (coordonnées absolues) : celui visé par le bras du
@@ -73,6 +85,68 @@ export class LocoFeedback {
 
   shake(amount) {
     if (this.shakeOn) this.game.rig.shake?.(amount);
+  }
+
+  // pas du golem { type: 'pas' | 'leve', x, y, z } : grondement, sol qui tremble, anneau de poussière ; tout s'éteint avec
+  // la distance (`GOLEM_LOIN`). Le son arrive un peu après le choc, comme un tonnerre
+  golem(e) {
+    const g = this.game;
+    const p = g.player.pos;
+    const d = Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z);
+    const k = Math.max(0, 1 - d / GOLEM_LOIN);
+    if (!k) return;
+    // à droite ou à gauche de la caméra, moins marqué de près
+    const c = g.rig.camera;
+    const dx = e.x - ORIGIN.x - c.position.x;
+    const dz = e.z - ORIGIN.z - c.position.z;
+    const m = c.matrixWorld.elements;
+    const pan = ((dx * m[0] + dz * m[2]) / (Math.hypot(dx, dz) + 12)) * 0.8;
+    if (e.type === 'leve') {
+      g.audio?.golemLeve(k, pan);
+      return;
+    }
+    if (e.type === 'arme') {
+      g.audio?.golemArme(k, pan);
+      if (this.shakeOn && d < 40) g.rig.gronder?.(0.035);
+      return;
+    }
+    if (e.type === 'siffle') {
+      g.audio?.golemSiffle(k, pan);
+      return;
+    }
+    if (e.type === 'touche') {
+      // le choc : tout s'arrête un instant, puis le corps part
+      g.audio?.golemTouche();
+      this.crier(5, 0.04);
+      freezeMotor(g.player.motor, 0.09);
+      this.shake(0.9);
+      if (this.shakeOn) g.rig.gronder?.(0.12);
+      this.rumble(1, 1, 450);
+      for (let i = 0; i < 18; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 2 + Math.random() * 4;
+        this.dust(e.x, e.y + 0.8, e.z, { vx: e.dirX * 4 + Math.cos(a) * v, vz: e.dirZ * 4 + Math.sin(a) * v, vy: 1 + Math.random() * 3, size: 0.35 + Math.random() * 0.4, grow: 1.2, life: 0.7 + Math.random() * 0.5, drag: 2 });
+      }
+      return;
+    }
+    g.audio?.golemPas(k, pan, d / 343);
+    // le tremblement décroît plus vite que le son ; rien en vol ni en mer
+    const sol = g.airRide?.riding || g.sailing?.aboard || g.player.swimming ? 0 : Math.max(0, 1 - d / GOLEM_TREMBLE) ** 2;
+    if (sol > 0.01) {
+      if (this.shakeOn) {
+        g.rig.gronder?.(0.13 * sol);
+        g.rig.bob?.(0.16 * sol);
+      }
+      this.rumble(0.9 * sol, 0.5 * sol, 380);
+    }
+    if (d < 170) {
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + Math.random() * 0.3;
+        const v = 3 + Math.random() * 3;
+        const r = 2.6 + Math.random() * 0.8;
+        this.dust(e.x + Math.cos(a) * r, e.y + 0.4, e.z + Math.sin(a) * r, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 0.9 + Math.random() * 0.8, size: 0.5 + Math.random() * 0.5, grow: 1.6, life: 1.1 + Math.random() * 0.6, drag: 1.8 });
+      }
+    }
   }
 
   // anneau de bouffées autour des pieds
@@ -142,6 +216,15 @@ export class LocoFeedback {
         }
         this.ring(e, 4, 1.4, 0.16);
         return;
+      case 'rebond':
+        // projeté : premier contact avec le sol, le corps repart en l'air
+        audio?.land(14, g.player.loco.surface);
+        audio?.bump();
+        audio?.golemTouche(0.35);
+        this.rumble(1, 0.7, 200);
+        this.shake(0.3);
+        this.ring(e, 16, 4, 0.4);
+        return;
       case 'trip':
         audio?.trip();
         this.rumble(0.5, 0.3, 110);
@@ -162,6 +245,20 @@ export class LocoFeedback {
         }
         return;
       }
+      case 'peine':
+        // il force sur ses bras, sur ses jambes
+        audio?.peine();
+        g.character?.visage?.crier?.(0.3, 0, 0.45);
+        this.rumble(0.05, 0.22, 240);
+        return;
+      case 'retombe':
+        // le bras lâche : de nouveau le nez dans l'herbe
+        audio?.land(5, g.player.loco.surface);
+        audio?.bump();
+        this.rumble(0.4, 0.3, 120);
+        this.shake(0.04);
+        this.ring({ ...e, x: e.x + fx * 0.6, z: e.z + fz * 0.6 }, 6, 1.1, 0.15);
+        return;
       case 'getup':
         this.ring({ ...e, x: e.x + fx * 0.4, z: e.z + fz * 0.4 }, 4, 0.8, 0.14);
         return;
@@ -240,28 +337,23 @@ export class LocoFeedback {
       case 'swing': {
         const fort = e.coup >= 4;
         audio?.epee(e.coup);
+        if (e.coup === 5) this.crier(5); // au sol, le cri part dès l'élan (slash)
         this.rumble(fort ? 0.16 : 0.06, fort ? 0.3 : 0.2, fort ? 80 : 50);
         return;
       }
       case 'slash':
+        this.crier(e.coup, 0.05); // il crie en armant son coup, la lame siffle juste après
         // le pied qui pousse soulève un peu de poussière
-        this.dust(e.x - fx * 0.2, e.y + 0.04, e.z - fz * 0.2, { size: 0.1, vx: -fx * 0.7, vz: -fz * 0.7, vy: 0.25, life: 0.4 });
+        g.combat?.effets.pousse(e.x - fx * 0.2, e.y, e.z - fz * 0.2, -fx, -fz);
         return;
       case 'leapOff':
         audio?.jumpSound(false);
         this.ring(e, 4, 1, 0.13);
         return;
       case 'slam': {
-        // la lame frappe le sol devant les pieds : seul retour franc de l'épée sans cible
-        const c = { ...e, x: e.x + fx * 0.62, z: e.z + fz * 0.62 };
-        const eau = g.player.loco.surface === 'shallow';
+        // la lame frappe le sol devant les pieds : seul retour franc de l'épée sans cible (poussière et lueur au
+        // point de choc : gameplay/effetsCoup.js)
         audio?.impactEpee(g.player.loco.surface);
-        this.ring(c, 11, 2.3, 0.2, eau);
-        for (let i = 0; i < 4; i++) {
-          const o = { vx: fx * (0.4 + i * 0.35) + (Math.random() - 0.5), vz: fz * (0.4 + i * 0.35) + (Math.random() - 0.5), vy: 1.5, grav: 4.5, size: 0.13, life: 0.5, grow: 0.22 };
-          if (eau) this.foam(c.x, e.y + 0.06, c.z, o);
-          else this.dust(c.x, e.y + 0.06, c.z, o);
-        }
         this.rumble(0.75, 0.45, 130);
         this.shake(0.09);
         return;
@@ -373,6 +465,9 @@ export class LocoFeedback {
         }
       }
     }
+    // sons des petits gestes du visage (entities/character/expressions.js)
+    const sons = g.character.visage?.vivant.sons;
+    while (sons?.length) g.audio?.[sons.shift()]?.();
     // essoufflé à l'arrêt après un long sprint
     if (g.character.breath > 0.5 && speed < 0.3) {
       this.pantT -= dt;
@@ -395,6 +490,32 @@ export class LocoFeedback {
     // champ de vision un peu plus large au sprint
     const rig = g.rig;
     const T = BASE_TUNING;
-    if (rig) rig.fovKick = moving && L.state === 'SPRINT' ? 6 * Math.min(1, Math.max(0, (speed - T.run) / (T.sprint - T.run))) : 0;
+    // projeté en l'air : le vent hurle, secoue l'image et la manette, et file en traînées derrière le corps
+    const vole = moving && L.state === 'TRIP' && L.projete ? Math.min(1, Math.hypot(speed, L.vy) / 26) : 0;
+    g.audio?.souffleVol(vole);
+    if (rig) {
+      if (vole) rig.cadre = 'envol';
+      else if (moving && g.golem?.revers && !g.golem.revers.touche && Math.hypot(g.golem.objet.position.x - P.x, g.golem.objet.position.z - P.z) < 18) rig.cadre = 'menace';
+    }
+    if (vole) {
+      if (this.shakeOn) rig?.souffler?.(vole);
+      this.volR -= dt;
+      if (this.volR <= 0) {
+        this.volR = 0.09;
+        this.rumble(0.25 * vole, 0.7 * vole * (0.6 + 0.4 * Math.random()), 110);
+      }
+      this.volT -= dt;
+      while (this.volT <= 0) {
+        this.volT += 0.016;
+        const r = () => (Math.random() - 0.5) * 1.6;
+        const o = { vx: -fx * speed * 0.3 + r() * 2, vz: -fz * speed * 0.3 + r() * 2, vy: -L.vy * 0.25 + r(), drag: 1.5 };
+        const x = P.x + r();
+        const y = P.y + 0.7 + r();
+        const z = P.z + r();
+        if (Math.random() < 0.65) this.foam(x, y, z, { ...o, size: 0.05 + Math.random() * 0.05, life: 0.35 + Math.random() * 0.25, grow: 0.06 });
+        else this.dust(x, y, z, { ...o, size: 0.16 + Math.random() * 0.14, life: 0.5 + Math.random() * 0.3, grow: 0.7 });
+      }
+    }
+    if (rig) rig.fovKick = vole ? 16 * vole : moving && L.state === 'SPRINT' ? 6 * Math.min(1, Math.max(0, (speed - T.run) / (T.sprint - T.run))) : 0;
   }
 }

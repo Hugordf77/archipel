@@ -1,0 +1,383 @@
+{
+ "repere": "glTF (Y vers le haut, portail vers +Z), mètres ; rotation_y puis inclinaison_x, en radians",
+ "formes": [
+  {
+   "nom": "tour_01",
+   "forme": "cylindre",
+   "centre": [
+    15.74,
+    21.65,
+    38.0
+   ],
+   "rayon": 6.5,
+   "hauteur": 43.3
+  },
+  {
+   "nom": "tour_02",
+   "forme": "cylindre",
+   "centre": [
+    38.0,
+    19.65,
+    15.74
+   ],
+   "rayon": 6.1,
+   "hauteur": 39.3
+  },
+  {
+   "nom": "tour_03",
+   "forme": "cylindre",
+   "centre": [
+    38.0,
+    18.15,
+    -15.74
+   ],
+   "rayon": 5.9,
+   "hauteur": 36.3
+  },
+  {
+   "nom": "tour_04",
+   "forme": "cylindre",
+   "centre": [
+    15.74,
+    16.65,
+    -38.0
+   ],
+   "rayon": 5.7,
+   "hauteur": 33.3
+  },
+  {
+   "nom": "tour_05",
+   "forme": "cylindre",
+   "centre": [
+    -15.74,
+    16.65,
+    -38.0
+   ],
+   "rayon": 5.7,
+   "hauteur": 33.3
+  },
+  {
+   "nom": "tour_06",
+   "forme": "cylindre",
+   "centre": [
+    -38.0,
+    18.15,
+    -15.74
+   ],
+   "rayon": 5.9,
+   "hauteur": 36.3
+  },
+  {
+   "nom": "tour_07",
+   "forme": "cylindre",
+   "centre": [
+    -38.0,
+    19.65,
+    15.74
+   ],
+   "rayon": 6.1,
+   "hauteur": 39.3
+  },
+  {
+   "nom": "tour_08",
+   "forme": "cylindre",
+   "centre": [
+    -15.74,
+    21.65,
+    38.0
+   ],
+   "rayon": 6.5,
+   "hauteur": 43.3
+  },
+  {
+   "nom": "courtine_0",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    8.6,
+    38.0
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_1",
+   "forme": "boite",
+   "centre": [
+    26.87,
+    8.6,
+    26.87
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": 0.7854,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_2",
+   "forme": "boite",
+   "centre": [
+    38.0,
+    8.6,
+    -0.0
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": 1.5708,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_3",
+   "forme": "boite",
+   "centre": [
+    26.87,
+    8.6,
+    -26.87
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": 2.35619,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_4",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    8.6,
+    -38.0
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": -3.14159,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_5",
+   "forme": "boite",
+   "centre": [
+    -26.87,
+    8.6,
+    -26.87
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": -2.35619,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_6",
+   "forme": "boite",
+   "centre": [
+    -38.0,
+    8.6,
+    -0.0
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": -1.5708,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "courtine_7",
+   "forme": "boite",
+   "centre": [
+    -26.87,
+    8.6,
+    26.87
+   ],
+   "taille": [
+    31.48,
+    17.2,
+    3.8
+   ],
+   "rotation_y": -0.7854,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "frontispice",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    10.1,
+    40.0
+   ],
+   "taille": [
+    15.0,
+    20.2,
+    1.4
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "escalier_honneur",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    1.11,
+    44.4
+   ],
+   "taille": [
+    10.0,
+    0.5,
+    5.517
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.51555
+  },
+  {
+   "nom": "palier",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    1.36,
+    41.7
+   ],
+   "taille": [
+    10.0,
+    2.72,
+    0.6
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "tourelle_g_av",
+   "forme": "cylindre",
+   "centre": [
+    -15.0,
+    33.22,
+    9.0
+   ],
+   "rayon": 2.6,
+   "hauteur": 44.0
+  },
+  {
+   "nom": "tourelle_g_ar",
+   "forme": "cylindre",
+   "centre": [
+    -15.0,
+    33.22,
+    -15.0
+   ],
+   "rayon": 2.6,
+   "hauteur": 44.0
+  },
+  {
+   "nom": "tourelle_d_av",
+   "forme": "cylindre",
+   "centre": [
+    15.0,
+    33.22,
+    9.0
+   ],
+   "rayon": 2.6,
+   "hauteur": 44.0
+  },
+  {
+   "nom": "tourelle_d_ar",
+   "forme": "cylindre",
+   "centre": [
+    15.0,
+    33.22,
+    -15.0
+   ],
+   "rayon": 2.6,
+   "hauteur": 44.0
+  },
+  {
+   "nom": "socle",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    5.61,
+    -2.75
+   ],
+   "taille": [
+    44.0,
+    11.22,
+    42.5
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "escalier_socle",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    6.72,
+    26.0
+   ],
+   "taille": [
+    10.0,
+    0.5,
+    17.241
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.51555
+  },
+  {
+   "nom": "logis",
+   "forme": "boite",
+   "centre": [
+    0.0,
+    22.22,
+    -3.0
+   ],
+   "taille": [
+    30.0,
+    22.0,
+    24.0
+   ],
+   "rotation_y": 0.0,
+   "inclinaison_x": 0.0
+  },
+  {
+   "nom": "cour",
+   "forme": "cylindre",
+   "centre": [
+    0.0,
+    1.36,
+    -0.0
+   ],
+   "rayon": 36.5,
+   "hauteur": 2.72
+  },
+  {
+   "nom": "grande_tour",
+   "forme": "cylindre",
+   "centre": [
+    0.0,
+    31.22,
+    -3.0
+   ],
+   "rayon": 8.5,
+   "hauteur": 40.0
+  }
+ ]
+}

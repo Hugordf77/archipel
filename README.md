@@ -35,6 +35,7 @@ Catalogue des modèles 3D : `npm run catalogue` (ouvre http://localhost:5173/cat
 | Utiliser l'outil tenu | E | □ |
 | Aller quelque part | clic gauche | — |
 | Tourner la caméra | glisser la souris · molette pour zoomer | stick droit · R2 : trois distances à tour de rôle (à la voile : L2 / R2) |
+| Changer de tenue (onglet « Tenue » de l'inventaire) | H | — |
 | Barre rapide | 1 à 8 | L1 / R1, croix ← → |
 | Naviguer / déplacer le bateau | commandes affichées dans le jeu | |
 

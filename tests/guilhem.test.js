@@ -7,7 +7,7 @@ import { OS } from '../src/models/pnj/sculpte.js';
 import { geometrieGuilhem, PAUPIERE, RESTE } from '../src/models/pnj/guilhem/maillage.js';
 import { PRES } from '../src/models/pnj/guilhem/pieces.gen.js';
 import { GENOME } from '../src/models/pnj/guilhem/genome.js';
-import { SCULPTES } from '../src/world/pnj/Habitants.js';
+import { BOURGS, SCULPTES } from '../src/world/pnj/Habitants.js';
 import { metierDe, repliques } from '../src/world/pnj/dialogues.js';
 
 const milieu = (nom, k) => (PRES[nom].lo[k] + PRES[nom].hi[k]) / 2;
@@ -66,10 +66,12 @@ describe('Guilhem (PNJ-052)', () => {
     expect(materiauSculpte('vieux-villageois').defines).not.toHaveProperty('DECOR');
   });
 
-  it('habite près de la fontaine du Plateau venté, avec ses trois répliques', () => {
+  it('habite le pré aux chênes, avec ses trois répliques', () => {
     expect(SCULPTES).toContain(GENOME);
     expect(GENOME.ile).toBe('plateau');
-    expect(Math.hypot(GENOME.place.x - 9.42, GENOME.place.z + 791.84)).toBeLessThan(8);
+    expect(GENOME.bourg).toBe('pre');
+    const pre = BOURGS.find((b) => b.id === 'pre');
+    expect(Math.hypot(GENOME.place.x - pre.x, GENOME.place.z - pre.z)).toBeLessThan(pre.rayon);
     expect(metierDe(GENOME)).toBe('Protecteur du village');
     const h = { nom: GENOME.nom, genome: GENOME };
     const dits = [...repliques(h, { visite: 0 }), ...repliques(h, { visite: 1 })].join(' ');

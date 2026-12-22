@@ -7,6 +7,9 @@ export const ORIGIN = new THREE.Vector3();
 
 // Uniformes globaux partagés par référence entre tous les matériaux :
 // modifier U.uTime.value met à jour tous les shaders d'un coup.
+// force du soleil et du ciel à l'heure qu'il est (world/env/daycycle.js → Pipeline.appliqueLumiere, réaliste)
+export const HEURE = { soleil: 1, ciel: 1 };
+
 export const U = {
   uTime: { value: 0 },
   // lumière / palette (mis à jour par le cycle jour-nuit)
@@ -17,7 +20,7 @@ export const U = {
   uShadowTint: { value: new THREE.Color(0.55, 0.55, 0.85) },
   uRimColor: { value: new THREE.Color(1, 0.9, 0.7) },
   uFogColor: { value: new THREE.Color(0.85, 0.93, 0.95) },
-  uFogRange: { value: new THREE.Vector2(170, 3400) },
+  uFogRange: { value: new THREE.Vector2(170, 5200) },
   uBands: { value: new THREE.Vector3(0.36, 0.55, 0.74) },
   uNight: { value: 0 },
   uSnow: { value: 0 },
@@ -40,6 +43,9 @@ export const U = {
   // éclairs rouges de la tornade (world/env/tornade.js) : éclat (0 à 1) et point d'où part la lumière (scène)
   uEclair: { value: 0 },
   uEclairPos: { value: new THREE.Vector3(0, -9999, 0) },
+  // lueur d'un coup d'épée (gameplay/effetsCoup.js) : place (scène) et portée (m), couleur × force (0 : éteinte)
+  uCoup: { value: new THREE.Vector4(0, -9999, 0, 1) },
+  uCoupCol: { value: new THREE.Vector3() },
   // étalonnage par heure (cycle jour-nuit) : ombres, hautes lumières, plancher teinté,
   // contraste (x) et saturation (y)
   uGradeLow: { value: new THREE.Color(1, 1, 1) },
@@ -56,11 +62,19 @@ export const U = {
   // vent
   uWindDir: { value: new THREE.Vector2(0.8, 0.35).normalize() },
   uWindStrength: { value: 1 },
+  // herbe en tapis autour du joueur (herbe/HerbeSystem.js) : centre x, z (scène), portée (m), 1 si elle est dessinée ;
+  // le sol s'assombrit dessous, comme sous un vrai pré
+  uTapis: { value: new THREE.Vector4(0, 0, 60, 0) },
+  uFleurs: { value: 1 }, // nappes de fleurs blanches (Pipeline, réglage fleurs)
   // ombres
   uShadowMap: { value: null },
   uShadowMatrix: { value: new THREE.Matrix4() },
   uShadowOn: { value: 0 },
   uShadowTexel: { value: new THREE.Vector2(1 / 2048, 1 / 2048) },
+  // ombres des nuages au sol (world/env/ombresNuages.js) : décalage x, z du motif (m), seuil, force (0 : aucune) ; et
+  // glissement par mètre de hauteur, le long du soleil
+  uNuageSol: { value: new THREE.Vector4(0, 0, 0.55, 0) },
+  uNuagePente: { value: new THREE.Vector2() },
   // lumière détaillée du joueur (toonFrag, CHARACTER) : 0 = éclairage toon seul, 1 = complet
   uJoueur: { value: 1 },
   // seconde carte d'ombre, large et moins fine : prend le relais au-delà de la première (Pipeline, SunShadow)
@@ -80,12 +94,17 @@ export const U = {
   uMoonDir: { value: new THREE.Vector3(-0.4, 0.6, -0.6).normalize() },
   uSunSkyDir: { value: new THREE.Vector3(0, 1, 0) },
   uHorizonDip: { value: 0.3 },
+  // temps de dérive des nuages (s ; world/env/nuages.js)
   uCloudRot: { value: 0 },
   // lot « ciel » (0 à 1, posés à chaque image par Pipeline) : voûte (voie lactée, étoiles), vie
   // (scintillement, étoiles filantes, étoile du berger), netteté (étoiles gardées nettes après la peinture)
   uVoute: { value: 0 },
   uVie: { value: 0 },
   uNettete: { value: 0 },
+  // aurores boréales (world/env/nuitCeleste.js) : réglage (0 ou 1, Pipeline), force du moment, carte du ciel
+  uAurores: { value: 0 },
+  uAurore: { value: 0 },
+  uAurTex: { value: null },
   // étoile du berger : direction en espace ciel, intensité (daycycle.js)
   uBerger: { value: new THREE.Vector4(0, 1, 0, 0) },
   uCloudLit: { value: new THREE.Color(1, 1, 1) },
@@ -108,6 +127,8 @@ export const U = {
   uSolI: { value: 0.28 },
   // altitude du sol autour du joueur (posée par Pipeline) : le rebond du sol faiblit avec la hauteur
   uSolRef: { value: 0 },
+  // brume posée au sol (applyFog) : décalage x, z du motif et force (Pipeline)
+  uNappe: { value: new THREE.Vector3(0, 0, 0) },
   uHdrCiel: { value: 1.55 },
   uAlbedoReel: { value: new THREE.Vector3(1, 0, 1) },
   uEmisI: { value: 2 },

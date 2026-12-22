@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { U, nextId } from '../../core/globals.js';
+import { AURORE_LIRE } from './nuitCeleste.js';
 import { NOISE, CURVE, TOON, MRT_OUT } from '../../render/shaders/chunks.js';
 import { waterLevelAt } from '../navigation.js';
+import { VUE } from './portee.js';
 
 // Paramètres partagés entre l'océan dessiné et les objets qui flottent.
 export const WATER_PHYSICS = Object.freeze({
@@ -121,6 +123,7 @@ uniform vec3 uSandColor;
 // uSkyHorizon et uSkyTop : déclarés par TOON
 uniform vec3 uMoonDir;
 uniform float uRain;
+${AURORE_LIRE}
 uniform vec3 uWorldOffset;
 varying vec3 vWorldPos;
 varying float vViewDist;
@@ -146,9 +149,15 @@ void main() {
   vec2 fp = p - uFlow * t;
 
   // normale peinte : bruit lent + vagues
-  float n1 = vnoise(fp * 0.7 + vec2(t * 0.05, t * 0.03));
-  float n2 = vnoise(fp * 0.7 + vec2(5.2, 1.3) - vec2(t * 0.04, -t * 0.02));
-  vec3 N = normalize(vec3((n1 - 0.5) * 0.5, 1.0, (n2 - 0.5) * 0.5));
+  // au large (passé 350 à 650 m), rides, traits blancs et éclats font moins d'un pixel : leur moyenne suffit. La mer
+  // lointaine ne coûte presque rien et ne grésille plus (17/12/2026, vue étendue)
+  float finE = 1.0 - smoothstep(350.0, 650.0, vViewDist);
+  vec3 N = vec3(0.0, 1.0, 0.0);
+  if (finE > 0.0) {
+    float n1 = vnoise(fp * 0.7 + vec2(t * 0.05, t * 0.03));
+    float n2 = vnoise(fp * 0.7 + vec2(5.2, 1.3) - vec2(t * 0.04, -t * 0.02));
+    N = normalize(vec3((n1 - 0.5) * 0.5 * finE, 1.0, (n2 - 0.5) * 0.5 * finE));
+  }
   vec3 V = normalize(cameraPosition - vWorldPos);
 
   // couleur selon la profondeur, avec des bandes irrégulières comme au pinceau
@@ -168,14 +177,14 @@ void main() {
   float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   col = mix(col, mix(uSkyHorizon, uSkyTop, 0.25), fres * 0.5);
   vec3 R = reflect(-V, N);
-  float dabs = smoothstep(0.55, 0.7, vnoise(fp * vec2(1.1, 4.0) + vec2(t * 0.35, 0.0)));
+  float dabs = finE > 0.0 ? mix(0.3, smoothstep(0.55, 0.7, vnoise(fp * vec2(1.1, 4.0) + vec2(t * 0.35, 0.0))), finE) : 0.3;
   float glint = pow(max(dot(R, uSunDir), 0.0), 24.0) * dabs;
   col += uSunColor * glint * 0.75 * (1.0 - uNight);
   float moonGlint = pow(max(dot(R, uMoonDir), 0.0), 30.0) * dabs;
   col += vec3(0.75, 0.85, 1.0) * moonGlint * 0.5 * uNight;
 
   // crêtes des vagues au large : petits traits blancs
-  float crest = smoothstep(0.8, 0.86, vnoise(p * vec2(0.45, 1.5) + vec2(t * 0.22, -t * 0.08)));
+  float crest = finE > 0.0 ? mix(0.06, smoothstep(0.8, 0.86, vnoise(p * vec2(0.45, 1.5) + vec2(t * 0.22, -t * 0.08))), finE) : 0.06;
   crest *= smoothstep(2.5, 6.0, depth) * smoothstep(0.1, 0.5, vWave);
   vec3 foamCol = mix(vec3(1.0, 0.99, 0.95), uSunColor, 0.25) * mix(1.0, 0.7, uNight);
   col = mix(col, foamCol, crest * 0.45);
@@ -196,6 +205,54 @@ void main() {
 
   col = applyFog(col, vViewDist, vWorldPos);
   writeGBuffer(col, vec3(0.0, 1.0, 0.0), 0.0, 0.0);
+  // éclats du soleil sur l'eau (réaliste, HDR : le halo les fait briller) : des facettes tirées au sort, qui
+  // s'allument un instant quand leur pente renvoie le soleil vers l'œil ; seulement dans le chemin de lumière
+  // CHEMIN DE LUNE (17/12/2026, demande de l'utilisateur : « les reflets de la lune plus explicites le soir ») : une
+  // colonne de lumière de l'œil à l'horizon, sous la lune ; étroite au loin, elle s'élargit et se brise vers l'œil
+  float luneVue = smoothstep(0.25, 0.75, uNight) * (1.0 - uRain);
+  float lune = 0.0;
+  if (luneVue > 0.0) {
+    vec2 vers = -normalize(V.xz + 1e-5);
+    vec2 axeL = normalize(uMoonDir.xz);
+    float ecart = atan(vers.x * axeL.y - vers.y * axeL.x, dot(vers, axeL));
+    float rideL = finE > 0.0 ? (vnoise(fp * vec2(0.5, 1.5) + vec2(t * 0.25, t * 0.18)) - 0.5) * finE : 0.0;
+    float large = 0.05 + 0.13 * clamp(V.y * 1.6, 0.0, 1.0);
+    ecart += rideL * large * 2.2;
+    lune = exp(-ecart * ecart / (large * large)) + 0.22 * exp(-ecart * ecart / (large * large * 9.0));
+    // regard qui plonge : l'eau ne renvoie plus la lune, trop basse
+    lune *= smoothstep(0.85, 0.12, V.y) * luneVue;
+    // vaguelettes : lames claires couchées en travers du regard, serrées au loin
+    float lames = 0.5;
+    if (finE > 0.0) {
+      vec2 qL = vec2(dot(fp, vec2(-axeL.y, axeL.x)) * 0.55, dot(fp, axeL) * 1.9);
+      lames = mix(0.5, smoothstep(0.42, 0.72, vnoise(qL + vec2(t * 0.2, -t * 0.55)) * 0.6 + vnoise(qL * 2.3 + vec2(-t * 0.3, t * 0.8)) * 0.4), finE);
+    }
+    vec3 argent = vec3(0.66, 0.8, 1.0) * lune * (0.1 + 0.75 * lames) * (1.0 - foam * 0.6);
+    outColor.rgb += uStyle > 0.5 ? argent * 0.85 : argent * 0.5;
+  }
+  // facettes qui scintillent : soleil le jour ; la nuit, la lune, et quelques étoiles qui se mirent
+  float chemin = uStyle > 0.5 ? pow(max(dot(R, uSunDir), 0.0), 10.0) * (1.0 - uNight) * (1.0 - uRain) + min(lune, 1.0) * 0.8 + 0.04 * luneVue : 0.0;
+  // aurore boréale dans l'eau : le ciel renvoyé par des pentes douces, étiré vers l'œil par les vagues
+  if (uAurore > 0.004) {
+    float ride = finE > 0.0 ? (vnoise(fp * vec2(0.9, 2.6) + vec2(t * 0.3, -t * 0.2)) - 0.5) * finE : 0.0;
+    vec3 Rm = normalize(vec3(R.x + ride * 0.16, max(R.y, 0.0) + 0.1 + ride * 0.22, R.z));
+    vec3 aur = lireAurore(Rm) * 1.5;
+    float miroir = 0.24 + 1.0 * pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
+    aur *= uAurore * miroir * (1.0 - foam * 0.7) * (1.0 + ride * 0.9) * exp(-vViewDist / 2600.0);
+    outColor.rgb += uStyle > 0.5 ? aur : sqrt(aur) * 0.4;
+  }
+  if (chemin > 0.01) {
+    // facettes plus grandes au loin : jamais plus petites que le pixel
+    float pas = exp2(floor(log2(max(vViewDist, 10.0) / 10.0))) * 0.3;
+    vec2 q = fp / pas;
+    vec2 c = floor(q);
+    float h = hash12(c);
+    float vie = fract(h * 13.7 + t * (0.35 + 0.5 * fract(h * 7.1)));
+    vec2 o = fract(q) - 0.5 - (vec2(fract(h * 31.3), fract(h * 57.1)) - 0.5) * 0.5;
+    float point = smoothstep(0.24, 0.05, length(o)) * smoothstep(0.0, 0.25, vie) * smoothstep(0.5, 0.25, vie);
+    float allume = step(1.0 - 0.5 * chemin, fract(h * 91.7));
+    outColor.rgb += mix(versLin(uSunColor) * 7.0, vec3(0.75, 0.88, 1.15) * mix(1.5, 4.5, min(lune, 1.0)), uNight) * point * allume * (1.0 - foam) * exp(-vViewDist / 900.0);
+  }
 }
 `;
 
@@ -220,7 +277,7 @@ export function buildOcean() {
   const radii = [];
   for (let r = 0; r <= 44; r += 0.9) radii.push(r);
   let r = 44;
-  while (r < 4500) {
+  while (r < VUE.mer) {
     r *= 1.075;
     radii.push(r);
   }

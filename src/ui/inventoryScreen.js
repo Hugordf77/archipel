@@ -4,7 +4,9 @@
 // d'aventure, habillage peint de l'Archipel (papier, encre, pastels).
 // Manette : l'écran lit lui-même les boutons (sheet.padScreen, appelé par Gamepad.js).
 import { h, replay } from './dom.js';
-import { ICON } from './icons.js';
+import { ICON, pieceIcon } from './icons.js';
+import { SLOT_NAMES } from '../entities/character/avatar.js';
+import { CATS_TENUE, casesTenue, porter, teindre, palette, nomCouleur } from './tenueLogic.js';
 import { ITEMS, SHAPES, itemIcon, STATION_NAMES } from '../data/items.js';
 import { HOTBAR } from '../gameplay/Inventory.js';
 import { BTN } from '../core/Gamepad.js';
@@ -46,7 +48,9 @@ const EMPTY_TIP = {
 };
 const KEYS = { confirm: 'Entrée', back: 'Échap', sort: 'T', catPrev: '⇧ Tab', catNext: 'Tab', rotate: 'Glisser' };
 const PADS = { confirm: '✕', back: '◯', sort: '□', catPrev: 'L2', catNext: 'R2', tabPrev: 'L1', tabNext: 'R1', rotate: 'R' };
-const TAB_KEYS = { carnet: 'J', carte: 'M', inventaire: 'I', atelier: 'C', reglages: 'P' };
+const TAB_KEYS = { carnet: 'J', carte: 'M', tenue: 'H', inventaire: 'I', atelier: 'C', reglages: 'P' };
+
+const VIDE = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9.5" fill="none" stroke="#6b5a72" stroke-width="2.2"/><path d="M9.5 22.5l13-13" stroke="#6b5a72" stroke-width="2.2"/></svg>';
 
 let lastSort = 'categorie';
 
@@ -54,8 +58,9 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
   const inv = game.inv;
   const pad = game.pad;
   const st = {
-    tab: startTab === 'atelier' ? 'atelier' : 'inventaire',
+    tab: ['atelier', 'tenue'].includes(startTab) ? startTab : 'inventaire',
     group: 0,
+    rayon: 0, // catégorie de l'onglet « Tenue »
     station: 0,
     sort: lastSort,
     cur: { page: 0, cell: 0 },
@@ -65,6 +70,7 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
     lastKey: pad?.recent ? 0 : performance.now(),
   };
   const near = game.stationsNear();
+  let habille = false; // tenue changée : mise au joueur quand l'écran se ferme (le jeu est figé derrière)
   let closing = false;
   let done = false;
 
@@ -105,6 +111,7 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
 
   // --- données de l'onglet courant ---
   const list = () => {
+    if (st.tab === 'tenue') return casesTenue(CATS_TENUE[st.rayon].id, game.state.avatar, game.state.wardrobe);
     if (st.tab === 'atelier') {
       const station = STATIONS[st.station];
       const here = station === 'main' || near.has(station);
@@ -151,10 +158,14 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
 
   const renderCats = () => {
     const atelier = st.tab === 'atelier';
-    const items = atelier
+    const tenue = st.tab === 'tenue';
+    const av = game.state.avatar;
+    const items = tenue
+      ? CATS_TENUE.map((c, i) => ({ i, label: c.label, icon: pieceIcon(c.icon, c.id === 'tenues' ? '#e8705f' : palette(c.id)[av[`${c.id}Color`]]), dim: c.id !== 'tenues' && !av[c.id] }))
+      : atelier
       ? STATIONS.map((s, i) => ({ i, label: STATION_NAMES[s], icon: STATION_ICON[s], dim: s !== 'main' && !near.has(s) }))
       : GROUPS.map((g, i) => ({ i, label: g.label, icon: GROUP_ICON[g.id], dim: !entries(inv.slots, ITEMS, g.id).length }));
-    const at = atelier ? st.station : st.group;
+    const at = st[rang()];
     fill(cats, 
       glyph('catPrev', 'trigger'),
       ...items.map((c) => h('button', {
@@ -167,7 +178,9 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
       }, h('span', { class: 'inv2-cat-icon', html: c.icon }))),
       glyph('catNext', 'trigger'),
     );
-    const sub = atelier
+    const sub = tenue
+      ? (av[CATS_TENUE[at].id] ? nomCouleur(CATS_TENUE[at].id, av[`${CATS_TENUE[at].id}Color`]) : at ? 'rien' : 'toutes prêtes')
+      : atelier
       ? (STATIONS[st.station] === 'main' || near.has(STATIONS[st.station]) ? 'à portée' : 'approche-toi de cette station')
       : SORTS.find((s) => s.id === st.sort).label.toLowerCase();
     fill(catTitle, h('b', {}, items[at].label), h('span', {}, ` · ${sub}`));
@@ -177,12 +190,13 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
     if (!e) return h('div', { class: 'inv2-cell blank', 'aria-hidden': 'true' });
     const sel = idx === st.cur.cell;
     const atelier = st.tab === 'atelier';
+    const tenue = st.tab === 'tenue';
     const badge = badgeOf(e.item);
     const ok = atelier ? craftable(e) : true;
     return h('button', {
-      class: `inv2-cell ${sel ? 'sel' : ''} ${!atelier && e.hot ? 'hot' : ''} ${atelier && !ok ? 'off' : ''}`,
+      class: `inv2-cell ${sel ? 'sel' : ''} ${!atelier && e.hot ? 'hot' : ''} ${(atelier && !ok) || e.verrou ? 'off' : ''} ${e.porte ? 'worn' : ''}`,
       role: 'gridcell',
-      'aria-label': `${e.item.name}${e.n > 1 ? ` ×${e.n}` : ''}${!atelier && e.hot ? ', dans la barre rapide' : ''}`,
+      'aria-label': `${e.item.name}${e.n > 1 ? ` ×${e.n}` : ''}${!atelier && e.hot ? ', dans la barre rapide' : ''}${e.porte ? ', porté' : ''}${e.verrou ? ', à l\'échoppe' : ''}`,
       onpointerenter: () => {
         if (st.menu || st.cur.cell === idx) return;
         st.cur.cell = idx;
@@ -198,7 +212,9 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
         choose();
       },
     },
-    h('span', { class: 'inv2-cell-icon', html: itemIcon(e.id) }),
+    h('span', { class: 'inv2-cell-icon', html: tenue ? iconeTenue(e) : itemIcon(e.id) }),
+    tenue && e.porte ? h('span', { class: 'inv2-owned' }, 'Porté') : null,
+    e.verrou ? h('span', { class: 'inv2-lock', html: ICON.lock, title: 'À l\'échoppe' }) : null,
     e.n > 1 ? h('span', { class: 'inv2-cell-n' }, atelier ? `×${e.n}` : String(e.n)) : null,
     badge ? h('span', { class: `inv2-badge ${badge.kind}`, title: badge.title }, badge.text) : null,
     !atelier && e.hot ? h('span', { class: 'inv2-hotkey', title: 'Case de la barre rapide' }, String(e.slot + 1)) : null,
@@ -227,7 +243,33 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
   const stars = (n) => h('span', { class: 'inv2-stars', 'aria-label': `${n} étoile${n > 1 ? 's' : ''} sur 3` },
     ...[1, 2, 3].map((k) => h('span', { class: k <= n ? 'on' : '' }, '★')));
 
+  const iconeTenue = (e) => (e.icon ? pieceIcon(e.icon, e.couleur) : VIDE);
+  // fiche d'un vêtement : ce que c'est, porté ou non, et ses couleurs
+  const renderCardTenue = (e) => {
+    const av = game.state.avatar;
+    const etat = e.porte ? (e.piece === null ? 'Rien ici pour le moment.' : 'Tu portes ça.')
+      : e.verrou ? `À l'échoppe, pour ${e.prix} coquillages.` : 'À mettre quand tu veux.';
+    fill(card,
+      h('div', { class: 'inv2-card-head' },
+        h('span', { class: 'inv2-card-icon', html: iconeTenue(e) }),
+        h('div', { class: 'inv2-card-titles' }, h('h2', {}, e.item.name), h('span', { class: 'inv2-card-cat' }, e.slot ? SLOT_NAMES[e.slot] : 'Tenue complète'))),
+      h('p', { class: `inv2-craft-state ${e.verrou ? '' : 'ok'}` }, etat),
+      e.piece && !e.verrou ? h('div', { class: 'inv2-colors' }, ...palette(e.slot).map((c, i) => h('button', {
+        class: `color-dot ${i === av[`${e.slot}Color`] ? 'selected' : ''}`,
+        style: `background:${c}`,
+        title: nomCouleur(e.slot, i),
+        'aria-label': nomCouleur(e.slot, i),
+        onclick: () => changer(teindre(av, e, i)),
+      }))) : null,
+      e.tenue ? h('p', { class: 'inv2-text' }, e.tenue.text) : null,
+      e.slot === 'bottom' && av.top === 'robe' ? h('p', { class: 'inv2-text' }, 'La robe remplace le bas tant que tu la portes.') : null);
+  };
+
   const renderCard = (e) => {
+    if (e && st.tab === 'tenue') {
+      renderCardTenue(e);
+      return;
+    }
     if (!e) {
       fill(card, h('div', { class: 'inv2-card-empty' }, st.tab === 'atelier' ? 'Choisis une recette.' : 'Choisis un objet pour lire sa fiche.'));
       return;
@@ -292,10 +334,11 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
     const atelier = st.tab === 'atelier';
     const isPad = st.device === 'pad';
     const item = (action, label) => h('span', { class: 'inv2-hint' }, glyph(action), h('span', {}, label));
+    const tenue = st.tab === 'tenue';
     fill(hints, 
-      atelier ? null : item('sort', `Trier · ${SORTS.find((s) => s.id === st.sort).label.toLowerCase()}`),
+      tenue ? (selected()?.piece ? item('sort', 'Couleur') : null) : atelier ? null : item('sort', `Trier · ${SORTS.find((s) => s.id === st.sort).label.toLowerCase()}`),
       item('back', st.menu ? 'Annuler' : 'Retour'),
-      item('confirm', atelier ? 'Fabriquer' : 'Choisir'),
+      item('confirm', tenue ? 'Mettre' : atelier ? 'Fabriquer' : 'Choisir'),
       preview ? item('rotate', 'Tourner') : null,
     );
     previewHint.textContent = preview ? (isPad ? 'Stick droit : tourner' : 'Glisse pour tourner') : '';
@@ -314,14 +357,40 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
   }
 
   // --- actions ---
+  // catégorie en cours de l'onglet : son champ dans st, et combien il y en a
+  function rang() {
+    return { atelier: 'station', tenue: 'rayon' }[st.tab] || 'group';
+  }
+  const nbCats = () => ({ atelier: STATIONS, tenue: CATS_TENUE }[st.tab] || GROUPS).length;
+  // curseur à l'arrivée : la première case, ou la pièce portée
+  function depart() {
+    const cell = st.tab === 'tenue' ? Math.max(0, list().findIndex((e) => e.porte)) : 0;
+    return { page: 0, cell };
+  }
+
+  // nouvelle tenue : gardée et montrée tout de suite ; le joueur la reçoit à la fermeture (finish)
+  function changer(avatar) {
+    if (!avatar) {
+      sound('no');
+      replay(card, 'squish');
+      return;
+    }
+    game.state.avatar = avatar;
+    game.markDirty();
+    habille = true;
+    if (preview) preview = characterPreview(avatar);
+    game.audio?.pop?.(1.1);
+    render();
+    const cell = gridEl.querySelector('.inv2-cell.sel');
+    if (cell) replay(cell, 'squish');
+  }
+
   function setCat(i) {
-    const atelier = st.tab === 'atelier';
-    const n = atelier ? STATIONS.length : GROUPS.length;
+    const n = nbCats();
     const next = ((i % n) + n) % n;
-    st.curs[`${st.tab}:${atelier ? st.station : st.group}`] = st.cur;
-    if (atelier) st.station = next;
-    else st.group = next;
-    st.cur = st.curs[`${st.tab}:${next}`] || { page: 0, cell: 0 };
+    st.curs[`${st.tab}:${st[rang()]}`] = st.cur;
+    st[rang()] = next;
+    st.cur = st.curs[`${st.tab}:${next}`] || depart();
     st.menu = null;
     sound('tab');
     render();
@@ -333,12 +402,12 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
       // les panneaux existants prennent la place de l'écran
       finish();
       if (id === 'carnet') game.openJournal();
-      else if (id === 'carte') game.openMap();
+      else if (id === 'carte') (game.openMap2D || game.openMap).call(game);
       else game.openSettings();
       return;
     }
     st.tab = id;
-    st.cur = { page: 0, cell: 0 };
+    st.cur = depart();
     st.menu = null;
     sound('tab');
     render();
@@ -375,6 +444,10 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
   function choose() {
     const e = selected();
     if (!e) return;
+    if (st.tab === 'tenue') {
+      changer(porter(game.state.avatar, e));
+      return;
+    }
     if (st.tab === 'atelier') {
       craft(e);
       return;
@@ -502,6 +575,11 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
   }
 
   function cycleSort() {
+    if (st.tab === 'tenue') {
+      const e = selected();
+      if (e?.piece) changer(teindre(game.state.avatar, e, game.state.avatar[`${e.slot}Color`] + 1));
+      return;
+    }
     if (st.tab === 'atelier') return;
     st.sort = lastSort = nextSort(st.sort);
     st.cur = { page: 0, cell: 0 };
@@ -534,13 +612,17 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
     else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyE') choose();
     else if (c === 'Escape' || c === 'Backspace') back();
     else if (c === 'KeyI') close();
-    else if (c === 'Tab') setCat((st.tab === 'atelier' ? st.station : st.group) + (e.shiftKey ? -1 : 1));
+    else if (c === 'Tab') setCat(st[rang()] + (e.shiftKey ? -1 : 1));
     else if (/^Digit[1-8]$/.test(c)) {
       const i = Number(c[5]) - 1;
-      if (i < (st.tab === 'atelier' ? STATIONS.length : GROUPS.length)) setCat(i);
+      if (i < nbCats()) setCat(i);
     } else if (c === 'KeyT') cycleSort();
     else if (c === 'KeyJ') goTab('carnet');
     else if (c === 'KeyM') goTab('carte');
+    else if (c === 'KeyH') {
+      if (st.tab === 'tenue') close();
+      else goTab('tenue');
+    }
     else if (c === 'KeyC') goTab(st.tab === 'atelier' ? 'inventaire' : 'atelier');
     else if (c === 'KeyP') goTab('reglages');
     else if (c === 'PageUp') turnPage(-1);
@@ -561,8 +643,8 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
     else if (p.pressed(BTN.SQUARE)) cycleSort();
     else if (p.pressed(BTN.L1)) goTab(nextTab(st.tab, -1));
     else if (p.pressed(BTN.R1)) goTab(nextTab(st.tab, 1));
-    else if (p.pressed(BTN.L2)) setCat((st.tab === 'atelier' ? st.station : st.group) - 1);
-    else if (p.pressed(BTN.R2)) setCat((st.tab === 'atelier' ? st.station : st.group) + 1);
+    else if (p.pressed(BTN.L2)) setCat(st[rang()] - 1);
+    else if (p.pressed(BTN.R2)) setCat(st[rang()] + 1);
     if (done) return;
     const dir = p.pressed(BTN.UP) ? [0, -1] : p.pressed(BTN.DOWN) ? [0, 1] : p.pressed(BTN.LEFT) ? [-1, 0] : p.pressed(BTN.RIGHT) ? [1, 0] : p.stickNav(dt);
     if (dir) move(dir);
@@ -618,6 +700,7 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
     window.removeEventListener('pointermove', onPointer, true);
     window.removeEventListener('resize', onResize);
     inv.onChange = baseChange;
+    if (habille) game.character.setAvatar(game.state.avatar);
     game.paused = false;
     game.pauseFrame = null;
     delete game.uiRoot.dataset.inv2;
@@ -651,6 +734,7 @@ export function openInventoryScreen(game, startTab = 'inventaire') {
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('pointermove', onPointer, true);
   window.addEventListener('resize', onResize);
+  st.cur = depart();
   render();
   fitPreview();
   requestAnimationFrame(fitPreview);

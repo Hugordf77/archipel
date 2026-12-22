@@ -414,6 +414,11 @@ export class GamepadInput {
       this.l1 = null;
       return;
     }
+    // carte 3D ouverte : sticks et gâchettes à la carte (carte3d/Carte3D.js)
+    if (g.carte3d?.actif) {
+      g.carte3d.manette(this, BTN, dt);
+      return;
+    }
     const key = (code) => g.handleKey(code, { repeat: false });
     const aboard = g.sailing?.aboard;
     const flying = g.airRide?.riding;

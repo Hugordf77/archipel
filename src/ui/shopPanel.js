@@ -17,7 +17,7 @@ export function openShopPanel(game, tab = 'decor') {
   const decorView = h('div', { class: 'stack' });
   const wardrobeGrid = h('div', { class: 'shop-grid wardrobe-grid' });
   const wardrobeView = h('div', { class: 'stack' },
-    h('p', { class: 'muted' }, 'Des vêtements cousus en ville. Une fois achetée, une pièce s\'essaie au miroir, dans toutes ses couleurs.'),
+    h('p', { class: 'muted' }, 'Des vêtements cousus en ville. Une fois achetée, une pièce se met quand tu veux (touche H) ou au miroir, dans toutes ses couleurs.'),
     wardrobeGrid);
   const renderWardrobe = () => {
     const owned = new Set(st.wardrobe);
@@ -25,8 +25,8 @@ export function openShopPanel(game, tab = 'decor') {
     wardrobeGrid.replaceChildren(...pieces.map((k, i) => {
       const it = PIECES[k];
       const has = owned.has(k);
-      const color = it.slot === 'accessory' ? ACC_COLORS[k] : CLOTH_COLORS[(i * 3) % CLOTH_COLORS.length];
-      const mirrorTab = it.slot === 'accessory' ? 'accessoires' : 'tenue';
+      const color = ACC_COLORS[k] ? ACC_COLORS[k] : CLOTH_COLORS[(i * 3) % CLOTH_COLORS.length];
+      const mirrorTab = ['accessory', 'head', 'back'].includes(it.slot) ? 'accessoires' : 'tenue';
       return h('div', { class: 'shop-item' },
         h('div', { class: 'thumb piece', html: pieceIcon(k, color) }),
         h('div', { class: 'shop-name' }, it.name),

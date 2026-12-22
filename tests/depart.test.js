@@ -85,7 +85,7 @@ describe('herbe verte en hiver', () => {
     const { paletteHerbe } = await import('../src/world/islands/biomes.js');
     const m = grassMaterial({ id: 1, palette: paletteHerbe('prairie') });
     expect(m.fragmentShader).toMatch(/matHerbe\s*=\s*1\.0/);
-    expect(m.fragmentShader).toMatch(/mix\(uSnow, uNeigeTombee, matHerbe\)/);
+    expect(m.fragmentShader).toMatch(/mix\(uSnow, uNeigeTombee, min\(matHerbe \+ matTerre, 1\.0\)\)/);
     expect(m.uniforms.uNeigeTombee).toBeTruthy();
     // vert franc : le vert domine nettement le rouge et le bleu, au sol comme sur le brin
     const P = paletteHerbe('prairie');

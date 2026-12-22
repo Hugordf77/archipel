@@ -340,9 +340,9 @@ const HERO = {
     },
     // points du crâne toujours cachés par la coupe (repère du personnage)
     cache: sousCalotte,
-    // av : l'avatar (le bob couvre le haut de la tête : ni dessus, ni épi, ni rang haut de la nuque)
+    // av : l'avatar (le bob ou la casquette couvre le haut de la tête : ni dessus, ni épi, ni rang haut de la nuque)
     build(P, c, d, av = {}) {
-      const bob = av.accessory === 'bob';
+      const bob = !!av.head;
       cap(P.on(B.HEAD, ID.hair), c, d, bob ? 0.95 : 1);
       for (const [nom, list] of Object.entries(MECHES)) {
         if (bob && (nom === 'dessus' || nom === 'epi')) continue;

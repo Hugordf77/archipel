@@ -64,35 +64,31 @@ const OUVERT = new Set([Z.PRAIRIE, Z.FLEURS, Z.CLAIRIERE, Z.ALPAGE, Z.MAQUIS, Z.
 // bâtiments et pièces qui gardent leur emprise dégagée
 const BLOQUANTS = new Set(['maison', 'moulin', 'moulin_eau', 'phare', 'tour_guet', 'cabane', 'temple', 'puits', 'etal', 'jetee', 'epave', 'epave_geante']);
 
-export function placeFloraForme(P, pois = [], paths = []) {
-  const { H, n, s, ext, zone, slope, water, wetDist, desc, ZI } = P;
+// Végétation tirée par blocs de 25 × 25 cases de 2,5 m (62,5 m, décision D3 de docs/atelier-monde/PLAN.md) :
+// chaque bloc a son générateur et sa propre occupation du sol. Un bloc ne dépend que du relief, des zones et des
+// lieux qui le couvrent : une retouche de l'Atelier refait les blocs touchés, au bit près comme un plan complet
+// (gen/edition.js). Deux éléments de blocs voisins peuvent se toucher au bord d'un bloc (rare, sans effet visible).
+export const BLOC_CASES = 25;
+const STEP = 2.5;
+const BLOC_M = BLOC_CASES * STEP;
+// sections de la mer (gen/mer.js) : pas de 2,56 m, un bloc fait 64 m et se range dans les sections de 512 m
+const STEP_MER = 2.56;
+
+const graineBloc = (seed, bi, bj) => ((seed ^ 0xf10a17) ^ Math.imul(bi + 0x9e37, 0x85ebca6b) ^ Math.imul(bj + 0x632b, 0xc2b2ae35)) >>> 0;
+// cases du réseau d'occupation (1 m) d'un bloc : celles dont le centre est dans le bloc
+const debutOcc = (b, blocM = BLOC_M) => Math.ceil(b * blocM - 0.5);
+
+// préparation commune à tous les blocs (tables par zone, bosquets, distance aux chemins)
+export function preparerFlore(P, pois = [], paths = []) {
+  const { n, s, ext, desc } = P;
+  // centre du plan dans son île (sections de la mer ; 0 sinon) : bruits, graines et identifiants suivent l'île
+  const ox = P.ox || 0;
+  const oz = P.oz || 0;
+  const step = desc.mer ? STEP_MER : STEP;
+  const blocM = BLOC_CASES * step;
   const zones = P.ctx.zones;
-  const rng = mulberry32(desc.seed ^ 0xf10a17);
   const nc = makeNoise(desc.seed ^ 0xc1a5e7);
-  const items = [];
-  const ids = [];
   const occN = Math.ceil(2 * ext);
-  const occ = new Uint8Array(occN * occN);
-  const hAt = (x, z) => bilinear(H, n, (x + ext) / s, (z + ext) / s);
-  const free = (x, z, rad) => {
-    const i0 = Math.floor(x + ext - rad);
-    const i1 = Math.floor(x + ext + rad);
-    const j0 = Math.floor(z + ext - rad);
-    const j1 = Math.floor(z + ext + rad);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (i >= 0 && j >= 0 && i < occN && j < occN && occ[j * occN + i]) return false;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (i >= 0 && j >= 0 && i < occN && j < occN) occ[j * occN + i] = 1;
-    return true;
-  };
-  // emprises des lieux : rien n'y pousse
-  const mark = (x, z, rad) => {
-    const i0 = Math.floor(x + ext - rad);
-    const i1 = Math.floor(x + ext + rad);
-    const j0 = Math.floor(z + ext - rad);
-    const j1 = Math.floor(z + ext + rad);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (i >= 0 && j >= 0 && i < occN && j < occN) occ[j * occN + i] = 1;
-  };
-  for (const p of pois) if (p.r) mark(p.x, p.z, p.r * (p.type === 'village' ? 0.92 : 1));
-  for (const p of pois) for (const pt of p.parts) if (BLOQUANTS.has(pt.t)) mark(pt.x, pt.z, pt.t === 'maison' ? 4.2 : pt.t === 'jetee' ? 2 : 4);
   // distance aux chemins, tramée au mètre (0 = sur le chemin, 255 = loin)
   const pathD = paths.length ? new Uint8Array(occN * occN).fill(255) : null;
   for (const p of paths) {
@@ -123,20 +119,12 @@ export function placeFloraForme(P, pois = [], paths = []) {
       }
     }
   }
-  const pathNear = (x, z, pad) => {
-    if (!pathD) return false;
-    const i = Math.floor(x + ext);
-    const j = Math.floor(z + ext);
-    if (i < 0 || j < 0 || i >= occN || j >= occN) return false;
-    return pathD[j * occN + i] < pad * 20;
-  };
-  // rad : rayon d'encombrement (null : rangées des champs, posées sans contrôle de place)
-  const push = (kind, x, z, rot, scale, variant, rad) => {
-    const ki = KIND_INDEX[kind];
-    if (ki === undefined || (rad !== null && !free(x, z, rad + 0.3))) return;
-    items.push(ki, x, hAt(x, z), z, rot, scale, variant);
-    ids.push(stableId(desc.seed, ki, x, z));
-  };
+  // emprises des lieux : rien n'y pousse (disques [x, z, rayon])
+  const emprises = [];
+  for (const p of pois) if (p.r) emprises.push([p.x, p.z, p.r * (p.type === 'village' ? 0.92 : 1)]);
+  for (const p of pois) for (const pt of p.parts) if (BLOQUANTS.has(pt.t)) emprises.push([pt.x, pt.z, pt.t === 'maison' ? 4.2 : pt.t === 'jetee' ? 2 : 4]);
+  // prés dégagés de l'île (desc.pres, archipel.js) : les pâturages des troupeaux
+  for (const [x, z, r] of desc.pres || []) emprises.push([x, z, r]);
   // tables par zone de l'île et par micro-zone : [espèce, densité, bosquet]
   const tables = zones.map((zd) => {
     const forest = (zd.arbres || FOREST_TREES[zd.biome] || FOREST_TREES.prairie).map(([k, d]) => [k, d, 1]);
@@ -159,13 +147,57 @@ export function placeFloraForme(P, pois = [], paths = []) {
     return out;
   });
   const cl = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) cl[j * n + i] = smooth(-0.15, 0.45, fbm(nc, (-ext + i * s) / 46, (-ext + j * s) / 46, 2));
-  const STEP = 2.5;
-  const area = STEP * STEP;
-  for (let gz = -ext; gz < ext; gz += STEP) {
-    for (let gx = -ext; gx < ext; gx += STEP) {
-      const x = gx + rng() * STEP;
-      const z = gz + rng() * STEP;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) cl[j * n + i] = smooth(-0.15, 0.45, fbm(nc, (-(ext - ox) + i * s) / 46, (-(ext - oz) + j * s) / 46, 2));
+  const NC = Math.ceil((2 * ext) / step);
+  const NB = Math.ceil(NC / BLOC_CASES);
+  return { P, pois, paths, zones, tables, cl, pathD, occN, emprises, NC, NB, step, blocM, ox, oz, gi: Math.round((ox - ext) / blocM) * (desc.mer ? 1 : 0), gj: Math.round((oz - ext) / blocM) * (desc.mer ? 1 : 0) };
+}
+
+const pathNearDe = (F) => (x, z, pad) => {
+  if (!F.pathD) return false;
+  const i = Math.floor(x + F.P.ext);
+  const j = Math.floor(z + F.P.ext);
+  if (i < 0 || j < 0 || i >= F.occN || j >= F.occN) return false;
+  return F.pathD[j * F.occN + i] < pad * 20;
+};
+
+// un bloc de végétation : { items: [], ids: [] } (items par 7 nombres, ordre des cases du bloc)
+export function floraBloc(F, bi, bj) {
+  const { P, zones, tables, cl, step, blocM, ox, oz } = F;
+  const { H, n, s, ext, zone, slope, water, wetDist, desc, ZI } = P;
+  const rng = mulberry32(graineBloc(desc.seed, bi + F.gi, bj + F.gj));
+  const items = [];
+  const ids = [];
+  // occupation du sol, au mètre, du bloc seulement
+  const oi0 = debutOcc(bi, blocM);
+  const oj0 = debutOcc(bj, blocM);
+  const oi1 = Math.min(F.occN, debutOcc(bi + 1, blocM));
+  const oj1 = Math.min(F.occN, debutOcc(bj + 1, blocM));
+  const ow = oi1 - oi0;
+  const occ = new Uint8Array(Math.max(0, ow * (oj1 - oj0)));
+  const marquer = (x, z, rad, verifier) => {
+    const i0 = Math.max(oi0, Math.floor(x + ext - rad));
+    const i1 = Math.min(oi1 - 1, Math.floor(x + ext + rad));
+    const j0 = Math.max(oj0, Math.floor(z + ext - rad));
+    const j1 = Math.min(oj1 - 1, Math.floor(z + ext + rad));
+    if (verifier) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (occ[(j - oj0) * ow + (i - oi0)]) return false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) occ[(j - oj0) * ow + (i - oi0)] = 1;
+    return true;
+  };
+  for (const [x, z, r] of F.emprises) marquer(x, z, r, false);
+  const pathNear = pathNearDe(F);
+  const hAt = (x, z) => bilinear(H, n, (x + ext) / s, (z + ext) / s);
+  const area = step * step;
+  const ci0 = bi * BLOC_CASES;
+  const cj0 = bj * BLOC_CASES;
+  const ci1 = Math.min(F.NC, ci0 + BLOC_CASES);
+  const cj1 = Math.min(F.NC, cj0 + BLOC_CASES);
+  for (let cj = cj0; cj < cj1; cj++) {
+    const gz = -ext + cj * step;
+    for (let ci = ci0; ci < ci1; ci++) {
+      const gx = -ext + ci * step;
+      const x = gx + rng() * step;
+      const z = gz + rng() * step;
       const roll = rng();
       const rot = rng() * Math.PI * 2;
       const vr = rng();
@@ -198,9 +230,48 @@ export function placeFloraForme(P, pois = [], paths = []) {
       if (slope[k] > (SLOPE_MAX[chosen] ?? (tree ? 0.55 : 0.75))) continue;
       if (pathNear(x, z, tree ? 1.4 : 0.6)) continue;
       const scale = tree ? 0.78 + sr * 0.55 : 0.7 + sr * 0.6;
-      push(chosen, x, z, rot, scale, vr, KIND_RADIUS[chosen] * scale);
+      const ki = KIND_INDEX[chosen];
+      if (ki === undefined || !marquer(x, z, KIND_RADIUS[chosen] * scale + 0.3, true)) continue;
+      items.push(ki, x, hAt(x, z), z, rot, scale, vr);
+      ids.push(stableId(desc.seed, ki, x + ox, z + oz));
     }
   }
+  return { items, ids };
+}
+
+// éléments posés après les blocs : haies des chemins, vergers et champs des lieux (occupation à part, qui ne
+// voit que les lieux) ; { items: [], ids: [] }
+export function floraSuite(F) {
+  const { P, pois } = F;
+  // les sentiers de montagne n'ont pas de haies
+  const paths = F.paths.filter((p) => p.kind !== 'sentier');
+  const { n, s, ext, zone, desc, H } = P;
+  const items = [];
+  const ids = [];
+  const aFaire = paths.length || pois.some((p) => p.orchard || (p.fields || []).some((f) => f.crop !== 'ble'));
+  if (!aFaire) return { items, ids };
+  const rng = mulberry32(desc.seed ^ 0xf10a17);
+  const occN = F.occN;
+  const occ = new Uint8Array(occN * occN);
+  const marquer = (x, z, rad, verifier) => {
+    const i0 = Math.floor(x + ext - rad);
+    const i1 = Math.floor(x + ext + rad);
+    const j0 = Math.floor(z + ext - rad);
+    const j1 = Math.floor(z + ext + rad);
+    if (verifier) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (i >= 0 && j >= 0 && i < occN && j < occN && occ[j * occN + i]) return false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (i >= 0 && j >= 0 && i < occN && j < occN) occ[j * occN + i] = 1;
+    return true;
+  };
+  for (const [x, z, r] of F.emprises) marquer(x, z, r, false);
+  const pathNear = pathNearDe(F);
+  const hAt = (x, z) => bilinear(H, n, (x + ext) / s, (z + ext) / s);
+  // rad : rayon d'encombrement (null : rangées des champs, posées sans contrôle de place)
+  const push = (kind, x, z, rot, scale, variant, rad) => {
+    const ki = KIND_INDEX[kind];
+    if (ki === undefined || (rad !== null && !marquer(x, z, rad + 0.3, true))) return;
+    items.push(ki, x, hAt(x, z), z, rot, scale, variant);
+    ids.push(stableId(desc.seed, ki, x, z));
+  };
   // haies le long des chemins
   for (const p of paths) {
     const pts = p.pts;
@@ -259,5 +330,31 @@ export function placeFloraForme(P, pois = [], paths = []) {
       }
     }
   }
-  return { items: Float32Array.from(items), ids: Uint32Array.from(ids) };
+  return { items, ids };
+}
+
+// blocs (rangés ligne par ligne) puis suite, mis bout à bout
+export function assemblerFlore(blocs, suite) {
+  let total = suite.ids.length;
+  for (const b of blocs) total += b.ids.length;
+  const items = new Float32Array(total * 7);
+  const ids = new Uint32Array(total);
+  let o = 0;
+  for (const b of [...blocs, suite]) {
+    items.set(b.items, o * 7);
+    ids.set(b.ids, o);
+    o += b.ids.length;
+  }
+  return { items, ids };
+}
+
+// végétation de toute l'île : { items, ids, flore } (flore : blocs gardés pour les retouches de l'Atelier)
+export function placeFloraForme(P, pois = [], paths = []) {
+  const F = preparerFlore(P, pois, paths);
+  const blocs = [];
+  // section de la mer : les blocs de son carré seulement (P.coeur : premier et dernier bloc)
+  const [b0, b1] = P.coeur || [0, F.NB - 1];
+  for (let bj = b0; bj <= b1; bj++) for (let bi = b0; bi <= b1; bi++) blocs.push(floraBloc(F, bi, bj));
+  const suite = floraSuite(F);
+  return { ...assemblerFlore(blocs, suite), flore: { F, blocs, suite } };
 }

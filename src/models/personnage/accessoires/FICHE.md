@@ -1,4 +1,4 @@
-# Accessoires — PER-020 à PER-023
+# Accessoires — PER-020 à PER-023, PER-028 à PER-031
 
 Dossier `src/models/personnage/accessoires/` · Personnage · famille
 
@@ -8,6 +8,10 @@ Dossier `src/models/personnage/accessoires/` · Personnage · famille
 | PER-021 | Barrette | Validé | `piece:barrette` | 0,67 × 1,48 × 0,69 | — |
 | PER-022 | Lunettes rondes | Validé | `piece:lunettes` | 0,67 × 1,48 × 0,72 | — |
 | PER-023 | Sac à dos (emplacement « dos ») | Validé | `piece:sac` | 0,67 × 1,48 × 0,69 | — |
+| PER-028 | Casquette à l'envers (emplacement « tête ») | À valider | `piece:casquette` | — | — |
+| PER-029 | Deux anneaux (emplacement « oreilles ») | À valider | `piece:anneaux` | anneau 0,04 | — |
+| PER-030 | Bracelet tressé (emplacement « poignet ») | À valider | `piece:bracelet` | tour 0,08 | — |
+| PER-031 | Un seul anneau (emplacement « oreilles ») | À valider | `piece:anneau` | anneau 0,04 | — |
 
 ## DA retenue
 
@@ -38,6 +42,11 @@ chibi). Sur le héros (02/11/2026) :
   presque plus de l'épaule, de face), garde au-dessus du sac ; la poche est décalée de 1,2 cm à gauche.
   Sans sac : `GABARIT.epee`, sur le torse, comme avant. Les mains qui balancent n'y vont pas.
 
+- **Casquette** (21/12/2026, `casquette.js`) : six pans cousus, visière dans la nuque, languette sur le front.
+- **Bijoux** (22/12/2026, `bijoux.js`) : anneau de 1,75 cm de rayon, fil plus épais en bas, pendu au lobe, animé en pendule ;
+  bracelet de trois brins tressés et une perle de métal, au poignet gauche, placé selon la manche (`TOUR`). Métal poli pour
+  l'or, l'argent et l'or rose, teintes réchauffées car le reflet du ciel verdit l'or.
+
 Règles communes : `docs/DA.md`.
 
 ## Écarts restants
@@ -55,6 +64,7 @@ Règles communes : `docs/DA.md`.
 
 ## Historique
 
+- 22/12/2026 : casquette, anneaux et bracelet ajoutés.
 - 18/10/2026 : fiche créée.
 - 02/11/2026 : accessoires ajustés au gabarit héros (`captures/p2-e1-<accessoire>-6vues.png`).
 - 03/11/2026 : bob et barrette suivent la coupe volumineuse (personnage 2.0, étape 4).

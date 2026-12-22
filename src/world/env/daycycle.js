@@ -1,6 +1,11 @@
 import * as THREE from 'three';
-import { U } from '../../core/globals.js';
+import { U, HEURE } from '../../core/globals.js';
 
+// reel : couleurs remplacées dans le seul rendu réaliste (air plus naturel : pêche et or plutôt que rose bonbon)
+// force (17/12/2026, retour de l'utilisateur : « les lumières du soleil pas assez explicites tout au long de la
+// journée ») : [soleil, ciel], facteurs de REALISTE.soleil et REALISTE.ciel à cette heure. Le soleil porte la couleur
+// de l'heure (or le matin, blanc chaud à midi, ambre puis orange le soir) et le ciel reste bleu : c'est cet écart,
+// autant que la force, qui fait lire la lumière et l'ombre
 // Palettes clés (heures « canoniques » : lever 6.5, coucher 19.5).
 // Les ombres sont toujours teintées (violet / bleu), jamais noires.
 const KEYS = [
@@ -10,6 +15,7 @@ const KEYS = [
     shadowTint: '#5254a0', fog: '#3a4d88', waterShallow: '#3d82a2', waterDeep: '#1b3668', sand: '#8e93b6',
     cloudLit: '#8290c8', cloudShade: '#3e4884', rim: '#a3b8ff', stars: 1, night: 1,
     gradeLow: '#d6dcff', gradeHigh: '#e6ecff', gradeLift: '#0a0e28', contrast: 1.12, sat: 1.0,
+    reel: { fog: '#2f3f70' },
   },
   {
     h: 5.4, name: 'avant-aube',
@@ -23,6 +29,8 @@ const KEYS = [
     skyTop: '#93a6de', skyHorizon: '#ffc9cf', sunGlow: '#ffb39e', sun: '#ffe2d0', skyAmb: '#d4c8f0', groundAmb: '#f2c4c8',
     shadowTint: '#9a8ad0', fog: '#f6cad2', waterShallow: '#a2dad8', waterDeep: '#5c88c2', sand: '#f3d8c8',
     cloudLit: '#ffdade', cloudShade: '#b5a2d8', rim: '#ffd2b2', stars: 0, night: 0.12,
+    reel: { skyTop: '#86a4d6', skyHorizon: '#f5d3bc', sunGlow: '#ffb27c', fog: '#e6cfc6', sun: '#ffc893', skyAmb: '#b4bce8' },
+    force: [1.8, 0.95],
     gradeLow: '#e6dcff', gradeHigh: '#fff0f0', gradeLift: '#0d0a19', contrast: 1.14, sat: 1.06,
   },
   {
@@ -30,6 +38,8 @@ const KEYS = [
     skyTop: '#78bcec', skyHorizon: '#e0f2f2', sunGlow: '#fff0cc', sun: '#fff7ea', skyAmb: '#c0e0f2', groundAmb: '#e6dcc4',
     shadowTint: '#8286cc', fog: '#d9eff2', waterShallow: '#90e4d6', waterDeep: '#3f9cc6', sand: '#f4e2b6',
     cloudLit: '#ffffff', cloudShade: '#c5cbec', rim: '#fff2d2', stars: 0, night: 0,
+    reel: { sun: '#ffe4b4', sunGlow: '#ffe6b0', skyAmb: '#acd0f4' },
+    force: [1.5, 0.76],
     gradeLow: '#e6deff', gradeHigh: '#ffeee6', gradeLift: '#0a0816', contrast: 1.18, sat: 1.06,
   },
   {
@@ -37,6 +47,8 @@ const KEYS = [
     skyTop: '#62b4ec', skyHorizon: '#e6f4ec', sunGlow: '#fff1c2', sun: '#fff6e2', skyAmb: '#c6e4f0', groundAmb: '#efe0bc',
     shadowTint: '#8287d0', fog: '#ddf0ee', waterShallow: '#8ee9d6', waterDeep: '#38a0cc', sand: '#f5e2b4',
     cloudLit: '#fffdf4', cloudShade: '#c8cdee', rim: '#fff0c4', stars: 0, night: 0,
+    reel: { sun: '#fff2d4', skyAmb: '#b2d8f6' },
+    force: [1.35, 0.8],
     gradeLow: '#e6eaff', gradeHigh: '#fffcf2', gradeLift: '#080914', contrast: 1.24, sat: 1.08,
   },
   {
@@ -44,6 +56,8 @@ const KEYS = [
     skyTop: '#7ab7e6', skyHorizon: '#f3ecd2', sunGlow: '#ffe0a4', sun: '#ffe8ba', skyAmb: '#cddbe8', groundAmb: '#f0d9b0',
     shadowTint: '#837ac4', fog: '#ece8d4', waterShallow: '#92e0cc', waterDeep: '#3f94c4', sand: '#f4dfb0',
     cloudLit: '#fff4dc', cloudShade: '#c9c0e2', rim: '#ffdba2', stars: 0, night: 0,
+    reel: { sun: '#ffd894', skyAmb: '#b0caee' },
+    force: [1.6, 0.74],
     gradeLow: '#e8e2ff', gradeHigh: '#fff6e6', gradeLift: '#0a0815', contrast: 1.22, sat: 1.08,
   },
   {
@@ -51,6 +65,8 @@ const KEYS = [
     skyTop: '#8a9fd8', skyHorizon: '#ffcf94', sunGlow: '#ffac6a', sun: '#ffd49e', skyAmb: '#e6bcc8', groundAmb: '#f6c496',
     shadowTint: '#9e82c8', fog: '#ffd0a2', waterShallow: '#a8d8c2', waterDeep: '#4a7fb8', sand: '#f6cfa0',
     cloudLit: '#ffcf9c', cloudShade: '#c290b6', rim: '#ffc27a', stars: 0, night: 0.05,
+    reel: { skyTop: '#7f9fd6', sunGlow: '#ffa960', fog: '#f0cba4', sun: '#ffc27e', skyAmb: '#b2bae6', groundAmb: '#e6b48c' },
+    force: [2.3, 0.72],
     gradeLow: '#d8d0ff', gradeHigh: '#ffe8c8', gradeLift: '#0e091a', contrast: 1.34, sat: 1.14,
   },
   {
@@ -58,6 +74,8 @@ const KEYS = [
     skyTop: '#5a5ea8', skyHorizon: '#f5a490', sunGlow: '#ff907c', sun: '#f0a290', skyAmb: '#a88cba', groundAmb: '#b87a9c',
     shadowTint: '#6e5aa8', fog: '#d898a2', waterShallow: '#8fb4c6', waterDeep: '#3a5a98', sand: '#d9aaa6',
     cloudLit: '#ffaa96', cloudShade: '#8a6aaa', rim: '#ffa284', stars: 0.2, night: 0.4,
+    reel: { skyTop: '#4d62a8', skyHorizon: '#ee9f78', sunGlow: '#ff8852', fog: '#c79a98', sun: '#ffa26e', skyAmb: '#9a9cd2' },
+    force: [1.8, 1.05],
     gradeLow: '#d6caff', gradeHigh: '#ffe2da', gradeLift: '#0f0a1e', contrast: 1.24, sat: 1.08,
   },
   {
@@ -82,8 +100,9 @@ export const GRADE_KEYS = KEYS;
 // Prépare les couleurs
 const PREPARED = KEYS.map((k) => {
   const src = k.ref !== undefined ? KEYS[k.ref] : k;
-  const out = { h: k.h, name: src.name, stars: src.stars, night: src.night, contrast: src.contrast, sat: src.sat };
+  const out = { h: k.h, name: src.name, stars: src.stars, night: src.night, contrast: src.contrast, sat: src.sat, force: src.force || [1, 1] };
   for (const f of [...COLOR_FIELDS, ...GRADE_FIELDS]) out[f] = new THREE.Color(src[f]);
+  out.reel = Object.fromEntries(COLOR_FIELDS.map((f) => [f, src.reel?.[f] ? new THREE.Color(src.reel[f]) : out[f]]));
   return out;
 });
 
@@ -153,8 +172,9 @@ export class DayCycle {
     const span = b.h - a.h || 1;
     let t = THREE.MathUtils.clamp((ch - a.h) / span, 0, 1);
     t = t * t * (3 - 2 * t);
+    const [pa, pb] = U.uStyle.value > 0.5 ? [a.reel, b.reel] : [a, b];
     const mix = (field, uniform) => {
-      tmpColor.copy(a[field]).lerp(b[field], t);
+      tmpColor.copy(pa[field]).lerp(pb[field], t);
       if (rain > 0) tmpColor.lerp(grey, rain * 0.32);
       uniform.value.copy(tmpColor);
     };
@@ -184,13 +204,16 @@ export class DayCycle {
     U.uStars.value = THREE.MathUtils.lerp(a.stars, b.stars, t) * (1 - rain);
     const night = THREE.MathUtils.lerp(a.night, b.night, t);
     U.uNight.value = night;
+    // pluie : le soleil perd sa force, le ciel couvert la reprend
+    HEURE.soleil = THREE.MathUtils.lerp(a.force[0], b.force[0], t) * (1 - rain * 0.4);
+    HEURE.ciel = THREE.MathUtils.lerp(THREE.MathUtils.lerp(a.force[1], b.force[1], t), 1, rain);
 
     const sun = soleilDir(ch);
     U.uSunSkyDir.value.copy(sun);
     const berger = etoileDuBerger(ch, sun.y);
     U.uBerger.value.set(berger.dir.x, berger.dir.y, berger.dir.z, berger.w * (1 - rain));
     const dayAmt = THREE.MathUtils.smoothstep(sun.y, -0.06, 0.14);
-    const light = new THREE.Vector3(sun.x, Math.max(sun.y, 0.34), sun.z).normalize();
+    const light = new THREE.Vector3(sun.x, Math.max(sun.y, U.uStyle.value > 0.5 ? 0.22 : 0.34), sun.z).normalize();
     light.lerp(MOON_LIGHT, 1 - dayAmt).normalize();
     U.uSunDir.value.copy(light);
     U.uMoonDir.value.copy(MOON_SKY);

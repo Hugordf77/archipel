@@ -5,13 +5,14 @@
 import { BASE_TUNING } from './tuning.js';
 import { trunkFrame } from './trunk.js';
 import { combatPose, creerArme } from './combatPose.js';
+import { poseCourse, enfoncement } from './course.js';
 import { GABARIT, GABARITS, BODY_Y_K } from '../../models/personnage/gabarit.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // Cadences visées (appuis par seconde) aux allures de référence : la longueur d'appui
 // en découle, et suit les vitesses de course et de sprint réglées dans tuning.js.
-export const CADENCE = { run: 5.4 / 1.65, sprint: 8.2 / 2.35 }; // ≈ 3,27 et 3,49 appuis/s
+export const CADENCE = { run: 3.5, sprint: 3.95 }; // appuis/s (jambes courtes : foulée vive, pieds qui glissent moins)
 // Distance entre appuis alternés (m), interpolée entre les allures de référence.
 // Chaque appui correspond à la distance réellement parcourue.
 const strideTable = (T) => [
@@ -67,6 +68,7 @@ function footPitch(inStance, progress, amplitude) {
   return lift + smooth(0.78, 1, progress) * (heelStrike - toeClearance);
 }
 const TAU = Math.PI * 2;
+const smooth01 = (x) => x * x * (3 - 2 * x);
 
 // Familles de poses : on ne lisse (inertialise) qu'aux changements de famille ;
 // au sein d'une famille, la pose varie continûment avec la vitesse et la phase.
@@ -85,17 +87,12 @@ export const COMBAT_FAMILIES = new Set(['coup', 'saut', 'impact', 'garde', 'esqu
 // demi-vie (s) de la transition vers chaque famille
 export const FAMILY_HALFLIFE = { roll: 0.06, pivot: 0.07, land: 0.07, skid: 0.08, air: 0.1, bonk: 0.09, turn: 0.08, slide: 0.12, sol: 0.12, trip: 0.07, fallen: 0.06, getup: 0.1, climb: 0.08, perch: 0.14, mur: 0.09, bord: 0.11, hisse: 0.08, coup: 0.028, saut: 0.035, impact: 0.015, garde: 0.07, esquive: 0.03, salto: 0.035 };
 
-// Allures : amplitudes des membres, penchée, rebond, part de phase aérienne
-const GAITS = {
-  walk: { lean: 0.07, thigh: 0.5, shin: 0.75, foot: 0.18, arm: 0.5, armOff: 0, fore: 0.3, bounce: 0.035, torso: 0.09, hips: 0.03 },
-  run: { lean: 0.2, thigh: 0.95, shin: 1.15, foot: 0.3, arm: 0.85, armOff: -0.05, fore: 0.55, bounce: 0.05, torso: 0.14, hips: 0.03 },
-  sprint: { lean: 0.42, thigh: 1.15, shin: 1.6, foot: 0.4, arm: 1.0, armOff: -0.12, fore: 0.7, bounce: 0.06, torso: 0.2, hips: 0.025 },
-};
-const G = { ...GAITS.walk };
-function blendGait(r, sp) {
-  for (const k in G) G[k] = (GAITS.walk[k] + (GAITS.run[k] - GAITS.walk[k]) * r) * (1 - sp) + GAITS.sprint[k] * sp;
-  return G;
-}
+// Marche : amplitudes des membres, penchée, rebond (course et sprint : course.js)
+const G = { lean: 0.07, thigh: 0.5, shin: 0.75, foot: 0.18, arm: 0.5, fore: 0.3, bounce: 0.035, torso: 0.09, hips: 0.03 };
+// penchée du corps : course, puis ajout au sprint (une course réelle est presque droite à allure tenue)
+const PENCHE = { run: 0.14, sprint: 0.15 };
+const C = {};
+const FOULEE = ['bodyY', 'sy', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'armLX', 'armRX', 'armLZ', 'armRZ', 'foreL', 'foreR', 'wristLX', 'wristRX', 'torsoY', 'hipsY', 'hipsZ'];
 
 /**
  * Pose de locomotion. p : instantané du moteur (Player.loco) complété par le personnage
@@ -225,7 +222,7 @@ function groundPose(p, T, X) {
   const still = 1 - walk;
   const r = smooth(RUN_BLEND[0], RUN_BLEND[1], s);
   const sp = smooth(SPRINT_BLEND[0], SPRINT_BLEND[1], s);
-  const g = blendGait(r, sp);
+  const g = G;
   const ph = p.phase || 0;
   const sn = Math.sin(ph);
   const cs = Math.cos(ph);
@@ -243,15 +240,15 @@ function groundPose(p, T, X) {
   const rightStance = rightCycle < stanceShare;
   const rightProgress = rightStance ? rightCycle / stanceShare : (rightCycle - stanceShare) / (1 - stanceShare);
   const rightSwing = rightStance ? 0 : Math.sin(rightProgress * Math.PI);
-  const breathe = Math.sin((p.now || 0) * (Math.PI * 2 / 3));
-  // rebond : la marche est haute au passage des jambes, la course en suspension
-  const up = (1 - r) * (1 - Math.abs(sn)) + r * Math.abs(sn);
-  T.bodyY = g.bounce * walk * up;
-  T.sy = 1 + breathe * 0.012 * still + Math.cos(ph * 2) * (0.014 + 0.012 * r) * walk;
+  // rebond : la marche est haute au passage des jambes (la course l'est en suspension : course.js)
+  T.bodyY = g.bounce * walk * (1 - Math.abs(sn));
+  // (au repos, la respiration et l'appui sont dans repos.js : le corps entier ne s'étire plus)
+  T.sy = 1 + Math.cos(ph * 2) * 0.014 * walk;
   // accélération longitudinale : celle du moteur au pas fixe (aLong), sinon l'ancienne (accF)
   const aLong = p.aLong ?? p.accF ?? 0;
   // penchée : allure + accélération (on se jette en avant, on se retient au freinage) + pente
-  T.lean = g.lean * walk + clamp(aLong * 0.03, -0.18, 0.15) + clamp((p.slopeAlong || 0) * 0.35, -0.1, 0.2);
+  const allant = g.lean * walk + (PENCHE.run - g.lean) * r + PENCHE.sprint * sp;
+  T.lean = allant + clamp(aLong * 0.03, -0.18, 0.15) + clamp((p.slopeAlong || 0) * 0.35, -0.1, 0.2);
   // Inclinaison dans la courbe, pivot aux pieds (Character) : le corps entier penche, le buste
   // un peu plus quand la main va au sol, et la tête compense pour garder l'horizon (≈ 10 % restant).
   const bank = bodyBank(p, s);
@@ -264,14 +261,13 @@ function groundPose(p, T, X) {
   T.lean += HAND_LEAN * hw;
   const torsoBank = bank * 0.1 - side * HAND_SIDE_BEND * hw;
   T.neckZ = bank * 0.3 + side * 0.1 * hw;
-  T.headZ = bank * 0.5 + side * (HAND_SIDE_BEND - 0.1) * hw + Math.sin((p.now || 0) * 0.9) * 0.04 * still;
+  T.headZ = bank * 0.5 + side * (HAND_SIDE_BEND - 0.1) * hw;
   // le bassin s'abaisse et les genoux plient avec l'inclinaison, un peu plus main au sol
   // (15 cm au plus, main au sol)
   const drop = Math.min(BANK_DROP + HAND_EXTRA_DROP, bankDrop(bank) + HAND_EXTRA_DROP * hw) * walk;
-  T.bodyY -= drop;
   // Cycle de jambe : poussée avant → extension arrière en appui → retour rapide genou plié.
   // Le cosinus garde la pose et sa vitesse continues aux transitions appui/vol.
-  const kneeBase = 0.2 + 0.1 * r + 0.12 * sp;
+  const kneeBase = 0.2;
   const kneePeak = Math.max(kneeBase, 0.72 + g.shin * 0.55);
   const thighL = (leftStance ? -Math.cos(Math.PI * leftProgress) : Math.cos(Math.PI * leftProgress)) * g.thigh;
   const thighR = (rightStance ? -Math.cos(Math.PI * rightProgress) : Math.cos(Math.PI * rightProgress)) * g.thigh;
@@ -285,6 +281,37 @@ function groundPose(p, T, X) {
   // La cible est l'orientation globale du pied ; on la convertit en rotation de cheville.
   T.footL = (footPitch(leftStance, leftProgress, g.foot) - thighL - shinL) * walk;
   T.footR = (footPitch(rightStance, rightProgress, g.foot) - thighR - shinR) * walk;
+  // bras de la marche en balancier opposé ; l'effort (sprint, accélération) les fait pomper davantage, la
+  // fatigue du sprint les relâche
+  const fat = fatigueOf(p) * sp;
+  const effort = clamp(sp + Math.max(0, aLong) / 10, 0, 1.3);
+  const armDrive = clamp(aLong * 0.012, -0.12, 0.16);
+  T.armLX = (-thighL * g.arm / g.thigh * (1 + 0.12 * effort)) * walk;
+  T.armRX = (-thighR * g.arm / g.thigh * (1 + 0.12 * effort)) * walk;
+  T.armLZ = -ARM_BASE - 0.18 * walk;
+  T.armRZ = ARM_BASE + 0.18 * walk;
+  T.foreL = T.foreR = -(0.15 + g.fore * walk * (1 + 0.15 * effort));
+  T.wristLX = T.wristRX = -0.04;
+  // torsion du buste opposée au bassin
+  T.torsoY = -sn * g.torso * walk;
+  T.hipsY = sn * 0.02 * walk;
+  T.hipsZ = sn * g.hips * walk;
+  // course et sprint (course.js) : la foulée entière remplace celle de la marche
+  let hoche = Math.cos(ph * 2) * 0.035 * walk;
+  if (r > 0) {
+    poseCourse(ph, sp, T.lean, { gain: 1 + 0.08 * effort - 0.25 * fat, plie: 1 - 0.22 * fat }, C);
+    C.armLZ = -ARM_BASE + C.ecartL - 0.12 * fat;
+    C.armRZ = ARM_BASE + C.ecartR + 0.12 * fat;
+    for (const k of FOULEE) T[k] += (C[k] - T[k]) * r;
+    T.torsoX += C.torsoX * r;
+    // entre marche et course, le mélange des angles peut passer sous le sol : le corps remonte d'autant
+    T.bodyY += (enfoncement(T) / BODY_Y_K) * smooth(0, 0.25, r);
+    hoche += (C.nod * (0.055 + 0.03 * sp) - hoche) * r;
+  }
+  T.armLX += armDrive * walk;
+  T.armRX += armDrive * walk;
+  T.torsoZ = -sn * 0.025 * r * walk + torsoBank;
+  T.bodyY -= drop;
   // genoux pliés pour l'abaissement (hanche → cheville : 0,30 m chez le chibi ; l'abaissement rendu est
   // drop · BODY_Y_K) : cuisse en avant, tibia replié deux fois plus, pied gardé dans son orientation
   if (drop > 1e-5) {
@@ -296,39 +323,9 @@ function groundPose(p, T, X) {
     T.footL -= knee;
     T.footR -= knee;
   }
-  // bras en balancier opposé, avant-bras pliés (≈ 95° au sprint), qui pompent ; l'effort
-  // (sprint, accélération) les pompe davantage, la fatigue du sprint les relâche
-  const fat = fatigueOf(p) * sp;
-  const effort = clamp(sp + Math.max(0, aLong) / 10, 0, 1.3);
-  const swingGain = 1 + 0.12 * effort - 0.25 * fat;
-  const foreGain = 1 + 0.15 * effort - 0.35 * fat;
-  const armDrive = clamp(aLong * 0.012, -0.12, 0.16);
-  T.armLX = (-thighL * g.arm / g.thigh * swingGain + g.armOff + armDrive) * walk;
-  T.armRX = (-thighR * g.arm / g.thigh * swingGain + g.armOff + armDrive) * walk;
-  // L'ouverture varie entre bras semi-repliés et presque horizontaux. Des rythmes
-  // secondaires déphasés donnent des écarts spontanés sans introduire d'aléatoire.
-  const armSpread = (0.18 * walk + 0.58 * r + 0.34 * sp) * (1 + 0.2 * fat);
-  const armExpress = clamp(r + sp * 0.3, 0, 1);
-  const openL = clamp(0.52 + 0.3 * Math.sin(ph * 0.5 + 0.4) + 0.18 * Math.sin(ph * 2.3 + 0.9), 0, 1);
-  const openR = clamp(0.52 + 0.3 * Math.sin(ph * 0.5 + 2.2) + 0.18 * Math.sin(ph * 2.7 + 3.0), 0, 1);
-  const spreadL = armSpread * (1 - armExpress * (0.65 * (1 - openL)));
-  const spreadR = armSpread * (1 - armExpress * (0.65 * (1 - openR)));
-  T.armLZ = -ARM_BASE - spreadL;
-  T.armRZ = ARM_BASE + spreadR;
-  const elbowL = armExpress * (0.12 * Math.sin(ph * 1.7 + 0.3) + 0.08 * Math.sin(ph * 3.1 + 0.8));
-  const elbowR = armExpress * (0.12 * Math.sin(ph * 1.9 + 2.1) + 0.08 * Math.sin(ph * 2.7 + 0.2));
-  T.foreL = -(0.15 + g.fore * walk * foreGain + Math.max(0, -sn) * 0.14 * r) + elbowL;
-  T.foreR = -(0.15 + g.fore * walk * foreGain + Math.max(0, sn) * 0.14 * r) + elbowR;
-  T.wristLX = -0.04 - Math.max(0, sn) * 0.05 * r;
-  T.wristRX = -0.04 - Math.max(0, -sn) * 0.05 * r;
-  // torsion du buste opposée au bassin ; le bassin contre-tourne davantage avec la vitesse
-  T.torsoY = -sn * g.torso * walk;
-  T.hipsY = sn * (0.02 + 0.03 * r + 0.05 * sp) * walk;
-  T.torsoZ = -sn * 0.025 * r * walk + torsoBank;
-  T.hipsZ = sn * g.hips * walk + Math.sin((p.now || 0) * 1.05) * 0.035 * still;
   // la tête suit la course : elle accompagne la penchée (sans la compenser tout à fait),
   // hoche à chaque appui, roule avec les hanches et traîne un peu à l'accélération
-  const nod = Math.cos(ph * 2) * (0.035 + 0.05 * r + 0.035 * sp) * walk;
+  const nod = hoche;
   T.neckX = -T.lean * 0.1 + nod * 0.4;
   T.headX = -T.lean * 0.25 + nod - clamp(aLong * 0.012, -0.12, 0.14);
   T.headZ += Math.sin(ph) * (0.03 + 0.04 * r) * walk;
@@ -369,7 +366,6 @@ function groundPose(p, T, X) {
   // essoufflement après un long sprint
   const br = p.breath || 0;
   if (br > 0) {
-    T.sy += Math.sin((p.now || 0) * 7.5) * 0.022 * br * still;
     T.torsoX += (0.08 + Math.sin((p.now || 0) * 7.5) * 0.03) * br * still;
     T.headX += 0.06 * br * still;
   }
@@ -575,6 +571,31 @@ function tripPose(p, T, X) {
   // le pied accroche : on pique du nez, bras tendus devant, jambes qui partent en arrière
   const k = clamp(p.t / 0.3, 0, 1);
   const flail = Math.sin(p.t * 26) * 0.35;
+  if (p.projete) {
+    // projeté : membres arrachés dans tous les sens, chacun à son rythme, et le vent qui fait trembler tout le corps
+    // (la culbute elle-même, sur trois axes, est menée par Character)
+    const a = p.projAlea * TAU;
+    const t = p.t;
+    const vent = Math.sin(t * 61) * 0.16 + Math.sin(t * 83 + a) * 0.1;
+    const bat = (w, f) => Math.sin(t * w + a * f);
+    X.lift = 0.62;
+    T.lean = 0.15 + 0.35 * bat(6, 1);
+    T.thighL = 0.3 + 0.85 * bat(9, 2) + vent;
+    T.thighR = 0.3 - 0.85 * bat(8, 3) - vent;
+    T.shinL = 0.75 + 0.6 * bat(12, 1);
+    T.shinR = 0.75 + 0.6 * bat(11, 4);
+    T.footL = T.footR = 0.4 * vent;
+    T.armLX = -1.5 + 1.2 * bat(11, 2) + vent * 1.5;
+    T.armRX = -1.5 + 1.2 * bat(10, 5) - vent * 1.5;
+    T.armLZ = -1.2 + 0.45 * bat(13, 3);
+    T.armRZ = 1.2 + 0.45 * bat(12, 1);
+    T.foreL = -0.4 + 0.35 * bat(15, 2);
+    T.foreR = -0.4 + 0.35 * bat(14, 3);
+    T.headX = 0.2 + 0.35 * bat(8, 2) + vent;
+    T.headZ = 0.25 * bat(10, 1) + vent;
+    X.expr = 'surpris';
+    return;
+  }
   T.lean = 0.35 + 0.95 * k;
   T.bodyY = 0.05;
   T.thighL = 0.5 + 0.2 * k;
@@ -589,6 +610,52 @@ function tripPose(p, T, X) {
   T.foreL = T.foreR = -0.2;
   T.headX = -0.5 * k;
   X.expr = 'surpris';
+}
+
+// Se relever avec peine après un envol (état GETUP, p.sonne) : poses clés [instant (s), pose, expression, tremblement].
+// bodyY, lean : hauteur et inclinaison du corps ; le tronc se cambre avec torsoX < 0
+const PLAT = { lean: 1.45, bodyY: 0.16, torsoX: 0, thighL: 0.15, thighR: 0.15, shinL: 0.2, shinR: 0.2, armLX: -2.6, armRX: -2.6, armLZ: -0.5, armRZ: 0.5, foreL: -0.3, foreR: -0.3, headX: -0.25, headZ: 0.3, bodyRoll: 0 };
+// mains sous les épaules, le buste se décolle
+const APPUI = { ...PLAT, lean: 1.4, torsoX: -0.42, armLX: -1.25, armRX: -1.25, armLZ: -0.35, armRZ: 0.35, foreL: -0.1, foreR: -0.1, headX: -0.1, headZ: 0 };
+// à quatre pattes, la tête qui pend
+const PATTES = { ...PLAT, lean: 0.75, bodyY: -0.32, torsoX: 0.12, thighL: -1.35, thighR: -1.35, shinL: 1.95, shinR: 1.95, armLX: -1.05, armRX: -1.05, armLZ: -0.2, armRZ: 0.2, foreL: -0.05, foreR: -0.05, headX: 0.45, headZ: 0 };
+// un pied posé, une main sur le genou
+const GENOU = { ...PATTES, lean: 0.3, bodyY: -0.3, torsoX: 0.4, thighL: -1.6, thighR: -0.35, shinL: 1.35, shinR: 1.75, armLX: -0.85, armRX: -0.35, foreL: -0.5, foreR: -0.2, headX: 0.35 };
+// debout, plié en deux, les mains sur les cuisses
+const PLIE = { ...PLAT, lean: 0.12, bodyY: -0.07, torsoX: 0.62, thighL: -0.5, thighR: -0.42, shinL: 0.6, shinR: 0.55, armLX: -0.75, armRX: -0.75, armLZ: -0.15, armRZ: 0.15, foreL: -0.25, foreR: -0.25, headX: 0.3, headZ: 0 };
+const DEBOUT = { ...PLAT, lean: 0, bodyY: 0, thighL: 0, thighR: 0, shinL: 0, shinR: 0, armLX: 0, armRX: 0, armLZ: -0.2, armRZ: 0.2, foreL: -0.15, foreR: -0.15, headX: 0, headZ: 0 };
+export const PEINE = [
+  [0, PLAT, 'endormi', 0],
+  [0.5, APPUI, 'effort', 0.6],
+  [0.88, { ...APPUI, torsoX: -0.5 }, 'effort', 1],
+  [1.02, { ...PLAT, bodyY: 0.14, armRX: -1.9, bodyRoll: 0.1, headX: 0.05 }, 'surpris', 0], // le bras droit lâche, le nez dans l'herbe
+  [1.4, { ...PLAT, headX: 0 }, 'endormi', 0],
+  [1.75, APPUI, 'effort', 0.8],
+  [2.15, PATTES, 'effortSouffle', 0.8],
+  [2.4, { ...PATTES, headX: 0.55 }, 'essouffle', 0.5],
+  [2.75, GENOU, 'effort', 0.8],
+  [3.0, PLIE, 'essouffle', 0.3],
+  [3.2, { ...PLIE, torsoX: 0.5, bodyRoll: 0.09, headZ: 0.15 }, 'essouffle', 0.1],
+  [3.5, { ...DEBOUT, bodyRoll: -0.04 }, 'essouffle', 0],
+];
+
+function peinePose(p, T, X) {
+  let i = 0;
+  while (i < PEINE.length - 2 && p.t >= PEINE[i + 1][0]) i++;
+  const [t0, A, , ta] = PEINE[i];
+  const [t1, B, expr, tb] = PEINE[i + 1];
+  const u = smooth01(clamp((p.t - t0) / (t1 - t0), 0, 1));
+  for (const c in A) T[c] = A[c] + (B[c] - A[c]) * u;
+  // les bras et les jambes tremblent sous l'effort
+  const f = ta + (tb - ta) * u;
+  const tr = (Math.sin(p.t * 47) + 0.6 * Math.sin(p.t * 71 + 1)) * 0.035 * f;
+  T.armLX += tr;
+  T.armRX -= tr * 0.8;
+  T.torsoX += tr * 0.6;
+  T.shinL += tr * 1.2;
+  T.shinR -= tr;
+  T.headZ += tr * 0.7;
+  X.expr = expr;
 }
 
 function fallenPose(p, T, X) {
@@ -609,9 +676,21 @@ function fallenPose(p, T, X) {
   T.headX = -0.7;
   T.headZ = Math.sin(p.t * 9) * 0.12 * (1 - clamp(p.t / 0.7, 0, 1));
   X.expr = p.t < 0.25 ? 'surpris' : 'endormi';
+  if (p.sonne) {
+    // sonné : la tête retombe, le dos se soulève à peine
+    const s = smooth01(clamp((p.t - 0.3) / 0.5, 0, 1));
+    T.headX += (PLAT.headX - T.headX) * s;
+    T.headZ += (PLAT.headZ - T.headZ) * s;
+    T.foreL = T.foreR = -0.3;
+    T.sy += 0.02 * s * Math.sin(p.t * 7);
+  }
 }
 
 function getupPose(p, T, X) {
+  if (p.sonne) {
+    peinePose(p, T, X);
+    return;
+  }
   // à quatre pattes, puis debout ; un petit geste pour s'épousseter
   const k = clamp(p.t / 0.5, 0, 1);
   if (k < 0.5) {

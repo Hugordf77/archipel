@@ -34,7 +34,7 @@ const ZONES_PX = [
   // nord
   { id: 'ruines-gelees', name: 'Les Ruines gelées', sous: 'Vestiges d’une ancienne civilisation', biome: 'glace', foret: 0.3, aire: [420, 125, 130, 120], arbres: [['sapin_neige', 1.4], ['pin_givre', 0.8]], decor: [['rocher', 0.3]] },
   { id: 'iles-celestes', name: 'Les Îles célestes', sous: 'Îles flottantes et cascades du ciel', biome: 'pins', foret: 0.5, mer: true, aire: [930, 80, 105, 70], at: [940, 156] },
-  { id: 'volcan-endormi', name: 'Le Volcan endormi', sous: 'Cratère et coulées refroidies', biome: 'volcan', foret: 0.18, aire: [1180, 195, 175, 115] },
+  { id: 'volcan-endormi', name: 'Le Volcan endormi', sous: 'Cratère et coulées refroidies', biome: 'volcan', foret: 0.18, aire: [1345, 85, 175, 115] },
   // ouest
   { id: 'ile-du-silence', name: 'L’Île du silence', sous: 'Le phare oublié', biome: 'pins', foret: 0.25, aire: [150, 215, 60, 50] },
   { id: 'ile-aux-fleurs', name: 'L’Île aux fleurs', sous: 'Forêts enchantées', biome: 'prairie', foret: 0.35, fleurs: 0.5, aire: [215, 365, 130, 85], arbres: [['arbre_cerisier', 1.3], ['arbre_pompon', 0.6], ['arbre_fruitier', 0.12]], decor: [['buisson_fleuri', 0.6], ['lavande', 0.4]] },
@@ -79,7 +79,9 @@ const ILES_PX = [
       { t: 'colline', at: [600, 420, 65, 50] },
       { t: 'colline', at: [505, 420, 45, 34] },
       { t: 'colline', at: [860, 380, 55, 40] },
-      { t: 'plateau', at: [930, 478, 72, 44, 46], bord: 22 },
+      // butte du Plateau venté ({ t: 'plateau', at: [930, 478, 72, 44, 46], bord: 22 }) aplanie le 20/12/2026 à la
+      // demande de l'utilisateur (« enlève le Plateau venté » : le relief seulement) ; la zone, les moulins et les
+      // moutons restent, au niveau de la prairie
       { t: 'cuvette', at: [988, 368, 46, 42] },
       { t: 'colline', at: [978, 360, 17, 49] },
       { t: 'colline', at: [1004, 386, 12, 45] },
@@ -93,23 +95,18 @@ const ILES_PX = [
       { t: 'moulin_tour', at: [380, 296], rot: 3.68, r: 7.5, nom: 'Moulin du Bord' },
       { t: 'moulin_tour', at: [868, 292], rot: 3.68, r: 7.5, nom: 'Moulin du Large' },
       { t: 'ruines_alternative', at: [756, 312], rot: 3.39, r: 9.5, nom: 'Nef effondrée' },
-      // château du Sommet (MON-015, version 1) au sommet du Sommet givré (pic à 238 m, monde −264, −1852) :
-      // la plate-forme aplanie (r 46 m) arase le pic ; portail tourné vers le cœur de l'île. v: 1 : la pose ne
-      // porte que la physique ; le château est dessiné en permanence (world/env/chateau.js, CHATEAU)
-      // haut : butte de 45 m (raccord de 60 m) pour que le château domine les pics voisins
-      { t: 'chateau_fondations', at: [-260, -688], rot: 1.21, r: 46, haut: 45, chute: 60, v: 1, nom: 'Château du Sommet' },
+      // château du Sommet (MON-015) au sommet du Sommet givré (pic à 238 m, monde −264, −1852) : la plate-forme
+      // aplanie arase le pic ; portail tourné vers le cœur de l'île. v: 1 : la pose ne porte que la physique ; le
+      // château est dessiné en permanence (world/env/chateau.js, CHATEAU). Rayon porté de 46 à 76 m le 20/12/2026
+      // pour le château de Blender (136 × 124 m avec l'escalier d'approche ; demande de l'utilisateur).
+      // haut : butte de 50 m pour que le château domine les pics voisins ; chute : raccord de 30 m (falaise sous
+      // les murs, 20/12/2026 : « qu'est-ce qu'il manque pour que le château soit imposant ») ; rampe : arête
+      // praticable (22°) devant le portail, seul accès à pied
+      { t: 'chateau_fondations', at: [-260, -688], rot: 1.21, r: 76, haut: 50, chute: 30, rampe: { pas: 8, descente: 3.2, r: 9 }, v: 1, nom: 'Château du Sommet' },
     ],
-    // retouches de relief (repère de l'île, m ; gen/forme.js, terrasser) : montée de la corniche du Vent
-    // (PV-T1 et palier PV-T2 du plan du Plateau venté, BRF-PV-02) le long de la face ouest de l'escarpement,
-    // du pied P0 (monde 350, −936) à l'arrivée A (432, −728) sur le rebord ; points de
-    // production/fiches/ZONE-ILE-VERTE.json#plan_plateau_vente.montee.points, arrondis par terrasser
-    terrassements: [
-      {
-        t: 'corniche', nom: 'Montée de la corniche du Vent', zone: 'plateau-vente', demi: 6, talus: 8, palier: 6,
-        h: [20.9, 66.3],
-        pts: [[354, 228], [370, 230], [378, 242], [371, 256], [361, 272], [350, 284], [346, 300], [351, 316], [365, 332], [377, 344], [389, 360], [393, 376], [398, 392], [411, 408], [420, 424], [436, 436]],
-      },
-    ],
+    // montée de la corniche du Vent (terrassement vers le rebord du plateau) retirée avec la butte le 20/12/2026 :
+    // sans plateau elle faisait une levée de 66 m dans la prairie (tracé d'origine : production/fiches/
+    // ZONE-ILE-VERTE.json#plan_plateau_vente.montee.points)
     // troupeaux posés à la main (repère de l'île, m ; gen/spawns.js, poserTroupeaux) : moutons ANI-001 sur
     // le haut du Plateau venté, vaches ANI-003 sur la Côte aux villages et au bord du Lac céleste. Chacun
     // sur un pré (prairie ou fleurs, pente ≤ 0,22) sans arbre, rocher ni buisson dans son rayon
@@ -123,6 +120,8 @@ const ILES_PX = [
       { sp: 'vache', x: -192, z: 744, count: 3, r: 12, robes: [1, 2, 0], nom: 'Vaches du Bocage' },
       { sp: 'vache', x: 672, z: -224, count: 3, r: 12, robes: [2, 0, 1], nom: 'Vaches du Lac céleste' },
     ],
+    // prés dégagés [x, z, rayon] : ni arbre, ni buisson, ni rocher tirés (gen/flora.js) ; un par troupeau (r + 2 m)
+    pres: [[472, 384, 12], [688, 280, 12], [-28, 632, 14], [-192, 744, 14], [672, -224, 14]],
   },
   {
     id: 'ruines-gelees', name: 'Les Ruines gelées', zone: 'ruines-gelees', biome: 'glace', base: { h: 14, larg: 160 }, plage: 12, falaise: 0.45,
@@ -214,8 +213,24 @@ const ILES_PX = [
   },
   {
     id: 'volcan-endormi', name: 'Le Volcan endormi', zone: 'volcan-endormi', biome: 'volcan', base: { h: 14, larg: 200 }, plage: 12, falaise: 0.35,
-    cote: [[1015, 170], [1070, 120], [1150, 95], [1240, 100], [1310, 130], [1345, 185], [1330, 245], [1270, 285], [1180, 295], [1090, 280], [1030, 240]],
-    reliefs: [{ t: 'volcan', at: [1180, 188, 118, 200], cratere: 22 }],
+    // île élargie et arrondie (20/12/2026) pour porter le grand cône jusqu'à la mer ; reculée au nord-est
+    // (« mets le volcan plus loin ») : 2,9 km de la plaine au lieu de 2,2, le nord de l'île dépassait le bord du
+    // monde d'origine, d'où l'emprise agrandie (bounds)
+    cote: [[1537, 70], [1487, 152], [1419, 206], [1345, 222], [1271, 208], [1203, 160], [1165, 72], [1191, -18], [1259, -82], [1345, -106], [1435, -88], [1511, -20]],
+    // Volcan éveillé (20/12/2026, demande de l'utilisateur : « rends le volcan plus haut avec de la lumière
+    // magmatique qui sort du cratère », puis « il est trop immense ») : cône concave d'environ 640 m (trois fois
+    // l'ancien), flancs raides en haut et évasés en bas jusqu'à la mer, large cratère au lac de lave, lèvre
+    // ébréchée vers le sud-ouest (face à la plaine) d'où la lave descend jusqu'au rivage ; champs d'amas au pied.
+    // Lueur du cratère : world/volcan/Chaleur.js
+    reliefs: [
+      { t: 'amas', lobes: [[1237, 162, 34, 22, 10, 0.6], [1211, 126, 26, 18, 8, 0.2], [1275, 182, 30, 16, 7, 0.3]] },
+      { t: 'volcan', at: [1345, 68, 165, 900], cratere: 28, profil: 1.9, ravines: 0.1, sillons: 17, lave: true, breche: { a: 2.4, w: 0.38, p: 70 } },
+    ],
+    sec: true,
+    coulees: [
+      { pts: [[1325, 87], [1315, 101], [1298, 110], [1289, 127], [1270, 134], [1257, 153], [1241, 161], [1229, 180]], l: 7 },
+      { pts: [[1289, 127], [1272, 137], [1250, 139], [1232, 150], [1208, 153], [1192, 164]], l: 5 },
+    ],
   },
   // îlots entre les îles
   { id: 'ilot-nord', name: 'Îlot', biome: 'pins', ilot: true, cercle: [562, 128, 11], reliefs: [{ t: 'colline', at: [562, 128, 8, 10] }] },
@@ -278,7 +293,15 @@ function relief(r, ox, oz) {
     else if (r.t === 'cuvette') Object.assign(out, { r: r.at[2] * PX, p: r.at[3] });
     else Object.assign(out, { r: r.at[2] * PX, h: r.at[3] });
     if (r.cratere) out.cratere = r.cratere * PX;
+    // volcan : lac de lave, exposant des flancs (2,2 par défaut), ravines (part, nombre), lèvre ébréchée
+    if (r.lave) out.lave = true;
+    if (r.profil) out.profil = r.profil;
+    if (r.ravines !== undefined) out.ravines = r.ravines;
+    if (r.sillons) out.sillons = r.sillons;
+    if (r.breche) out.breche = { ...r.breche };
   }
+  // amas de lave : lobes [x, y, rx, ry (pixels), h (m), rot (rad)]
+  if (r.lobes) out.lobes = r.lobes.map((l) => [...pos(l), l[2] * PX, l[3] * PX, l[4], l[5] ?? 0]);
   if (r.pts) {
     out.pts = r.pts.map((p) => [...pos(p), p[2]]);
     out.l = (r.l ?? 20) * PX;
@@ -330,6 +353,7 @@ function ileM(isl) {
     ...(isl.poses ? { poses: isl.poses } : {}),
     ...(isl.terrassements ? { terrassements: isl.terrassements } : {}),
     ...(isl.faune ? { faune: isl.faune } : {}),
+    ...(isl.pres ? { pres: isl.pres } : {}),
     forme: {
       cote: local,
       rEq,
@@ -338,6 +362,9 @@ function ileM(isl) {
       falaise: isl.falaise ?? 0.3,
       immerge: !!isl.immerge,
       reliefs: (isl.reliefs || []).map((rl) => relief(rl, x, z)),
+      ...(isl.sec ? { sec: true } : {}),
+      ...(isl.coulees ? { coulees: isl.coulees.map((cl) => ({ pts: cl.pts.map((p) => [(p[0] - ORIGINE[0]) * PX - x, (p[1] - ORIGINE[1]) * PX - z]), w: (cl.l * PX) / 2 })) } : {}),
+      ...(isl.lacsLave ? { lacsLave: isl.lacsLave.map((l) => [(l[0] - ORIGINE[0]) * PX - x, (l[1] - ORIGINE[1]) * PX - z, l[2] * PX]) } : {}),
       // zones de l'île (une seule si elle n'est pas découpée)
       zones: sous.length ? sous : [{ id: zone, x: 0, z: 0, rx: r, rz: r }],
     },
@@ -345,8 +372,10 @@ function ileM(isl) {
 }
 
 export const ARCHIPEL = {
-  // emprise (m) : la carte et le brouillard de découverte s'y arrêtent (6 × 4 km)
-  bounds: { minX: -3000, maxX: 3000, minZ: -2800, maxZ: 1200 },
+  // emprise (m) : la carte et le brouillard de découverte s'y arrêtent (6 × 4 km, agrandie au nord-est le
+  // 20/12/2026 pour que l'île du volcan, reculée, y tienne entière : 6,2 × 4,6 km ; demande de l'utilisateur :
+  // « étends l'open world pour que le volcan touche »)
+  bounds: { minX: -3000, maxX: 3200, minZ: -3400, maxZ: 1200 },
   // limite du monde, en mètres au-delà de l'emprise : brume du large dès 100 m avant le bord, courant
   // qui ramène à partir du bord, demi-tour à 250 m au-delà
   limit: { mist: 0, turn: 250 },

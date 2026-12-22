@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMotor, stepMotor, interpolate, turnParams, climbable, arriveIntent, wrapAngle } from '../src/entities/locomotion/motor.js';
 import { tuningFor, SURFACES } from '../src/entities/locomotion/tuning.js';
 import { locomotionPose, strideLength, advanceGaitPhase, LOCO_FAMILY, CADENCE } from '../src/entities/locomotion/pose.js';
+import { buildRig, applyJoints, boneToRoot } from '../src/entities/locomotion/rig.js';
+import { GABARIT } from '../src/models/personnage/gabarit.js';
+import { B } from '../src/models/personnage/commun.js';
+import * as THREE from 'three';
 
 const T = tuningFor('realiste');
 const DEG = Math.PI / 180;
@@ -774,8 +778,7 @@ describe('pose de locomotion', () => {
   });
 
   it('adapte la distance entre appuis alternés à une cadence crédible', () => {
-    // Longueurs rapportées aux allures réglées : cadence ≈ 3,27 appuis/s en course, 3,49 au sprint
-    // (soit 1,65 m et 2,35 m d'appui à 5,4 et 8,2 m/s).
+    // Longueurs rapportées aux allures réglées : cadence 3,5 appuis/s en course, 3,95 au sprint.
     expect(strideLength(T.walkMax)).toBeCloseTo(1.05, 5);
     expect(T.run / strideLength(T.run)).toBeCloseTo(CADENCE.run, 5);
     expect(T.sprint / strideLength(T.sprint)).toBeCloseTo(CADENCE.sprint, 5);
@@ -783,26 +786,54 @@ describe('pose de locomotion', () => {
     expect(T.sprint / strideLength(T.sprint)).toBeLessThan(4);
   });
 
-  it('alterne les appuis et garde le pied en extension contrôlée pendant le contact', () => {
-    const contact = pose({ v: T.run, phase: 0 }).T;
-    const opposite = pose({ v: T.run, phase: Math.PI }).T;
-    const drive = pose({ v: T.run, phase: Math.PI * 1.15 }).T;
-    const swing = pose({ v: T.run, phase: Math.PI * 1.6 }).T;
-    const touchdown = pose({ v: T.run, phase: Math.PI * 1.98 }).T;
-    const sprintSwing = pose({ v: T.sprint, phase: Math.PI * 1.6 }).T;
-    expect(contact.thighL).toBeLessThan(0); // genou/cuisse projettent la jambe vers l’avant à l’appui
-    expect(opposite.thighR).toBeLessThan(0);
-    expect(contact.thighL).toBeCloseTo(opposite.thighR, 5);
-    expect(contact.thighR).toBeCloseTo(opposite.thighL, 5);
-    expect(contact.shinL).toBeGreaterThan(0.25);
-    expect(swing.shinL).toBeGreaterThan(contact.shinL + 0.6);
-    expect(sprintSwing.shinL).toBeLessThan(1.8);
-    expect(contact.thighL + contact.shinL + contact.footL).toBeLessThan(-0.07); // pointe relevée au contact
-    expect(drive.thighL).toBeGreaterThan(0.7);
-    expect(contact.thighL).toBeLessThan(-0.7);
-    expect(drive.thighL + drive.shinL + drive.footL).toBeGreaterThan(0.2); // poussée sur la pointe
-    expect(swing.thighL + swing.shinL + swing.footL).toBeLessThan(-0.25); // pointe dégagée en l'air
-    expect(touchdown.thighL + touchdown.shinL + touchdown.footL).toBeLessThan(-0.07); // prépare le contact suivant
+  it('alterne les appuis ; pied à plat devant, poussée sur la pointe, talon vers la fesse, genou devant', () => {
+    const at = (v, u) => pose({ v, phase: Math.PI * 2 * u }).T;
+    const pied = (p) => p.lean + p.thighL + p.shinL + p.footL; // inclinaison dans le monde (> 0 : pointe en bas)
+    for (const v of [T.run, T.sprint]) {
+      const contact = at(v, 0);
+      const opposite = at(v, 0.5);
+      expect(contact.thighL).toBeLessThan(-0.5);
+      expect(contact.thighL).toBeCloseTo(opposite.thighR, 5);
+      expect(contact.thighR).toBeCloseTo(opposite.thighL, 5);
+      expect(contact.shinL).toBeGreaterThan(0.25); // jamais jambe tendue au contact
+      expect(Math.abs(pied(contact))).toBeLessThan(0.2);
+      expect(at(v, 0.1).shinL).toBeGreaterThan(contact.shinL + 0.2); // le genou amortit
+      const depart = at(v, 0.2);
+      expect(depart.lean + depart.thighL).toBeGreaterThan(0.15);
+      expect(pied(depart)).toBeGreaterThan(0.5); // poussée sur la pointe
+      expect(at(v, 0.55).shinL).toBeGreaterThan(1.7); // talon vers la fesse
+      expect(at(v, 0.8).thighL).toBeLessThan(contact.thighL - 0.2); // genou haut devant, puis la jambe redescend
+    }
+    expect(at(T.sprint, 0.8).thighL).toBeLessThan(at(T.run, 0.8).thighL - 0.2);
+  });
+
+  it('en course : pied posé au sol pendant l’appui, reculant presque aussi vite que le sol, puis envol', () => {
+    for (const v of [T.run, T.sprint]) {
+      const rig = buildRig();
+      const m = new THREE.Matrix4();
+      const N = 240;
+      const semelle = (i) => {
+        const p = pose({ v, phase: (i / N) * Math.PI * 2 }).T;
+        applyJoints(rig.body, rig.bones, p, 0, true);
+        return [B.FOOT_L, B.FOOT_R].map((os) => {
+          boneToRoot(rig, os, m);
+          const R = GABARIT.REST[os];
+          const pts = [-0.1, 0, 0.18].map((z) => new THREE.Vector3(0, -R[1], z - R[2]).applyMatrix4(m));
+          return { bas: Math.min(...pts.map((q) => q.y)), z: pts[1].z };
+        });
+      };
+      let vol = 0;
+      for (let i = 0; i < N; i++) {
+        const [g, d] = semelle(i);
+        expect(Math.min(g.bas, d.bas)).toBeGreaterThan(-0.005); // rien sous le sol
+        if (Math.min(g.bas, d.bas) > 0.025) vol++;
+        if (i < N * 0.17) expect(g.bas, `${v} ${i}`).toBeLessThan(0.025);
+      }
+      expect(vol / N).toBeGreaterThan(0.3);
+      const recul = ((semelle(N * 0.04)[0].z - semelle(N * 0.12)[0].z) / 0.08) * (v / (2 * strideLength(v)));
+      expect(recul / v).toBeGreaterThan(0.65);
+      expect(recul / v).toBeLessThan(1.1);
+    }
   });
 
   it('reste finie et continue quand la vitesse et la phase évoluent (aucun saut de pose)', () => {
@@ -824,29 +855,29 @@ describe('pose de locomotion', () => {
     expect(worst).toBeLessThan(0.15);
   });
 
-  it('fait varier les bras de façon expressive, bornée et déterministe', () => {
-    const walk = pose({ v: T.walkMax }).T;
-    let minSpread = Infinity;
-    let maxSpread = -Infinity;
-    let minElbow = Infinity;
-    let maxElbow = -Infinity;
-    for (let k = 0; k < 96; k++) {
-      const phase = (k / 96) * Math.PI * 2;
-      const run = pose({ v: T.run, phase }).T;
-      const repeated = pose({ v: T.run, phase }).T;
-      expect(run.armLZ).toBe(repeated.armLZ);
-      expect(run.foreR).toBe(repeated.foreR);
-      minSpread = Math.min(minSpread, Math.abs(run.armLZ), Math.abs(run.armRZ));
-      maxSpread = Math.max(maxSpread, Math.abs(run.armLZ), Math.abs(run.armRZ));
-      minElbow = Math.min(minElbow, Math.abs(run.foreL), Math.abs(run.foreR));
-      maxElbow = Math.max(maxElbow, Math.abs(run.foreL), Math.abs(run.foreR));
+  it('court les coudes à l’équerre, bras près du corps, en balancier opposé aux jambes, sans à-coup d’un cycle à l’autre', () => {
+    for (const v of [T.run, T.sprint]) {
+      let ecart = 0;
+      let bas = 0;
+      let haut = -9;
+      let croise = 0;
+      for (let k = 0; k < 96; k++) {
+        const p = pose({ v, phase: (k / 96) * Math.PI * 2 }).T;
+        ecart = Math.max(ecart, Math.abs(p.armLZ), Math.abs(p.armRZ));
+        for (const c of ['foreL', 'foreR']) {
+          expect(p[c]).toBeLessThan(-0.9);
+          expect(p[c]).toBeGreaterThan(-2);
+        }
+        bas = Math.min(bas, p.armLX);
+        haut = Math.max(haut, p.armLX);
+        croise += (p.armLX - p.armRX) * (p.thighL - p.thighR);
+      }
+      expect(ecart).toBeLessThan(0.55);
+      expect(haut - bas).toBeGreaterThan(1);
+      expect(croise).toBeLessThan(0);
+      const [a, b] = [pose({ v, phase: 1.3 }).T, pose({ v, phase: 1.3 + Math.PI * 2 }).T];
+      for (const k in a) expect(a[k], k).toBeCloseTo(b[k], 9);
     }
-    expect(Math.abs(walk.armLZ)).toBeLessThan(minSpread);
-    expect(minSpread).toBeGreaterThan(0.45);
-    expect(maxSpread).toBeLessThan(1.3);
-    expect(maxSpread - minSpread).toBeGreaterThan(0.25);
-    expect(minElbow).toBeGreaterThan(0.25);
-    expect(maxElbow - minElbow).toBeGreaterThan(0.1);
   });
 
   it('se penche davantage et pompe plus des bras au sprint qu’en course', () => {

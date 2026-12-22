@@ -59,9 +59,12 @@ export const BOURGS = [
   { id: 'plateau', nom: 'Village du Plateau venté', ile: 'plateau', x: 9, z: -773, rayon: 28, villageois: 8 },
   { id: 'sommet', nom: 'Sommet givré', ile: 'sommet', zone: 'sommet-givre', rayon: 40, villageois: 3 },
   { id: 'englouti', nom: 'Village englouti', ile: 'englouti', zone: 'village-englouti', rayon: 35, villageois: 3 },
+  // pré aux chênes, face au volcan : les deux PNJ sculptés, seuls, à la demande de l'utilisateur (22/12/2026) ; peuplé même
+  // quand les villages restent vides
+  { id: 'pre', nom: 'Pré aux chênes', x: -164.5, z: -907.3, rayon: 8, villageois: 0, toujours: true },
 ];
 
-// Habitants nommés sculptés à part (leur génome dit leur modèle et leur coin du village), en plus des 20 de nommes.js
+// Habitants nommés sculptés à part (leur génome dit leur modèle, leur bourg et leur coin), en plus des 20 de nommes.js
 export const SCULPTES = [VIEUX_VILLAGEOIS, GUILHEM];
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -70,7 +73,9 @@ const arrondi = (v) => Math.round(v * 10) / 10;
 export const bornerRayon = (r) => THREE.MathUtils.clamp(Number(r) || RAYON.min, RAYON.min, RAYON.max);
 
 export class Habitants {
-  constructor(game, { bourgs = BOURGS, reglages = REGLAGES_FICHIER, densite = 1 } = {}) {
+  constructor(game, { bourgs = BOURGS, reglages = REGLAGES_FICHIER, densite = 1, presents = true } = {}) {
+    // faux : les bourgs restent vides (leurs périmètres et leurs réglages sont gardés), sauf ceux marqués « toujours »
+    this.presents = presents;
     this.game = game;
     this.root = game.world?.root ?? game.root;
     this.bourgs = bourgs.map((b) => {
@@ -180,11 +185,11 @@ export class Habitants {
     this.densite = k;
     for (const b of this.bourgs) {
       if (b.liste) this.defaire(b);
-      const n = Math.max(1, Math.round(b.villageois * k));
+      const n = b.villageois ? Math.max(1, Math.round(b.villageois * k)) : 0;
       b.genomes = [
         ...GENOMES_NOMMES.filter((g) => g.ile === b.ile),
         ...Array.from({ length: n }, (_, i) => genererGenome(hashString(`${b.id}:${i}`), { ile: b.ile })),
-        ...SCULPTES.filter((g) => g.ile === b.ile),
+        ...SCULPTES.filter((g) => g.bourg === b.id),
       ];
       b.attente = 0;
     }
@@ -253,6 +258,7 @@ export class Habitants {
     const P = player.pos;
     // bourgs : apparition à l'approche (une fois le sol chargé), disparition au loin
     for (const b of this.bourgs) {
+      if (!this.presents && !b.toujours) continue;
       const d = Math.hypot(b.x - P.x, b.z - P.z);
       if (!b.liste && d < DISTANCES.apparition - 40) {
         b.attente -= dt;

@@ -67,6 +67,7 @@ export function createDefaultState() {
       motion: { profile: 'realiste', shake: true },
       // interface en jeu : 'epure' (le monde et les cœurs) ou 'complet' (ancien HUD) ; ui/UI.js setHud
       hud: 'epure',
+      minicarte: true, // mini-carte en bas à droite (ui/minimap.js)
       // densité des habitants des bourgs (× villageois de bourgs.json, de 0,5 à 12) ; world/pnj/Habitants.js
       pnj: 1,
       // habillage des bourgs (lierre, fleurs, fanions, rigoles) ; world/decor/Habillage.js

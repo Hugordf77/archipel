@@ -1,11 +1,17 @@
 import * as THREE from 'three';
-import { U, LAYER_SHADOW, CHAR_ID } from '../core/globals.js';
+import { U, HEURE, LAYER_SHADOW, CHAR_ID } from '../core/globals.js';
+import { Adaptation } from './adaptation.js';
+import { ordreOpaque } from './ordre.js';
+import { majMatrices } from './matrices.js';
 import { paperTexture } from './textures.js';
 import {
   FS_VERT, TENSOR_FRAG, BLUR_FRAG, KUWAHARA_ANISO_FRAG, KUWAHARA_SIMPLE_FRAG, COMPOSITE_FRAG, ASTRE_FRAG,
   COMPOSITE_REEL_FRAG, HALO_PRE_FRAG, HALO_BAS_FRAG, HALO_HAUT_FRAG,
 } from './shaders/post.js';
 import { OCCLUSION_FRAG, OCCLUSION_FLOU_FRAG, LISSAGE_FRAG, NETTETE_FRAG } from './shaders/contact.js';
+import { FLOU_PRE_FRAG, FLOU_BAS_FRAG } from './shaders/flouLointain.js';
+import { VOLUME_FRAG, REBOND_FRAG, REBOND_FLOU_FRAG } from './shaders/lumiere.js';
+import { VUE } from '../world/env/portee.js';
 import { PERSO, reglerPerso } from '../entities/character/reglagesPerso.js';
 
 // STYLE DE RENDU : 'peint' (peinture, encre, papier, toon) ou 'realiste' (lumière physique en HDR,
@@ -21,9 +27,11 @@ export const REALISTE = {
   // équilibre du 06/12/2026 (retour de l'utilisateur : « les ombres sont trop noires et tout semble moins
   // coloré ») : avec un soleil de 2 et un ciel de 0,2, une façade à l'ombre recevait 15 fois moins de lumière
   // qu'au soleil ; soleil un peu plus doux, ciel franc, et lumière chaude renvoyée par le sol (sol)
+  // 22/12/2026 (« tout est trop sombre ») : ciel et lumière du sol relevés d'un quart à un tiers, exposition de jour
+  // de 0,85 à 1,12 ; contrôlé à 10 h, midi, soir, nuit et sur la neige des cimes : aucun blanc brûlé
   soleil: [1.5, 0.55],
-  ciel: [0.7, 0.62],
-  sol: [2.2, 0.8],
+  ciel: [0.88, 0.78],
+  sol: [2.85, 1.04],
   hdrCiel: 1.55,
   lueurs: 2,
   // albédo physique (audit du 06/12/2026) : gain, compression de la luminance des clairs, saturation rendue
@@ -31,13 +39,18 @@ export const REALISTE = {
   // au jaune moutarde et la peau au marron (retour de l'utilisateur) ; compression ramenée de 1,5 à 0,35 le
   // même soir : assombri à 0,3, un crème devient kaki et une peau claire, brune
   albedo: [0.95, 0.35, 1.0],
-  exposition: [0.85, 1.4],
+  exposition: [1.12, 1.4],
   // halo (bloom HDR, 06/12/2026 : « effet tapant du soleil ») : seuil (canal le plus fort, après exposition),
   // force, voile de tout le reste ; réglage settings.halo (0 = coupé, nombre = force relative, null = 1)
-  halo: [1.0, 0.7, 0.06],
+  // 21/12/2026 : force 0,7 portée à 0,95 (« saturations de lumière »)
+  halo: [1.0, 0.95, 0.06],
   // ombres de contact (shaders/contact.js) : rayon (m), force ; accentuation de l'image finale
   occlusion: [2, 4.5],
   accent: 0.5,
+  // lumière (shaders/lumiere.js) : éclats du soleil ; faisceaux, soleil haut et soleil bas ; renvoi : force, rayon (m)
+  eclats: 1,
+  faisceaux: [0.5, 0.85],
+  renvoi: [1.7, 5],
   // look de base de la composition (contraste en espace log autour de 0,18, saturation) ; calibré au banc
   // le 28/11 (séries rea1-cal*) : AgX de base délave les couleurs peintes, ACES aussi ; neutre les pousse au
   // fluo ; AgX avec look 0,8, contraste 1,1 et saturation 1,15 garde les familles d'automne et les verts
@@ -54,6 +67,8 @@ export const REALISTE = {
 // 0,65 au lieu de 0,75 rend 5,6 ms par image en ville sur un M2 (06/12/2026), plus que le coût des ombres de
 // contact et du lissage (3 ms)
 export const ECHELLE_MIN_LISSE = 0.65;
+// plus grand décalage de l'image dans l'air remué par la lame (part de la hauteur de l'écran)
+const AIR_DECALAGE = 0.012;
 
 // halo : niveaux du filtre double (le premier au quart de la résolution)
 const HALO_NIVEAUX = 5;
@@ -67,9 +82,9 @@ const LUMIERE_ON = { relief: 1, rebond: 1, rim: 1, brume: 1, etalonnage: 1 };
 
 // Lot « ciel » (0 ou 1, même principe) : voute (voie lactée, nébuleuses, amas, étoiles à éclats et couleurs
 // variés, rotation lente), vie (scintillement, étoiles filantes, étoile du berger), nettete (étoiles
-// reprises nettes après la peinture). En bas, la voûte reste sans « vie ».
-export const CIEL = ['voute', 'vie', 'nettete'];
-const CIEL_ON = { voute: 1, vie: 1, nettete: 1 };
+// reprises nettes après la peinture), aurores (aurores boréales, world/env/nuitCeleste.js). En bas, la voûte reste sans « vie ».
+export const CIEL = ['voute', 'vie', 'nettete', 'aurores'];
+const CIEL_ON = { voute: 1, vie: 1, nettete: 1, aurores: 1 };
 
 // Bascules A/B du banc de rendu (scripts/rendu/banc/) : chaque passe derrière un réglage de
 // Pipeline.settings, la valeur « coupée » puis la valeur « active » ; une capture avant / après se fait
@@ -82,8 +97,11 @@ export const PASSES = {
   astre: { reglage: 'astre', coupe: 0, active: null },
   particules: { reglage: 'particules', coupe: 0, active: 1 },
   lointain: { reglage: 'lointain', coupe: 0, active: null },
+  nuages: { reglage: 'nuages', coupe: 0, active: null },
   // parois des montagnes en roche stratifiée (world/relief/falaises.js, shaders/roche.js)
   falaises: { reglage: 'falaises', coupe: 0, active: null },
+  // nappes de fleurs blanches (herbe/fleurs.js et teinte du terrain au loin)
+  fleurs: { reglage: 'fleurs', coupe: 0, active: null },
   // personnage : détail des mèches guides (shaders/cheveux.js) et vêtements simulés (jupeTissu.js) ;
   // coupé = état d'origine, null = valeur par défaut (entities/character/reglagesPerso.js)
   cheveux: { reglage: 'cheveux', coupe: 0, active: null },
@@ -99,16 +117,23 @@ export const PASSES = {
   // ombres de contact, lissage des bords et netteté (shaders/contact.js), en réaliste
   occlusion: { reglage: 'occlusion', coupe: 0, active: null },
   lissage: { reglage: 'lissage', coupe: 0, active: null },
+  // flou du lointain (shaders/flouLointain.js), en réaliste
+  flou: { reglage: 'flou', coupe: 0, active: null },
+  // lumière (shaders/lumiere.js), en réaliste : étoile et reflets du soleil, faisceaux dans l'air, lumière renvoyée
+  eclats: { reglage: 'eclats', coupe: 0, active: null },
+  faisceaux: { reglage: 'faisceaux', coupe: 0, active: null },
+  renvoi: { reglage: 'renvoi', coupe: 0, active: null },
   // style de rendu : peint (coupé) | réaliste (actif)
   style: { reglage: 'style', coupe: 'peint', active: 'realiste' },
   ...Object.fromEntries([...LUMIERE, ...CIEL].map((k) => [k, { reglage: k, coupe: 0, active: null }])),
 };
 
-// occlusion : lectures par pixel des ombres de contact (0 : aucune)
+// occlusion : lectures par pixel des ombres de contact (0 : aucune) ; faisceaux : pas dans l'air, renvoi : lectures de
+// la lumière renvoyée (shaders/lumiere.js, 0 : coupé)
 export const QUALITY = {
-  low: { occlusion: 0, pixelRatio: 1, paintScale: 0.5, aniso: false, radius: 3, shadow: 1024, shadowEvery: 3, lumiere: LUMIERE_ON, ciel: { voute: 1, vie: 0, nettete: 1 }, label: 'Bas' },
-  medium: { occlusion: 8, pixelRatio: 1.25, paintScale: 0.5, aniso: true, radius: 3, shadow: 2048, shadowEvery: 2, lumiere: LUMIERE_ON, ciel: CIEL_ON, label: 'Moyen' },
-  high: { occlusion: 12, pixelRatio: 1.6, paintScale: 0.55, aniso: true, radius: 3.5, kernelMul: 1.5, shadow: 2048, shadowEvery: 1, lumiere: LUMIERE_ON, ciel: CIEL_ON, label: 'Haut' },
+  low: { occlusion: 0, faisceaux: 0, renvoi: 0, pixelRatio: 1, paintScale: 0.5, aniso: false, radius: 3, shadow: 1024, shadowEvery: 3, lumiere: LUMIERE_ON, ciel: { voute: 1, vie: 0, nettete: 1, aurores: 1 }, label: 'Bas' },
+  medium: { occlusion: 8, faisceaux: 12, renvoi: 8, pixelRatio: 1.25, paintScale: 0.5, aniso: true, radius: 3, shadow: 2048, shadowEvery: 2, lumiere: LUMIERE_ON, ciel: CIEL_ON, label: 'Moyen' },
+  high: { occlusion: 12, faisceaux: 18, renvoi: 12, pixelRatio: 1.6, paintScale: 0.55, aniso: true, radius: 3.5, kernelMul: 1.5, shadow: 2048, shadowEvery: 1, lumiere: LUMIERE_ON, ciel: CIEL_ON, label: 'Haut' },
 };
 
 // ---------------------------------------------------------------------------
@@ -277,6 +302,9 @@ export class Pipeline {
       voute: null,
       vie: null,
       nettete: null,
+      aurores: null,
+      // nuages en volume (world/env/nuages.js) : null = actifs, 0 = ciel sans nuages, sinon force (0 à 1)
+      nuages: null,
       // lumière de l'astre (rayons occultés, voile) : null = active, 0 = coupée, sinon force (0 à 1,5)
       astre: null,
       // ombres portées : null = actives, 0 = coupées (bascule A/B du banc de rendu)
@@ -285,6 +313,8 @@ export class Pipeline {
       lointain: null,
       // parois des montagnes (world/relief/falaises.js) : null = actives, 0 = coupées (état d'origine)
       falaises: null,
+      // nappes de fleurs blanches (herbe/fleurs.js) : null = actives, 0 = coupées
+      fleurs: null,
       // style de rendu ('peint' | 'realiste', STYLES) ; réaliste : opérateur de tonemapping ('agx' | 'aces'
       // | 'neutre'), exposition (null = par moment, sinon multiplicateur), look d'AgX (0 à 1), vignette (0 à 1)
       style: 'realiste', // par défaut depuis le 05/12/2026 (docs/DA.md §1)
@@ -297,6 +327,12 @@ export class Pipeline {
       // ombres de contact : null = selon la qualité, 0 = coupées, sinon force (0 à 1) ; lissage : 0 = coupé
       occlusion: null,
       lissage: null,
+      // flou du lointain : null = 1, 0 = coupé, sinon force (0 à 1)
+      flou: null,
+      // éclats du soleil, faisceaux dans l'air, lumière renvoyée : null = 1, 0 = coupés, sinon force
+      eclats: null,
+      faisceaux: null,
+      renvoi: null,
       // albédo physique du rendu réaliste (REALISTE.albedo) : null = 1, 0 = palettes peintes telles quelles
       albedoReel: null,
       // look de base : null = valeur de REALISTE
@@ -322,7 +358,8 @@ export class Pipeline {
     this.solCible = 0;
     this.focusDim = 0;
     this.dynScale = 1; // résolution adaptative (0.7 à 1 ; réaliste lissé : dès ECHELLE_MIN_LISSE)
-    this.adaptT = 0;
+    this.adaptation = new Adaptation();
+    this.renderer.setOpaqueSort(ordreOpaque);
     this.shadow = new SunShadow(2048);
     this.shadowCenter = new THREE.Vector3(0, 1, 0);
     this.paper = paperTexture();
@@ -347,6 +384,7 @@ export class Pipeline {
     // rayons de l'astre, au quart de la résolution (post.js, ASTRE_FRAG)
     this.astrePass = new FSPass(ASTRE_FRAG, {
       tDepth: { value: null },
+      tScene: { value: null },
       uSoleil: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 },
       uRayon: { value: 0.3 },
@@ -386,7 +424,13 @@ export class Pipeline {
       uGradeCS: U.uGradeCS,
       uHourGrade: { value: 0 },
     });
+    // air remué par la lame (entities/character/traineeLame.js) : décalage de l'image, au quart de la résolution,
+    // rendu seulement pendant un coup (this.air : { sceneAir, uniforms }, posé par la traînée)
+    this.air = null;
+    Object.assign(this.compPass.u, { tAir: { value: null }, uAir: { value: 0 } });
     this.compReelPass = new FSPass(COMPOSITE_REEL_FRAG, {
+      tAir: this.compPass.u.tAir,
+      uAir: this.compPass.u.uAir,
       tScene: { value: null },
       tAstre: { value: null },
       uSoleil: this.compPass.u.uSoleil,
@@ -407,7 +451,46 @@ export class Pipeline {
       tOcclusion: { value: null },
       uOccTexel: { value: new THREE.Vector2() },
       uOcclusion: { value: 0 },
+      tFlou1: { value: null },
+      tFlou2: { value: null },
+      uFlou: { value: 0 },
+      uFlouPlage: { value: new THREE.Vector2(...VUE.flou) },
+      uFlouTexel: { value: new THREE.Vector2() },
+      tVolume: { value: null },
+      tRebond: { value: null },
+      uQuart: { value: new THREE.Vector2() },
+      uVolumeCol: { value: new THREE.Vector3() },
+      uRebond: { value: 0 },
+      uEclats: { value: 0 },
+      uTourne: { value: 0 },
     });
+    // lumière (shaders/lumiere.js) : faisceaux dans l'air et lumière renvoyée, au quart de la résolution
+    const vue = { tDepth: { value: null }, uPlans: this.compReelPass.u.uPlans, uTan: { value: new THREE.Vector2(1, 1) } };
+    this.volumePass = new FSPass(VOLUME_FRAG, {
+      ...vue,
+      uVueInv: { value: new THREE.Matrix4() },
+      uSunDir: U.uSunDir,
+      uSolRef: U.uSolRef,
+      uShadowMap: U.uShadowMap,
+      uShadowMatrix: U.uShadowMatrix,
+      uShadowOn: U.uShadowOn,
+      uShadowTexel: U.uShadowTexel,
+      uShadowMap2: U.uShadowMap2,
+      uShadowMatrix2: U.uShadowMatrix2,
+      uShadowTexel2: U.uShadowTexel2,
+      uNuageSol: U.uNuageSol,
+      uNuagePente: U.uNuagePente,
+    }, { N_VOL: 12 });
+    this.rebondPass = new FSPass(REBOND_FRAG, { ...vue, tScene: { value: null }, tNormal: { value: null }, uRayonR: { value: 5 } }, { N_REB: 8 });
+    this.rebondFlouPass = new FSPass(REBOND_FLOU_FRAG, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.flouPrePass = new FSPass(FLOU_PRE_FRAG, {
+      tSrc: { value: null },
+      tDepth: { value: null },
+      uPlans: this.compReelPass.u.uPlans,
+      uTexel: { value: new THREE.Vector2() },
+      uFlouPlage: this.compReelPass.u.uFlouPlage,
+    });
+    this.flouBasPass = new FSPass(FLOU_BAS_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
     // ombres de contact (demi-résolution), lissage des bords, passage à la résolution de l'écran
     this.occlusionPass = new FSPass(OCCLUSION_FRAG, {
       tDepth: { value: null },
@@ -442,7 +525,7 @@ export class Pipeline {
     this.settings.quality = name;
     this.forceShadow = true;
     this.dynScale = 1;
-    this.adaptAvg = 0;
+    this.adaptation.reset();
     if (this.shadow.size !== this.q.shadow) this.shadow.alloc(this.q.shadow);
     this.setSize(this.width, this.height);
   }
@@ -495,7 +578,7 @@ export class Pipeline {
     const ph = Math.max(1, Math.floor(H * this.q.paintScale));
     this.PW = pw;
     this.PH = ph;
-    for (const k of ['tensorRT', 'blurRT', 'blurRT2', 'paintRT', 'astreRT', 'occRT', 'occRT2', 'finalRT', 'finalRT2']) {
+    for (const k of ['tensorRT', 'blurRT', 'blurRT2', 'paintRT', 'astreRT', 'occRT', 'occRT2', 'flouRT', 'flouRT2', 'volRT', 'volRT2', 'rebRT', 'rebRT2', 'finalRT', 'finalRT2', 'airRT']) {
       this[k]?.dispose();
       this[k] = null;
     }
@@ -508,6 +591,12 @@ export class Pipeline {
       this.occRT = makeRT(ow, oh, proche);
       this.occRT2 = makeRT(ow, oh, proche);
       this.compReelPass.u.uOccTexel.value.set(1 / ow, 1 / oh);
+      this.flouRT = makeRT(ow, oh, half);
+      const qw = Math.max(1, Math.floor(W / 4));
+      const qh = Math.max(1, Math.floor(H / 4));
+      for (const k of ['volRT', 'volRT2', 'rebRT', 'rebRT2']) this[k] = makeRT(qw, qh, proche);
+      this.compReelPass.u.uQuart.value.set(1 / qw, 1 / qh);
+      this.flouRT2 = makeRT(Math.max(1, Math.floor(W / 4)), Math.max(1, Math.floor(H / 4)), half);
       if (this.lisse) {
         this.finalRT = makeRT(W, H);
         this.finalRT2 = makeRT(W, H);
@@ -556,7 +645,7 @@ export class Pipeline {
     cu.uSoleil.value.copy(uv);
     cu.uAstreCol.value.copy(U.uSunColor.value).lerp(U.uSunGlow.value, 0.35 + bas * 0.4);
     // voile : faible soleil haut (il blanchissait toute l'image face au soleil le matin), entier au coucher
-    cu.uAstre.value.set(force * (0.5 + bas * 0.35), force * (0.1 + bas * 0.26));
+    cu.uAstre.value.set(force * (0.7 + bas * 0.4), force * (0.1 + bas * 0.26));
     this.astrePass.u.uSoleil.value.copy(uv);
     this.astrePass.u.uRayon.value = 0.3 + bas * 0.2;
     return true;
@@ -565,20 +654,9 @@ export class Pipeline {
   // Ajuste la résolution pour tenir ~60 images/s (appelé avec la durée réelle de l'image)
   adapt(frameMs) {
     if (document.hidden || !(frameMs > 0) || frameMs > 200) return;
-    this.adaptAvg = this.adaptAvg ? this.adaptAvg * 0.97 + frameMs * 0.03 : frameMs;
-    this.adaptT += frameMs / 1000;
-    if (this.adaptT < 2.5) return;
-    this.adaptT = 0;
-    let next = this.dynScale;
-    // trop lent : d'abord moins d'herbe (onSlow rend true s'il a allégé), puis la résolution ;
-    // de la marge : la résolution d'abord, puis l'herbe (onFast)
-    if (this.adaptAvg > 18.2) {
-      if (this.onSlow?.()) return;
-      next = Math.max(this.lisse ? ECHELLE_MIN_LISSE : 0.7, this.dynScale - 0.1);
-    } else if (this.adaptAvg < 15.2) {
-      if (this.dynScale < 1) next = Math.min(1, this.dynScale + 0.05);
-      else this.onFast?.();
-    }
+    // trop lent : d'abord moins d'herbe (onSlow rend true s'il a allégé), puis la résolution ; cadence tenue : la
+    // résolution d'abord, puis l'herbe (onFast)
+    const next = this.adaptation.image(frameMs, this.dynScale, this.lisse ? ECHELLE_MIN_LISSE : 0.7, this.onSlow, this.onFast);
     if (Math.abs(next - this.dynScale) > 0.001) {
       this.dynScale = next;
       this.setSize(this.width, this.height);
@@ -601,10 +679,17 @@ export class Pipeline {
     U.uVoute.value = this.ciel('voute');
     U.uVie.value = this.ciel('vie');
     U.uNettete.value = this.ciel('nettete');
+    U.uAurores.value = this.ciel('aurores');
     U.uRelief.value = this.lumiere('relief');
     U.uBounce.value = this.lumiere('rebond');
     U.uRimBoost.value = this.lumiere('rim');
     U.uAerial.value = this.lumiere('brume');
+    // brume posée au sol : pleine quand le soleil est bas, plus légère à midi ; elle dérive avec le vent (0,8 m/s)
+    {
+      const t = U.uTime.value * 0.8;
+      const haut = THREE.MathUtils.smoothstep(U.uSunDir.value.y, 0.15, 0.65);
+      U.uNappe.value.set(U.uWorldOffset.value.x - U.uWindDir.value.x * t, U.uWorldOffset.value.z - U.uWindDir.value.y * t, 1 - 0.35 * haut);
+    }
     this.compPass.u.uHourGrade.value = this.lumiere('etalonnage');
     U.uBounceColor.value.lerp(this.rebondCible, 0.03);
     U.uSolHerbe.value.lerp(this.solHerbeCible, 0.03);
@@ -617,12 +702,13 @@ export class Pipeline {
     const reel = this.realiste;
     if (reel !== this.hdr || this.lisse !== (reel && this.settings.lissage !== 0)) this.setSize(this.width, this.height);
     U.uStyle.value = reel ? 1 : 0;
+    U.uFleurs.value = this.settings.fleurs === 0 ? 0 : 1;
     if (!reel) return;
     // this.R : constantes du rendu réaliste, remplaçables à chaud pour l'étalonnage au banc (copie de REALISTE)
     const R = this.R || REALISTE;
     const n = U.uNight.value;
-    U.uSunI.value = THREE.MathUtils.lerp(R.soleil[0], R.soleil[1], n);
-    U.uSkyI.value = THREE.MathUtils.lerp(R.ciel[0], R.ciel[1], n);
+    U.uSunI.value = THREE.MathUtils.lerp(R.soleil[0], R.soleil[1], n) * HEURE.soleil;
+    U.uSkyI.value = THREE.MathUtils.lerp(R.ciel[0], R.ciel[1], n) * HEURE.ciel;
     U.uSolI.value = THREE.MathUtils.lerp(R.sol[0], R.sol[1], n);
     U.uHdrCiel.value = R.hdrCiel;
     U.uEmisI.value = R.lueurs;
@@ -705,12 +791,103 @@ export class Pipeline {
     cr.tOcclusion.value = this.occRT.texture;
   }
 
+  // lumière (shaders/lumiere.js) : éclats du soleil, faisceaux dans l'air, lumière renvoyée. astre : soleil en vue.
+  // Après rendreOcclusion, qui pose la profondeur et les plans de la caméra
+  rendreLumiere(r, camera, astre) {
+    const R = this.R || REALISTE;
+    const s = this.settings;
+    const cr = this.compReelPass.u;
+    const c = U.uSunColor.value;
+    const force = (k) => Math.max(0, s[k] ?? 1);
+    cr.uEclats.value = astre && s.quality !== 'low' ? force('eclats') * R.eclats * Math.min(1, cr.uAstre.value.x * 1.8) : 0;
+    camera.getWorldDirection(_fwd);
+    cr.uTourne.value = (Math.atan2(_fwd.x, _fwd.z) + _fwd.y) * 0.5;
+
+    const nV = this.q.faisceaux || 0;
+    const nR = this.q.renvoi || 0;
+    const el = U.uSunDir.value.y;
+    const bas = THREE.MathUtils.smoothstep(0.6 - el, 0, 0.5);
+    // lune : faisceaux plus discrets ; pluie : l'astre est caché
+    const fv = nV && U.uShadowOn.value ? force('faisceaux') * THREE.MathUtils.lerp(R.faisceaux[0], R.faisceaux[1], bas) * (1 - 0.65 * U.uNight.value) * (1 - 0.8 * U.uRain.value) * THREE.MathUtils.smoothstep(el, 0, 0.06) : 0;
+    const fr = nR ? force('renvoi') * R.renvoi[0] : 0;
+    cr.uVolumeCol.value.set(lin(c.r), lin(c.g), lin(c.b)).multiplyScalar(fv * U.uSunI.value);
+    cr.uRebond.value = fr;
+    cr.tVolume.value = this.volRT.texture;
+    cr.tRebond.value = this.rebRT.texture;
+    if (!fv && !fr) return;
+
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / (camera.zoom || 1);
+    const passe = (p, nom, n) => {
+      if (p.material.defines[nom] !== n) {
+        p.material.defines[nom] = n;
+        p.material.needsUpdate = true;
+      }
+      p.u.tDepth.value = this.sceneRT.depthTexture;
+      p.u.uTan.value.set(t * camera.aspect, t);
+    };
+    const flou = (f, a, b) => {
+      f.u.tSrc.value = a.texture;
+      f.u.uDir.value.set(1 / a.width, 0);
+      f.render(r, b);
+      f.u.tSrc.value = b.texture;
+      f.u.uDir.value.set(0, 1 / a.height);
+      f.render(r, a);
+    };
+    // les faisceaux portent aussi la profondeur qui guide la lecture des deux (LUMIERE_LIRE)
+    passe(this.volumePass, 'N_VOL', fv ? nV : 1);
+    this.volumePass.u.uVueInv.value.copy(camera.matrixWorld);
+    this.volumePass.render(r, this.volRT);
+    if (fv) flou(this.occlusionFlouPass, this.volRT, this.volRT2);
+    if (!fr) return;
+    passe(this.rebondPass, 'N_REB', nR);
+    this.rebondPass.u.tScene.value = this.sceneRT.textures[0];
+    this.rebondPass.u.tNormal.value = this.sceneRT.textures[1];
+    this.rebondPass.u.uRayonR.value = R.renvoi[1];
+    this.rebondPass.render(r, this.rebRT);
+    flou(this.rebondFlouPass, this.rebRT, this.rebRT2);
+  }
+
+  // flou du lointain (shaders/flouLointain.js) : la scène lointaine à la demi-résolution, puis au quart ; la
+  // composition les lit. Après rendreOcclusion, qui pose la profondeur et les plans de la caméra
+  rendreFlou(r) {
+    const cr = this.compReelPass.u;
+    cr.uFlou.value = Math.max(0, Math.min(1, this.settings.flou ?? 1));
+    if (!cr.uFlou.value) return;
+    const p = this.flouPrePass;
+    p.u.tSrc.value = this.sceneRT.textures[0];
+    p.u.tDepth.value = this.sceneRT.depthTexture;
+    p.u.uTexel.value.set(0.5 / this.W, 0.5 / this.H);
+    p.render(r, this.flouRT);
+    const b = this.flouBasPass;
+    b.u.tSrc.value = this.flouRT.texture;
+    b.u.uTexel.value.set(1 / this.flouRT.width, 1 / this.flouRT.height);
+    b.render(r, this.flouRT2);
+    cr.uFlouTexel.value.copy(b.u.uTexel.value);
+    cr.tFlou1.value = this.flouRT.texture;
+    cr.tFlou2.value = this.flouRT2.texture;
+  }
+
+  // air remué par la lame : le ruban de la traînée, en décalage (rouge, vert : −1 à 1, nul à 128)
+  rendreAir(r, camera) {
+    const air = this.air;
+    const u = this.compPass.u;
+    u.uAir.value = air ? AIR_DECALAGE : 0;
+    if (!air) return;
+    this.airRT ||= makeRT(Math.max(1, Math.floor(this.W / 4)), Math.max(1, Math.floor(this.H / 4)));
+    air.uniforms.uResAir.value.set(this.airRT.width, this.airRT.height);
+    r.setRenderTarget(this.airRT);
+    r.setClearColor(0x808000, 1);
+    r.clear();
+    r.render(air.sceneAir, camera);
+    u.tAir.value = this.airRT.texture;
+  }
+
   // Matrices du monde une seule fois par image (06/12/2026, phase 1 de l'audit) : sinon chaque
   // renderer.render (carte d'ombre fine, carte large, G-buffer) recalcule celles de toute la scène, environ
   // 6 500 objets et 3 ms par appel sur un M2 ; aucun objet ne bouge entre ces appels.
   render(scene, camera, overlayScene = null) {
     const auto = scene.matrixWorldAutoUpdate;
-    if (auto) scene.updateMatrixWorld();
+    if (auto) majMatrices(scene);
     scene.matrixWorldAutoUpdate = false;
     try {
       this.rendre(scene, camera, overlayScene);
@@ -724,6 +901,9 @@ export class Pipeline {
     const s = this.settings;
     r.autoClear = false;
     this.appliqueLumiere();
+    // 0. nuages : quelques tuiles de leur carte, lue par le dôme
+    this.nuages?.rendre(r, camera, s.quality, s.nuages ?? 1);
+    this.aurores?.rendre(r, s.quality);
 
     // 1. ombres (pas forcément à chaque image : la scène bouge peu) ; la carte large deux fois moins
     // souvent que la fine, sur d'autres images
@@ -748,6 +928,9 @@ export class Pipeline {
       this.forceShadow = false;
     }
 
+    // 1 bis. brins d'herbe calculés une fois (render/herbe/cuisson.js), avec les ombres de cette image
+    this.avantScene?.(r, camera);
+
     // 2. scène → G-buffer (couleur + normales/id) + profondeur
     r.setRenderTarget(this.sceneRT);
     r.setClearColor(0x000000, 0);
@@ -758,9 +941,11 @@ export class Pipeline {
     const astre = this.soleil(camera);
     if (astre) {
       this.astrePass.u.tDepth.value = this.sceneRT.depthTexture;
+      this.astrePass.u.tScene.value = this.sceneRT.textures[0];
       this.astrePass.render(r, this.astreRT);
     } else this.compPass.u.uAstre.value.set(0, 0);
     this.compPass.u.tAstre.value = this.astreRT.texture;
+    this.rendreAir(r, camera);
 
     // 3 et 4 en réaliste : composition HDR (lumière de l'astre, exposition, tonemapping), sans peinture
     if (this.realiste) {
@@ -773,6 +958,8 @@ export class Pipeline {
       cr.uFocusDim.value = this.focusDim;
       cr.tHalo.value = cr.uHalo.value > 0 ? this.rendreHalo(r) : null;
       this.rendreOcclusion(r, camera);
+      this.rendreLumiere(r, camera, astre);
+      this.rendreFlou(r);
       if (this.lisse) {
         const tx = 1 / this.W;
         const ty = 1 / this.H;
@@ -793,6 +980,8 @@ export class Pipeline {
         r.clear(true, true, true);
         this.compReelPass.render(r, null);
       }
+      // carte 3D (carte3d/brumeCarte.js) : brouillard de découverte par-dessus l'image finale
+      this.calqueCarte?.(r, camera, this.sceneRT.depthTexture);
       if (overlayScene) {
         r.clearDepth();
         r.render(overlayScene, camera);
@@ -848,6 +1037,7 @@ export class Pipeline {
     r.setRenderTarget(null);
     r.clear(true, true, true);
     this.compPass.render(r, null);
+    this.calqueCarte?.(r, camera, this.sceneRT.depthTexture);
 
     // 5. calque superposé (pluie, neige) dessiné sans peinture
     if (overlayScene) {

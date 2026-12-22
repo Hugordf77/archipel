@@ -3,6 +3,8 @@
 // des touffes qui s'effilent chacune vers sa pointe ; sur la calotte et la nuque, des cheveux couchés dans le sens du
 // coiffé. Chacun suit sa mèche guide simulée (cheveuxVivants.js), calculé sur la carte graphique (shaders/fils.js).
 // Les lames de la coupe restent dessous, amincies et assombries : le volume, et l'ombre portée.
+// Depuis le 21/12/2026, aussi sur les 88 mèches du modèle renforcé (chevelureModele.js, semisModele.js), avec un duvet de
+// cheveux fous aux bords flous, et chaque cheveu suit sa mèche avec son propre retard.
 import * as THREE from 'three';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { FILS_VERT } from '../../render/shaders/fils.js';
@@ -15,15 +17,26 @@ export const FILS = {
   touffes: 15, // touffes par mèche
   calotte: 5200,
   nuque: 2000,
-  segments: 8,
+  segments: 6,
   largeur: [0.00042, 0.0009], // demi-largeur (m)
   bout: 0.3, // largeur de la pointe d'une mèche, en part de sa demi-largeur : la brosse, pas la lame
-  pres: 2.6, // m : au-delà, moins de filaments, plus larges
-  mini: 700,
+  pres: 1.3, // m : au-delà, moins de filaments, plus larges (au prorata de la distance puissance 1,4)
+  mini: 500,
+  retard: 0.13, // s : les cheveux les plus lents suivent leur mèche d'autant
+  duvetLoin: 16, // m : plus de duvet au-delà
 };
 
+// ordre mélangé : n'en dessiner qu'une partie (de loin) éclaircit toute la coupe également
+export function melanger(liste, r) {
+  for (let i = liste.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [liste[i], liste[j]] = [liste[j], liste[i]];
+  }
+  return liste;
+}
+
 // suite pseudo-aléatoire fixe : la même coiffure à chaque construction
-function alea(graine) {
+export function alea(graine) {
   let a = graine >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -131,35 +144,86 @@ export function semerFilaments(presentes, { bob = false, F = FILS } = {}) {
   });
   couche(NUQUE, F.nuque, (a, b) => a.z < NUQUE.c[2] + 0.1 && b.z < NUQUE.c[2] + 0.1 && b.y > NUQUE.c[1] - NUQUE.r[1] * 0.98);
 
-  // ordre mélangé : n'en dessiner qu'une partie (de loin) éclaircit toute la coupe également
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
+  melanger(out, r);
   return { liste: out, r };
 }
 
+// Filaments de la coupe dessinée PER-026 : ce que la classe ci-dessous attend. geo : maillage du personnage ; sim : mèches
+// simulées ; liste : leurs index
+export function filsCoupe(ch, sim, liste) {
+  const { liste: cheveux, r } = semerFilaments(liste, { bob: ch.avatarBob });
+  // couleur de chaque mèche et de la calotte, prise aux sommets du modèle
+  const g0 = ch.mesh.geometry;
+  const sw = g0.attributes.aSway.array;
+  const col = g0.attributes.color;
+  const teintes = new Map();
+  for (let i = 0; i < sw.length; i++) {
+    if (sw[i] < MECHE_CODE.base) continue;
+    const m = Math.floor(sw[i] - MECHE_CODE.base + MECHE_CODE.eps);
+    if (!teintes.has(m)) teintes.set(m, [col.getX(i), col.getY(i), col.getZ(i)]);
+  }
+  return { cheveux, duvet: [], r, teinte: (g) => teintes.get(g), rangs: liste, nb: MECHES_LISTE.length, repos: sim.repos };
+}
+
 export class Filaments {
-  // ch : le personnage, sa géométrie construite ; sim : mèches simulées (mechesSim.js) ; liste : leurs index
-  constructor(ch, sim, liste) {
+  // ch : le personnage, sa géométrie construite ; source : { cheveux, duvet (semerFilaments, semerModele), r (tirage),
+  // teinte(mèche) : [r, v, b], rangs : rangée de texture de chaque mèche simulée, nb : rangées, repos : leurs nœuds au
+  // calme (repère de la tête) }
+  constructor(ch, source) {
     this.ch = ch;
-    this.sim = sim;
-    this.liste = liste;
-    const { liste: fils, r } = semerFilaments(liste, { bob: ch.avatarBob });
-    this.nb = fils.length;
+    this.rangs = source.rangs;
+    this.nb = source.cheveux.length;
 
-    // couleur de chaque mèche et de la calotte, prise aux sommets du modèle
-    const g0 = ch.mesh.geometry;
-    const sw = g0.attributes.aSway.array;
-    const col = g0.attributes.color;
-    const teintes = new Map();
-    for (let i = 0; i < sw.length; i++) {
-      if (sw[i] < MECHE_CODE.base) continue;
-      const m = Math.floor(sw[i] - MECHE_CODE.base + MECHE_CODE.eps);
-      if (!teintes.has(m)) teintes.set(m, [col.getX(i), col.getY(i), col.getZ(i)]);
+    // courbes guides : une rangée par mèche, nœuds au repos, nœuds du moment, puis les mêmes en retard
+    this.guides = new Float32Array(NOEUDS * 3 * source.nb * 4);
+    this.tex = new THREE.DataTexture(this.guides, NOEUDS * 3, source.nb, THREE.RGBAFormat, THREE.FloatType);
+    this.retard = Float32Array.from(source.repos);
+    for (const col of [0, NOEUDS, NOEUDS * 2]) this.ecrire(source.repos, col);
+
+    this.mat = this.matiere(false);
+    this.mesh = this.maillage(source.cheveux, source, this.mat, 'filaments');
+    this.mesh.renderOrder = 1; // après les mèches sculptées : les cheveux qu'elles cachent ne coûtent rien
+    this.mesh.onBeforeRender = (renderer, scene, camera) => this.avantRendu(renderer, camera);
+    // duvet : rubans plus larges, fondus d'un bord à l'autre (shaders/fils.js, DUVET), posés après tout le reste
+    this.duvet = null;
+    if (source.duvet.length) {
+      this.duvet = this.maillage(source.duvet, source, this.matiere(true), 'duvet des cheveux');
+      this.duvet.renderOrder = 3;
+      this.mesh.add(this.duvet);
     }
+    // dans le repère de la tête ; pas dans l'ombre portée (les lames la font)
+    ch.bones[B.HEAD].add(this.mesh);
+  }
 
-    const A = ['aP0', 'aP1', 'aP2', 'aP3', 'aNor', 'aTeinte'].map((nom) => [nom, new Float32Array(this.nb * 4)]);
+  matiere(duvet) {
+    const m = toonMaterial({ id: ID.hair, outline: 0, rim: 1.25, pigment: 0, character: true, cheveux: true, side: THREE.DoubleSide });
+    m.name = duvet ? 'duvet' : 'filaments';
+    m.vertexShader = FILS_VERT;
+    m.defines.FILS = '';
+    const u = m.uniforms;
+    if (duvet) {
+      // couleur mêlée au fond ; l'alpha du tampon (part ambiante) et les normales du fond restent (materials.js)
+      Object.assign(m, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+      m.defines.DUVET = '';
+      Object.assign(u, this.communs);
+    } else {
+      const c0 = this.ch.mat.uniforms;
+      this.communs = {
+        uCheveux: { value: 1 },
+        uCapC: c0.uCapC,
+        uCapR: c0.uCapR,
+        uGuides: { value: this.tex },
+        uPixel: { value: 0.001 },
+        uAgite: { value: 0 },
+      };
+      Object.assign(u, this.communs);
+    }
+    u.uEpais = { value: 1 };
+    return m;
+  }
+
+  maillage(fils, { teinte, r }, mat, nom) {
+    const A = ['aP0', 'aP1', 'aP2', 'aP3', 'aNor', 'aTeinte'].map((k) => [k, new Float32Array(fils.length * 4)]);
     const D = Object.fromEntries(A);
     fils.forEach((f, i) => {
       const o = i * 4;
@@ -169,8 +233,8 @@ export class Filaments {
       D.aP3.set([...f.p[3].toArray(), f.w], o);
       D.aNor.set([...f.n.toArray(), r()], o);
       // chaque cheveu a son ton ; un sur douze, plus clair et plus chaud
-      const c = teintes.get(f.guide);
-      const k = 0.78 + 0.5 * r();
+      const c = teinte(f.guide);
+      const k = 0.72 + 0.46 * r();
       const clair = r() < 0.085 ? 1 : 0;
       D.aTeinte.set([c[0] * (k + 0.5 * clair), c[1] * (k + 0.36 * clair), c[2] * (k + 0.2 * clair), r()], o);
     });
@@ -183,43 +247,20 @@ export class Filaments {
     }
     geo.setAttribute('position', new THREE.Float32BufferAttribute(ruban, 3));
     geo.setIndex(idx);
-    for (const [nom, a] of A) geo.setAttribute(nom, new THREE.InstancedBufferAttribute(a, 4));
-    geo.instanceCount = this.nb;
-
-    // courbes guides : une rangée par mèche, nœuds au repos puis nœuds du moment
-    this.guides = new Float32Array(NOEUDS * 2 * MECHES_LISTE.length * 4);
-    this.tex = new THREE.DataTexture(this.guides, NOEUDS * 2, MECHES_LISTE.length, THREE.RGBAFormat, THREE.FloatType);
-    this.ecrire(sim.repos, 0);
-    this.ecrire(sim.repos, NOEUDS);
-
-    this.mat = toonMaterial({ id: ID.hair, outline: 0, rim: 1.25, pigment: 0, character: true, cheveux: true, side: THREE.DoubleSide });
-    this.mat.name = 'filaments';
-    this.mat.vertexShader = FILS_VERT;
-    this.mat.defines.FILS = '';
-    const u = this.mat.uniforms;
-    const c0 = ch.mat.uniforms;
-    u.uCheveux.value = 1;
-    u.uCapC = c0.uCapC;
-    u.uCapR = c0.uCapR;
-    u.uGuides = { value: this.tex };
-    u.uPixel = { value: 0.001 };
-    u.uEpais = { value: 1 };
-    u.uAgite = { value: 0 };
-
-    this.mesh = new THREE.Mesh(geo, this.mat);
-    this.mesh.name = 'filaments';
-    this.mesh.frustumCulled = false;
-    this.mesh.onBeforeRender = (renderer, scene, camera) => this.avantRendu(renderer, camera);
-    // dans le repère de la tête ; pas dans l'ombre portée (les lames la font)
-    ch.bones[B.HEAD].add(this.mesh);
+    for (const [k, a] of A) geo.setAttribute(k, new THREE.InstancedBufferAttribute(a, 4));
+    geo.instanceCount = fils.length;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = nom;
+    mesh.frustumCulled = false;
+    return mesh;
   }
 
   // nœuds (repère de la tête) écrits dans la texture, à partir de la colonne col
   ecrire(p, col) {
-    for (let l = 0; l < this.liste.length; l++) {
+    for (let l = 0; l < this.rangs.length; l++) {
       for (let i = 0; i < NOEUDS; i++) {
         const a = (l * NOEUDS + i) * 3;
-        const b = (this.liste[l] * NOEUDS * 2 + col + i) * 4;
+        const b = (this.rangs[l] * NOEUDS * 3 + col + i) * 4;
         this.guides[b] = p[a];
         this.guides[b + 1] = p[a + 1];
         this.guides[b + 2] = p[a + 2];
@@ -229,9 +270,12 @@ export class Filaments {
     this.tex.needsUpdate = true;
   }
 
-  // air : vitesse de l'air ressentie (m/s)
-  update(air) {
-    this.ecrire(this.sim.p, NOEUDS);
+  // p : nœuds simulés des mèches ; air : vitesse de l'air ressentie (m/s) ; dt (s)
+  update(p, air, dt) {
+    this.ecrire(p, NOEUDS);
+    const k = 1 - Math.exp(-dt / FILS.retard);
+    for (let i = 0; i < p.length; i++) this.retard[i] += (p[i] - this.retard[i]) * k;
+    this.ecrire(this.retard, NOEUDS * 2);
     this.mat.uniforms.uAgite.value = Math.min(0.003, 0.0002 + air * 0.00025);
   }
 
@@ -244,15 +288,18 @@ export class Filaments {
     const e = this.mesh.matrixWorld.elements;
     const c = camera.matrixWorld.elements;
     const d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]);
-    const n = Math.max(FILS.mini, Math.min(this.nb, Math.round((this.nb * FILS.pres) / Math.max(d, 0.1))));
+    const n = Math.max(Math.min(this.nb, FILS.mini), Math.min(this.nb, Math.round(this.nb * (FILS.pres / Math.max(d, 0.1)) ** 1.4)));
     this.mesh.geometry.instanceCount = n;
     u.uEpais.value = Math.sqrt(this.nb / n);
+    if (this.duvet) this.duvet.geometry.instanceCount = d > FILS.duvetLoin ? 0 : this.duvet.geometry.attributes.aP0.count;
   }
 
   dispose() {
     this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.mat.dispose();
+    for (const m of [this.mesh, this.duvet]) {
+      m?.geometry.dispose();
+      m?.material.dispose();
+    }
     this.tex.dispose();
   }
 }

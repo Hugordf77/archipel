@@ -8,7 +8,8 @@ import { toonMaterial } from '../../render/shaders/materials.js';
 import { LAYER_SHADOW } from '../../core/globals.js';
 import { creerRuban, pasTissu } from './tissu.js';
 import { FACE } from './face.js';
-import { CLOTH_COLORS } from './avatar.js';
+import { CLOTH_COLORS, defaultAvatar } from './avatar.js';
+import { PansModele } from './pansModele.js';
 import { B, ID, HC, GABARIT, versReel, tint, VOLUMES } from '../../models/personnage/index.js';
 import { MAT } from '../../models/personnage/commun.js';
 
@@ -189,14 +190,17 @@ function drape(geo, ruban, g) {
 const _v = new THREE.Vector3();
 
 export class EcharpeTissu {
-  // ch : le personnage (mesh, bones, root) ; av : son apparence (couleur de l'accessoire, sac)
-  constructor(ch, av) {
+  // ch : le personnage (mesh, bones, root) ; av : son apparence (couleur de l'accessoire, sac) ; modele : le modèle
+  // renforcé (persoModele.js), dont les pans sculptés suivent alors la trame simulée ; sinon l'étoffe dessinée ci-dessus
+  constructor(ch, av, modele = null) {
     this.ch = ch;
     this.sac = av.back === 'sac';
     const R = GABARIT.dessin.REST;
     const ac = CLOTH_COLORS[av.accessoryColor];
     const { PANS, SAC } = VOLUMES;
+    this.sculptes = modele && new PansModele(modele, ac, CLOTH_COLORS[defaultAvatar().accessoryColor]);
     this.pans = PANS.map((pan, i) => {
+      if (modele) return { os: pan.os, ruban: creerRuban(modele.pans[i], LIGNES, COLONNES), mesh: this.sculptes.mesh };
       const repos = reposPan(R[pan.os], pan);
       for (let j = 0; j < repos.length; j += 3) {
         const r = versReel(pan.os, [repos[j], repos[j + 1], repos[j + 2]]);
@@ -264,14 +268,20 @@ export class EcharpeTissu {
       o[3] = s.r;
     });
     const M = this.matrice(B.TORSO).elements;
-    for (const p of this.pans) {
+    for (const [i, p] of this.pans.entries()) {
       pasTissu(p.ruban, { M, vent, temps, spheres: this._sph, dt });
-      drape(p.mesh.geometry, p.ruban, p.os === B.SCARF ? 1 : 2);
+      if (this.sculptes) this.sculptes.poser(i, p.ruban.p);
+      else drape(p.mesh.geometry, p.ruban, p.os === B.SCARF ? 1 : 2);
     }
   }
 
   // retire les rubans et rend les pans dessinés
   dispose() {
+    if (this.sculptes) {
+      this.sculptes.dispose();
+      for (const p of this.pans) this.ch.bones[p.os].scale.setScalar(1);
+      return;
+    }
     for (const p of this.pans) {
       p.mesh.parent?.remove(p.mesh);
       p.mesh.geometry.dispose();

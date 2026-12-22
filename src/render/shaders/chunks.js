@@ -29,15 +29,18 @@ vec3 albedoReel(vec3 a) {
 }
 // herbe en réaliste (06/12/2026, retour de l'utilisateur : « herbe désaturée, pastel clair ») : un pré vu
 // au soleil est d'un vert dense, plus saturé et plus sombre que la palette peinte, tiré vers le jaune-vert
-// (moins de bleu) ; c en couleur affichée (avant versLin) ; peint : inchangé
+// (moins de bleu) ; c en couleur affichée (avant versLin) ; peint : inchangé. 21/12/2026 : saturation × 1,6 ramenée à
+// 1,3 et plus de bleu gardé (84 % de saturation à l'écran, un vert de néon) ; la valeur dense reste. 21/12/2026, références du remake d'Ocarina of
+// Time (pré à 61 % de saturation, teinte 76°) : saturation 0,5 (la lumière et l'étalonnage en
+// rendent), valeur un peu plus claire
 vec3 herbeReel(vec3 c) {
   const vec3 LUM = vec3(0.299, 0.587, 0.114);
   float L = dot(c, LUM);
-  vec3 r = max(mix(vec3(L), c, 1.6), vec3(0.0)) * vec3(0.9, 0.95, 0.6);
-  // valeur visée : celle d'un pré (0,42 affiché pour une palette à 0,6), l'écart des plaques gardé en
+  vec3 r = max(mix(vec3(L), c, 0.5), vec3(0.0)) * vec3(1.0, 0.97, 1.0);
+  // valeur visée : celle d'un pré (0,54 affiché pour une palette à 0,6), l'écart des plaques gardé en
   // racine ; une palette pâle (sol menthe à 0,82) descend, une herbe déjà sombre ne remonte pas
   float Lr = max(dot(r, LUM), 1e-3);
-  r *= min(1.0, 0.42 * sqrt(L / 0.6) / Lr);
+  r *= min(1.0, 0.54 * sqrt(L / 0.6) / Lr);
   return mix(c, r, uStyle);
 }
 float gLineaire = 0.0;
@@ -46,6 +49,8 @@ float gLineaire = 0.0;
 float gAmbiant = 0.0;
 // hauteur du point au-dessus du sol du joueur (m), posée par les matériaux avant l'éclairage ; sert au rebond
 float gHaut = 0.0;
+// part de l'éclat des bords (eclaire) : 1 de près, réduite au loin par le matériau commun
+float gEclat = 1.0;
 // sRGB (affichage) → linéaire
 vec3 versLin(vec3 c) {
   c = max(c, vec3(0.0));
@@ -140,15 +145,77 @@ vec3 herbePlaque(vec2 p) {
 }
 // teinte (± 6 à 10°), valeur (± 8 %) et saturation un peu retenue (pas de vert fluo)
 vec3 herbeVarie(vec3 c, vec3 pl) {
-  vec3 r = hueRot(c, pl.x * 0.105) * (1.0 + 0.08 * pl.y);
+  // réaliste : écarts plus francs, un pré n'est pas d'un seul vert
+  vec3 r = hueRot(c, pl.x * mix(0.105, 0.12, uStyle)) * (1.0 + mix(0.08, 0.17, uStyle) * pl.y);
   return mix(vec3(dot(r, vec3(0.299, 0.587, 0.114))), r, 0.9);
 }
 // sol nu (0 à 1) : passé 20° de pente, la terre se découvre par plaques irrégulières (bruit de 3 et
 // 9 m), entière vers 39° ; les brins s'y effacent (materiau.js) et le terrain y prend la terre
 float solNu(vec2 p, float ny) {
-  float m = vnoise(p / 9.0 + 1.7) * 0.6 + vnoise(p / 3.1 - 4.2) * 0.4;
+  // (22/12/2026, cadence) le second bruit ne fait que monter m : sol plat, le résultat est déjà nul
+  float m = vnoise(p / 9.0 + 1.7) * 0.6;
+  if (ny + (m - 0.5) * 0.14 >= 0.94) return 0.0;
+  m += vnoise(p / 3.1 - 4.2) * 0.4;
   float pente = smoothstep(0.94, 0.78, ny + (m - 0.5) * 0.14);
   return pente * smoothstep(0.62, 0.38, m - pente * 0.3);
+}
+// herbe rase (0 à 1) : plaques de 10 à 40 m où le pré est usé (brins courts et secs, terre claire qui se découvre) ;
+// même calcul pour les brins, les touffes lointaines et le sol (14 % des prés)
+float herbeRase(vec2 p) {
+  // (22/12/2026, cadence) arrêt dès que les bruits restants ne peuvent plus atteindre le seuil
+  float n = vnoise(p / 37.0 + 13.9) * 0.55;
+  if (n + 0.45 <= 0.6) return 0.0;
+  n += vnoise(p / 11.0 - 3.3) * 0.3;
+  if (n + 0.15 <= 0.6) return 0.0;
+  n += vnoise(p / 2.9 + 7.7) * 0.15;
+  return smoothstep(0.6, 0.72, n);
+}
+// touffes (0 à 1) : bosses d'herbe d'un mètre, sur une houle de 9 m ; ne change que la hauteur des brins, jamais leur
+// place (le tapis reste uniforme)
+float herbeTouffe(vec2 p) {
+  return smoothstep(0.22, 0.78, vnoise(p / 0.95 - 1.1) * 0.62 + vnoise(p / 9.0 + 5.3) * 0.38);
+}
+// nappes de fleurs blanches (0 à 1) au point absolu p : champs de 30 à 200 m au bord découpé, sur un pré sur cinq environ (seuil) (miroir JavaScript :
+// nappe, render/herbe/fleurs.js) ; uFleurs : 1, ou 0 si la passe est coupée
+uniform float uFleurs;
+// tapis de brins autour du joueur : centre x, z (scène), portée (m), 1 s'il est dessiné
+uniform vec4 uTapis;
+// fleurs des prés (render/herbe/especes.js, même calcul que densite) : densité d'une espèce, sans l'abondance du pré
+float especeNappe(vec2 p, float L, float seuil, float d, float semis) {
+  float a = vnoise(p / L + vec2(d, -d)) * 0.72 + vnoise(p * (3.3 / L) + vec2(-d, d)) * 0.28;
+  return smoothstep(seuil, seuil + 0.14, a) + semis;
+}
+// prés fleuris et communautés : même calcul que abondance et communaute (render/herbe/especes.js)
+// massifs (0 à 1) : dans une nappe, les fleurs se serrent par taches de 3 à 7 m et laissent l'herbe nue entre elles
+// (même calcul que massif, render/herbe/especes.js)
+float fleursMassif(vec2 p) {
+  return smoothstep(0.44, 0.6, vnoise(p / 7.3 + vec2(2.9, -6.3)) * 0.7 + vnoise(p / 3.1 + vec2(-8.7, 1.9)) * 0.3);
+}
+float presFleuris(vec2 p) { return smoothstep(0.53, 0.68, vnoise(p / 210.0 + vec2(5.5, -9.1))); }
+vec3 communautes(vec2 p) {
+  float c = vnoise(p / 340.0 + vec2(17.2, -4.4));
+  float a = 1.0 - smoothstep(0.37, 0.42, c);
+  float f = smoothstep(0.58, 0.63, c);
+  return vec3(a, max(0.0, 1.0 - a - f), f);
+}
+// au loin, le pré prend la couleur des fleurs des prés (k : 0 à 1, part du relais) ; mêmes nappes que les plantes
+vec3 fleursPres(vec3 alb, vec2 p, float k) {
+  k *= presFleuris(p);
+  if (k < 0.01) return alb;
+  // mêmes massifs que les plantes : des taches de fleurs et du vert entre elles, plus une grande tache brique
+  k *= mix(0.12, 1.2, fleursMassif(p));
+  vec3 w = communautes(p);
+  alb = mix(alb, vec3(0.93, 0.78, 0.13), clamp(especeNappe(p, 50.0, 0.52, 33.3, 0.04), 0.0, 1.0) * w.z * 0.8 * 0.24 * k);
+  alb = mix(alb, vec3(0.95, 0.94, 0.88), clamp(especeNappe(p, 58.0, 0.5, 12.9, 0.03), 0.0, 1.0) * w.z * 0.28 * k);
+  alb = mix(alb, vec3(0.27, 0.40, 0.86), clamp(especeNappe(p, 30.0, 0.56, -7.7, 0.04), 0.0, 1.0) * w.x * 0.6 * 0.22 * k);
+  alb = mix(alb, vec3(0.86, 0.16, 0.10), clamp(especeNappe(p, 44.0, 0.52, 3.1, 0.03), 0.0, 1.0) * w.x * 0.28 * k);
+  alb = mix(alb, vec3(0.44, 0.31, 0.80), clamp(especeNappe(p, 26.0, 0.54, -21.4, 0.02), 0.0, 1.0) * w.y * 0.32 * k);
+  return alb;
+}
+float fleursNappe(vec2 p) {
+  float a = vnoise(p / 105.0 + 31.3) * 0.72 + vnoise(p / 31.0 - 12.7) * 0.2;
+  if (a < 0.55) return 0.0;
+  return smoothstep(0.63, 0.67, a + vnoise(p / 4.3 + 6.1) * 0.08);
 }
 // onde de vent (0 à 1) : rafales en plaques (environ 26 × 13 m, allongées en travers du vent) qui
 // filent à 5 m/s ; dans chaque rafale, des vagues serrées de 4 m qui la traversent à 7 m/s. Entre
@@ -252,6 +319,27 @@ uniform vec2 uShadowTexel;
 uniform highp sampler2DShadow uShadowMap2;
 uniform mat4 uShadowMatrix2;
 uniform vec2 uShadowTexel2;
+// ombres des nuages (world/env/ombresNuages.js) : bruit de 230, 88 et 31 m, lu là où le rayon du soleil perce la couche
+uniform vec4 uNuageSol;
+uniform vec2 uNuagePente;
+float nuHasard(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float nuBruit(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(nuHasard(i), nuHasard(i + vec2(1.0, 0.0)), f.x), mix(nuHasard(i + vec2(0.0, 1.0)), nuHasard(i + 1.0), f.x), f.y);
+}
+// lumière du soleil qui passe entre les nuages (1 : plein soleil)
+float ombreNuage(vec3 wp) {
+  if (uNuageSol.w <= 0.0) return 1.0;
+  vec2 p = wp.xz + uNuageSol.xy - uNuagePente * wp.y;
+  float n = nuBruit(p / 230.0 + 3.7) * 0.64 + nuBruit(p / 88.0 - 9.1) * 0.26 + nuBruit(p / 31.0 + 5.3) * 0.1;
+  return 1.0 - uNuageSol.w * smoothstep(uNuageSol.z, uNuageSol.z + 0.12, n);
+}
 float shadowLarge(vec3 wp, vec3 N) {
   vec4 sc = uShadowMatrix2 * vec4(wp + N * 0.15, 1.0);
   vec3 c = sc.xyz / sc.w;
@@ -266,8 +354,7 @@ float shadowLarge(vec3 wp, vec3 N) {
   // s'efface vers le bord de la carte : pas de limite nette au loin
   return mix(1.0, s * 0.25, smoothstep(0.5, 0.4, e));
 }
-float sampleShadow(vec3 wp, vec3 N) {
-  if (uShadowOn < 0.5) return 1.0;
+float ombrePortee(vec3 wp, vec3 N) {
   vec4 sc = uShadowMatrix * vec4(wp + N * 0.05, 1.0);
   vec3 c = sc.xyz / sc.w;
   float e = max(abs(c.x - 0.5), abs(c.y - 0.5));
@@ -283,6 +370,10 @@ float sampleShadow(vec3 wp, vec3 N) {
   // passage en fondu vers la carte large sur le dernier dixième de la carte fine
   float f = smoothstep(0.42, 0.5, e);
   return f > 0.0 ? mix(s, shadowLarge(wp, N), f) : s;
+}
+float sampleShadow(vec3 wp, vec3 N) {
+  if (uShadowOn < 0.5) return 1.0;
+  return ombrePortee(wp, N) * ombreNuage(wp);
 }
 `;
 
@@ -316,10 +407,14 @@ uniform vec3 uBounceColor;
 uniform vec3 uSolHerbe;
 uniform float uRimBoost;
 uniform float uAerial;
+// brume posée au sol : décalage du motif (x, z : origine du monde et dérive au vent), force (z)
+uniform vec3 uNappe;
 uniform vec3 uSkyHorizon;
 // éclairs rouges de la tornade : éclat et position (scène)
 uniform float uEclair;
 uniform vec3 uEclairPos;
+uniform vec4 uCoup;
+uniform vec3 uCoupCol;
 // réaliste (STYLE) : ciel au zénith (reflets), intensités du soleil, du ciel et des lueurs, rugosité par
 // défaut ; un matériau peut fixer matRough (0 à 1), matMetal et matSpec (part du reflet) avant l'éclairage
 uniform vec3 uSkyTop;
@@ -330,13 +425,16 @@ uniform float uSolRef;
 uniform float uEmisI;
 uniform float uRough;
 float matRough = -1.0;
+// roche au soleil : part de lumière en plus sur les faces éclairées (21/12/2026 : les montagnes restaient grises)
+float matEclat = 0.0;
 float matMetal = 0.0;
 float matSpec = 1.0;
 float matNeige = 1.0; // part de la neige de saison reçue (0 : le joueur, vivant, n'en porte pas)
 // part d'herbe (1 : brins, touffes ; sol : masque herbeux). L'herbe ne blanchit que sous la neige réellement
 // tombée : le voile blanc de l'hiver, posé sur du vert, donnait un pré menthe (08/12/2026)
 float matHerbe = 0.0;
-float neigeSol(vec3 N) { return mix(uSnow, uNeigeTombee, matHerbe) * matNeige * smoothstep(0.55, 0.85, N.y); }
+float matTerre = 0.0; // sentier de terre battue (terre.js) : comme l'herbe, blanchi seulement quand il neige
+float neigeSol(vec3 N) { return mix(uSnow, uNeigeTombee, min(matHerbe + matTerre, 1.0)) * matNeige * smoothstep(0.55, 0.85, N.y); }
 
 // ---- ÉCLAIRAGE RÉALISTE (étape 1 du rendu réaliste, 28/11/2026) ----
 // Albédo peint passé en linéaire ; soleil : diffus de Lambert et reflet GGX (Fresnel de Schlick, visibilité
@@ -387,7 +485,7 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   float Vis = 0.25 / ((NoL * (1.0 - k) + k) * (NoV * (1.0 - k) + k));
   vec3 F = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
   vec3 soleil = versLin(uSunColor) * uSunI;
-  vec3 col = (dif * (1.0 - F) + PI_R * D * Vis * F * matSpec) * soleil * NoL * shadow;
+  vec3 col = (dif * (1.0 - F) * (1.0 + matEclat * vec3(1.25, 1.0, 0.68)) + PI_R * D * Vis * F * matSpec) * soleil * NoL * shadow;
   // ciel et sol ; sous un couvert (ombre portée sur une face tournée vers l'astre), moins de ciel
   // lumière du ciel selon l'azimut (06/12/2026) : plus vive et chaude du côté de l'astre, bleue à l'opposé ;
   // une façade à l'ombre n'a plus la même teinte que sa voisine
@@ -414,12 +512,24 @@ vec3 eclaire(vec3 albedoAff, vec3 N, vec3 V, float shadow) {
   // force, le ciel voilerait tout de blanc)
   vec3 cielM = mix(versHDR(uSkyHorizon), versHDR(uSkyTop), smoothstep(0.0, 0.7, Rv.y));
   vec3 solM = versLin(uBounceColor) * (versLin(uSunColor) * uSunI * 0.35 + versLin(uSkyAmbient) * uSkyI);
+  #ifdef CARTES_PBR
+  // lame de l'épée : à pleine teinte, sa moitié tournée vers le sol devient du vert exact de l'herbe et s'y fond
+  solM = mix(vec3(dot(solM, vec3(0.2126, 0.7152, 0.0722))), solM, 0.25) * 0.8;
+  #endif
   vec3 envM = mix(solM, cielM, smoothstep(-0.15, 0.05, Rv.y));
   envC = mix(envC, envM, matMetal * (1.0 - rough));
   vec3 env = mix(envC, irr, rough * rough);
   amb += env * envBRDFApprox(F0, rough, NoV) * vis * matSpec;
   col += amb;
   const vec3 LR = vec3(0.2126, 0.7152, 0.0722);
+  #ifndef CHARACTER
+  // éclat des bords (21/12/2026, demande de l'utilisateur : « il manque des saturations de lumière ») : vue rasante et
+  // soleil en face, les crêtes, les bords de roche et les feuillages s'allument ; assez vif pour nourrir le halo
+  float ras = 1.0 - NoV;
+  float versSoleil = max(dot(-V, L), 0.0);
+  col += soleil * mix(a, vec3(dot(a, LR)), 0.3) * ras * ras * ras * (0.25 + 2.4 * versSoleil * versSoleil) * gEclat
+    * smoothstep(-0.15, 0.35, dot(N, L)) * shadow * jourR * (1.0 - 0.6 * matHerbe);
+  #endif
   gAmbiant = clamp(dot(amb, LR) / max(dot(col, LR), 1e-5), 0.0, 1.0);
   return col;
 }
@@ -486,14 +596,27 @@ vec3 toonShade(vec3 albedo, vec3 N, vec3 V, float shadow, float rimAmount) {
   return col;
 }
 
+// LUEUR D'UN COUP D'ÉPÉE (gameplay/effetsCoup.js) : petite lumière brève au bout de la lame ou au point touché ;
+// ajoutée par eclairRouge, que tous les matériaux appellent déjà
+vec3 lueurCoup(vec3 albedo, vec3 wp, vec3 N) {
+  if (uCoupCol.x + uCoupCol.y + uCoupCol.z < 0.001) return vec3(0.0);
+  vec3 d = uCoup.xyz - wp;
+  float dist = length(d);
+  float q = dist / uCoup.w;
+  float att = max(1.0 - q * q, 0.0);
+  att *= att / (1.0 + 6.0 * q * q);
+  vec3 l = uCoupCol * att * (0.3 + 0.7 * max(dot(N, d / max(dist, 0.001)), 0.0));
+  return gLineaire > 0.5 ? versLin(albedo) * l * uEmisI : albedo * l * 0.6;
+}
 // ÉCLAIR ROUGE (tornade) : lumière d'un point lointain (uEclairPos), portée d'environ 900 m, surtout sur les
 // faces tournées vers lui ; wp : position du fragment (scène)
 vec3 eclairRouge(vec3 albedo, vec3 wp, vec3 N) {
-  if (uEclair < 0.001) return vec3(0.0);
+  vec3 lueur = lueurCoup(albedo, wp, N);
+  if (uEclair < 0.001) return lueur;
   vec3 dE = uEclairPos - wp;
   float dd = length(dE);
   float att = 1.0 / (1.0 + dd * dd / 90000.0) * smoothstep(1400.0, 300.0, dd);
-  return lumiereStyle(albedo * vec3(1.0, 0.16, 0.1) * uEclair * att * (0.35 + 0.9 * max(dot(N, dE / max(dd, 1.0)), 0.0)) * 1.6);
+  return lueur + lumiereStyle(albedo * vec3(1.0, 0.16, 0.1) * uEclair * att * (0.35 + 0.9 * max(dot(N, dE / max(dd, 1.0)), 0.0)) * 1.6);
 }
 
 vec3 lanternLight(vec3 albedo, vec3 wp, vec3 N) {
@@ -520,6 +643,7 @@ vec3 applyFog(vec3 col, float dist, vec3 wp) {
   vec3 fogCol = lin ? versHDR(uFogColor) : uFogColor;
   vec3 soleilF = lin ? versLin(uSunColor) : uSunColor;
   vec3 teinteF = lin ? versLin(uShadowTint) : uShadowTint;
+  vec3 net = col;
   if (uAerial > 0.0) {
     // perspective aérienne colorée : chaude face au soleil, froide (teinte des ombres) à l'opposé
     vec3 vd = normalize(wp - cameraPosition);
@@ -540,12 +664,32 @@ vec3 applyFog(vec3 col, float dist, vec3 wp) {
     // vers l'horizon du ciel (teinté par la brume chaude ou froide ci-dessus) ; l'air en altitude est plus
     // clair : les sommets gardent leur silhouette. Plans : premier plan net, forêts du milieu voilées,
     // collines puis montagnes de plus en plus dans l'air
+    // AIR BLEU (21/12/2026, remake d'Ocarina of Time) : la lumière diffusée par l'air tient du ciel, pas du blanc ;
+    // collines à 300 m à 34 % de saturation dans la référence, contre 7 % ici. Moins bleu face au soleil
+    vec3 zenith = lin ? versHDR(uSkyTop) : uSkyTop;
+    vec3 air = mix(mix(horizon, fogCol, 0.45), zenith, 0.66 * (1.0 - 0.6 * sunF));
+    // au loin l'air est un peu plus sombre que le ciel de l'horizon : les silhouettes s'en détachent
+    air *= mix(1.0, 0.86, smoothstep(600.0, 2600.0, dist));
+    fogCol = mix(fogCol, air, 0.7 * uAerial);
     float altF = exp(-max(wp.y, 0.0) / 150.0);
     // réaliste : l'air se voit dès 35 m, d'un pâté de maisons à l'autre
-    float pa = (lin ? 1.0 - exp(-max(dist - 35.0, 0.0) / 520.0) : 1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.4, 1.0, altF) * uAerial;
+    float pa = (lin ? 1.0 - exp(-max(dist - 35.0, 0.0) / 520.0) : 1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.7, 1.0, altF) * uAerial;
     float lA = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(lA), col, 1.0 - 0.3 * pa);
-    col = mix(col, mix(horizon, fogCol, 0.45), pa * 0.45);
+    col = mix(col, air, pa * mix(0.68, 0.8, smoothstep(400.0, 2200.0, dist)));
+    col = mix(col, fogCol, f * 0.92);
+    // NAPPE AU SOL : bancs de brume claire couchés dans le pré à partir de 55 m, à la hauteur du sol du joueur et
+    // dans les creux plus bas ; les objets en sortent par le haut. Des bancs, pas un voile : motif lent de 60 à 110 m
+    float dessus = wp.y - uSolRef;
+    float nappe = exp(-max(dessus - 1.0, 0.0) / 9.0) * smoothstep(55.0, 300.0, dist) * mix(0.35, 1.0, smoothstep(-80.0, -12.0, dessus)) * (1.0 - 0.7 * smoothstep(700.0, 2200.0, dist));
+    if (nappe * uNappe.z > 0.01) {
+      vec2 q = wp.xz + uNappe.xy;
+      float banc = 0.5 + 0.27 * sin(q.x / 97.0 + 1.7 * sin(q.y / 61.0)) + 0.23 * sin(q.y / 73.0 + 1.9 * sin(q.x / 113.0));
+      col = mix(col, mix(horizon, fogCol, 0.5), nappe * mix(0.25, 1.0, banc) * 0.8 * uNappe.z * uAerial);
+    }
+    // plafond : un relief lointain garde au moins un quart de sa propre couleur, sauf au bout de la vue où il doit
+    // disparaître (montagnes et îles célestes devenaient transparentes)
+    return mix(col, net, 0.26 * uAerial * smoothstep(500.0, 1500.0, dist) * (1.0 - smoothstep(0.7, 0.97, dist / uFogRange.y)));
   }
   return mix(col, fogCol, f * 0.92);
 }

@@ -1,0 +1,1018 @@
+{
+  "version": 1,
+  "poses": [
+    {
+      "id": "pose_mx1va0uiqygya",
+      "modele": "ANI-003",
+      "params": {},
+      "x": 1.74,
+      "y": 22.16,
+      "z": -743.42,
+      "rot": 3.1416
+    },
+    {
+      "id": "pose_mx1va2pyi9tos",
+      "modele": "ANI-003",
+      "params": {},
+      "x": 8.29,
+      "y": 21.93,
+      "z": -747.1,
+      "rot": 0.7854
+    },
+    {
+      "id": "pose_mx1va541anoqe",
+      "modele": "ANI-003",
+      "params": {},
+      "x": -6,
+      "y": 22.05,
+      "z": -761.44,
+      "rot": 0.7854
+    },
+    {
+      "id": "pose_mx1va7op9yk6h",
+      "modele": "ANI-003",
+      "params": {},
+      "x": -12.94,
+      "y": 22.5,
+      "z": -758.63,
+      "rot": 5.7596
+    },
+    {
+      "id": "pose_mx1vadizxh1x4",
+      "modele": "ANI-001",
+      "params": {},
+      "x": 5.4,
+      "y": 21.7,
+      "z": -750.24,
+      "rot": 5.7596
+    },
+    {
+      "id": "pose_mx1w48t8jcyqv",
+      "modele": "MON-014",
+      "params": {},
+      "x": -106.72,
+      "y": 19.36,
+      "z": -602.51,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx22476mvt040",
+      "modele": "PLA-001",
+      "params": {
+        "v": 0.095135897397995
+      },
+      "x": 17.53,
+      "y": 21.67,
+      "z": -800.15,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v54mgfcup",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 531.49,
+      "y": 66.45,
+      "z": -845.1,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v5s57iw1x",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 533.3,
+      "y": 66.96,
+      "z": -844.98,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v7cfa2t7t",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 475.9,
+      "y": 62.52,
+      "z": -816.11,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v7tgodaed",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 468.35,
+      "y": 61.67,
+      "z": -816.95,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v83arrv9d",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 460.9,
+      "y": 60.03,
+      "z": -815.88,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2e0u632jy2g",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -2.49,
+      "y": 21.94,
+      "z": -810.22,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2e1gqcp9kiw",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -7.78,
+      "y": 21.95,
+      "z": -799.71,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2ek11leswf3",
+      "modele": "ARB-001",
+      "params": {
+        "v": 0.3302976191043854
+      },
+      "x": 57.83,
+      "y": 24.89,
+      "z": -749.73,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2ek3r3d77ic",
+      "modele": "ARB-001",
+      "params": {
+        "v": 0.3302976191043854
+      },
+      "x": 53.22,
+      "y": 23.76,
+      "z": -754.41,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34jpwkbrokz",
+      "modele": "STR-039",
+      "params": {},
+      "x": -155,
+      "y": 22.4,
+      "z": -646,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34jrepmfu0y",
+      "modele": "STR-039",
+      "params": {},
+      "x": -120,
+      "y": 20.61,
+      "z": -619,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34jv8olggvd",
+      "modele": "STR-038",
+      "params": {},
+      "x": -122,
+      "y": 20.32,
+      "z": -619,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34k0f993ptl",
+      "modele": "STR-038",
+      "params": {
+        "v": 1,
+        "cj": "#d8ccba"
+      },
+      "x": -118,
+      "y": 20.27,
+      "z": -619,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34k275ykpw3",
+      "modele": "STR-038",
+      "params": {
+        "v": 1,
+        "cj": "#d8ccba"
+      },
+      "x": -113,
+      "y": 19.94,
+      "z": -621,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34k2i97vvrd",
+      "modele": "STR-038",
+      "params": {
+        "v": 1,
+        "cj": "#d8ccba"
+      },
+      "x": -103,
+      "y": 19.76,
+      "z": -621,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx6ofl8eeqxw0",
+      "modele": "BAT-025",
+      "params": {},
+      "x": 86.18,
+      "y": -10,
+      "z": -0.73,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx6ofq05teb0n",
+      "modele": "BAT-025",
+      "params": {},
+      "x": 75.62,
+      "y": -9.88,
+      "z": 5.31,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafcsgjpzvgp",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -20.54,
+      "y": 7.96,
+      "z": -222.64,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafcssum638j",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -29.75,
+      "y": 6.81,
+      "z": -216.31,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafct37epl1y",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -14.21,
+      "y": 7.46,
+      "z": -212.09,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafctoysb5pj",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -23.63,
+      "y": 8.85,
+      "z": -233.34,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafdcsieaawb",
+      "modele": "BAT-024",
+      "params": {
+        "faces": [
+          {
+            "o": 0,
+            "t": 25661,
+            "m": 2,
+            "v": 2
+          }
+        ]
+      },
+      "x": -18.64,
+      "y": 6.71,
+      "z": -201.51,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxaw9d6db016v",
+      "modele": "ARB-001",
+      "params": {
+        "v": 0.8332328200340271
+      },
+      "x": 10.77,
+      "y": 21.66,
+      "z": -912.56,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxs2ywntarp1w",
+      "modele": "BAT-013",
+      "params": {},
+      "x": 54.18,
+      "y": 22.11,
+      "z": -1043.07,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxwcixf07z2wj",
+      "modele": "BAT-024",
+      "params": {},
+      "x": 212.96,
+      "y": 20.76,
+      "z": -854.81,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxwck2n9unsi5",
+      "modele": "BAT-013",
+      "params": {},
+      "x": 226.99,
+      "y": 24,
+      "z": -857.27,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxxbqdiwc9kc6",
+      "modele": "BAT-025",
+      "params": {},
+      "x": 597.69,
+      "y": 6.88,
+      "z": -553.19,
+      "rot": 5.4978
+    },
+    {
+      "id": "pose_mxxbqii23j4yl",
+      "modele": "BAT-017",
+      "params": {},
+      "x": 590.53,
+      "y": 17.13,
+      "z": -405.46,
+      "rot": 5.4978
+    },
+    {
+      "id": "pose_mxxm2mpm5p5gi",
+      "modele": "BAT-024",
+      "params": {},
+      "x": 564.28,
+      "y": 86.71,
+      "z": -281.69,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxxwzfruhxm61",
+      "modele": "BAT-024",
+      "params": {},
+      "x": -73.66,
+      "y": 51.62,
+      "z": -940.84,
+      "rot": 0
+    }
+  ],
+  "retraits": [
+    {
+      "ile": "grande-ile~4-3",
+      "id": 2667875913,
+      "kind": "saule",
+      "x": 262.32,
+      "z": -1411.05
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2744459819,
+      "kind": "buisson_fleuri",
+      "x": 31.27,
+      "z": -794.08
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2777074421,
+      "kind": "arbuste",
+      "x": 4.59,
+      "z": -793.65
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 850627913,
+      "kind": "arbuste",
+      "x": 11.13,
+      "z": -811.66
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2518598382,
+      "kind": "arbuste",
+      "x": 5.96,
+      "z": -815.71
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2372723393,
+      "kind": "rocher",
+      "x": -1.72,
+      "z": -803.34
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2808225850,
+      "kind": "arbuste",
+      "x": 34.38,
+      "z": -807.64
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1393573039,
+      "kind": "buisson_fleuri",
+      "x": 19.96,
+      "z": -798.78
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1898553976,
+      "kind": "arbuste",
+      "x": -18.62,
+      "z": -787.9
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3466555538,
+      "kind": "rocher",
+      "x": -21.19,
+      "z": -788.16
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3626428067,
+      "kind": "lavande",
+      "x": 11.73,
+      "z": -770.48
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3938267539,
+      "kind": "lavande",
+      "x": 15.49,
+      "z": -761.15
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1064760674,
+      "kind": "arbuste",
+      "x": 15.76,
+      "z": -755.46
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 869179373,
+      "kind": "rocher",
+      "x": 8.51,
+      "z": -743.17
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3308839486,
+      "kind": "buisson_fleuri",
+      "x": -16.71,
+      "z": -755.14
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3022175485,
+      "kind": "rocher",
+      "x": 20.15,
+      "z": -813.41
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2366338345,
+      "kind": "arbuste",
+      "x": 12.26,
+      "z": -834.85
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2584317537,
+      "kind": "arbuste",
+      "x": 32.88,
+      "z": -871.86
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3378865834,
+      "kind": "arbuste",
+      "x": 33.5,
+      "z": -836.74
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1121871192,
+      "kind": "arbre_pompon",
+      "x": -37.92,
+      "z": -804.07
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2841306250,
+      "kind": "buisson_fleuri",
+      "x": -46.91,
+      "z": -777.51
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3857387916,
+      "kind": "arbuste",
+      "x": -80.21,
+      "z": -745.96
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1573264571,
+      "kind": "arbre_pompon",
+      "x": 41.23,
+      "z": -773.27
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1299528930,
+      "kind": "buisson_fleuri",
+      "x": 42.85,
+      "z": -758.47
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 4280357182,
+      "kind": "arbuste",
+      "x": 2.17,
+      "z": -891.73
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 147872429,
+      "kind": "arbuste",
+      "x": -69.92,
+      "z": -872.77
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2850241149,
+      "kind": "arbre_pompon",
+      "x": 74.91,
+      "z": -813.52
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3949942101,
+      "kind": "arbre_pompon",
+      "x": 66.83,
+      "z": -867.52
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2866434030,
+      "kind": "arbuste",
+      "x": 86.03,
+      "z": -898.04
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1932958001,
+      "kind": "arbuste",
+      "x": 52.98,
+      "z": -887.03
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1376250112,
+      "kind": "arbuste",
+      "x": 47.62,
+      "z": -875.43
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 735226341,
+      "kind": "arbre_cerisier",
+      "x": -22.08,
+      "z": -692.71
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3031747889,
+      "kind": "arbre_pompon",
+      "x": -25.1,
+      "z": -687.84
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 833015536,
+      "kind": "arbre_fruitier",
+      "x": -34.64,
+      "z": -694.15
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 422555475,
+      "kind": "arbre_pompon",
+      "x": -36.1,
+      "z": -707.95
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 4228306039,
+      "kind": "souche",
+      "x": -31.82,
+      "z": -702.29
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 821432736,
+      "kind": "buisson_fleuri",
+      "x": -47.15,
+      "z": -701.32
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2986453580,
+      "kind": "arbuste",
+      "x": -7.85,
+      "z": -701.12
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 978355988,
+      "kind": "fougere",
+      "x": -21.11,
+      "z": -688.1
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3577170374,
+      "kind": "buisson_fleuri",
+      "x": -39.93,
+      "z": -688.22
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 4171506517,
+      "kind": "arbuste",
+      "x": -46.93,
+      "z": -688.45
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2879894672,
+      "kind": "buisson_fleuri",
+      "x": -22.77,
+      "z": -710.94
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1998815028,
+      "kind": "arbuste",
+      "x": -31.86,
+      "z": -712.68
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2828310712,
+      "kind": "buisson_fleuri",
+      "x": -21.83,
+      "z": -678.66
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3109741062,
+      "kind": "buisson_fleuri",
+      "x": -17.96,
+      "z": -677.2
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1588427721,
+      "kind": "arbuste",
+      "x": -11.32,
+      "z": -681.36
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3688485544,
+      "kind": "arbuste",
+      "x": 31.8,
+      "z": -635.15
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 95191806,
+      "kind": "arbuste",
+      "x": 31.17,
+      "z": -632.72
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3526081309,
+      "kind": "arbuste",
+      "x": -0.28,
+      "z": -664.93
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2747760616,
+      "kind": "arbuste",
+      "x": 2.47,
+      "z": -663.68
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 425151577,
+      "kind": "arbuste",
+      "x": 25.66,
+      "z": -646.96
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3034438038,
+      "kind": "arbuste",
+      "x": 12.38,
+      "z": -659.08
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 856825273,
+      "kind": "arbuste",
+      "x": 31.76,
+      "z": -646.19
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 845711671,
+      "kind": "arbuste",
+      "x": 7.23,
+      "z": -658.4
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1459842478,
+      "kind": "arbre_pompon",
+      "x": -19.59,
+      "z": -663.98
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 576646131,
+      "kind": "arbre_cerisier",
+      "x": -27.28,
+      "z": -667.62
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 45483769,
+      "kind": "arbre_pompon",
+      "x": -18.24,
+      "z": -655.46
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 52084407,
+      "kind": "arbre_pompon",
+      "x": 6.07,
+      "z": -706.18
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1586000799,
+      "kind": "arbre_pompon",
+      "x": 8.97,
+      "z": -699.45
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1800779210,
+      "kind": "arbre_pompon",
+      "x": 8.76,
+      "z": -685.91
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 60879030,
+      "kind": "arbre_pompon",
+      "x": 30.07,
+      "z": -675.77
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2086423088,
+      "kind": "arbre_pompon",
+      "x": 33.73,
+      "z": -666.91
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3734029230,
+      "kind": "arbre_pompon",
+      "x": 37.9,
+      "z": -661.72
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2416077217,
+      "kind": "arbre_pompon",
+      "x": 35.19,
+      "z": -658.48
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2788919851,
+      "kind": "arbre_pompon",
+      "x": 37.55,
+      "z": -657.43
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 4257373435,
+      "kind": "arbre_pompon",
+      "x": 44.46,
+      "z": -676.26
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1017949337,
+      "kind": "arbre_pompon",
+      "x": 40.71,
+      "z": -680.29
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 406813809,
+      "kind": "arbuste",
+      "x": 38.71,
+      "z": -683.82
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2336051919,
+      "kind": "arbuste",
+      "x": 44.31,
+      "z": -672.43
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 426849793,
+      "kind": "buisson_fleuri",
+      "x": 23.97,
+      "z": -690.3
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 833609648,
+      "kind": "buisson_fleuri",
+      "x": 16.62,
+      "z": -682.3
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 931008236,
+      "kind": "buisson_fleuri",
+      "x": 17.02,
+      "z": -678.67
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2010303492,
+      "kind": "arbuste",
+      "x": 23.76,
+      "z": -669.98
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1055069588,
+      "kind": "arbuste",
+      "x": 11.11,
+      "z": -679.81
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2240530087,
+      "kind": "buisson_fleuri",
+      "x": 20.73,
+      "z": -660.57
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 613182371,
+      "kind": "arbuste",
+      "x": 28.6,
+      "z": -649.31
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1621963789,
+      "kind": "arbuste",
+      "x": 34.86,
+      "z": -640.1
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1657872089,
+      "kind": "buisson_fleuri",
+      "x": 41.74,
+      "z": -643.59
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2714410430,
+      "kind": "arbre_pompon",
+      "x": -4.14,
+      "z": -652.77
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 351774616,
+      "kind": "arbre_pompon",
+      "x": -7.62,
+      "z": -650.92
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3900536828,
+      "kind": "arbre_cerisier",
+      "x": -4.38,
+      "z": -656.3
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 3766612826,
+      "kind": "arbuste",
+      "x": -0.79,
+      "z": -660.42
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2065521059,
+      "kind": "fougere",
+      "x": -10.49,
+      "z": -651.91
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2699952153,
+      "kind": "arbuste",
+      "x": -14.73,
+      "z": -646.58
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2980042036,
+      "kind": "arbuste",
+      "x": -3.51,
+      "z": -649.94
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2163095857,
+      "kind": "arbuste",
+      "x": -9.13,
+      "z": -641.9
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2581576638,
+      "kind": "arbuste",
+      "x": -6.29,
+      "z": -637.15
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 842958253,
+      "kind": "buisson_fleuri",
+      "x": -18.54,
+      "z": -629.85
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 540903071,
+      "kind": "arbuste",
+      "x": -26.72,
+      "z": -641.64
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 1803725685,
+      "kind": "arbuste",
+      "x": -35,
+      "z": -634.34
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2808738822,
+      "kind": "buisson_fleuri",
+      "x": -38.93,
+      "z": -634.7
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 964991283,
+      "kind": "buisson_fleuri",
+      "x": -12,
+      "z": -663.04
+    },
+    {
+      "ile": "grande-ile~3-4",
+      "id": 2604075665,
+      "kind": "rocher",
+      "x": 25.66,
+      "z": -786.28
+    }
+  ],
+  "lieux": []
+}

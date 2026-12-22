@@ -240,6 +240,19 @@ export function troncsProches(x, z, rayon, out = []) {
   return out;
 }
 
+// Obstacles dont le bord passe à moins de rayon (m, ≤ 8) de (x, z) : remplit out (vidé d'abord) et le renvoie
+export function obstaclesProches(x, z, rayon, out = []) {
+  out.length = 0;
+  near(x, z, (o) => {
+    const dx = o.x - x;
+    const dz = o.z - z;
+    const r = rayon + o.r;
+    if (dx * dx + dz * dz < r * r) out.push(o);
+    return false;
+  });
+  return out;
+}
+
 // Pans de mur grimpables (gameplay/poses.js, physique.js des bâtiments : escalade.murs), en coordonnées
 // absolues : segment a → b au nu du mur, normale n vers l'extérieur, bas, bord du toit à chaque bout (ya, yb),
 // débord, pente du toit vers l'intérieur. Même objet d'une image à l'autre tant que le bâtiment est posé.

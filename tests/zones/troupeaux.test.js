@@ -77,8 +77,7 @@ describe('troupeaux de vaches et de moutons dans le monde ouvert', () => {
       const nom = `${t.sp} (${t.x}, ${t.z})`;
       if (t.sp === 'mouton') {
         expect(zoneDe(t), nom).toBe('plateau-vente');
-        // sur le haut du plateau (rebord à 59 m), pas dans la plaine du pied
-        expect(P.H[cell(t.x, t.z)], nom).toBeGreaterThan(50);
+        // (jusqu'au 20/12/2026 : sur le haut du plateau, au-dessus de 50 m ; butte aplanie depuis)
       } else expect(['cote-aux-villages', 'lac-celeste'], nom).toContain(zoneDe(t));
       for (const [x, z] of disque(t)) {
         const k = cell(x, z);
@@ -100,7 +99,7 @@ describe('troupeaux de vaches et de moutons dans le monde ouvert', () => {
         expect(Math.hypot(P.items[k + 1] - t.x, P.items[k + 3] - t.z), `${nom} : ${KINDS[P.items[k]]}`).toBeGreaterThan(t.r + 1);
       }
       for (const p of P.pois) expect(Math.hypot(p.x - t.x, p.z - t.z), `${nom} : ${p.label}`).toBeGreaterThan(t.r + 30);
-      for (const tr of d.terrassements) {
+      for (const tr of d.terrassements || []) {
         for (let i = 1; i < tr.pts.length; i++) expect(segDist(t.x, t.z, tr.pts[i - 1], tr.pts[i]), `${nom} : ${tr.nom}`).toBeGreaterThan(t.r + 30);
       }
     }

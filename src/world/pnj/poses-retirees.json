@@ -1,0 +1,68 @@
+{
+  "note": "PNJ posés en mode Création, retirés du monde le 17/12/2026 à la demande de l'utilisateur ; pour les remettre, recopier « poses » dans src/world/poses.json",
+  "poses": [
+    {
+      "id": "pose_mx2bbh209twab",
+      "modele": "PNJ-034",
+      "params": {},
+      "x": 7.45,
+      "y": 22.21,
+      "z": -802.66,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx35d3855zv0z",
+      "modele": "PNJ-023",
+      "params": {},
+      "x": 2.37,
+      "y": 22.12,
+      "z": -768.02,
+      "rot": 5.4978
+    },
+    {
+      "id": "pose_mx35d7qadgzle",
+      "modele": "PNJ-023",
+      "params": {},
+      "x": 16.22,
+      "y": 21.92,
+      "z": -754.38,
+      "rot": 2.3562
+    },
+    {
+      "id": "pose_mx6ol1gaszppk",
+      "modele": "PNJ-027",
+      "params": {},
+      "x": 7.01,
+      "y": 0.99,
+      "z": 14.28,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxax709fnk4br",
+      "modele": "PNJ-048",
+      "params": {},
+      "x": 26.11,
+      "y": 21.85,
+      "z": -811.33,
+      "rot": 4.7124
+    },
+    {
+      "id": "pose_mxax76qfd8n9z",
+      "modele": "PNJ-039",
+      "params": {},
+      "x": 34.68,
+      "y": 21.87,
+      "z": -812.05,
+      "rot": 3.927
+    },
+    {
+      "id": "pose_mxax7ay0qtf3j",
+      "modele": "PNJ-039",
+      "params": {},
+      "x": 28.15,
+      "y": 21.85,
+      "z": -818.28,
+      "rot": 0
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { h, replay } from './dom.js';
 import { ICON } from './icons.js';
 import { MiniMap } from './minimap.js';
 import { Coeurs } from './coeurs.js';
+import { SousTitre } from './sousTitre.js';
 
 // Interface « objets physiques » : panneaux de bois, feuilles de papier, tampons.
 export class UI {
@@ -45,6 +46,7 @@ export class UI {
     this.minimap = new MiniMap(game);
     // jauge de vie en cœurs : seul élément permanent de l'interface épurée (voir setHud)
     this.coeurs = new Coeurs();
+    this.sousTitre = new SousTitre();
 
     this.toasts = h('div', { class: 'toasts' });
     // bandeau d'entrée de zone (nom de la région et sa devise)
@@ -55,8 +57,8 @@ export class UI {
     this.panelHost.addEventListener('pointerdown', (e) => {
       if (e.target === this.panelHost && this.panel?.dismissable !== false) this.closePanel();
     });
-    root.append(this.bubbleLayer, this.floatLayer, this.prompt, this.topLeft, this.topRight, this.compass, this.sailHud, this.minimap.canvas, this.bottom,
-      this.bottomRight, this.coeurs.el, this.toasts, this.zoneTitle, this.panelHost);
+    root.append(this.bubbleLayer, this.floatLayer, this.prompt, this.topLeft, this.topRight, this.compass, this.sailHud, this.minimap.el, this.bottom,
+      this.bottomRight, this.coeurs.el, this.sousTitre.el, this.toasts, this.zoneTitle, this.panelHost);
   }
 
   // ---------------------------------------------------------------------------
@@ -143,10 +145,13 @@ export class UI {
 
   // ---------------------------------------------------------------------------
   // Interface en jeu : 'epure' (le monde et les cœurs seulement ; panneaux, invites et messages à la
-  // demande) ou 'complet' (l'ancien HUD : coquillages, heure, boussole, boutons, mini-carte, barre rapide)
-  setHud(mode) {
+  // demande) ou 'complet' (l'ancien HUD : coquillages, heure, boussole, boutons, barre rapide) ; la mini-carte a son
+  // propre réglage, dans les deux
+  setHud(mode, minicarte = true) {
     this.epure = mode !== 'complet';
     this.root.dataset.hud = this.epure ? 'epure' : 'complet';
+    this.minicarte = minicarte;
+    this.root.dataset.minicarte = minicarte ? 'oui' : 'non';
   }
 
   setShells(n, delta = 0) {

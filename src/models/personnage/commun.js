@@ -34,10 +34,21 @@ export const mixHex = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b
 // matière se lit à la couleur (tenues d'avant la planche) ; jean, tricot et laine se plient aux jointures.
 export const MAT = Object.freeze({ tissu: 1, jean: 2, tricot: 3, laine: 4, cuir: 5, peau: 6, laiton: 7, gomme: 8, fil: 9 });
 
+// géométrie d'un triangle nul, avec les attributs du personnage
+function vide() {
+  const g = new THREE.BufferGeometry();
+  for (const [nom, k] of [['position', 3], ['normal', 3], ['color', 3], ['aId', 1], ['aTint', 1], ['aSway', 1], ['skinWeight', 4]]) g.setAttribute(nom, new THREE.Float32BufferAttribute(new Float32Array(3 * k), k));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(12), 4));
+  g.attributes.skinWeight.array.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  return g;
+}
+
 // Pièces regroupées par os, puis fusionnées avec leurs poids de peau
 export class Parts {
-  constructor() {
+  // modele : liste où noter les pièces prises dans le modèle renforcé (corps/sculpte.js, pose), sinon null
+  constructor(modele = null) {
     this.by = new Map();
+    this.modele = modele;
   }
 
   // un Builder par (os, masse) : l'id de contour suit la masse. tissu : pièces de tissu souple (pull,
@@ -54,6 +65,7 @@ export class Parts {
       b.bone = bone;
       b.tissu = tissu;
       b.poids = poids;
+      b.modele = this.modele;
       this.by.set(key, b);
     }
     return b;
@@ -117,6 +129,7 @@ export class Parts {
       g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
       geos.push(g);
     }
+    if (!geos.length) return vide(); // tout est dans le modèle renforcé
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     return merged;

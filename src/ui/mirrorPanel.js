@@ -1,7 +1,7 @@
 import { h, replay } from './dom.js';
 import { ICON, pieceIcon } from './icons.js';
 import {
-  SKINS, HAIR_COLORS, CLOTH_COLORS, CLOTH_NAMES, SHOE_COLORS, EYES, PIECES, piecesOf, sanitizeAvatar,
+  SKINS, HAIR_COLORS, CLOTH_COLORS, CLOTH_NAMES, SHOE_COLORS, BIJOU_COLORS, BIJOU_NAMES, EYES, PIECES, piecesOf, sanitizeAvatar,
 } from '../entities/character/avatar.js';
 
 // Le miroir : on change d'apparence en voyant son personnage en direct dans le monde.
@@ -23,10 +23,16 @@ function randomLook(av, owned) {
     topColor: randIndex(CLOTH_COLORS.length),
     bottom: pickOne(mine('bottom')),
     bottomColor: randIndex(CLOTH_COLORS.length),
+    head: Math.random() < 0.6 ? null : pickOne(mine('head')),
+    headColor: randIndex(CLOTH_COLORS.length),
     shoes: pickOne(mine('shoes')),
     shoesColor: randIndex(SHOE_COLORS.length),
     accessory: Math.random() < 0.2 ? null : pickOne(mine('accessory')),
     accessoryColor: randIndex(CLOTH_COLORS.length),
+    ears: Math.random() < 0.5 ? null : pickOne(mine('ears')),
+    earsColor: randIndex(BIJOU_COLORS.length),
+    wrist: Math.random() < 0.5 ? null : pickOne(mine('wrist')),
+    wristColor: randIndex(BIJOU_COLORS.length),
     back: Math.random() < 0.3 ? null : pickOne(mine('back')),
     backColor: randIndex(CLOTH_COLORS.length),
   };
@@ -115,11 +121,21 @@ export function openMirrorPanel(game, { first = false, tab = 'visage' } = {}) {
     } else {
       const own = owned();
       parts = [
+        section('Tête', chips(
+          [[null, 'Rien'], ...piecesOf('head').map((k) => [k, PIECES[k].name, { icon: pieceIcon(k, CLOTH_COLORS[draft.headColor]), locked: !own.has(k), price: PIECES[k].price }])],
+          draft.head,
+          (v) => { draft.head = v; },
+        ), draft.head ? dots(CLOTH_COLORS, draft.headColor, (i) => { draft.headColor = i; }, CLOTH_NAMES) : null),
         section('Accessoire', chips(
           [[null, 'Aucun'], ...piecesOf('accessory').map((k) => [k, PIECES[k].name, { icon: pieceIcon(k, CLOTH_COLORS[draft.accessoryColor]), locked: !own.has(k), price: PIECES[k].price }])],
           draft.accessory,
           (v) => { draft.accessory = v; },
         ), draft.accessory ? dots(CLOTH_COLORS, draft.accessoryColor, (i) => { draft.accessoryColor = i; }, CLOTH_NAMES) : null),
+        ...[['ears', 'Oreilles'], ['wrist', 'Poignet']].map(([slot, titre]) => section(titre, chips(
+          [[null, 'Rien'], ...piecesOf(slot).map((k) => [k, PIECES[k].name, { icon: pieceIcon(k, BIJOU_COLORS[draft[`${slot}Color`]]), locked: !own.has(k), price: PIECES[k].price }])],
+          draft[slot],
+          (v) => { draft[slot] = v; },
+        ), draft[slot] ? dots(BIJOU_COLORS, draft[`${slot}Color`], (i) => { draft[`${slot}Color`] = i; }, BIJOU_NAMES) : null)),
         section('Dos', chips(
           [[null, 'Aucun'], ...piecesOf('back').map((k) => [k, PIECES[k].name, { icon: pieceIcon(k, CLOTH_COLORS[draft.backColor]), locked: !own.has(k), price: PIECES[k].price }])],
           draft.back,

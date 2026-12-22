@@ -488,7 +488,8 @@ describe('L’Île Verte : exploration à pied (C02)', () => {
     }
   }, 30000);
 
-  it('signale l’escarpement du Plateau venté (REP-03) : infranchissable de face, contourné par une autre rampe', () => {
+  // escarpement du Plateau venté aplani le 20/12/2026 (demande de l'utilisateur) : contrôle gardé pour un retour de la butte
+  it.skipIf(!ILE_BY_ID.get('grande-ile').forme.reliefs.some((r) => r.t === 'plateau'))('signale l’escarpement du Plateau venté (REP-03) : infranchissable de face, contourné par une autre rampe', () => {
     // profil de (430, −701) au pied à (460, −722) sur la table : ~45 m de dénivelé
     const pied = nav.groundAt(430, -701).y;
     const haut = nav.groundAt(460, -722).y;

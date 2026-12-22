@@ -184,6 +184,11 @@ def tige_courbe(g, h, ecart=0.04, base=(0, 0)):
 
 
 # --------------------------------------------------------------------------- espèces
+# Taille des têtes (pétales, cœur, étamines) par rapport à la plante réelle : agrandies pour se lire dans le pré
+# du jeu (demande du 21/12 : « les pétales plus gros et visibles »), les tiges et les feuilles gardent leur taille.
+GROS = {"coquelicot": 1.4, "bleuet": 1.75, "marguerite": 1.6, "lupin": 1.3, "bouton_or": 1.85}
+
+
 def coquelicot(fin, graine=1):
     """Quatre pétales de soie froissée en coupe, capsule à étoile, couronne d'étamines noires ; un bouton penché."""
     g = random.Random(graine)
@@ -191,7 +196,7 @@ def coquelicot(fin, graine=1):
     h = g.uniform(0.46, 0.58)
     C, T = tube(P, "tige", tige_courbe(g, h, 0.05), 0.0023, 0.0016, P.n(10, 5), P.n(40, 6))
     pos, axe = tete(C, T, 0.25, g)
-    M = oriente(pos, axe, g.uniform(0, 6.3))
+    M = oriente(pos, axe, g.uniform(0, 6.3)) @ Matrix.Scale(GROS["coquelicot"], 4)
     boule(P, "coquelicot_bouton", M @ Matrix.Translation((0, 0, -0.004)), 0.0042, 0.0042, 0.003, P.n(12, 5), P.n(6, 2))
     tube(P, "coquelicot_bouton", [M @ Vector((0, 0, 0)), M @ Vector((0, 0, 0.006)), M @ Vector((0, 0, 0.012))], 0.0044, 0.0048, P.n(16, 6), P.n(4, 1))
     disque(P, "coquelicot_capsule", M @ Matrix.Translation((0, 0, 0.012)), 0.0056, 0.0014, P.n(24, 6), P.n(4, 1))
@@ -221,7 +226,7 @@ def bleuet(fin, graine=1):
     C2, T2 = tube(P, "tige_glauque", [m0, m0 + Vector((0.03, 0.01, 0.07)), m0 + Vector((0.05, 0.02, 0.15))], 0.0012, 0.001, P.n(6, 3), P.n(18, 3))
     for (cc, tt, taille) in ((C, T, 1.0), (C2, T2, 0.85)):
         pos, axe = tete(cc, tt, 0.2, g)
-        M = oriente(pos, axe, g.uniform(0, 6.3)) @ Matrix.Scale(taille, 4)
+        M = oriente(pos, axe, g.uniform(0, 6.3)) @ Matrix.Scale(taille * GROS["bleuet"], 4)
         boule(P, "involucre", M, 0.0046, 0.0046, 0.0062, P.n(16, 6), P.n(10, 3), ouverte=True)
         disque(P, "bleuet_coeur", M @ Matrix.Translation((0, 0, 0.0108)), 0.0042, 0.0022, P.n(16, 6), P.n(3, 1))
         n = P.n(9, 7)
@@ -246,7 +251,7 @@ def marguerite(fin, graine=1):
     h = g.uniform(0.45, 0.56)
     C, T = tube(P, "tige", tige_courbe(g, h, 0.035), 0.0019, 0.0015, P.n(8, 4), P.n(36, 6))
     pos, axe = tete(C, T, 0.35, g)
-    M = oriente(pos, axe, g.uniform(0, 6.3))
+    M = oriente(pos, axe, g.uniform(0, 6.3)) @ Matrix.Scale(GROS["marguerite"], 4)
     boule(P, "involucre", M @ Matrix.Translation((0, 0, -0.003)), 0.0078, 0.0078, 0.0022, P.n(18, 8), P.n(6, 2))
     disque(P, "marguerite_disque", M @ Matrix.Translation((0, 0, 0.0014)), 0.0086, 0.0042, P.n(32, 10), P.n(6, 2))
     n = P.n(22, 18)
@@ -278,7 +283,7 @@ def lupin(fin, graine=1):
         n = 7 if f0 < 0.5 else 6 if f0 < 0.8 else 5
         for f in range(n):
             phi = f * 2 * math.pi / n + k * 0.45 + g.uniform(-0.15, 0.15)
-            M = oriente(q, tg, phi) @ Matrix.Scale(s * g.uniform(0.95, 1.25), 4)
+            M = oriente(q, tg, phi) @ Matrix.Scale(s * g.uniform(0.95, 1.25) * GROS["lupin"], 4)
             if f0 > 0.82:  # boutons : petites gouttes serrées
                 boule(P, "lupin_bouton", oriente(M @ Vector((0.006, 0, 0)), (M.to_3x3() @ Vector((0.6, 0, 0.8))).normalized()), 0.0028, 0.0028, 0.004, P.n(8, 4), P.n(5, 2))
                 continue
@@ -314,7 +319,7 @@ def bouton_or(fin, graine=1):
         tiges.append((*tube(P, "tige", [p0, p0 + d * 0.025 + Z * 0.05, p0 + d * 0.045 + Z * (0.12 - k * 0.04)], 0.001, 0.0009, P.n(6, 3), P.n(14, 3)), 0.85))
     for cc, tt, taille in tiges:
         pos, axe = tete(cc, tt, 0.3, g)
-        M = oriente(pos, axe, g.uniform(0, 6.3)) @ Matrix.Scale(taille, 4)
+        M = oriente(pos, axe, g.uniform(0, 6.3)) @ Matrix.Scale(taille * GROS["bouton_or"], 4)
         boule(P, "tige", M @ Matrix.Translation((0, 0, -0.002)), 0.0026, 0.0026, 0.002, P.n(10, 5), P.n(4, 2))
         disque(P, "bouton_or_coeur", M @ Matrix.Translation((0, 0, 0.0016)), 0.0032, 0.0022, P.n(16, 6), P.n(3, 1))
         couronne(P, "bouton_or_etamines", M, 0.0026, 0.0048, 0.0034, P.n(18, 6), 0.0012)

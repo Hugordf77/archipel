@@ -43,20 +43,27 @@ export function cropPlan(P, sec) {
     items.push(P.items[k], x, P.items[k + 2], z, P.items[k + 4], P.items[k + 5], P.items[k + 6]);
     ids.push(P.ids[q]);
   }
-  // rivières qui touchent le carré (+ 16 m), points recentrés ; on coupe ce qui sort trop loin
+  // rivières qui touchent le carré (+ 16 m), points recentrés ; on coupe ce qui sort trop loin. Une rivière
+  // qui longe le bord peut sortir de la marge puis y revenir : chaque passage donne son tronçon (20/12/2026 :
+  // seul le premier était gardé, le lit manquait d'un côté du raccord, tests/zones/raccords-grande-ile.test.js)
   const rivers = [];
   for (const rv of P.rivers) {
-    const pts = [];
+    let pts = [];
     let inside = false;
+    const fin = () => {
+      if (inside && pts.length >= 8) rivers.push({ id: rv.id, end: rv.end, pts: Float32Array.from(pts) });
+      pts = [];
+      inside = false;
+    };
     for (let a = 0; a < rv.pts.length; a += 4) {
       const x = rv.pts[a] - cx;
       const z = rv.pts[a + 1] - cz;
       const near = Math.abs(x) < half + 16 && Math.abs(z) < half + 16;
       if (near) inside = true;
       if (near || (pts.length && Math.abs(x) < half + 40 && Math.abs(z) < half + 40)) pts.push(x, z, rv.pts[a + 2], rv.pts[a + 3]);
-      else if (pts.length) break;
+      else if (pts.length) fin();
     }
-    if (inside && pts.length >= 8) rivers.push({ id: rv.id, end: rv.end, pts: Float32Array.from(pts) });
+    fin();
   }
   // lacs : cases de la grille de section ; clip : cases dessinées (le carré seulement)
   const lakes = [];
@@ -102,8 +109,14 @@ export function cropPlan(P, sec) {
     tmax: half / 64,
     ox: cx,
     oz: cz,
+    ax: (P.ax || 0) + cx,
+    az: (P.az || 0) + cz,
     H,
     A: crop(P.A, Uint8Array),
+    // masque de la couche d'édition (aperçu du pinceau sur le fil principal, gen/edition.js)
+    M: crop(P.M, Uint8Array),
+    Me: P.Me && crop(P.Me, Uint8Array),
+    Hb: crop(P.Hb, Float32Array),
     Z: crop(P.Z, Uint8Array),
     C: crop(P.C, Float32Array, 3),
     B: crop(P.B, Uint8Array),
@@ -114,7 +127,8 @@ export function cropPlan(P, sec) {
     falls,
     pois,
     micro: [],
-    paths: [],
+    // sentiers et chemins qui touchent la section, recentrés
+    paths: (P.paths || []).map((p) => ({ ...p, pts: p.pts.map((v, k) => v - (k % 2 ? cz : cx)) })).filter((p) => p.pts.some((v, k) => k % 2 === 0 && Math.abs(v) < ext + 8 && Math.abs(p.pts[k + 1]) < ext + 8)),
     pathParts: [],
     landing: null,
     items: Float32Array.from(items),

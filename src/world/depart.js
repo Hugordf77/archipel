@@ -18,6 +18,16 @@ export const MOBILIER = {
   lanternes: [[3.2, -724.5], [10.6, -719], [-11, -719]],
 };
 
+// golem de pierre (entities/golem/Golem.js), gardien de la ville, sur le replat à gauche de l'entrée sud ; face
+// au sud, un peu tourné vers le départ ; hauteur en mètres (les maisons en font 7 à 9)
+export const GOLEM = { x: -19, z: -742, rot: 0.4, hauteur: 18 };
+// sa ronde (entities/golem/marche.js) : boucle fermée dans la plaine à l'ouest du départ, [x, z] dans le sens de la marche ;
+// haltes : part de la ronde (0 à 1) et durée (s). Aucun chêne à moins de 16 m (scripts/modeles/chene/planter.mjs)
+export const RONDE_GOLEM = {
+  points: [[-25, -730], [-34, -745], [-46, -752], [-59, -748], [-68, -736], [-73, -717], [-71, -698], [-62, -683], [-50, -676], [-37, -680], [-28, -692], [-23, -711]],
+  haltes: [{ part: 0, duree: 9 }, { part: 0.5, duree: 12 }],
+};
+
 // port du joueur, sur la plage sud de la Grande Île : ponton (STR-002, le long de z), mouillage du bateau.
 // Les zones des bateaux (BOATS.zone) et le rappel de tempête se mesurent d'ici
 export const PORT = {

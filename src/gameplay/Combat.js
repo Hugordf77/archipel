@@ -1,4 +1,5 @@
-// Épée du joueur dans le monde : arc de la lame image par image, traînée, herbe fauchée, cibles touchées.
+// Épée du joueur dans le monde : arc de la lame image par image, traînée, herbe fauchée, cibles touchées, et ce que
+// la lame heurte vraiment (contactLame.js) avec ses effets visibles (effetsCoup.js).
 // Les gestes viennent du moteur (locomotion/motor.js) et des poses (locomotion/combatPose.js).
 //
 // Cibles : rien n'en crée encore (pas d'ennemis). Un futur système inscrit les siennes par `cibles.add({ x, y, z,
@@ -6,9 +7,11 @@
 // Le joueur est intouchable quand `player.invincible` est vrai (fenêtre d'une esquive).
 import * as THREE from 'three';
 import { groundAt } from '../world/navigation.js';
-import { arcLame, ciblesTouchees } from '../entities/locomotion/arcLame.js';
+import { arcLame, ciblesTouchees, reserveArc } from '../entities/locomotion/arcLame.js';
 import { TraineeLame } from '../entities/character/traineeLame.js';
 import { freezeMotor } from '../entities/locomotion/motor.js';
+import { ContactLame } from './contactLame.js';
+import { EffetsCoup, FORCE } from './effetsCoup.js';
 
 const FAUCHE_HAUT = 1.35; // m au-dessus du sol : plus haut, la lame passe au-dessus de l'herbe
 const FAUCHE_RAYON = 0.65; // m autour du bout de la lame (grille de coupe de 0,5 m)
@@ -35,6 +38,14 @@ export class Combat {
     this.cibles = new Set();
     this.touches = []; // cibles touchées par le coup en cours
     this.trainee = new TraineeLame();
+    this.contact = new ContactLame(game);
+    this.effets = new EffetsCoup(game);
+    this.arc = reserveArc();
+    this.force = 1;
+    this.onContact = (c) => {
+      this.dernier = c; // dernier contact (tests, mise au point)
+      this.effets.impact(c, this.force);
+    };
     this.avant = segment();
     this.apres = segment();
     this.deja = new Set();
@@ -51,6 +62,7 @@ export class Combat {
     this.game.player.epeeT = 0;
     this.game.character.epee.ranger();
     this.trainee.vider();
+    if (this.game.pipeline) this.game.pipeline.air = null;
     this.avant.ok = false;
   }
 
@@ -61,6 +73,7 @@ export class Combat {
     const pied = (p.mode === 'free' || p.mode === 'goto') && !g.airRide?.riding && !g.creation?.actif;
     if (!pied) {
       if (c.epee.sortie || this.avant.ok) this.ranger();
+      this.effets.update(dt);
       return;
     }
     const L = p.loco;
@@ -79,18 +92,26 @@ export class Combat {
       this.touches.length = 0;
       this.fauche[0] = this.fauche[1] = Infinity;
       this.herbe = 0;
+      this.contact.nouveau();
+      this.force = FORCE[(L.state === 'SLASH' ? L.coup : 5) - 1] ?? 1;
     }
     const active = S.ok && lameActive(L);
-    if (!L.gel) this.trainee.vieillir(dt);
+    if (L.state === 'SLASH' || L.state === 'LEAP' || L.state === 'SLAM') this.contact.preparer(p.pos, active || this.active);
+    if (!L.gel) {
+      this.trainee.vieillir(dt);
+      this.effets.update(dt);
+    }
     // l'image où la frappe finit compte encore : la lame y a fait son dernier bout d'arc
     if ((active || this.active) && S.ok && this.avant.ok && !L.gel) {
-      const arc = arcLame(this.avant, S);
+      const arc = arcLame(this.avant, S, this.arc);
       this.trainee.ajouter(arc, dt);
+      this.effets.souffle(arc, this.avant, dt, this.force);
+      this.contact.chercherContacts(arc, this.avant, dt, this.onContact, L.state === 'SLAM');
       this.faucher(arc);
       this.toucher(arc, L);
     }
     this.active = active;
-    this.trainee.dessiner(p.pos);
+    this.trainee.dessiner(p.pos, g.pipeline, g.camera, 0.6 + 0.4 * this.force);
     this.apres = this.avant;
     this.avant = S;
   }
@@ -107,6 +128,7 @@ export class Combat {
       this.fauche[0] = x;
       this.fauche[1] = z;
       const part = H.cut(x, z, FAUCHE_RAYON);
+      this.game.petiteFaune?.effrayer(x, z, FAUCHE_RAYON + 1.2);
       // un seul bruissement par coup
       if (part > 0.15 && this.herbe === 0) this.game.audio?.grassCut?.(part);
       this.herbe = Math.max(this.herbe, part);

@@ -251,6 +251,14 @@ export class Chemins {
     }
   }
 
+  // style de la case qui couvre (x, z), ou null
+  styleEn(x, z) {
+    for (const c of this.calques.values()) {
+      if (c.cases.size && c.cases.has(cleCase(Math.floor(x / c.taille), Math.floor(z / c.taille)))) return c.style;
+    }
+    return null;
+  }
+
   // vrai si (x, z) est sous une case
   couvre(x, z) {
     for (const c of this.calques.values()) {

@@ -139,12 +139,12 @@ describe('Raccords des sections de la Grande Île (P01)', () => {
   });
 });
 
-// Grande Île (grande-ile~6-2) et Volcan endormi (volcan-endormi~2-2) : leurs carrés se recouvrent sur
-// 148 m × 464 m, terre du volcan sur fond de mer de la Grande Île. Toutes les sections des deux îles sont
+// Grande Île (grande-ile~6-2) et Volcan endormi (volcan-endormi~0-3 depuis que l'île du volcan a été reculée au
+// nord-est le 20/12/2026 ; avant : ~2-2) : leurs carrés se recouvrent sur 488 m × 428 m. Toutes les sections des deux îles sont
 // chargées, dans un ordre puis dans l'autre ; on échantillonne au mètre le recouvrement des deux sections.
 describe('Îles sectionnées qui se recouvrent (Grande Île et Volcan endormi)', () => {
   const A = 'grande-ile~6-2';
-  const B = 'volcan-endormi~2-2';
+  const B = 'volcan-endormi~0-3';
   let cas;
 
   beforeAll(async () => {

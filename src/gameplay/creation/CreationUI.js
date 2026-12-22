@@ -198,12 +198,15 @@ export class CreationUI {
     // le panneau garde la souris : pas de clic ni de glisser dans le monde à travers lui
     for (const ev of ['pointerdown', 'wheel']) p.addEventListener(ev, (e) => e.stopPropagation());
     const titre = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px');
-    titre.append(el('div', 'font-weight:700', 'Mode Création'), bouton('Revenir à l’aventure (K)', () => this.c.sortir(), `background:${MENTHE};color:#2e3a36`));
+    // depuis la carte 3D (Atelier) : le pinceau seul, ni autres outils ni vol
+    const carte = !!this.c.game.carte3d?.actif;
+    if (carte) this.bandeau?.remove();
+    titre.append(el('div', 'font-weight:700', carte ? 'Atelier du monde' : 'Mode Création'), bouton(carte ? 'Revenir à la carte (K)' : 'Revenir à l’aventure (K)', () => this.c.sortir(), `background:${MENTHE};color:#2e3a36`));
     p.append(titre);
     // outils
     const outils = el('div', 'margin:4px 0 8px');
     this.btnOutils = {};
-    for (const [id, nom] of [['selection', '1 · Sélection'], ['pose', '2 · Pose'], ['chemins', '3 · Chemins'], ['pnj', '4 · PNJ'], ['ciel', '5 · Ciel']]) {
+    for (const [id, nom] of [['selection', '1 · Sélection'], ['pose', '2 · Pose'], ['chemins', '3 · Chemins'], ['pnj', '4 · PNJ'], ['ciel', '5 · Ciel'], ['monde', '6 · Monde']]) {
       const b = bouton(nom, () => this.c.choisirOutil(id));
       this.btnOutils[id] = b;
       outils.append(b);
@@ -230,6 +233,7 @@ export class CreationUI {
     vol.append(ligneV, coll, el('div', 'opacity:.7;font-size:12px;margin-top:3px', 'ZQSD voler · Espace monter · C descendre · Maj turbo · Alt lent · Page ↑↓ vitesse'));
     p.append(vol);
     // contenu de l'outil
+    if (carte) outils.style.display = vol.style.display = 'none';
     this.zone = el('div', 'padding:6px 0;border-top:1px solid rgba(255,255,255,.12)');
     p.append(this.zone);
     // historique
@@ -279,6 +283,7 @@ export class CreationUI {
     else if (this.c.outil === 'pose') this.zonePose();
     else if (this.c.outil === 'pnj') this.zonePnj();
     else if (this.c.outil === 'ciel') this.c.ciel.zone(this.zone);
+    else if (this.c.outil === 'monde') this.c.monde.zone(this.zone);
     else this.zoneChemins();
   }
 

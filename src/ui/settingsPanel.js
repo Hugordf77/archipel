@@ -90,7 +90,7 @@ export function openSettingsPanel(game, tab = 'image') {
         game.applySettings();
         save();
       }),
-      slider('Habitants', s.pnj ?? 1, { min: 0.5, max: 12, step: 0.5, fmt: (v) => `× ${v}`, onInput: (v) => { s.pnj = v; game.applySettings(); save(); } }),
+      ...(game.habitants?.presents ? [slider('Habitants', s.pnj ?? 1, { min: 0.5, max: 12, step: 0.5, fmt: (v) => `× ${v}`, onInput: (v) => { s.pnj = v; game.applySettings(); save(); } })] : []),
     ];
   };
 
@@ -107,7 +107,9 @@ export function openSettingsPanel(game, tab = 'image') {
       ...rows,
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { game.toggleMute(); renderAll(); } }, game.audio?.muted ? 'Réactiver le son' : 'Couper le son (N)'),
         h('button', { class: 'btn small ghost', onclick: () => game.audio?.chime('end') }, 'Écouter le carillon')),
-      h('p', { class: 'muted' }, 'Illumoria accompagne l’exploration en boucle. Les vagues, le vent, les oiseaux, les grillons, la pluie et les effets restent générés en direct.'),
+      h('p', { class: 'muted' }, 'La musique change avec le moment : exploration, nuit, mer, vol, golem. Les vagues, le vent, les oiseaux, les grillons, la pluie et les effets restent générés en direct.'),
+      h('p', { class: 'muted' }, 'Musique : Scott Buckley (Amberlight, Reawakening, Adrift Among Infinite Stars, Beautiful Oblivion, Bring Me The Sky, Pathfinder), CC-BY 4.0, www.scottbuckley.com.au'), // crédit exigé par la licence
+      h('p', { class: 'muted' }, 'Voix de l’enfant : ', h('span', { lang: 'ja' }, 'VOICEVOX:白上虎太郎')), // crédit exigé par la licence de la voix
     ];
   };
 
@@ -232,12 +234,18 @@ export function openSettingsPanel(game, tab = 'image') {
     return [
       ...mode,
       h('div', { class: 'section-label' }, 'Interface en jeu'),
-      choice([['epure', 'Épurée (cœurs seuls)'], ['complet', 'Complète']], s.hud === 'complet' ? 'complet' : 'epure', (v) => {
+      choice([['epure', 'Épurée (cœurs et mini-carte)'], ['complet', 'Complète']], s.hud === 'complet' ? 'complet' : 'epure', (v) => {
         s.hud = v;
         game.applySettings();
         save();
       }),
-      h('p', { class: 'muted' }, 'Épurée : rien à l\'écran que le monde et tes cœurs ; inventaire (I), carte (M), journal (J), réglages (P) et son (N) s\'ouvrent par leurs touches. Complète : coquillages, heure, boussole, boutons, mini-carte, barre rapide et aide des touches.'),
+      h('p', { class: 'muted' }, 'Épurée : rien à l\'écran que le monde, tes cœurs et la mini-carte ; inventaire (I), carte (M), journal (J), réglages (P) et son (N) s\'ouvrent par leurs touches. Complète : coquillages, heure, boussole, boutons, barre rapide et aide des touches.'),
+      h('div', { class: 'section-label' }, 'Mini-carte'),
+      choice([[true, 'Affichée'], [false, 'Masquée']], s.minicarte !== false, (v) => {
+        s.minicarte = v;
+        game.applySettings();
+        save();
+      }),
       h('div', { class: 'section-label' }, 'Sensation'),
       choice([['realiste', 'Élan réaliste'], ['reactif', 'Réactif']], s.motion.profile, (v) => {
         s.motion.profile = v;

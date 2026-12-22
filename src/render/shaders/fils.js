@@ -5,6 +5,8 @@
 // (entities/character/filaments.js), portée par sa mèche guide simulée (uGuides : NOEUDS points au repos puis
 // NOEUDS points du moment, une rangée par mèche). Un ruban ne descend jamais sous une largeur d'un pixel environ :
 // de loin, moins de filaments, plus larges (Filaments.avantRendu).
+// Un cheveu suit sa mèche avec son propre retard (colonnes 14 à 20 : la mèche en retard) : ils s'ouvrent en éventail quand
+// la tête bouge, et se rejoignent au calme. DUVET : ruban plus large, fondu d'un bord à l'autre (cheveux fous, flous).
 import { CURVE } from './chunks.js';
 import { NB_MECHES } from './cheveux.js';
 
@@ -38,6 +40,9 @@ varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying vec3 vColor;
 varying float vViewDist;
+#ifdef DUVET
+varying vec3 vRuban; // en travers (−1 à 1), le long (0 à 1), part du pixel couverte
+#endif
 vec3 noeud(int m, int i) { return texelFetch(uGuides, ivec2(i, m), 0).xyz; }
 // courbe guide m en t (Catmull-Rom sur 7 nœuds) : o = 0 au repos, 7 maintenant
 void guide(int m, int o, float t, out vec3 P, out vec3 D) {
@@ -77,6 +82,14 @@ void main() {
   vec3 t1;
   guide(m, 0, t, c0, t0);
   guide(m, 7, t, c1, t1);
+  vec3 c2;
+  vec3 t2;
+  guide(m, 14, t, c2, t2);
+  // son retard et sa souplesse, à lui
+  float lent = fract(aNor.w * 7.31 + aTeinte.w * 3.17);
+  c1 = mix(c1, c2, lent);
+  t1 = normalize(mix(t1, t2, lent));
+  c1 += (c1 - c0) * (fract(aNor.w * 13.7) - 0.4) * 0.3 * s;
   vec3 q = c1 + porte(t0, t1, p - c0);
   T = porte(t0, t1, T);
   vec3 n = normalize(porte(t0, t1, aNor.xyz));
@@ -90,7 +103,13 @@ void main() {
   vec3 cote = normalize(cross(Tw, V) + vec3(1e-6));
   // largeur : pleine au pied, effilée à la pointe ; jamais sous un pixel environ
   float w = aP3.w * uEpais * (1.0 - 0.8 * smoothstep(0.45, 1.0, s));
-  w = max(w, uPixel * dist * mix(0.5, 0.3, smoothstep(0.7, 1.0, s)));
+  w = max(w, uPixel * dist * 0.62); // plus fin, il se casserait en pointillés sur le ciel
+  #ifdef DUVET
+  // flou : le ruban déborde le cheveu (au moins 1,6 pixel de part et d'autre) et s'efface d'autant
+  float flou = max(w * 2.2, uPixel * dist * 1.6);
+  vRuban = vec3(position.x, s, clamp(aP3.w * 2.4 / flou, 0.22, 1.0));
+  w = flou;
+  #endif
   wp.xyz += cote * position.x * w;
   vec3 Nw = normalize(mat3(modelMatrix) * n);
   vWorldPos = wp.xyz;

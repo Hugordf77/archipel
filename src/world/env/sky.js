@@ -1,10 +1,15 @@
 import * as THREE from 'three';
-import { U, nextId } from '../../core/globals.js';
+import { U } from '../../core/globals.js';
 import { NOISE, MRT_OUT } from '../../render/shaders/chunks.js';
-import { buildClumpGeometry } from '../../render/foliage.js';
-import { cloudAtlas } from '../../render/textures.js';
 import { FS_VERT } from '../../render/shaders/post.js';
-import { genererVoute, ETOILES_COULEURS } from './voute.js';
+import { genererVoute, versVoute, ETOILES_COULEURS, GALAXIES } from './voute.js';
+import { Aurores, AURORE_LIRE, peindreGalaxies } from './nuitCeleste.js';
+import { Nuages, NUAGES_LIRE } from './nuages.js';
+import { majOmbresNuages } from './ombresNuages.js';
+
+// LE CIEL : un dôme (air, astres, étoiles) et les nuages en volume (nuages.js), lus et colorés dans le même shader.
+// Deux airs selon le style de rendu : peint (dégradé brossé, couleurs d'affichage) et réaliste (lumière linéaire
+// HDR : diffusion selon l'épaisseur d'air traversée, soleil éblouissant, lune en relief).
 
 // Le monde courbé fait plonger l'horizon sous l'horizontale. Le ciel est donc
 // exprimé dans un « espace ciel » relevé de uHorizonDip : l'horizon peint
@@ -16,15 +21,10 @@ vec3 toSkySpace(vec3 d) {
   vec2 hz = normalize(d.xz + vec2(1e-5));
   return vec3(hz.x * cos(el), sin(el), hz.y * cos(el));
 }
-vec3 fromSkySpace(vec3 d) {
-  float el = asin(clamp(d.y, -1.0, 1.0)) - uHorizonDip;
-  vec2 hz = normalize(d.xz + vec2(1e-5));
-  return vec3(hz.x * cos(el), sin(el), hz.y * cos(el));
-}
 `;
 
 // ---------------------------------------------------------------------------
-// Dôme céleste peint : dégradé brossé, soleil, lune, étoiles
+// Dôme céleste : air, soleil, lune, étoiles, nuages
 // ---------------------------------------------------------------------------
 const skyVert = /* glsl */ `
 varying vec3 vDir;
@@ -49,8 +49,10 @@ uniform float uStars;
 uniform float uNight;
 uniform float uTime;
 uniform float uRain;
-uniform vec3 uCloudLit;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
 uniform vec3 uCloudShade;
+${NUAGES_LIRE}
 // éclairs rouges de la tornade (tornade.js) : lueur du ciel dans sa direction
 uniform float uEclair;
 uniform vec3 uEclairPos;
@@ -67,7 +69,28 @@ uniform vec4 uBerger;
 uniform vec3 uFilA;
 uniform vec3 uFilB;
 uniform vec2 uFilT;
+// grandes galaxies (voute.js, portraits de nuitCeleste.js) : deux axes tangents divisés par le rayon, portrait et force
+#define GALAXIES ${GALAXIES.length}
+uniform sampler2D uGalTex;
+uniform vec3 uGalD[GALAXIES];
+uniform vec3 uGalX[GALAXIES];
+uniform vec3 uGalY[GALAXIES];
+uniform vec2 uGalP[GALAXIES];
+${AURORE_LIRE}
 varying vec3 vDir;
+
+vec3 galaxies(vec3 v) {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < GALAXIES; i++) {
+    if (dot(v, uGalD[i]) < 0.9) continue;
+    vec2 q = vec2(dot(v, uGalX[i]), dot(v, uGalY[i]));
+    if (max(abs(q.x), abs(q.y)) >= 1.0) continue;
+    // niveau réduit choisi à la main : un pixel du ciel couvre tant de points du portrait
+    float lod = max(log2(256.0 * uPxAngle * length(uGalX[i])), 0.0);
+    c += textureLod(uGalTex, vec2((q.x * 0.5 + 0.5 + uGalP[i].x) / 3.0, q.y * 0.5 + 0.5), lod).rgb * uGalP[i].y;
+  }
+  return c;
+}
 
 // Une couche d'étoiles : au plus une étoile par cellule d'une grille posée sur la sphère de rayon n,
 // gardée seulement si elle tombe loin des bords de sa cellule (jamais coupée). Rayon en pixels (taille
@@ -87,11 +110,12 @@ vec4 etoiles(vec3 v, float n, float proba, float densite, float rMax, float bMin
   float vis = smoothstep(seuil, seuil + 0.2, uStars);
   if (vis <= 0.0) return vec4(0.0);
   float marge = 0.2 / (n * uPxAngle);
-  float r = min(mix(0.5, rMax, b), marge - 0.9);
+  float r = min(mix(0.5, rMax, b) * mix(1.0, 0.62, uStyle), marge - 0.9);
   vec3 o = v - sd;
   float dpx = length(o) / uPxAngle;
   float s = smoothstep(r + 0.9, max(r - 0.7, 0.0), dpx);
-  if (b > 0.75 && marge > 3.0) {
+  // branches : en peint seulement, une vraie étoile n'en a pas
+  if (b > 0.75 && marge > 3.0 && uStyle < 0.5) {
     vec3 t1 = normalize(cross(sd, abs(sd.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec2 p = vec2(dot(o, t1), dot(o, cross(sd, t1))) / uPxAngle;
     float L = min(r * 3.2, marge - 0.5);
@@ -109,9 +133,8 @@ vec4 etoiles(vec3 v, float n, float proba, float densite, float rMax, float bMin
   return vec4(tint * a, a);
 }
 
-void main() {
-  float masque = 0.0;
-  vec3 d = toSkySpace(normalize(vDir));
+// AIR PEINT : dégradé brossé en couleurs d'affichage, grand disque, croissant de lune
+vec3 airPeint(vec3 d, inout float masque) {
   float h = d.y;
   float az = atan(d.z, d.x);
   // traits horizontaux comme des coups de brosse
@@ -161,22 +184,134 @@ void main() {
   vec3 offs = normalize(uMoonDir + vec3(0.009, 0.006, 0.0));
   float bite = smoothstep(0.99955, 0.9997, dot(d, offs));
   col = mix(col, vec3(1.0, 0.97, 0.86), moon * (1.0 - bite * 0.9) * uNight);
-  col += vec3(0.6, 0.7, 1.0) * pow(max(moonAmt, 0.0), 80.0) * 0.3 * uNight;
+  return col + vec3(0.6, 0.7, 1.0) * pow(max(moonAmt, 0.0), 80.0) * 0.3 * uNight;
+}
+
+// épaisseur d'air traversée selon la hauteur (Kasten et Young) : 1 au zénith, 38 à l'horizon
+float masseAir(float h) {
+  float e = max(asin(clamp(h, -1.0, 1.0)), 0.0);
+  return 1.0 / (sin(e) + 0.50572 * pow(e * 57.29578 + 6.07995, -1.6364));
+}
+float henyey(float c, float g) { return (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5); }
+float soleilBas() { return smoothstep(0.42, -0.02, uSunSkyDir.y); }
+
+// AIR RÉALISTE (lumière linéaire) : du zénith (air mince, bleu profond) à l'horizon (air épais, presque blanc) selon
+// l'épaisseur traversée. Le jour, le bleu se charge le premier, puis le vert, puis le rouge ; au crépuscule, la
+// lumière arrive déjà rougie : l'ordre s'inverse et donne l'orange, le pêche, le mauve puis le bleu.
+vec3 airReel(vec3 d) {
+  float jour = 1.0 - uNight;
+  float bas = soleilBas();
+  float creux = 1.0 - uRain * 0.75;
+  float m = masseAir(d.y);
+  vec3 beta = mix(vec3(0.085, 0.14, 0.32), vec3(0.11, 0.08, 0.07), bas * creux);
+  vec3 f = 1.0 - exp(-beta * (m - 1.0));
+  vec3 zenith = versLin(uSkyTop) * mix(mix(vec3(0.36, 0.4, 0.6), vec3(0.34, 0.48, 0.66), bas), vec3(0.44, 0.47, 0.37), uNight);
+  vec3 horizon = versLin(uSkyHorizon) * mix(mix(vec3(0.9, 0.9, 1.04), vec3(0.95), bas), vec3(0.72, 0.7, 0.6), uNight);
+  // côté de l'astre : l'horizon s'embrase ; à l'opposé : bande rosée (ceinture de Vénus) sur l'ombre bleue de la Terre
+  float az = dot(normalize(d.xz + 1e-5), normalize(uSunSkyDir.xz + 1e-5));
+  float tw = bas * creux * smoothstep(0.95, 0.35, uNight);
+  horizon = mix(horizon, versLin(uSunGlow) * vec3(1.25, 0.95, 0.7), tw * pow(az * 0.5 + 0.5, 3.0) * 0.85);
+  float anti = tw * smoothstep(0.1, -0.9, az);
+  vec3 gris = vec3(dot(horizon, vec3(0.3333)));
+  horizon = mix(horizon, gris * vec3(1.15, 0.82, 1.0), anti * 0.6);
+  vec3 col = mix(zenith, horizon, f);
+  col = mix(col, gris * vec3(0.5, 0.58, 0.95), anti * smoothstep(0.09, 0.0, d.y) * smoothstep(0.12, -0.02, uSunSkyDir.y) * 0.7);
+  // brume éclairée autour du soleil : diffusion vers l'avant, plus forte quand l'air est épais
+  float c = dot(d, uSunSkyDir);
+  float hg = henyey(c, 0.76) * 0.028 + henyey(c, 0.93) * 0.0035;
+  vec3 teinte = mix(versLin(uSunColor), versLin(uSunGlow), 0.25 + 0.65 * bas);
+  col += teinte * hg * mix(0.35, 1.0, 1.0 - exp(-0.25 * m)) * mix(0.75, 1.1, bas) * smoothstep(0.9, 0.2, uNight) * (1.0 - uRain * 0.85);
+  return col;
+}
+
+// le soleil : petit disque bien plus clair que le blanc (le halo de la composition l'épanouit), rougi par l'air
+vec3 soleilReel(vec3 d) {
+  const float R = 0.0135;
+  float a = length(d - uSunSkyDir);
+  float disque = smoothstep(R + uPxAngle, R - uPxAngle, a);
+  if (disque <= 0.0) return vec3(0.0);
+  float mu = sqrt(max(1.0 - (a * a) / (R * R), 0.0));
+  vec3 ext = exp(-vec3(0.008, 0.034, 0.1) * (masseAir(uSunSkyDir.y) - 1.0));
+  return ext * (0.45 + 0.55 * mu) * 22.0 * disque * smoothstep(0.85, 0.4, uNight) * (1.0 - uRain);
+}
+
+// la lune : une boule éclairée de côté, mers sombres, cratères, lumière cendrée sur la part d'ombre
+vec4 luneReelle(vec3 d) {
+  const float R = 0.021;
+  vec3 dr = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir));
+  vec3 ha = cross(uMoonDir, dr);
+  vec2 p = vec2(dot(d, dr), dot(d, ha)) / R;
+  float r = length(p);
+  if (dot(d, uMoonDir) < 0.9 || r > 1.1) return vec4(0.0);
+  float bord = smoothstep(1.0 + uPxAngle / R, 1.0 - uPxAngle / R, r);
+  vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
+  vec2 q = n.xy * (1.0 + 0.35 * (1.0 - n.z));
+  float mers = smoothstep(0.44, 0.62, fbm(q * 1.7 + vec2(3.1, 8.4)));
+  float grain = fbm(q * 7.0 + 20.0);
+  float lit = smoothstep(-0.03, 0.4, dot(n, normalize(vec3(0.72, 0.28, 0.5))) + (grain - 0.45) * 0.12);
+  float alb = mix(1.0, 0.5, mers) * (0.78 + 0.45 * grain);
+  vec3 col = vec3(1.0, 0.95, 0.85) * alb * lit * 0.8 + vec3(0.02, 0.03, 0.055);
+  return vec4(col, bord);
+}
+
+// NUAGES : les parts de lumière de la carte prennent la couleur de l'heure (linéaire, multipliées par l'opacité)
+vec3 couleurNuages(vec4 n, vec3 d, vec3 air) {
+  float bas = soleilBas();
+  bool lune = uSunSkyDir.y <= -0.1;
+  float nuit = smoothstep(0.35, 0.9, uNight);
+  vec3 sol = mix(versLin(uSunColor), versLin(uSunGlow) * vec3(1.1, 1.1, 0.9), bas * 0.8);
+  sol *= mix(1.0, 0.28, smoothstep(0.05, 0.55, uNight));
+  if (lune) sol = vec3(0.07, 0.09, 0.15);
+  float c = dot(d, lune ? uMoonDir : uSunSkyDir);
+  // phase : bords argentés vers l'astre, masse plus claire soleil dans le dos
+  float ph = min(henyey(c, 0.78) * 0.45 + henyey(c, -0.25) * 0.55, 7.0);
+  vec3 ciel = mix(versLin(uSkyAmbient), versLin(uSkyTop), 0.45) * mix(0.6, 0.28, nuit);
+  // averse : plus de bleu ni de soleil, une masse grise plus claire là où elle s'amincit
+  ciel = mix(ciel, vec3(dot(ciel, vec3(0.3333))) * vec3(0.94, 1.0, 1.08), uRain * 0.9);
+  // l'aurore éclaire les nuages par en dessus et au travers
+  if (uAurore > 0.004) ciel += lireAurore(normalize(vec3(d.x, max(d.y, 0.0) + 0.22, d.z))) * uAurore * 0.16;
+  vec3 col = sol * (n.r * (0.35 + 0.6 * ph) * (1.0 - uRain * 0.6) + n.g * mix(0.48, 0.66, uRain)) + ciel * n.b;
+  col *= mix(vec3(1.0), vec3(0.66, 0.69, 0.74), uRain);
+  // au loin, la couche se fond dans l'air
+  float D = nuDist(max(d.y, 0.0005), uNuPos.y, NU_MILIEU);
+  return mix(col, air * n.a, 1.0 - exp(-D / 30000.0));
+}
+vec3 versAffichage(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+// une étoile s'ajoute à la lumière du ciel en réaliste, se pose dessus en peint
+vec3 poserEtoile(vec3 col, vec4 e, float bas) {
+  return uStyle > 0.5 ? col + e.rgb * e.rgb * bas * 1.1 : col * (1.0 - e.a * bas) + e.rgb * bas;
+}
+
+void main() {
+  float masque = 0.0;
+  vec3 d = toSkySpace(normalize(vDir));
+  float h = d.y;
+  bool reel = uStyle > 0.5;
+  float moonAmt = dot(d, uMoonDir);
+  vec3 air = airReel(d);
+  vec3 col = reel ? air : airPeint(d, masque);
   // voûte : voie lactée et nébuleuses (carte précalculée, peinte avec le reste), étoiles nettes
   if (uVoute > 0.5 && uStars > 0.01 && h > -0.02) {
     vec3 v = uVouteRot * d;
     vec4 carte = texture(uVouteTex, vec2(atan(v.z, v.x) / 6.2831853 + 0.5, asin(clamp(v.y, -1.0, 1.0)) / 3.1415927 + 0.5));
     // la lune et le bas du ciel pâlissent la voie lactée
     float lune = 1.0 - 0.6 * pow(max(moonAmt, 0.0), 6.0);
-    col += carte.rgb * 1.1 * uStars * smoothstep(0.0, 0.3, h) * lune;
+    float voile = uStars * smoothstep(0.0, 0.16, h) * lune;
+    col += (reel ? carte.rgb * carte.rgb * 1.5 : carte.rgb * 0.8) * voile;
+    vec3 gal = galaxies(v);
+    col += (reel ? gal * 0.36 : gal * 0.5) * voile;
     float densite = mix(0.35, 4.0, carte.a);
     float bas = smoothstep(0.0, 0.06, h);
     vec4 e = etoiles(v, 120.0, 0.1, densite, 0.9, 0.0, h, masque);
-    col = col * (1.0 - e.a * bas) + e.rgb * bas;
+    col = poserEtoile(col, e, bas);
     e = etoiles(v, 50.0, 0.12, densite, 1.6, 0.25, h, masque);
-    col = col * (1.0 - e.a * bas) + e.rgb * bas;
+    col = poserEtoile(col, e, bas);
     e = etoiles(v, 22.0, 0.14, min(densite, 1.5), 2.4, 0.55, h, masque);
-    col = col * (1.0 - e.a * bas) + e.rgb * bas;
+    col = poserEtoile(col, e, bas);
     masque *= bas;
   }
   // étoile du berger : planète brillante au-dessus du soleil couché (ou levant)
@@ -216,118 +351,49 @@ void main() {
       masque = max(masque, min(st, 1.0));
     }
   }
-  // NUAGES PEINTS DANS LE DÔME (23/11), deux couches qui dérivent sous le vent à des vitesses différentes
-  // (les bouffées de nuages restent devant) : voiles d'altitude, longs et fins, et banc bas sur l'horizon,
-  // éclairés comme les bouffées (uCloudLit, uCloudShade), réchauffés du côté du soleil
-  if (h > -0.01) {
-    float pluie = 1.0 - uRain * 0.5;
-    vec3 eclaire = mix(uCloudLit, uSunGlow, pow(sunAmt, 4.0) * 0.55 * jourS);
-    // voiles : plan à 1 de haut vu d'en bas, bruit étiré dans le vent
-    vec2 pv = d.xz / (d.y + 0.12);
-    vec2 vt = vec2(0.82, 0.57);
-    vec2 q = vec2(dot(pv, vt), dot(pv, vec2(-vt.y, vt.x)));
-    q.x += uTime * 0.0035;
-    float vo = fbm(vec2(q.x * 1.3, q.y * 4.5)) * 0.75 + vnoise(vec2(q.x * 5.0, q.y * 16.0) + 3.1) * 0.25;
-    float voile = smoothstep(0.5, 0.78, vo) * smoothstep(0.04, 0.25, h) * smoothstep(1.0, 0.55, h);
-    col = mix(col, eclaire * 1.02, voile * 0.42 * pluie);
-    // banc bas : masses douces posées sur l'horizon, dessous plus froid, sommets éclairés
-    float ba = fbm(vec2(az * 3.2 + uTime * 0.0012, 1.7)) ;
-    float haut = 0.025 + 0.06 * ba * ba + 0.02 * vnoise(vec2(az * 14.0, 4.0));
-    float banc = smoothstep(haut, haut - 0.018, h) * smoothstep(0.3, 0.55, ba);
-    vec3 bancCol = mix(mix(uCloudShade, uSkyHorizon, 0.45), eclaire, smoothstep(haut - 0.04, haut, h));
-    col = mix(col, bancCol, banc * 0.75 * pluie);
+  vec3 astre = vec3(0.0);
+  // astres du rendu réaliste (l'air peint porte déjà les siens)
+  if (reel) {
+    vec4 lu = luneReelle(d);
+    float vis = smoothstep(0.25, 0.8, uNight);
+    col = mix(col, max(col, lu.rgb * 1.7), lu.a * vis);
+    col += vec3(0.5, 0.62, 0.95) * (pow(max(moonAmt, 0.0), 900.0) * 0.3 + pow(max(moonAmt, 0.0), 60.0) * 0.075) * uNight * (1.0 - uRain);
+    astre = soleilReel(d);
   }
+  // aurore boréale : devant les étoiles, derrière les nuages ; l'air épais de l'horizon l'affaiblit
+  if (uAurore > 0.004 && h > 0.0) {
+    vec3 aur = lireAurore(d) * uAurore * smoothstep(0.0, 0.1, h);
+    col += reel ? aur : sqrt(aur) * 0.6;
+  }
+  // nuages devant les astres : une masse épaisse les cache, un voile les laisse passer
+  vec4 n = lireNuages(d);
+  // nuit claire : les voiles se dissipent, seules les masses passent devant le ciel
+  n *= mix(1.0, smoothstep(0.12, 0.85, n.a) * 0.94, smoothstep(0.5, 0.95, uNight) * (1.0 - uRain));
+  if (n.a > 0.0) {
+    vec3 cn = couleurNuages(n, d, air);
+    col = reel ? col * (1.0 - n.a) + cn : mix(col, mix(versAffichage(cn / n.a * 0.95), uCloudShade, smoothstep(0.35, 0.9, uNight) * 0.5), n.a);
+    masque *= (1.0 - n.a) * (1.0 - n.a);
+    // opacité gardée dans l'alpha du tampon couleur : les rayons de l'astre (ASTRE_FRAG) s'y éteignent
+    gAmbiant = n.a;
+    float p = 1.0 - n.a;
+    astre *= p * p * p;
+  }
+  col += astre;
   // lueur rouge des éclairs de la tornade : large halo dans sa direction, plus fort près de l'horizon
   if (uEclair > 0.001) {
     float vE = max(dot(normalize(vDir), normalize(uEclairPos - cameraPosition)), 0.0);
-    col += vec3(1.0, 0.15, 0.1) * uEclair * (pow(vE, 10.0) * 0.45 + pow(vE, 60.0) * 0.5);
+    col += (reel ? vec3(1.0, 0.03, 0.015) : vec3(1.0, 0.15, 0.1)) * uEclair * (pow(vE, 10.0) * 0.45 + pow(vE, 60.0) * 0.5);
   }
   // sous l'horizon : brume marine
-  col = mix(col, uSkyHorizon * vec3(0.94, 0.97, 1.0), smoothstep(0.0, -0.05, h));
-  // tramage d'un quart de niveau : pas de paliers dans les grands dégradés
-  col += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+  col = mix(col, reel ? airReel(vec3(d.x, 0.0, d.z)) : uSkyHorizon * vec3(0.94, 0.97, 1.0), smoothstep(0.0, -0.05, h));
+  // tramage d'un quart de niveau : pas de paliers dans les grands dégradés (en réaliste, la composition s'en charge)
+  if (reel) {
+    gLineaire = 1.0;
+    col *= uHdrCiel;
+  } else col += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
   // détails fins marqués dans l'alpha des normales (≤ 0,2 : sous le seuil des contours) ; la composition
   // les reprend nets, après la peinture
   writeGBuffer(col, -normalize(vDir), 0.0, clamp(masque, 0.0, 1.0) * 0.2 * uNettete);
-}
-`;
-
-// ---------------------------------------------------------------------------
-// Nuages : bouffées billboard à normales sphériques, placées en espace ciel
-// ---------------------------------------------------------------------------
-const cloudVert = /* glsl */ `
-${SKY_SPACE}
-attribute vec2 aCorner;
-attribute vec4 aData;
-uniform float uCloudRot;
-uniform float uTime;
-varying vec2 vUv;
-varying vec3 vNormalW;
-varying float vShade;
-varying float vHeight;
-varying vec3 vVue;
-void main() {
-  // position en espace ciel (relative à la caméra), tournée lentement
-  float c = cos(uCloudRot);
-  float s = sin(uCloudRot);
-  vec3 rel = vec3(c * position.x - s * position.z, position.y, s * position.x + c * position.z);
-  float r = length(rel);
-  vec3 dirW = fromSkySpace(rel / r);
-  vHeight = rel.y / r;
-  vec4 wp = vec4(cameraPosition + dirW * r, 1.0);
-  vVue = dirW;
-  vec4 mv = viewMatrix * wp;
-  float ang = aData.y * 6.2831;
-  vec2 corner = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * aCorner;
-  mv.xy += corner * aData.x;
-  vec3 n = normal;
-  n = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
-  vec3 cornerW = transpose(mat3(viewMatrix)) * vec3(corner, 0.0);
-  vNormalW = normalize(n + cornerW * 0.45);
-  float idx = aData.w;
-  vec2 cell = vec2(mod(idx, 2.0), floor(idx / 2.0));
-  vUv = (aCorner * 0.5 + 0.5 + cell) * 0.5;
-  vShade = aData.z;
-  gl_Position = projectionMatrix * mv;
-}
-`;
-const cloudFrag = /* glsl */ `
-${MRT_OUT}
-uniform sampler2D uLeafTex;
-uniform vec3 uSunDir;
-uniform vec3 uCloudLit;
-uniform vec3 uCloudShade;
-uniform vec3 uSunGlow;
-uniform vec3 uSkyHorizon;
-uniform float uNight;
-uniform float uRain;
-uniform float uId;
-varying vec2 vUv;
-varying vec3 vNormalW;
-varying float vShade;
-varying float vHeight;
-varying vec3 vVue;
-void main() {
-  vec4 tex = texture(uLeafTex, vUv);
-  if (tex.a < 0.5) discard;
-  vec3 N = normalize(vNormalW);
-  float ndl = dot(N, uSunDir) * 0.5 + 0.5;
-  // rampe plus douce (volume plutôt qu'aplats durs)
-  float r = smoothstep(0.3, 0.5, ndl) * 0.45 + smoothstep(0.52, 0.72, ndl) * 0.35 + smoothstep(0.72, 0.92, ndl) * 0.2;
-  // dessous froid (ombre teintée de ciel), sommets chauds
-  vec3 ombre = mix(uCloudShade, uCloudShade * vec3(0.94, 0.97, 1.08), smoothstep(0.1, -0.6, N.y));
-  vec3 col = mix(ombre, uCloudLit * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), smoothstep(0.3, 0.9, N.y)), r);
-  col = mix(col, col * 0.93, (1.0 - vShade) * 0.4);
-  // liseré argenté : l'astre derrière le nuage allume son bord
-  float jourN = 1.0 - uNight;
-  float dos = pow(max(dot(normalize(vVue), uSunDir), 0.0), 6.0);
-  float bord = smoothstep(0.35, 0.85, 1.0 - abs(dot(N, normalize(vVue))));
-  col += mix(uCloudLit, uSunGlow, 0.5) * dos * bord * 0.45 * jourN;
-  col *= 0.97 + 0.06 * tex.g;
-  col = mix(col, col * vec3(0.78, 0.8, 0.88), uRain * 0.6);
-  // brume vers l'horizon
-  col = mix(col, uSkyHorizon, smoothstep(0.12, 0.0, vHeight) * 0.45);
-  writeGBuffer(col, N, uId, 0.5);
 }
 `;
 
@@ -373,11 +439,15 @@ void main() {
   float largeur = 0.12 + 0.1 * coeur;
   float bande = exp(-g * g / (largeur * largeur));
   float nuees = fbm3(v * 9.0 + uBruit.yzx);
-  float lueur = bande * (0.35 + 0.85 * nuees) * (0.55 + 0.9 * coeur);
+  float fines = fbm3(v * 30.0 + uBruit.zxy);
+  float lueur = bande * (0.2 + 1.5 * nuees * nuees + 0.55 * (fines - 0.4)) * (0.62 + 0.9 * coeur);
   // bandes de poussière : filaments sombres le long du milieu de l'arche
-  float poussiere = exp(-pow((g - 0.025 * coeur) / 0.05, 2.0)) * smoothstep(0.38, 0.62, fbm3(v * 6.0 + uBruit.zxy));
-  lueur *= 1.0 - 0.75 * poussiere;
-  vec3 col = lueur * mix(vec3(0.74, 0.72, 0.96), vec3(1.0, 0.9, 0.8), coeur) * 0.42;
+  float poussiere = exp(-pow((g - 0.025 * coeur) / 0.055, 2.0)) * smoothstep(0.34, 0.56, fbm3(v * 7.0 + uBruit.zxy) + (fines - 0.5) * 0.35);
+  lueur *= 1.0 - 0.86 * poussiere;
+  // bras bleus, coeur doré, bords violets ; nurseries roses semées le long de la bande
+  vec3 teinteL = mix(mix(vec3(0.5, 0.66, 1.0), vec3(0.72, 0.5, 1.0), smoothstep(0.03, 0.16, abs(g))), vec3(1.0, 0.76, 0.58), coeur * smoothstep(0.2, 0.0, abs(g)));
+  vec3 col = max(lueur, 0.0) * teinteL * 0.95;
+  col += vec3(1.0, 0.3, 0.58) * bande * smoothstep(0.58, 0.74, fbm3(v * 13.0 + uBruit.yxz)) * 0.55 * (1.0 - 0.6 * poussiere);
   // nébuleuses pastel : nuées bosselées
   for (int i = 0; i < 5; i++) {
     float dd = 1.0 - dot(v, uNeb[i].xyz);
@@ -398,9 +468,9 @@ void main() {
 }
 `;
 
-// Prépare la carte de la voûte (une passe de shader dans une cible de 1024 × 512)
+// Prépare la carte de la voûte (une passe de shader dans une cible de 2048 × 1024)
 function preparerVoute(renderer, voute) {
-  const rt = new THREE.WebGLRenderTarget(1024, 512, { depthBuffer: false, generateMipmaps: false });
+  const rt = new THREE.WebGLRenderTarget(2048, 1024, { depthBuffer: false, generateMipmaps: false });
   rt.texture.wrapS = THREE.RepeatWrapping;
   rt.texture.minFilter = THREE.LinearFilter;
   rt.texture.magFilter = THREE.LinearFilter;
@@ -432,71 +502,35 @@ function preparerVoute(renderer, voute) {
   return rt;
 }
 
-function rng(seed) {
-  let s = (seed * 9301 + 49297) >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-function buildClouds() {
-  const rand = rng(12);
-  const clumps = [];
-  // 24/11/2026 (demande de l'utilisateur : « supprime les nuages encombrants ») : 7 bouffées au lieu de 18,
-  // toutes hautes dans le ciel ; plus aucune posée sur l'horizon, devant les reliefs et les paysages lointains
-  const count = 7;
-  const R = 520;
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + rand() * 0.25;
-    // élévation en espace ciel (radians) : au-dessus des reliefs (≥ 0,2 rad, soit ~11°)
-    const el = 0.2 + rand() * 0.14;
-    const cx = Math.cos(a) * Math.cos(el) * R;
-    const cy = Math.sin(el) * R;
-    const cz = Math.sin(a) * Math.cos(el) * R;
-    const n = 5 + Math.floor(rand() * 5);
-    const scale = 13 + rand() * 12;
-    const tx = -Math.sin(a);
-    const tz = Math.cos(a);
-    for (let k = 0; k < n; k++) {
-      const u = k / (n - 1);
-      const off = (u - 0.5) * scale * 2.8;
-      const r = scale * (0.5 + Math.sin(u * Math.PI) * 0.65) * (0.8 + rand() * 0.3);
-      clumps.push({
-        x: cx + tx * off + (rand() - 0.5) * scale * 0.3,
-        y: cy + r * 0.25 + (rand() - 0.5) * scale * 0.15,
-        z: cz + tz * off + (rand() - 0.5) * scale * 0.3,
-        r,
-        squash: 0.6,
-        density: 0.1,
-      });
-    }
-  }
-  const geo = buildClumpGeometry(clumps, 99, { sizeMul: 1.05, minQuads: 10, maxQuads: 24 });
-  const mat = new THREE.ShaderMaterial({
-    name: 'cloud',
-    glslVersion: THREE.GLSL3,
-    uniforms: { ...U, uLeafTex: { value: cloudAtlas() }, uId: { value: nextId() } },
-    vertexShader: cloudVert,
-    fragmentShader: cloudFrag,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -5;
-  mesh.name = 'clouds';
-  return mesh;
+// repère d'une galaxie sur la voûte : centre, axes tangents divisés par le rayon (le petit axe aussi par
+// l'inclinaison), portrait et force
+function axesGalaxie(g) {
+  const d = new THREE.Vector3(...versVoute(g.az, g.el));
+  const haut = new THREE.Vector3(...versVoute(g.az, g.el + 1)).sub(d);
+  haut.addScaledVector(d, -haut.dot(d)).normalize();
+  const cote = new THREE.Vector3().crossVectors(haut, d);
+  const t = THREE.MathUtils.degToRad(g.tour);
+  const r = Math.sin(THREE.MathUtils.degToRad(g.rayon));
+  const x = cote.clone().multiplyScalar(Math.cos(t)).addScaledVector(haut, Math.sin(t));
+  const y = haut.clone().multiplyScalar(Math.cos(t)).addScaledVector(cote, -Math.sin(t));
+  return { d, x: x.divideScalar(r), y: y.divideScalar(r * g.incl), p: new THREE.Vector2(g.portrait, g.force) };
 }
 
 export class Sky {
   constructor() {
     this.group = new THREE.Group();
     const geo = new THREE.SphereGeometry(900, 48, 24);
+    // nuages en volume : calculés par le pipeline au début de chaque image (Pipeline.nuages)
+    this.nuages = new Nuages();
     this.voute = genererVoute();
+    this.aurores = new Aurores();
+    const gal = GALAXIES.map(axesGalaxie);
     const mat = new THREE.ShaderMaterial({
       name: 'sky',
       glslVersion: THREE.GLSL3,
       uniforms: {
         ...U,
+        ...this.nuages.u,
         uVouteTex: { value: null },
         uVouteRot: { value: new THREE.Matrix3() },
         uVouteGraine: { value: this.voute.etoiles },
@@ -505,6 +539,11 @@ export class Sky {
         uFilA: { value: new THREE.Vector3(1, 0, 0) },
         uFilB: { value: new THREE.Vector3(0, 1, 0) },
         uFilT: { value: new THREE.Vector2(0, 0) },
+        uGalTex: { value: null },
+        uGalD: { value: gal.map((x) => x.d) },
+        uGalX: { value: gal.map((x) => x.x) },
+        uGalY: { value: gal.map((x) => x.y) },
+        uGalP: { value: gal.map((x) => x.p) },
       },
       vertexShader: skyVert,
       fragmentShader: skyFrag,
@@ -514,8 +553,7 @@ export class Sky {
     this.dome = new THREE.Mesh(geo, mat);
     this.dome.renderOrder = -10;
     this.dome.frustumCulled = false;
-    this.clouds = buildClouds();
-    this.group.add(this.dome, this.clouds);
+    this.group.add(this.dome);
     // repère du pôle céleste : est (a) et point haut de l'équateur céleste au sud (c)
     const p = new THREE.Vector3(...this.voute.pole);
     this.pole = p;
@@ -524,11 +562,16 @@ export class Sky {
     this.filante = { t: -1, dur: 1, attente: 8 + Math.random() * 20 };
   }
 
-  // carte de la voûte : une passe au chargement (renderer prêt)
+  // carte de la voûte et bruits des nuages : une fois, au chargement (renderer prêt)
   prepare(renderer) {
     if (this.vouteRT) return;
+    const avant = renderer.getRenderTarget();
+    this.nuages.preparer(renderer);
+    renderer.setRenderTarget(avant);
     this.vouteRT = preparerVoute(renderer, this.voute);
     this.dome.material.uniforms.uVouteTex.value = this.vouteRT.texture;
+    this.galaxiesRT = peindreGalaxies(renderer);
+    this.dome.material.uniforms.uGalTex.value = this.galaxiesRT.texture;
   }
 
   // la voûte tourne autour du pôle céleste au fil des heures (un tour par jour canonique)
@@ -544,7 +587,7 @@ export class Sky {
     this.dome.material.uniforms.uVouteRot.value.set(...e1, p.x, p.y, p.z, ...e3);
   }
 
-  // étoile filante rare (une toutes les 20 à 60 s), seulement la nuit et avec le réglage « vie »
+  // étoile filante rare (une toutes les 8 à 26 s), seulement la nuit et avec le réglage « vie »
   filantes(dt) {
     const f = this.filante;
     const u = this.dome.material.uniforms;
@@ -561,7 +604,7 @@ export class Sky {
       u.uFilB.value.set(Math.cos(az2) * Math.cos(el2), Math.sin(el2), Math.sin(az2) * Math.cos(el2));
       f.t = 0;
       f.dur = 0.7 + Math.random() * 0.5;
-      f.attente = 20 + Math.random() * 40;
+      f.attente = 8 + Math.random() * 18;
     }
     f.t += dt / f.dur;
     if (f.t >= 1.45) {
@@ -577,7 +620,10 @@ export class Sky {
     this.dome.material.uniforms.uPxAngle.value = THREE.MathUtils.degToRad(camera.fov) / window.innerHeight;
     this.tourneVoute(heure);
     this.filantes(dt);
-    U.uCloudRot.value += dt * 0.004 * (1 + U.uRain.value * 2);
+    this.aurores.update(dt);
+    // temps de dérive des nuages (s) : plus vite sous l'averse
+    U.uCloudRot.value += dt * (1 + U.uRain.value * 0.8);
+    majOmbresNuages();
   }
 }
 

@@ -6,7 +6,7 @@ import { PnjSculpte, ALLURE } from '../src/entities/pnj/PnjSculpte.js';
 import { geometrieVieuxVillageois, OS, PAUPIERE, RESTE } from '../src/models/pnj/vieux-villageois/maillage.js';
 import { PRES } from '../src/models/pnj/vieux-villageois/pieces.gen.js';
 import { GENOME } from '../src/models/pnj/vieux-villageois/genome.js';
-import { SCULPTES } from '../src/world/pnj/Habitants.js';
+import { BOURGS, SCULPTES } from '../src/world/pnj/Habitants.js';
 import { GENOMES_NOMMES } from '../src/world/pnj/nommes.js';
 
 const milieu = (nom, k) => (PRES[nom].lo[k] + PRES[nom].hi[k]) / 2;
@@ -62,10 +62,12 @@ describe('Vieux villageois (PNJ-051)', () => {
     expect(Math.abs(p.bones[B.HEAD].rotation.y)).toBeLessThan(0.06);
   });
 
-  it('habite le village du Plateau venté sous son nom, en plus des 20 PNJ nommés', () => {
+  it('habite le pré aux chênes sous son nom, en plus des 20 PNJ nommés', () => {
     expect(SCULPTES).toContain(GENOME);
     expect(GENOME.ile).toBe('plateau');
-    expect(Math.hypot(GENOME.place.x - 9, GENOME.place.z + 773)).toBeLessThan(1);
+    expect(GENOME.bourg).toBe('pre');
+    const pre = BOURGS.find((b) => b.id === 'pre');
+    expect(Math.hypot(GENOME.place.x - pre.x, GENOME.place.z - pre.z)).toBeLessThan(pre.rayon);
     expect(GENOMES_NOMMES.map((g) => g.nom)).not.toContain(GENOME.nom);
   });
 });

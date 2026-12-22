@@ -2,7 +2,7 @@
 // roche très réalistes »). Décor seulement : le champ de hauteurs, groundAt, la navigation et la physique ne
 // changent pas. Étape 1 (prototype) : une seule paroi, la paroi sud du Sommet givré.
 //
-//  - Matière : roche stratifiée de shaders/roche.js (uniformes uFalaises, uFalZone), bornée à la zone.
+//  - Matière : roche de shaders/roche.js (uniforme uFalaises), depuis le 17/12/2026 sur toutes les montagnes.
 //  - Corniches en rubans : aux joints des bancs (falStrate(y + falWarp(x, z)) = k × FAL.banc, la même strate
 //    que le shader), lignes de niveau du relief extraites au pas de 1 m (carrés marchants) sur les pentes de plus de
 //    45° ; chaque ligne devient un ruban : dessus (herbe ou neige, couleur de la zone), arête émoussée, front,
@@ -24,7 +24,9 @@ import { bancFalaiseGeo, LOD_DISTANCE } from '../../models/rochers/falaises/inde
 export const PAROIS = [{ id: 'sommet-sud', x: -300, z: -1700, r: 110, fondu: 30 }];
 
 // réglages du chantier (mesures couche par couche)
-export const REGLAGES = { matiere: true, corniches: true, blocs: true };
+// corniches et blocs coupés le 17/12/2026 : calés sur les bancs de l'ancien grès, ils font des bourrelets sur la roche
+// éclatée (shaders/roche.js) ; la matière suffit. Les rallumer : __ile.game.falaises.reglages.corniches = true
+export const REGLAGES = { matiere: true, corniches: false, blocs: false };
 
 // blocs de falaise ROC-011 posés sur les corniches (prototype : au plus BLOCS_MAX par paroi)
 const BLOCS_MAX = 10;
@@ -88,14 +90,12 @@ export class Falaises {
 
   update(camera, reglage) {
     const on = reglage !== 0;
-    const p0 = this.parois[0];
-    FAL_U.uFalZone.value.set(p0.x, p0.z, p0.r, p0.fondu);
     this.group.position.set(-ORIGIN.x, -ORIGIN.y, -ORIGIN.z);
     const cx = camera.position.x + ORIGIN.x;
     const cz = camera.position.z + ORIGIN.z;
     for (const P of this.parois) {
       const d = Math.hypot(cx - P.x, cz - P.z);
-      if (on && P.etat === 'attente' && d < DIST_CHARGE && performance.now() > (P.reprise || 0)) this.commencer(P);
+      if (on && REGLAGES.corniches && P.etat === 'attente' && d < DIST_CHARGE && performance.now() > (P.reprise || 0)) this.commencer(P);
       if (P.etat === 'echantillons') this.echantillonner(P, 3);
       if (P.mesh) P.mesh.visible = d < DIST_VUE;
       if (P.blocs) {
@@ -364,6 +364,23 @@ export class Falaises {
     for (let c = 0; c < 3; c++) out[c] = (C[k + c] * (1 - u) + C[k + 3 + c] * u) * (1 - v) + (C[k + n * 3 + c] * (1 - u) + C[k + n * 3 + 3 + c] * u) * v;
     const ZZ = e.plan.Z;
     return ZZ ? ZZ[Math.round(fj) * n + Math.round(fi)] : -1;
+  }
+
+  // relief changé (Atelier du monde) dans la boîte absolue [x0, z0, x1, z1] : parois touchées refaites
+  refaire([x0, z0, x1, z1]) {
+    for (const P of this.parois) {
+      const R = P.r + 6;
+      if (P.etat === 'attente' || P.x + R < x0 || P.x - R > x1 || P.z + R < z0 || P.z - R > z1) continue;
+      for (const m of [P.mesh, ...(P.blocs?.fin || []), ...(P.blocs?.lod || [])]) {
+        if (!m) continue;
+        m.geometry.dispose();
+        m.removeFromParent();
+      }
+      P.mesh = P.blocs = P.H = null;
+      P.etat = 'attente';
+      P.reprise = 0;
+      for (let z = Math.floor(P.z - R); z <= P.z + R; z++) for (let x = Math.floor(P.x - R); x <= P.x + R; x++) this.sur.delete(cle(x, z));
+    }
   }
 
   dispose() {

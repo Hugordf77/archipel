@@ -33,12 +33,13 @@ async function samplePlans() {
 }
 
 describe('archipel des souvenirs (open world)', () => {
-  it('trace 24 zones nommées et des îles aux identifiants stables, dans l’emprise de 6 × 4 km', async () => {
+  it('trace 24 zones nommées et des îles aux identifiants stables, dans l’emprise de 6,2 × 4,6 km', async () => {
     const { ARCHIPEL, ZONES } = await import('../src/world/archipel.js');
     const { ILES } = await import('../src/world/islands/regions.js');
     const B = ARCHIPEL.bounds;
-    expect(B.maxX - B.minX).toBe(6000);
-    expect(B.maxZ - B.minZ).toBe(4000);
+    // 6 × 4 km agrandis au nord-est (20/12/2026) pour l'île du volcan, reculée
+    expect(B.maxX - B.minX).toBe(6200);
+    expect(B.maxZ - B.minZ).toBe(4600);
     expect(ZONES).toHaveLength(24);
     expect(new Set(ZONES.map((z) => z.id)).size).toBe(24);
     for (const zn of ZONES) {
@@ -205,7 +206,8 @@ describe('archipel des souvenirs (open world)', () => {
     const p = buildPlan(d);
     // seuls lieux : ceux posés à la main (desc.poses, tests/zones/plateau-vente-poses.test.js)
     expect(p.pois.map((q) => q.type)).toEqual(d.poses.map((q) => q.t));
-    expect(p.paths).toEqual([]);
+    // seuls les sentiers de montagne (world/chemins/sentiers.js)
+    expect(p.paths.filter((q) => q.kind !== 'sentier')).toEqual([]);
     // seule faune : les troupeaux posés à la main (desc.faune, tests/zones/troupeaux.test.js)
     expect(p.spawners.map((q) => [q.sp, q.x, q.z])).toEqual(d.faune.map((q) => [q.sp, q.x, q.z]));
     expect(p.micro).toEqual([]);
@@ -329,28 +331,29 @@ describe('limite du monde', () => {
     return { x: s.pos.x, far, s };
   }
 
+  // bord est à 3 200 m et bord nord à −3 400 m depuis l'agrandissement du 20/12/2026 (île du volcan)
   it('décrit brume, courant et demi-tour selon la distance au bord de l’emprise', async () => {
     const { worldLimit } = await import('../src/world/archipel.js');
     expect(worldLimit(0, -800).d).toBe(-2000);
-    expect(worldLimit(2800, 0).pull).toBe(0);
-    expect(worldLimit(2800, 0).mist).toBe(0);
-    expect(worldLimit(2950, 0).mist).toBeGreaterThan(0);
-    expect(worldLimit(3150, 0).pull).toBeGreaterThan(0.3);
-    expect(worldLimit(3150, 0).ux).toBeLessThan(-0.9);
+    expect(worldLimit(3000, 0).pull).toBe(0);
+    expect(worldLimit(3000, 0).mist).toBe(0);
+    expect(worldLimit(3150, 0).mist).toBeGreaterThan(0);
+    expect(worldLimit(3350, 0).pull).toBeGreaterThan(0.3);
+    expect(worldLimit(3350, 0).ux).toBeLessThan(-0.9);
     expect(worldLimit(0, 1350).uz).toBeLessThan(-0.9);
-    expect(worldLimit(3200, 0).turn).toBe(false);
-    expect(worldLimit(3300, 0).turn).toBe(true);
-    expect(worldLimit(0, -3100).turn).toBe(true);
+    expect(worldLimit(3400, 0).turn).toBe(false);
+    expect(worldLimit(3500, 0).turn).toBe(true);
+    expect(worldLimit(0, -3700).turn).toBe(true);
   });
 
   it('ramène le bateau au-delà du bord de l’emprise et fait demi-tour 250 m plus loin', async () => {
     // à la dérive, moteur coupé : le courant du large le ramène vers le bord
-    const drift = await sail('voilier', 3200, -700, Math.PI / 2, false, 300);
-    expect(drift.x).toBeLessThan(3060);
+    const drift = await sail('voilier', 3400, -700, Math.PI / 2, false, 300);
+    expect(drift.x).toBeLessThan(3260);
     // plein gaz vers le large : il ne dépasse guère 250 m au-delà, vire et revient
-    const run = await sail('voilier', 2950, -700, Math.PI / 2, true, 150);
-    expect(run.far).toBeLessThan(3330);
-    expect(run.x).toBeLessThan(3000);
+    const run = await sail('voilier', 3150, -700, Math.PI / 2, true, 150);
+    expect(run.far).toBeLessThan(3530);
+    expect(run.x).toBeLessThan(3200);
     expect(run.s.uTurn).toBe(false);
   }, 30000);
 });

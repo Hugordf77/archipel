@@ -54,6 +54,10 @@ async function cadre(I, { dist, pitch, yaw, y, heure }) {
 
 // pose une expression (yeux ouverts : pas de clignement pendant la capture)
 function expression(ch, nom) {
+  if (ch.visage) {
+    ch.visage.figer(nom); // visage mobile (entities/character/visageMobile.js)
+    return;
+  }
   const [eye, mouth] = EXPR[nom];
   cellUV(eye, ch.faceMat.uniforms.uEyeCell.value);
   cellUV(mouth, ch.faceMat.uniforms.uMouthCell.value);

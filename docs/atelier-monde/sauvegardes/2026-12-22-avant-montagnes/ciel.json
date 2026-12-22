@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "iles": [
+    {"id":"ile_mx3bcawn01","nom":"Île du ciel 2","x":1040,"z":-2290,"alt":175,"r":34,"forme":"ovale","orient":0.4,"ratio":1.9,"lobes":3,"dessous":"pointe","prof":1.1,"relief":"dome","ampl":1,"vegetation":"jardin","densite":1,"graine":1,"herbe":"#9cd6a3","haut":"#d9b69c","bas":"#a596b6"},
+    {"id":"ile_mx3bcb2w02","nom":"Île du ciel 3","x":1170,"z":-2340,"alt":205,"r":44,"forme":"trefle","orient":1.2,"ratio":1.9,"lobes":3,"dessous":"grappe","prof":1.2,"relief":"terrasses","ampl":1,"vegetation":"pinede","densite":1.1,"graine":1,"herbe":"#8fcfa8","haut":"#c4c8d4","bas":"#8e98b4"},
+    {"id":"ile_mx3boye001","nom":"Île du ciel 3","x":1510.1,"z":-4494.1,"alt":679,"r":36,"forme":"ovale","orient":0,"ratio":3,"lobes":3,"dessous":"grappe","prof":1.8,"relief":"vallons","ampl":1.6,"vegetation":"jardin","densite":2.5,"graine":1,"herbe":"#9cd6a3","haut":"#d9b69c","bas":"#a596b6"},
+    {"id":"ile_mx3buyk604","nom":"Île du ciel 4","x":-23.6,"z":-1794.7,"alt":674,"r":36,"forme":"trefle","orient":0,"ratio":1.8,"lobes":3,"dessous":"pointe","prof":1.8,"relief":"vallons","ampl":1.15,"vegetation":"jardin","densite":1,"graine":1,"herbe":"#9cd6a3","haut":"#d9b69c","bas":"#a596b6"},
+    {"id":"ile_mx3bv1v805","nom":"Île du ciel 5","x":-55.1,"z":-1701.8,"alt":743,"r":36,"forme":"ronde","orient":0,"ratio":1.8,"lobes":3,"dessous":"grappe","prof":1.8,"relief":"vallons","ampl":1.15,"vegetation":"jardin","densite":1,"graine":1,"herbe":"#9cd6a3","haut":"#d9b69c","bas":"#a596b6"}
+  ],
+  "cascades": [
+    {"id":"cascade_mx3bcbin04","ile":"ile_mx3bcawn01","angle":2.6,"largeur":3.5,"debit":1.4,"chute":70,"bas":"brume"},
+    {"id":"cascade_mx3bcbav03","ile":"ile_mx3bcb2w02","angle":2.1,"largeur":6,"debit":1.4,"chute":0,"bas":"ecume"},
+    {"id":"cascade_mx3fccwi01","ile":"ile_mx3bv1v805","angle":-0.24,"largeur":14,"debit":0.75,"chute":190,"bas":"ecume"},
+    {"id":"cascade_mx3bpggf03","ile":"ile_mx3boye001","angle":1.72,"largeur":14,"debit":1.3,"chute":134,"bas":"ecume"}
+  ]
+}

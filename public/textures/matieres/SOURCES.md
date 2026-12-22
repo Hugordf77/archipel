@@ -14,3 +14,9 @@ rust_coarse_01 (fer), concrete_moss (mousse).
 de taille, enduit, chêne, ardoise, fer. Faites pour le jeu, sans photo : nœuds Blender
 (`scripts/modeles/manoir/blender/matieres.py`), empilées par `scripts/modeles/manoir/empile.py`. Couleur et relief : même
 codage que ci-dessus, couleur lue × 2 ; creux : R = hauteur, G = occlusion.
+
+## Terre des sentiers
+
+`terre-couleur.jpg` (couleur, creux assombris) et `terre-relief.jpg` (R, G : pente du relief, 128 = plat, pente vraie =
+(rg × 2 − 1) / 0,55 ; B : hauteur, de −16 à +34 mm) : 2048 × 2048 pour 2,4 m, sans raccord. Faites pour le jeu, sans photo : nœuds Blender
+(`scripts/modeles/terre/blender/terre.py`, lancé par `terre.sh`). Lues par `src/render/shaders/terre.js`.

@@ -18,7 +18,8 @@
 // un lieu généré devient d'abord une pose au même endroit), 3 Chemins (quadrillage, world/chemins/ :
 // pinceau, ligne, gomme ; E bascule gomme / pinceau), 4 PNJ (périmètre des bourgs : clic pose le centre,
 // curseur du rayon ; src/world/bourgs.json), 5 Ciel (îles flottantes et cascades : OutilCiel.js ;
-// src/world/ciel.json).
+// src/world/ciel.json), 6 Monde (pinceau de relief, aussi depuis la carte 3D : OutilMonde.js ;
+// src/world/terrain.json).
 // Ctrl+Z annule (pile de HISTO pas), Ctrl+Maj+Z ou Ctrl+Y rétablit ; Échap lâche ce qui est en cours.
 // L'historique est fait de données (opérations rejouables, voir executer) gardées pour l'onglet dans
 // sessionStorage : après un rechargement, Ctrl+Z remet encore ce qui a été supprimé.
@@ -33,10 +34,13 @@ import { Poses, paramsDeLieu, estMur, quart } from '../poses.js';
 import { faceVisee, region, sommetsFace, avecFace } from '../faces.js';
 import { CreationUI } from './CreationUI.js';
 import { OutilCiel } from './OutilCiel.js';
+import { OutilMonde } from './OutilMonde.js';
 
 export const TOUCHE_MODE = 'KeyK';
 const HISTO = 200;
 const CLE_HISTO = 'archipel.creation.historique';
+// historique gardé par l'onglet : au plus 3 Mo (les gestes de relief pèsent) ; au-delà, les plus anciens restent en mémoire
+const HISTO_OCTETS = 3e6;
 const PAS_ROT = Math.PI / 12;
 // touches laissées au déplacement (tenues) : ne sont pas consommées
 const TENUES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'MetaLeft', 'MetaRight']);
@@ -150,6 +154,8 @@ export class Creation {
     this.selFace = voile(COUL.selection, 0.45);
     // outil Ciel : îles flottantes et cascades
     this.ciel = new OutilCiel(this);
+    // outil Monde : pinceau de relief (vol libre et carte 3D)
+    this.monde = new OutilMonde(this);
   }
 
   // souris de l'outil Chemins : branchée à la première entrée (l'entrée du jeu est créée après ce module)
@@ -204,6 +210,7 @@ export class Creation {
     const g = this.game;
     if (!this.actif) return false;
     this.lacher();
+    this.monde.activer(false);
     this.trait = null;
     this.captureGlisser = false;
     this.selection = null;
@@ -279,6 +286,7 @@ export class Creation {
     if (TENUES.has(code)) return false;
     if (PERMISES.has(code)) return undefined;
     if (e.repeat) return true;
+    if (this.outil === 'monde' && this.monde.touche(code)) return true;
     switch (code) {
       case 'Digit1':
         this.choisirOutil('selection');
@@ -294,6 +302,9 @@ export class Creation {
         break;
       case 'Digit5':
         this.choisirOutil('ciel');
+        break;
+      case 'Digit6':
+        this.choisirOutil('monde');
         break;
       // outil Chemins : E bascule entre la gomme et le pinceau
       case 'KeyE':
@@ -372,6 +383,7 @@ export class Creation {
     if (o === 'pose') this.game.poses.activer();
     else this.game.poses.desactiver();
     this.ciel.activer(o === 'ciel');
+    this.monde.activer(o === 'monde');
     this.ui.majOutil();
   }
 
@@ -381,6 +393,10 @@ export class Creation {
   //   { t: 'lieu', l }  { t: 'element', r }  (retraits)   { t: 'chemin', diff }
   //   { t: 'bourg', id, avant, apres }  (périmètre des PNJ : { x, z, rayon })
   //   { t: 'poseParams', id, avant, apres }  (réglages d'une pose : matériau, dimensions, couleurs)
+  //   { t: 'relief', carreaux: [{ cle, r, avant, apres }] }  (geste du pinceau, world/edition/couche.js)
+  //   { t: 'terre', carreaux: [{ cle, avant, apres }] }  (terre gagnée sur la mer, world/edition/terres.js)
+  //   { t: 'forme', id, index, avant, apres }  (forme de relief posée ou null, world/edition/formesDonnees.js)
+  //   { t: 'eau', id, index, avant, apres }  (lac ou cours d'eau, world/edition/eauxDonnees.js)
   //   { t: 'ciel', id, avant, apres }  (île du ciel posée et ses cascades : { ile, cascades } ou null)
   pousser(nom, ops) {
     this.pile.push({ nom, ops });
@@ -427,7 +443,7 @@ export class Creation {
       } else if (op.t === 'ciel') {
         this.ciel.appliquerOp(op, a);
         ciel = true;
-      }
+      } else if (op.t === 'relief' || op.t === 'terre' || op.t === 'forme' || op.t === 'eau') this.monde.appliquerOp(op, a);
     }
     if (ciel) this.game.cielPose.enregistrer();
     if (bourgs) {
@@ -480,7 +496,13 @@ export class Creation {
 
   ecrireHistorique() {
     try {
-      sessionStorage.setItem(CLE_HISTO, JSON.stringify({ pile: this.pile, refaites: this.refaites }));
+      let pile = this.pile;
+      let texte = JSON.stringify({ pile, refaites: this.refaites });
+      while (texte.length > HISTO_OCTETS && pile.length) {
+        pile = pile.slice(Math.ceil(pile.length / 4));
+        texte = JSON.stringify({ pile, refaites: pile.length ? this.refaites : [] });
+      }
+      sessionStorage.setItem(CLE_HISTO, texte);
     } catch { /* stockage plein ou refusé : l'historique reste en mémoire */ }
   }
 
@@ -553,6 +575,7 @@ export class Creation {
   // ---------------------------------------------------------------------------
   // Actions sur la sélection
   supprimer() {
+    if (this.outil === 'monde') return undefined;
     if (this.outil === 'ciel') return this.ciel.supprimer();
     const s = this.selection;
     if (!s || this.outil !== 'selection' || this.port) return false;
@@ -717,6 +740,7 @@ export class Creation {
     const P = this.game.poses;
     if (this.port) return this.deposer();
     if (this.outil === 'ciel') return this.ciel.clic(x, y);
+    if (this.outil === 'monde') return undefined; // pinceau : pointeurBas / pointeurHaut
     if (this.outil === 'selection') {
       // mode Faces : un clic sur la pose sélectionnée choisit une face ; ailleurs, on sort du mode
       if (this.faces.actif) {
@@ -1154,6 +1178,7 @@ export class Creation {
   }
 
   pointeurBas(e) {
+    if (this.actif && this.outil === 'monde') return this.monde.pointeurBas(e);
     if (!this.actif || this.outil !== 'chemins' || this.game.ui.panelOpen) return;
     if (e.button !== 0 && e.button !== 2) return;
     const c = this.caseSous(e.clientX, e.clientY);
@@ -1181,6 +1206,7 @@ export class Creation {
   }
 
   pointeurBouge(e) {
+    if (this.actif && this.outil === 'monde') return this.monde.pointeurBouge(e);
     if (!this.trait) return;
     const c = this.caseSous(e.clientX, e.clientY);
     if (c) this.peindreVers(c);
@@ -1188,6 +1214,7 @@ export class Creation {
 
   pointeurHaut() {
     this.captureGlisser = false;
+    if (this.actif && this.outil === 'monde') return this.monde.pointeurHaut();
     if (!this.trait) return;
     const t = this.trait;
     this.trait = null;
@@ -1239,15 +1266,17 @@ export class Creation {
     };
     if (pad.pressed(BTN.CROSS)) {
       if (chemins) tamponner(this.chemin.mode === 'gomme');
+      else if (this.outil === 'monde') this.monde.coup(cx, cy);
       else this.clic(cx, cy);
     }
     if (pad.pressed(BTN.SQUARE)) {
       if (chemins) tamponner(true);
+      else if (this.outil === 'monde') this.monde.coup(cx, cy, -this.monde.sens);
       else this.supprimer();
     }
     if (pad.pressed(BTN.CIRCLE)) this.annuler();
     if (pad.pressed(BTN.TRIANGLE)) {
-      const o = ['selection', 'pose', 'chemins', 'pnj', 'ciel'];
+      const o = ['selection', 'pose', 'chemins', 'pnj', 'ciel', 'monde'];
       this.choisirOutil(o[(o.indexOf(this.outil) + 1) % o.length]);
     }
   }
@@ -1255,6 +1284,7 @@ export class Creation {
   // ---------------------------------------------------------------------------
   // Chaque image : survol, cadres, curseur de chemins
   update(dt) {
+    this.monde.suivre();
     if (!this.actif) return;
     const g = this.game;
     const ptr = g.input.pointer;
@@ -1287,6 +1317,7 @@ export class Creation {
     }
     this.dessinerPerimetres(this.outil === 'pnj' && !g.ui.panelOpen);
     if (this.outil === 'ciel') this.ciel.update(dt);
+    if (this.outil === 'monde') this.monde.update(dt);
     // liste des habitants du bourg choisi (ils apparaissent après un déplacement du centre)
     if (this.outil === 'pnj') {
       this.tPnj = (this.tPnj || 0) - dt;

@@ -38,6 +38,7 @@ export class Vie {
     this.game = game;
     game.state.vie = vieValide(game.state.vie);
     this.v = game.state.vie;
+    this.envol = null; // y du départ d'un envol (revers du golem) : le coup a déjà coûté, la chute qui suit est gratuite
     this.sommet = null; // plus haut point de la chute en cours (y absolu)
     this.dernier = null; // position de l'image précédente (téléportations)
     this.depuisCoup = Infinity;
@@ -64,11 +65,17 @@ export class Vie {
   // Événements de locomotion de l'image (appelé avant update, qui suit encore le sommet de la chute)
   evenement(e) {
     if (e.type !== 'land' && e.type !== 'faceplant') return;
-    const haut = this.sommet;
-    this.sommet = null;
+    const haut = this.envol === null ? this.sommet : null;
+    this.sommet = this.envol = null;
     if (!this.active || haut === null || !Number.isFinite(e.y)) return;
     const d = degatsChute(haut - e.y);
     if (d) this.blesser(d);
+  }
+
+  // coup qui projette le joueur depuis la hauteur y
+  projete(y, n) {
+    this.envol = y;
+    this.blesser(n);
   }
 
   blesser(n) {
@@ -77,6 +84,7 @@ export class Vie {
     this.depuisCoup = 0;
     this.regain = 0;
     this.game.ui?.coeurs?.regler(this.v.pv, this.max, -n);
+    this.game.blessure?.(Math.min(1, 0.45 + 0.14 * n));
     this.game.markDirty?.();
     if (this.v.pv === 0) this.tomber();
   }
@@ -118,7 +126,7 @@ export class Vie {
     const saut = this.dernier && Math.hypot(p.x - this.dernier.x, p.z - this.dernier.z) > 25;
     this.dernier = { x: p.x, z: p.z };
     // en l'air (ni accroché ni dans l'eau) : on suit le plus haut point atteint depuis le décollage
-    if (!this.active || saut || L.grounded || ACCROCHE.has(L.state) || P.swimming) this.sommet = null;
+    if (!this.active || saut || L.grounded || ACCROCHE.has(L.state) || P.swimming) this.sommet = this.envol = null;
     else {
       // hauteur du moteur : même repère que l'événement d'atterrissage (la vue est lissée)
       const y = Number.isFinite(P.motor?.y) ? P.motor.y : p.y;

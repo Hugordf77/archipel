@@ -5,7 +5,9 @@
 //   tissus  : 0 coupé (jupe et robe sur le pendule d'origine), 1 jupe et robe simulées (prototype)
 //   meches  : 0 coupé (quatre groupes sur leurs os à ressort), 1 mèches simulées une à une (cheveuxVivants.js)
 //   fils    : 0 coupé (les lames seules), 1 filaments de cheveux sur la coupe (filaments.js ; demande meches)
-export const DEFAUT_PERSO = { cheveux: 2, tissus: 1, meches: 1, fils: 1 };
+//   modele  : 0 version de secours (sculpte.gen.js, coupe dessinée), 1 modèle renforcé (persoModele.js) ; pris en compte au
+//             prochain setAvatar
+export const DEFAUT_PERSO = { cheveux: 2, tissus: 1, meches: 1, fils: 1, modele: 1 };
 export const PERSO = { ...DEFAUT_PERSO };
 
 // null (ou rien) : la valeur par défaut

@@ -85,6 +85,9 @@ export function createMotor(profile = 'realiste') {
     jumpBuf: 0, jumpCutDone: false, jumpLong: false,
     rollBuf: 0, rollQueued: false, chain: 0, sinceRoll: 10, carry: false,
     stopOnly: false, landHeavy: false, from: 0, to: 0,
+    projete: 0, // en plein vol après un coup reçu (état TRIP) : 1, puis +1 à chaque rebond
+    sonne: false, // retombé d'un envol : a du mal à se relever (FALLEN, GETUP)
+    projAlea: 0, // 0 à 1 : tirage de cet envol (trajectoire, rebonds, culbute)
     boostT: 0, hadInput: false, inputAngle: 0, slopeAlong: 0, slopeAngle: 0,
     sprintTime: 0, dist: 0, lastImpact: 0, pacePhase: 0,
     // accélérations mesurées (filtrées), inclinaison, adhérence, main au sol
@@ -133,6 +136,8 @@ export function resetMotor(m, x, y, z, heading = m.heading) {
   m.grounded = true;
   m.coyote = m.airTime = m.jumpBuf = m.rollBuf = m.boostT = 0;
   m.rollQueued = m.carry = false;
+  m.projete = 0;
+  m.sonne = false;
   m.aLat = m.aLong = m.bank = m.bankVel = m.bankTarget = m.gripUse = m.gripOver = 0;
   m.aPush = m.T.accel0; // poussée disponible à l'arrêt
   m.handDown = false;
@@ -396,7 +401,15 @@ function stateStep(m, I, env, h) {
       m.v = Math.max(0, m.v - 12 * h);
       move(m, env, h, T.radius);
       vertical(m, env, h);
-      if (m.state === 'GETUP' && m.t >= T.getupTime) setLoco(m, has);
+      if (m.state !== 'GETUP') break;
+      if (m.sonne) {
+        // efforts et rechute, entendus et vus (feedback.js)
+        for (const [t, type] of [[0.1, 'peine'], [T.peineRetombe, 'retombe'], [1.5, 'peine'], [2.45, 'peine']]) if (m.t >= t && m.t - h < t) emit(m, type);
+      }
+      if (m.t >= (m.sonne ? T.peineTime : T.getupTime)) {
+        m.sonne = false;
+        setLoco(m, has);
+      }
       break;
     case 'LAND':
       if (m.landHeavy) {
@@ -682,7 +695,8 @@ function vertical(m, env, h) {
     return;
   }
   let g = T.gravity;
-  if (Math.abs(m.vy) < T.apexBand) g *= T.apexHang;
+  if (m.state === 'TRIP' && m.projete) g = T.projGravite;
+  else if (Math.abs(m.vy) < T.apexBand) g *= T.apexHang;
   else if (m.vy < 0) g *= T.fallGravity;
   m.vy = Math.max(-T.terminal, m.vy - g * h);
   m.y += m.vy * h;
@@ -702,7 +716,19 @@ function land(m, gy, impact) {
   m.sursaut = false;
   const airTime = m.airTime;
   m.airTime = 0;
+  if (m.state === 'TRIP' && m.projete > 0 && m.projete <= T.projRebonds && impact > 6) {
+    // le corps rebondit, chaque fois d'un autre côté
+    m.grounded = false;
+    m.vy = impact * T.projRebond;
+    m.v *= 0.68;
+    m.heading = wrapAngle(m.heading + 1.1 * Math.sin(m.projAlea * 97 + m.projete * 2.4));
+    m.projete++;
+    emit(m, 'rebond', { impact });
+    return;
+  }
   if (m.state === 'TRIP') {
+    m.sonne = m.projete > 0;
+    m.projete = 0;
     // à plat ventre, on glisse encore un peu
     setState(m, 'FALLEN');
     emit(m, 'faceplant', { impact: impact + m.v });
@@ -779,8 +805,9 @@ function locoStep(m, I, env, h, surf, has, dTheta, target, aScale) {
       return;
     }
     // pente trop raide : on glisse (sauf en poussant vers le haut)
-    if (m.grounded && m.slopeAngle > T.slideAngle) {
-      const up = has && I.dirX * (env.slopeX || 0) + I.dirZ * (env.slopeZ || 0) > 0.3;
+    // (env.glisse : montagne hors sentier, on glisse plus tôt et même en poussant vers le haut)
+    if (m.grounded && m.slopeAngle > (env.glisse || T.slideAngle)) {
+      const up = !env.glisse && has && I.dirX * (env.slopeX || 0) + I.dirZ * (env.slopeZ || 0) > 0.3;
       if (!up) {
         setState(m, 'SLIDE');
         emit(m, 'slide');
@@ -1031,6 +1058,8 @@ function bonkStep(m, env, h) {
 // atterrit à plat ventre, on glisse un peu, et l'on se relève (plus vite si on insiste).
 function startTrip(m, speed) {
   const T = m.T;
+  m.projete = 0;
+  m.sonne = false;
   m.v = speed * 0.85;
   m.vLat = 0;
   m.omega = 0;
@@ -1045,10 +1074,54 @@ function startTrip(m, speed) {
   emit(m, 'trip', { v: speed });
 }
 
+// Coup reçu qui envoie le corps en l'air vers (dirX, dirZ), à v m/s au sol et vy m/s vers le haut : aucun contrôle,
+// chahuté par le vent (alea, 0 à 1, choisit comment), quelques rebonds, puis à plat ventre (mêmes états que trébucher)
+export function projeterMotor(m, dirX, dirZ, v, vy, alea = 0) {
+  clearClimb(m);
+  m.heading = m.pHeading = Math.atan2(dirX, dirZ);
+  m.v = v;
+  m.vLat = m.omega = 0;
+  m.vy = vy;
+  m.y += m.hop;
+  m.hop = m.pHop = m.hopV = 0;
+  m.grounded = false;
+  m.coyote = m.jumpBuf = m.rollBuf = m.attBuf = m.airTime = 0;
+  m.rollQueued = m.carry = m.leapOn = m.sursaut = m.gardeSaut = m.invincible = m.handDown = false;
+  m.projete = 1;
+  m.projAlea = alea;
+  m.prev = m.state;
+  m.state = 'TRIP';
+  m.t = 0;
+  emit(m, 'projete', { v });
+}
+
 function tripStep(m, env, h) {
   const T = m.T;
-  m.v = Math.max(0, m.v - T.tripDrag * h);
-  move(m, env, h, T.radius);
+  m.v = Math.max(0, m.v - (m.projete ? T.projDrag : T.tripDrag) * h);
+  if (m.projete) {
+    // rafales : d'un côté puis de l'autre, vers le haut puis vers le bas, d'autant plus fort qu'on va vite
+    const k = Math.min(1, m.v / 18);
+    const a = m.projAlea * TAU;
+    m.heading = wrapAngle(m.heading + T.projVire * k * Math.sin(m.t * 5.1 + a) * h);
+    m.vy += T.projRafale * k * Math.sin(m.t * 7.7 + a * 3) * h;
+  }
+  const v = m.v;
+  const x = m.x;
+  const z = m.z;
+  const r = move(m, env, h, T.radius);
+  if (m.projete && r.hit && v > 4) {
+    // arbre, rocher, mur : il ricoche dessus comme une balle. Le glissement donne le sens de la paroi, dont le cap est
+    // le miroir ; bloqué net, il repart en arrière
+    const glisse = Math.hypot(m.x - x, m.z - z);
+    const biais = glisse > 1e-6 ? wrapAngle(Math.atan2(m.x - x, m.z - z) - m.heading) : Math.PI / 2;
+    const choc = Math.abs(Math.sin(biais));
+    m.heading = wrapAngle(m.heading + 2 * biais + 0.4 * choc * Math.sin(m.projAlea * 53 + m.t * 9));
+    m.v = v * (1 - 0.45 * choc);
+    if (choc > 0.35) {
+      m.vy = Math.max(m.vy, 5);
+      emit(m, 'rebond', { impact: v * choc });
+    }
+  }
   vertical(m, env, h);
 }
 
@@ -1059,8 +1132,8 @@ function fallenStep(m, I, env, h, has) {
   move(m, env, h, T.radius);
   vertical(m, env, h);
   if (m.state !== 'FALLEN') return;
-  const hurry = m.t > T.fallenEarly && (m.jumpBuf > 0 || m.rollBuf > 0);
-  if (m.t >= T.fallenTime || hurry) {
+  const hurry = !m.sonne && m.t > T.fallenEarly && (m.jumpBuf > 0 || m.rollBuf > 0);
+  if (m.t >= (m.sonne ? T.sonneTime : T.fallenTime) || hurry) {
     m.jumpBuf = m.rollBuf = 0;
     setState(m, 'GETUP');
     emit(m, 'getup');
@@ -1080,7 +1153,7 @@ function slideStep(m, I, env, h, has, target) {
   m.v = clamp(m.v + (T.gravity * Math.sin(m.slopeAngle) * T.slideGain - T.slideFriction) * h, 0, T.slideCap);
   move(m, env, h, T.radius);
   vertical(m, env, h);
-  if (m.state === 'SLIDE' && m.slopeAngle < T.slideExitAngle) {
+  if (m.state === 'SLIDE' && m.slopeAngle < (env.glisse ? env.glisse - 0.12 : T.slideExitAngle)) {
     m.carry = true;
     setLoco(m, has);
   }
@@ -1306,7 +1379,7 @@ function leapTime(m, gy) {
 // Garde et esquives
 function guardStep(m, I, env, h, surf, has) {
   const T = m.T;
-  if (m.slopeAngle > T.slideAngle && !(has && I.dirX * (env.slopeX || 0) + I.dirZ * (env.slopeZ || 0) > 0.3)) {
+  if (m.slopeAngle > (env.glisse || T.slideAngle) && !(!env.glisse && has && I.dirX * (env.slopeX || 0) + I.dirZ * (env.slopeZ || 0) > 0.3)) {
     setState(m, 'SLIDE');
     emit(m, 'slide');
     return;

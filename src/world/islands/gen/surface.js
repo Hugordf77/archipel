@@ -10,16 +10,28 @@ import { bilinear, bicubic, stableId, smooth } from './grid.js';
 import { Z, bloomBand, BLOOM_IDS, bloomColorOf } from './zones.js';
 import { KINDS, KIND_INDEX, STRIDE } from './kinds.js';
 import { reliefContext, baseHeight } from './relief.js';
-import { BIOME_IDS, formeZone, snowLine } from './forme.js';
+import { COUCHE } from '../../edition/terrain.js';
+import { decalage } from '../../edition/formes.js';
+import { solEaux, niveauEaux, coupeEaux, toucheEaux } from '../../edition/eaux.js';
+import { contexteMer, hauteurMerPinceau } from './mer.js';
+import { BIOME_IDS, formeZone, snowLine, laveVive } from './forme.js';
 import { BIOMES } from '../biomes.js';
 import { herbeTile, biomesTuile } from './herbe.js';
 
 export const TILE = 64;
 const BUCKET = 16;
+// eau et berge au mètre, sans digue : la grille de 4 m la porte déjà (celle de la mer passe sous celle d'une île)
+const PRES = { pres: true, digue: Infinity };
+// relief à 4 m et silhouettes : l'eau de l'Atelier n'est jamais couverte par leurs triangles (part de leur pas)
+export const MARGE_LOIN = 0.7;
 
 export class Surface {
-  // d : { H, A, n, s, ext, seed, rivers: [{ pts }], lakes: [{ level, cells }], Z? }
-  constructor(d, terra = null) {
+  // d : { H, A, n, s, ext, seed, rivers: [{ pts }], lakes: [{ level, cells }], Z?, ax?, az? (centre absolu) }
+  // couche : lacs et cours d'eau de l'Atelier, relus à chaque appel (ils suivent les réglages en direct)
+  constructor(d, terra = null, couche = COUCHE) {
+    this.couche = d.ax === undefined ? null : couche;
+    this.ax = d.ax;
+    this.az = d.az;
     this.H = d.H;
     this.A = d.A;
     this.n = d.n;
@@ -121,6 +133,7 @@ export class Surface {
       const bed = rv.level - depth + Math.pow(Math.min(1.5, rv.d / rv.half), 2) * depth * 1.05;
       if (bed < h) h = bed;
     }
+    if (this.couche?.eaux.length) h = solEaux(this.couche.eaux, this.ax + lx, this.az + lz, h, PRES);
     if (this.terraCount || this.aplat) h += this.terraAt(lx, lz);
     return h;
   }
@@ -139,6 +152,12 @@ export class Surface {
 
   // niveau de l'eau douce (lac, rivière) au-dessus de ce point, sinon la mer (0)
   waterLevel(lx, lz) {
+    const n = this.niveauGenere(lx, lz);
+    return this.couche?.eaux.length ? Math.max(n, niveauEaux(this.couche.eaux, this.ax + lx, this.az + lz)) : n;
+  }
+
+  // sans les lacs et cours d'eau de l'Atelier
+  niveauGenere(lx, lz) {
     const i = Math.round((lx + this.ext) / this.s);
     const j = Math.round((lz + this.ext) / this.s);
     if (i >= 0 && j >= 0 && i < this.n && j < this.n) {
@@ -167,6 +186,7 @@ const PATH_EDGE = [0.8, 0.7, 0.55];
 function pathPaint(paths, x, z, noise, out, dist = null, k = 0) {
   let dmin = Infinity;
   let w = 0;
+  let terre = false; // sentier : sa terre est dessinée par le shader (render/shaders/terre.js), rien n'est peint ici
   const pad = dist ? 4.5 : 1.2;
   for (const p of paths) {
     const pts = p.pts;
@@ -186,6 +206,7 @@ function pathPaint(paths, x, z, noise, out, dist = null, k = 0) {
       if (d < dmin) {
         dmin = d;
         w = p.w;
+        terre = p.kind === 'sentier';
       }
     }
   }
@@ -193,6 +214,7 @@ function pathPaint(paths, x, z, noise, out, dist = null, k = 0) {
   if (dmin > 1.2) return 0;
   const wob = (noise(x / 1.7, z / 1.7) - 0) * 0.35;
   const inner = smooth(0.15, -0.15, dmin + wob);
+  if (terre) return inner;
   const rim = smooth(0.9, 0.1, dmin + wob) - inner;
   for (let c = 0; c < 3; c++) out[c] = out[c] * (1 - rim * 0.45) + PATH_EDGE[c] * rim * 0.45;
   for (let c = 0; c < 3; c++) out[c] = out[c] * (1 - inner) + PATH[c] * inner;
@@ -216,14 +238,15 @@ export function prepPaths(paths) {
 
 // ---------------------------------------------------------------------------
 // LOD1 : grille de 4 m, couleurs des zones + chemins
-export function buildLOD1(plan) {
-  const { H, C, n, s, ext } = plan;
+export function buildLOD1(plan, couche = COUCHE) {
+  const { H, C, n, s, ext, ax, az } = plan;
+  const eaux = ax !== undefined && toucheEaux(couche.eaux, ax - ext, az - ext, ax + ext, az + ext) ? couche.eaux : null;
   const N = n * n;
   const positions = new Float32Array(N * 3);
   const normals = new Float32Array(N * 3);
   const colors = new Float32Array(N * 3);
   const noise = makeNoise(plan.seed ^ 0x9a7);
-  const paths = plan._paths || (plan._paths = prepPaths(plan.paths));
+  const paths = prepPaths(plan.paths.filter((p) => p.kind !== 'sentier'));
   const col = [0, 0, 0];
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
@@ -238,7 +261,7 @@ export function buildLOD1(plan) {
       let nx = (hl - hr) / (2 * s);
       let nz = (hd - hu) / (2 * s);
       const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
-      positions.set([x, h, z], k * 3);
+      positions.set([x, eaux ? coupeEaux(eaux, ax + x, az + z, h, s * MARGE_LOIN) : h, z], k * 3);
       normals.set([nx * inv, inv, nz * inv], k * 3);
       col[0] = C[k * 3];
       col[1] = C[k * 3 + 1];
@@ -250,25 +273,51 @@ export function buildLOD1(plan) {
   // (pas de « heights » ici : le tableau du plan reste dans le cache du Worker, il ne doit pas être transféré)
   // sections : seul le carré de la section est dessiné (les marges appartiennent aux voisines)
   const c0 = plan.core ? Math.round((ext - plan.core) / s) : 0;
-  return { n, s, ext, positions, normals, colors, index: gridIndex(H, n, -1.2, c0, c0 ? n - 1 - c0 : n - 1) };
+  // indexLoin : le même relief au pas double (8 m), quatre fois moins de triangles, mêmes sommets (vue étendue)
+  const c1 = c0 ? n - 1 - c0 : n - 1;
+  return { n, s, ext, positions, normals, colors, index: gridIndex(H, n, -1.2, c0, c1), indexLoin: gridIndex(H, n, -1.2, c0, c1, 2, litsDe(plan)) };
 }
 
-function gridIndex(H, n, minTop, a0 = 0, a1 = n - 1) {
+// sommets proches d'une rivière : le lit y garde la maille fine, sinon l'eau passe sous le relief simplifié
+function litsDe({ rivers = [], n, s, ext }) {
+  const lit = new Uint8Array(n * n);
+  for (const { pts } of rivers) {
+    for (let k = 0; k < pts.length; k += 4) {
+      const r = Math.ceil((pts[k + 3] * 0.5) / s) + 2;
+      const ci = Math.round((pts[k] + ext) / s);
+      const cj = Math.round((pts[k + 1] + ext) / s);
+      for (let j = Math.max(0, cj - r); j <= Math.min(n - 1, cj + r); j++) {
+        for (let i = Math.max(0, ci - r); i <= Math.min(n - 1, ci + r); i++) lit[j * n + i] = 1;
+      }
+    }
+  }
+  return lit;
+}
+
+// pas : 1, ou 2 pour un sommet sur deux (la dernière maille, plus étroite, s'arrête toujours au bord) ; fin : sommets
+// autour desquels la maille reste au pas simple
+function gridIndex(H, n, minTop, a0 = 0, a1 = n - 1, pas = 1, fin = null) {
   const all = n * n > 65535 ? new Uint32Array((n - 1) * (n - 1) * 6) : new Uint16Array((n - 1) * (n - 1) * 6);
   let m = 0;
-  for (let j = a0; j < a1; j++) {
-    for (let i = a0; i < a1; i++) {
-      const a = j * n + i;
-      const b = a + 1;
-      const d = a + n;
-      const e = d + 1;
-      if (Math.max(H[a], H[b], H[d], H[e]) < minTop) continue;
-      all[m++] = a;
-      all[m++] = d;
-      all[m++] = b;
-      all[m++] = b;
-      all[m++] = d;
-      all[m++] = e;
+  const maille = (i, j, di, dj) => {
+    const a = j * n + i;
+    const b = a + di;
+    const d = a + n * dj;
+    const e = d + di;
+    if (Math.max(H[a], H[b], H[d], H[e]) < minTop) return;
+    all[m++] = a;
+    all[m++] = d;
+    all[m++] = b;
+    all[m++] = b;
+    all[m++] = d;
+    all[m++] = e;
+  };
+  for (let j = a0; j < a1; j += pas) {
+    const dj = Math.min(pas, a1 - j);
+    for (let i = a0; i < a1; i += pas) {
+      const di = Math.min(pas, a1 - i);
+      if (!fin?.[j * n + i]) maille(i, j, di, dj);
+      else for (let v = 0; v < dj; v++) for (let u = 0; u < di; u++) maille(i + u, j + v, 1, 1);
     }
   }
   return all.slice(0, m);
@@ -278,9 +327,14 @@ function gridIndex(H, n, minTop, a0 = 0, a1 = n - 1) {
 // LOD2 : silhouette 32 × 32 depuis le relief de base (pas besoin du plan complet).
 // Les sommets prennent un mélange moyenne / maximum : les pics restent visibles de loin.
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const LAVE_VIVE = hex('#ff7a2e');
+const BASALTE = hex('#544851');
 // parent : île entière d'une section (la silhouette de la section est prise dans son relief)
-export function buildLOD2(desc, parent = null) {
-  const c = reliefContext(parent || desc);
+// couche : couche d'édition de l'Atelier (décalage du relief, sans masque : silhouette lointaine)
+export function buildLOD2(desc, parent = null, couche = COUCHE) {
+  // la mer (mer.js) : relief complet au point, pinceau compris ; un seul relevé par sommet
+  const c = desc.mer ? contexteMer(couche) : reliefContext(parent || desc);
+  const ile = parent || desc;
   const n = 32;
   // section : son carré seulement (pas de marge, pas de recouvrement entre voisines)
   const ext = desc.section ? 256 : c.ext;
@@ -288,6 +342,7 @@ export function buildLOD2(desc, parent = null) {
   const oz = desc.section ? desc.section.cz : 0;
   const s = (2 * ext) / (n - 1);
   const H = new Float32Array(n * n);
+  const loin = { marge: s * MARGE_LOIN };
   const palOf = (b) => {
     const pal = (BIOMES[b] || BIOMES.prairie).pal;
     return { sand: hex(pal.sand), grass: hex(pal.grass[1]), rock: hex(pal.rock), snow: hex(pal.snow || '#f7fbff') };
@@ -301,15 +356,22 @@ export function buildLOD2(desc, parent = null) {
       const x = ox - ext + i * s;
       const z = oz - ext + j * s;
       ZB[j * n + i] = formeZone(c, x, z);
+      if (c.mer) {
+        H[j * n + i] = hauteurMerPinceau(c, x, z);
+        if (couche.eaux.length) H[j * n + i] = solEaux(couche.eaux, x, z, H[j * n + i], loin);
+        continue;
+      }
       let mx = -99;
       let sum = 0;
       for (const [dx, dz] of [[0, 0], [0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35]]) {
-        const h = baseHeight(c, x + dx * s, z + dz * s);
+        const hb = baseHeight(c, x + dx * s, z + dz * s);
+        const h = hb + decalage(couche, ile.x + x + dx * s, ile.z + z + dz * s, hb);
         mx = Math.max(mx, h);
         sum += h;
       }
       const avg = sum / 5;
-      H[j * n + i] = avg > 1 ? avg * 0.35 + mx * 0.65 : avg;
+      const h = avg > 1 ? avg * 0.35 + mx * 0.65 : avg;
+      H[j * n + i] = couche.eaux.length ? solEaux(couche.eaux, ile.x + x, ile.z + z, h, loin) : h;
     }
   }
   const N = n * n;
@@ -329,6 +391,14 @@ export function buildLOD2(desc, parent = null) {
       let cc = h < 1.4 ? q.sand : q.grass;
       if (h > 40 || 1 - inv > 0.5) cc = q.rock;
       if (h > snowLine(zw + oz - ext + j * s, c.zones[ZB[k]].biome)) cc = q.snow;
+      // volcan éveillé (île à coulées) : basalte sombre du grand cône et lave vive, comme le plan complet
+      // (zones.js), sinon on le voit beige de la plaine
+      if (c.coulees && c.volcan) {
+        const x = ox - ext + i * s;
+        const z = oz - ext + j * s;
+        if (laveVive(c, x, z)) cc = LAVE_VIVE;
+        else if (h > 40 && Math.hypot(x - c.volcan.x, z - c.volcan.z) < c.volcan.r * 0.9) cc = BASALTE;
+      }
       colors.set(cc, k * 3);
     }
   }
@@ -665,6 +735,7 @@ export function halfToFloat(hv) {
   return sg * (1 + m / 1024) * 2 ** (e - 15);
 }
 // parentOf : île entière d'une section (relief de base quand le plan de la section n'est pas prêt)
+const avecCouche = (h, x, z) => solEaux(COUCHE.eaux, x, z, h + decalage(COUCHE, x, z, h));
 export function buildDepthWindow(islands, cx, cz, size, res, planOf, parentOf = () => null) {
   const out = new Uint16Array(res * res);
   const sc = size / res;
@@ -676,7 +747,7 @@ export function buildDepthWindow(islands, cx, cz, size, res, planOf, parentOf = 
   for (const desc of islands) {
     const plan = planOf(desc);
     const parent = desc.parent ? parentOf(desc) : null;
-    const c = plan ? null : reliefContext(parent || desc);
+    const c = plan ? null : desc.mer ? contexteMer(COUCHE) : reliefContext(parent || desc);
     const ox = parent ? desc.section.cx : 0;
     const oz = parent ? desc.section.cz : 0;
     const reach = plan ? plan.ext : parent ? 264 : c.ext;
@@ -688,7 +759,7 @@ export function buildDepthWindow(islands, cx, cz, size, res, planOf, parentOf = 
       for (let i = i0; i <= i1; i++) {
         const lx = x0 + (i + 0.5) * sc - desc.x;
         const lz = z0 + (j + 0.5) * sc - desc.z;
-        const h = plan ? bilinear(plan.H, plan.n, (lx + plan.ext) / plan.s, (lz + plan.ext) / plan.s) : baseHeight(c, lx + ox, lz + oz);
+        const h = plan ? bilinear(plan.H, plan.n, (lx + plan.ext) / plan.s, (lz + plan.ext) / plan.s) : c.mer ? hauteurMerPinceau(c, lx + ox, lz + oz) : avecCouche(baseHeight(c, lx + ox, lz + oz), desc.x + lx, desc.z + lz);
         const k = j * res + i;
         if (h > vals[k]) {
           vals[k] = h;

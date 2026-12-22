@@ -59,13 +59,25 @@ describe('lieux posés sur le Plateau venté', () => {
 
   it('ne change le relief que sous les lieux (r + chute + une case)', () => {
     // chute : raccord de la plate-forme au relief (6 m, ou celui de la pose : butte du château)
-    const chute = (p) => d.poses.find((q) => q.at[0] === p.x && q.at[1] === p.z)?.chute ?? 6;
+    const pose = (p) => d.poses.find((q) => q.at[0] === p.x && q.at[1] === p.z);
+    const chute = (p) => pose(p)?.chute ?? 6;
+    // rampe (château du Sommet) : arête devant le portail, couloir de r · 2,6 de demi-largeur sur au plus 40 pas
+    const surRampe = (p, x, z) => {
+      const q = pose(p);
+      if (!q?.rampe) return false;
+      const { pas = 8, r = 9 } = q.rampe;
+      const ry = Math.PI / 2 - q.rot;
+      const ux = Math.sin(ry);
+      const uz = Math.cos(ry);
+      const t = Math.max(0, Math.min(p.r + 40 * pas, (x - p.x) * ux + (z - p.z) * uz));
+      return Math.hypot(x - p.x - ux * t, z - p.z - uz * t) <= r * 2.6 + P.s;
+    };
     let ecarts = 0;
     for (let k = 0; k < P.H.length; k++) {
       if (P.H[k] === sans.H[k]) continue;
       const x = -P.ext + (k % P.n) * P.s;
       const z = -P.ext + Math.floor(k / P.n) * P.s;
-      if (!P.pois.some((p) => Math.hypot(x - p.x, z - p.z) <= p.r + chute(p) + P.s)) ecarts++;
+      if (!P.pois.some((p) => Math.hypot(x - p.x, z - p.z) <= p.r + chute(p) + P.s || surRampe(p, x, z))) ecarts++;
     }
     expect(ecarts).toBe(0);
   });

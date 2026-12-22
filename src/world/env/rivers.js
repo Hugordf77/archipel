@@ -8,6 +8,8 @@ import { waterMaterial } from './water.js';
 const riverVert = /* glsl */ `
 ${CURVE}
 attribute vec2 aFlow; // x : distance le long du lit (m), y : pente (chute par mètre)
+attribute float aDemi; // demi-largeur (m) des cours d'eau de l'Atelier (eauxPosees.js) ; 0 si absent
+varying float vAmple;
 varying vec3 vWorldPos;
 varying vec2 vUv;
 varying float vSlope;
@@ -17,6 +19,8 @@ void main() {
   vWorldPos = wp.xyz;
   vUv = vec2(uv.x, aFlow.x);
   vSlope = aFlow.y;
+  // au-delà de 9 m de large, l'écume de rive et les rides gardent leur taille en mètres
+  vAmple = max(1.0, aDemi / 4.5);
   vec4 mv = viewMatrix * applyCurve(wp);
   vViewDist = -mv.z;
   gl_Position = projectionMatrix * mv;
@@ -34,18 +38,19 @@ uniform vec3 uWorldOffset;
 varying vec3 vWorldPos;
 varying vec2 vUv;
 varying float vSlope;
+varying float vAmple;
 varying float vViewDist;
 void main() {
   float across = abs(vUv.x - 0.5) * 2.0;
   float fall = smoothstep(0.25, 0.7, vSlope);
   float speed = 0.6 + vSlope * 6.0;
-  float n1 = vnoise(vec2(vUv.x * 4.0, vUv.y * 0.35 - uTime * speed));
-  float n2 = vnoise(vec2(vUv.x * 9.0 + 3.0, vUv.y * 0.9 - uTime * speed * 1.4));
+  float n1 = vnoise(vec2(vUv.x * 4.0 * vAmple, vUv.y * 0.35 - uTime * speed));
+  float n2 = vnoise(vec2(vUv.x * 9.0 * vAmple + 3.0, vUv.y * 0.9 - uTime * speed * 1.4));
   vec3 col = mix(uWaterShallow, uWaterDeep, (1.0 - across) * 0.55 + n1 * 0.15);
   col = mix(col, mix(uSkyHorizon, vec3(1.0), 0.4), smoothstep(0.55, 0.8, n2) * 0.25);
   // berges et chutes : écume blanche
   vec3 foamCol = mix(vec3(1.0, 0.99, 0.95), uSunColor, 0.2) * mix(1.0, 0.7, uNight);
-  float foam = smoothstep(0.72, 0.98, across + (n1 - 0.5) * 0.3);
+  float foam = smoothstep(0.72, 0.98, 1.0 - (1.0 - across) * vAmple + (n1 - 0.5) * 0.3);
   foam = max(foam, fall * (0.55 + 0.45 * smoothstep(0.35, 0.7, n2)));
   col = mix(col, foamCol, clamp(foam, 0.0, 1.0) * 0.85);
   col *= mix(uShadowTint * 1.25, uSunColor, 0.75);
@@ -55,7 +60,7 @@ void main() {
 `;
 
 let riverMat = null;
-function riverMaterial() {
+export function riverMaterial() {
   riverMat ||= new THREE.ShaderMaterial({
     name: 'riviere',
     glslVersion: THREE.GLSL3,

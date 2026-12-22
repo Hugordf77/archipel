@@ -6,6 +6,11 @@
 import { ARCHIPEL, ZONES, ZONE_BY_ID } from '../archipel.js';
 import { reliefContext, baseHeight } from './gen/relief.js';
 import { coastDist, formeExt, formeZone, SECTION, SECTION_MIN_R } from './gen/forme.js';
+import { MER, ZONES_TERRE, contexteMer, coteTerre, sectionsMer, zoneMer } from './gen/mer.js';
+import { COUCHE } from '../edition/terrain.js';
+import { empriseTerres } from '../edition/terres.js';
+import { unirBoites } from '../edition/couche.js';
+import { boiteForme } from '../edition/formesDonnees.js';
 
 // Version du générateur : enregistrée dans la sauvegarde (les différences liées à
 // une ancienne génération — récoltes, terrassements — sont abandonnées proprement)
@@ -18,7 +23,8 @@ export function islandDesc(isl) {
 }
 
 export const ILES = ARCHIPEL.islands.map(islandDesc);
-export const ILE_BY_ID = new Map(ILES.map((d) => [d.id, d]));
+// la mer (gen/mer.js) y est aussi : île entière de ses sections ; elle n'est ni dans ILES ni dans le journal
+export const ILE_BY_ID = new Map([...ILES, MER].map((d) => [d.id, d]));
 
 // Sections d'une grande île : carrés de 512 m alignés sur sa grille, gardés s'ils touchent la terre
 // ou les hauts-fonds. Identifiant stable « île~i-j ».
@@ -54,6 +60,41 @@ export function sectionsOf(d) {
 export const ISLANDS = ILES.flatMap((d) => (d.r >= SECTION_MIN_R ? sectionsOf(d) : [d]));
 export const ISLAND_BY_ID = new Map(ISLANDS.map((d) => [d.id, d]));
 
+// Terres nouvelles de l'Atelier : sections de la mer ajoutées au démarrage puis à chaque geste (Worker et fil
+// principal, chacun sa liste). Une section reste même si sa terre est annulée : elle est vide, sans dessin.
+export function majSectionsMer(couche = COUCHE) {
+  const neuves = sectionsMer(couche).filter((d) => !ISLAND_BY_ID.has(d.id));
+  for (const d of neuves) {
+    ISLANDS.push(d);
+    ISLAND_BY_ID.set(d.id, d);
+  }
+  return neuves;
+}
+
+// Emprise du monde (carte, brouillard, limite du large) : celle d'archipel.js, agrandie pour garder 300 m de mer
+// autour des terres nouvelles et des formes posées. L'objet ARCHIPEL.bounds est modifié en place (tout le jeu le lit) ; vrai s'il change.
+const EMPRISE = { ...ARCHIPEL.bounds };
+const LARGE = 300;
+export function majEmprise(couche = COUCHE) {
+  let b = empriseTerres(couche);
+  for (const f of couche.formes) if (f.t !== 'cuvette') b = unirBoites(b, boiteForme(f));
+  const B = ARCHIPEL.bounds;
+  // au pas de 32 m : les cases du brouillard restent alignées
+  const bas = (v) => Math.floor(v / 32) * 32;
+  const haut = (v) => Math.ceil(v / 32) * 32;
+  const n = b
+    ? {
+        minX: Math.min(EMPRISE.minX, EMPRISE.minX + bas(b[0] - LARGE - EMPRISE.minX)), maxX: Math.max(EMPRISE.maxX, EMPRISE.maxX + haut(b[2] + LARGE - EMPRISE.maxX)),
+        minZ: Math.min(EMPRISE.minZ, EMPRISE.minZ + bas(b[1] - LARGE - EMPRISE.minZ)), maxZ: Math.max(EMPRISE.maxZ, EMPRISE.maxZ + haut(b[3] + LARGE - EMPRISE.maxZ)),
+      }
+    : EMPRISE;
+  const change = Object.keys(n).some((k) => B[k] !== n[k]);
+  Object.assign(B, n);
+  return change;
+}
+majSectionsMer();
+majEmprise();
+
 // îles du moteur dont le disque touche le cercle (x, z, range)
 export function islandsInRange(x, z, range) {
   return ISLANDS.filter((d) => Math.hypot(d.x - x, d.z - z) < range + d.r);
@@ -62,13 +103,17 @@ export function islandsInRange(x, z, range) {
 // Zone nommée au point (x, z) du monde : sur une île (jusqu'à 40 m au large de sa côte), la zone de
 // l'île la plus proche ; en mer, la zone dont l'aire contient le point.
 export function zoneAt(x, z) {
+  // terre nouvelle : sa zone, sauf sur l'île qu'elle prolonge
+  const cm = COUCHE.terres.size ? contexteMer(COUCHE) : null;
+  const neuve = cm && coteTerre(cm, x, z) > -40;
   for (const d of ILES) {
     if (Math.abs(x - d.x) > d.r + 120 || Math.abs(z - d.z) > d.r + 120) continue;
     const c = reliefContext(d);
     const lx = x - d.x;
     const lz = z - d.z;
-    if (coastDist(c, lx, lz) > -40) return ZONE_BY_ID.get(c.zones[formeZone(c, lx, lz)].id) || null;
+    if (coastDist(c, lx, lz) > (neuve ? 0 : -40)) return ZONE_BY_ID.get(c.zones[formeZone(c, lx, lz)].id) || null;
   }
+  if (neuve) return ZONES_TERRE[zoneMer(cm, x, z)];
   let best = null;
   for (const zn of ZONES) {
     if (zn.ile) continue;

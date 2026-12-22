@@ -1,8 +1,9 @@
+import { pasPermis, horsSentier, GLISSE } from '../world/chemins/sentiers.js';
 import * as THREE from 'three';
 import { groundAt, obstacleAt, waterDepth, pushOut, troncsProches, mursProches, toitDevant, setGroundRef } from '../world/navigation.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { waterSurfaceAt } from '../world/env/water.js';
-import { createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur } from './locomotion/motor.js';
+import { createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur, projeterMotor } from './locomotion/motor.js';
 import { strideLength, advanceGaitPhase } from './locomotion/pose.js';
 import { NAGE } from '../models/personnage/gabarit.js';
 
@@ -126,6 +127,28 @@ export class Player {
   attaquer() {
     if (this.locked || (this.mode !== 'free' && this.mode !== 'goto')) return false;
     this._attaque = true;
+    return true;
+  }
+
+  // Un coup l'envoie en l'air vers (dirX, dirZ) : v au sol, vy vers le haut (m/s). Faux s'il ne peut pas être touché
+  projeter(dirX, dirZ, v, vy, alea = Math.random()) {
+    if (this.invincible || this.locked || this.swimming) return false;
+    if (this.mode === 'seated') this.stand();
+    if (this.mode === 'goto') {
+      this.mode = 'free';
+      this.target = null;
+    }
+    if (this.mode !== 'free') return false;
+    const m = this.motor;
+    if (this._resync) {
+      resetMotor(m, this.pos.x, this.pos.y, this.pos.z, this.facing);
+      this._resync = false;
+      this._lastDist = m.dist;
+    }
+    projeterMotor(m, dirX, dirZ, v, vy, alea);
+    // déjà en l'air pour ce qui lit l'instantané dans la même image (vie)
+    this.loco.grounded = false;
+    this.loco.state = 'TRIP';
     return true;
   }
 
@@ -274,6 +297,8 @@ export class Player {
     // en l'air : on passe au-dessus de tout ce qui est plus bas que les pieds
     if (!m.grounded && !this.swimming) return g.y <= m.y + T.stepUp * 0.5;
     const dy = g.y - fromY;
+    // montagne : on suit les sentiers (world/chemins/sentiers.js)
+    if (!g.deck && !pasPermis(m.x, m.z, x, z, dy, dist, ux, uz, (a, b) => groundAt(a, b).y)) return false;
     if (dy <= 0.08) return true;
     if (g.deck) return dy < T.stepUp;
     const ahead = groundAt(x + ux * 0.3, z + uz * 0.3).y - g.y;
@@ -418,6 +443,8 @@ export class Player {
       E.slopeZ = minmod((g.y - groundAt(m.x, m.z - s).y) / s, (groundAt(m.x, m.z + s).y - g.y) / s);
     }
 
+    E.glisse = !g.deck && !g.toit && !swim && horsSentier(m.x, m.z) ? GLISSE : 0;
+
     // posé dans un obstacle (téléportation, objet apparu) : on en sort avant d'avancer
     // (sur un tronc, jamais ; en le quittant, son obstacle ne repousse pas : le moteur en sort)
     const ox = m.x;
@@ -527,6 +554,9 @@ export class Player {
     L.slopeAlong = m.slopeAlong;
     L.chain = m.chain;
     L.airTime = m.airTime;
+    L.projete = m.state === 'TRIP' ? m.projete : 0;
+    L.projAlea = m.projAlea;
+    L.sonne = m.sonne;
     L.impact = m.lastImpact;
     L.rollT = m.state === 'ROLL' ? Math.min(1, m.t / m.T.rollTime) : 0;
     L.landHeavy = m.landHeavy;

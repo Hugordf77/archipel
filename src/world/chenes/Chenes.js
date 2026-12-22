@@ -1,0 +1,375 @@
+// Vieux chênes : sculptés sous Blender (scripts/modeles/chene/blender, d'après l'image de l'utilisateur), allégés et cuits
+// par jeu.sh en public/modeles/chene.glb. Places : CHENES (world/arbres.js).
+//
+// Le fichier porte le tronc (textures cuites : toonMaterial, option cartes), sa version lointaine, les rameaux (tubes) et
+// un point par feuille (place, orientation, teinte, forme). Chaque point devient ici une carte pliée du matériau des
+// feuilles (feuilleMaterial). Les feuilles du fichier sont mélangées : les premières suffisent à un houppier allégé, en
+// cartes plus grandes. Un seul dessin (InstancedMesh) par maillage et par niveau, avec les seuls arbres que voit la caméra.
+import { massifEn, sentierPres } from '../chemins/sentiers.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { toonMaterial, feuilleMaterial } from '../../render/shaders/materials.js';
+import { LAYER_SHADOW, U } from '../../core/globals.js';
+import { chenesDeSection } from './neufs.js';
+import { SECTION } from '../islands/gen/forme.js';
+import { TAILLE_T } from '../edition/terres.js';
+import { COUCHE } from '../edition/terrain.js';
+import { eauSous } from '../edition/eaux.js';
+import { groundAt, solCharge, addObstacles, removeObstacles } from '../navigation.js';
+
+export const HAUTEUR = 12; // m, à l'échelle 1
+export const RAYON = 1.15; // m : le tronc et le haut des racines arrêtent le joueur
+const PIED = 1.5; // m : étendue des racines, pour poser l'arbre sur une pente
+const TAILLE_MAX = 0.32; // m : taille d'une feuille codée 1 dans le fichier
+const PORTEE = 3000; // m : au-delà, rien (1 400 jusqu'au 17/12/2026)
+const ESSAIS_MIN = 8; // arbres essayés par image au moins, puis jusqu'à TEMPS_POSE ms
+const TEMPS_POSE = 0.4;
+const MARGE = 4; // m : hystérésis entre deux niveaux
+// part des feuilles et grandissement des cartes, par niveau ; jusqu'à `fin` mètres
+export const NIVEAUX = [
+  { nom: 'pres', part: 1, taille: 1, fin: 28, tronc: 'chene_tronc', rameaux: true },
+  { nom: 'moyen', part: 0.3, taille: 1.65, fin: 75, tronc: 'chene_tronc' },
+  { nom: 'loin', part: 0.07, taille: 3.2, fin: 190, tronc: 'chene_loin' },
+  { nom: 'horizon', part: 0.025, taille: 5, fin: 650, tronc: 'chene_loin' },
+  // vue étendue : moins de quinze pixels de haut, quelques grandes cartes sans tronc (il serait plus fin qu'un pixel)
+  { nom: 'large', part: 0.006, taille: 10, fin: Infinity, tronc: null },
+];
+// ombres : la passe ignore la découpe, d'où des cartes un peu plus petites ; jusqu'à `fin` mètres (cartes d'ombre du Pipeline)
+const OMBRES = [
+  { part: 0.14, taille: 1.7, fin: 45 },
+  { part: 0.035, taille: 3.2, fin: 190 },
+];
+
+// case de l'atlas (3 × 2) couverte par une carte, en longueurs de feuille (jeu_glb.py : LARG, HAUT)
+const LARG = 0.8;
+const HAUT = 1.14;
+const CARTE = [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(([a, b]) => ({
+  p: new THREE.Vector3((a * LARG) / 2, b * HAUT, Math.abs(a) * 0.12 - b * 0.12),
+  n: new THREE.Vector3(-a * 0.3, 0.1, 1).normalize(),
+  u: (a + 1) / 2,
+  v: b,
+}));
+const FACES = [0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4];
+
+// cartes des `part` premières feuilles du nuage de points du fichier
+export function cartesFeuilles(points, { part = 1, taille = 1 } = {}) {
+  const { position, _orient: orient, _teinte: teinte, _couronne: couronne } = points.attributes;
+  const n = Math.max(1, Math.round(position.count * part));
+  const N = n * 6;
+  const pos = new Float32Array(N * 3);
+  const anc = new Float32Array(N * 3);
+  const uv = new Float32Array(N * 2);
+  const nor = new Int8Array(N * 3);
+  const norC = new Int8Array(N * 3);
+  const col = new Uint8Array(N * 3);
+  const alea = new Uint8Array(N * 2);
+  const index = new Uint32Array(n * 12);
+  const q = new THREE.Quaternion();
+  const a = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    a.fromBufferAttribute(position, i);
+    q.fromBufferAttribute(orient, i).normalize();
+    const s = couronne.getW(i) * TAILLE_MAX * taille;
+    const forme = teinte.getW(i);
+    for (let c = 0; c < 6; c++) {
+      const k = i * 6 + c;
+      const m = CARTE[c];
+      v.copy(m.p).multiplyScalar(s).applyQuaternion(q).add(a).toArray(pos, k * 3);
+      a.toArray(anc, k * 3);
+      v.copy(m.n).applyQuaternion(q);
+      nor.set([v.x * 127, v.y * 127, v.z * 127], k * 3);
+      norC.set([couronne.getX(i) * 127, couronne.getY(i) * 127, couronne.getZ(i) * 127], k * 3);
+      uv[k * 2] = ((forme % 3) * 341 + m.u * 340) / 1024;
+      uv[k * 2 + 1] = (Math.floor(forme / 3) + 1 - m.v) / 2;
+      col.set([teinte.getX(i), teinte.getY(i), teinte.getZ(i)], k * 3);
+      // frémissement propre à chaque feuille
+      alea.set([(i * 97) & 255, (i * 57) & 255], k * 2);
+    }
+    for (let f = 0; f < 12; f++) index[i * 12 + f] = i * 6 + FACES[f];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+  g.setAttribute('aAncre', new THREE.BufferAttribute(anc, 3));
+  g.setAttribute('aNorC', new THREE.BufferAttribute(norC, 3, true));
+  g.setAttribute('aFeuille', new THREE.BufferAttribute(alea, 2, true));
+  g.setAttribute('aSway', new THREE.BufferAttribute(new Uint8Array(N).fill(140), 1, true));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+const Y = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4();
+const champ = new THREE.Frustum();
+const boule = new THREE.Sphere();
+const CARTE_FINE = 60; // m : arbres rangés en tête des ombres (carte fine : ± 34 m, et leur houppier)
+
+// Passe d'ombre (22/12/2026, cadence) : la carte fine ne couvre que ± 34 m, et les 130 autres chênes y étaient dessinés
+// pour rien (un demi-million de triangles par image). Juste avant le dessin, on s'arrête au dernier arbre que voit la
+// caméra de la carte : la même ombre. update() range les arbres proches en tête, pour que ce dernier vienne tôt
+export function limiterOmbre(o) {
+  let plein = 0;
+  o.onBeforeRender = (_r, _s, cam) => {
+    plein = o.count;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    champ.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(o.matrixWorld));
+    let n = plein;
+    while (n > 0) {
+      o.getMatrixAt(n - 1, _m);
+      if (champ.intersectsSphere(boule.copy(o.geometry.boundingSphere).applyMatrix4(_m))) break;
+      n--;
+    }
+    o.count = n;
+  };
+  o.onAfterRender = () => {
+    o.count = plein;
+  };
+}
+
+// niveau de détail à la distance d (m), avec une marge autour du niveau courant
+export function niveauPour(d, courant = -1) {
+  for (let i = 0; i < NIVEAUX.length; i++) if (d < NIVEAUX[i].fin + (i === courant ? MARGE : 0)) return i;
+  return NIVEAUX.length - 1;
+}
+
+export class Chenes {
+  // arbres : [{ x, z, rot, sc, fond }]
+  constructor({ root = null, arbres = [], } = {}) {
+    this.objet = new THREE.Group();
+    this.objet.name = 'chenes';
+    root?.add(this.objet);
+    this.arbres = arbres.map((a) => ({ rot: 0, sc: 1, ...a, pose: false, niveau: -1 }));
+    this.fixes = this.arbres;
+    // chênes des terres nouvelles (neufs.js), par section de la mer : clé → arbres
+    this.neufs = new Map();
+    this.aSemer = new Map(); // sections à (re)semer : clé → [couche, i, j]
+    this.obstacles = [];
+    this.charge = false;
+    this.tour = 0; // prochain arbre à essayer de poser
+    this.lots = [];
+  }
+
+  async charger(url = `${import.meta.env.BASE_URL}modeles/chene.glb`) {
+    this.installer(await new GLTFLoader().loadAsync(url));
+    return this;
+  }
+
+  installer(gltf) {
+    const M = {};
+    gltf.scene.traverse((o) => {
+      if (o.geometry) M[o.name] = o;
+    });
+    const m = M.chene_tronc.material;
+    const cartes = { couleur: m.map, relief: m.normalMap, masques: m.emissiveMap };
+    const atlas = M.chene_feuilles.material.map;
+    for (const t of [...Object.values(cartes), atlas]) {
+      if (!t) continue;
+      // les matériaux du jeu travaillent sur les valeurs sRVB telles quelles
+      t.colorSpace = THREE.NoColorSpace;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+    }
+    const mats = {
+      ecorce: toonMaterial({ cartes, outline: 0.35, rim: 0.6, pigment: 0.3, rough: 0.92 }),
+      rameaux: toonMaterial({ color: new THREE.Color(0.33, 0.27, 0.21), outline: 0, rim: 0.4, pigment: 0.3, rough: 0.9 }),
+      feuilles: feuilleMaterial({ leafTex: atlas, lod: null, famille: false, wind: 0.05, flutter: 0.16 }),
+    };
+    const points = M.chene_feuilles.geometry;
+    const bois = (nom) => M[nom].geometry;
+    // lots : un groupe de maillages par niveau, puis par ombre ; `liste` : ses arbres du moment
+    const lot = (nom, paires, calque) => {
+      const l = { nom, liste: [], meshes: [] };
+      for (const [geo, mat] of paires) {
+        const o = new THREE.InstancedMesh(geo, mat, this.places());
+        o.name = `chene-${nom}`;
+        o.count = 0;
+        // tri fait ici (update) ; les matrices bougent : ni sphère englobante ni tri de three
+        o.frustumCulled = false;
+        o.matrixAutoUpdate = false;
+        o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        if (mat === mats.feuilles) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.places() * 3), 3).setUsage(THREE.DynamicDrawUsage);
+        if (calque != null) {
+          o.layers.set(calque);
+          limiterOmbre(o);
+        }
+        this.objet.add(o);
+        l.meshes.push(o);
+      }
+      this.lots.push(l);
+      return l;
+    };
+    this.niveaux = NIVEAUX.map((n) =>
+      lot(n.nom, [...(n.tronc ? [[bois(n.tronc), mats.ecorce]] : []), ...(n.rameaux ? [[bois('chene_rameaux'), mats.rameaux]] : []), [cartesFeuilles(points, n), mats.feuilles]]));
+    this.ombres = OMBRES.map((n, i) =>
+      lot(`ombre-${i}`, [[bois('chene_loin'), mats.ecorce], [cartesFeuilles(points, n), mats.ecorce]], LAYER_SHADOW));
+    this.charge = true;
+  }
+
+  // pose au point le plus bas sous les racines : aucune ne flotte sur la pente. Faux tant que le relief n'est pas là
+  poser(a, sol = (x, z) => (solCharge(x, z) ? groundAt(x, z).y : -Infinity)) {
+    let y = Infinity;
+    const r = PIED * a.sc;
+    // relief absent dès le premier point : inutile de lire les autres (des milliers d'arbres attendent le leur)
+    for (let i = 0; i < 8 && y !== -Infinity; i++) y = Math.min(y, sol(a.x + Math.cos((i * Math.PI) / 4) * r, a.z + Math.sin((i * Math.PI) / 4) * r));
+    if (!Number.isFinite(y)) return false;
+    a.y = y;
+    a.pose = true;
+    // dans un lac ou un cours d'eau de l'Atelier : ni arbre ni obstacle, tant que l'eau est là
+    a.noye = !!COUCHE.eaux.length && !!eauSous(COUCHE.eaux, a.x, a.z, 1.5);
+    // sentier ou forte pente de montagne : pas d'arbre non plus
+    if (!a.noye && massifEn(a.x, a.z)) a.noye = groundAt(a.x, a.z).y - y > r * 1.1;
+    if (!a.noye) a.noye = sentierPres(a.x, a.z)?.d < 3 + a.sc;
+    if (a.noye) return true;
+    a.matrice = new THREE.Matrix4().compose(new THREE.Vector3(a.x, y, a.z), new THREE.Quaternion().setFromAxisAngle(Y, a.rot), new THREE.Vector3().setScalar(a.sc));
+    // un vert un peu différent d'un arbre à l'autre, toujours le même pour une place donnée
+    const h = (k) => Math.abs(Math.sin(a.x * 12.9898 + a.z * 78.233 + k) * 43758.5453) % 1;
+    const clair = 0.88 + h(0) * 0.2;
+    a.teinte = [clair * (0.94 + h(1) * 0.16), clair, clair * (0.9 + h(2) * 0.12)];
+    const o = { x: a.x, z: a.z, r: RAYON * a.sc };
+    this.obstacles.push(o);
+    a.obstacle = o;
+    addObstacles([o]);
+    return true;
+  }
+
+  // places réservées dans les tampons d'instances : un peu plus que d'arbres
+  places() {
+    this.reserve = Math.max(this.reserve || 0, this.arbres.length);
+    return this.reserve;
+  }
+
+  // sections de la mer à semer (neufs.js) : celles que touche la boîte absolue, ou toutes (chargement) ; quelques-unes
+  // par image (update)
+  semerZone(couche, boite = null) {
+    const ajouter = (i, j) => this.aSemer.set(`${i},${j}`, [couche, i, j]);
+    if (boite) {
+      const [i0, j0, i1, j1] = boite.map((v) => Math.floor(v / SECTION));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) ajouter(i, j);
+      return;
+    }
+    const n = TAILLE_T / SECTION;
+    for (const cle of couche.terres.keys()) {
+      const [ti, tj] = cle.split(',').map(Number);
+      for (let j = tj * n; j < (tj + 1) * n; j++) for (let i = ti * n; i < (ti + 1) * n; i++) ajouter(i, j);
+    }
+  }
+
+  // chênes d'une section de terre nouvelle (Atelier du monde), à la place de ceux qu'elle avait
+  semer(cle, arbres) {
+    const vieux = this.neufs.get(cle) || [];
+    if (!vieux.length && !arbres.length) return;
+    const partis = new Set(vieux.map((a) => a.obstacle).filter(Boolean));
+    if (partis.size) {
+      removeObstacles([...partis]);
+      this.obstacles = this.obstacles.filter((o) => !partis.has(o));
+    }
+    if (arbres.length) this.neufs.set(cle, arbres.map((a) => ({ ...a, pose: false, niveau: -1 })));
+    else this.neufs.delete(cle);
+    this.arbres = [...this.fixes, ...[...this.neufs.values()].flat()];
+    this.sale = true;
+    if (!this.charge || this.arbres.length <= this.reserve) return;
+    // tampons trop petits : refaits avec de la marge
+    this.reserve = Math.ceil(this.arbres.length * 1.4) + 50;
+    for (const l of this.lots) {
+      for (const o of l.meshes) {
+        o.dispose();
+        o.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.reserve * 16), 16).setUsage(THREE.DynamicDrawUsage);
+        if (o.instanceColor) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.reserve * 3), 3).setUsage(THREE.DynamicDrawUsage);
+        o.count = 0;
+      }
+    }
+  }
+
+  // relief changé (Atelier du monde) dans la boîte absolue [x0, z0, x1, z1] : chênes reposés au sol
+  reposer([x0, z0, x1, z1]) {
+    for (const a of this.arbres) {
+      if (!a.pose || a.x < x0 - 3 || a.x > x1 + 3 || a.z < z0 - 3 || a.z > z1 + 3) continue;
+      if (a.obstacle) {
+        removeObstacles([a.obstacle]);
+        this.obstacles = this.obstacles.filter((o) => o !== a.obstacle);
+        a.obstacle = null;
+      }
+      a.pose = false;
+      this.poser(a);
+      this.sale = true;
+    }
+  }
+
+  retirer() {
+    removeObstacles(this.obstacles);
+    this.obstacles = [];
+    for (const a of this.arbres) a.pose = false;
+    this.objet.removeFromParent();
+  }
+
+  // pose les arbres dont le relief vient d'arriver : quelques-uns par image, à tour de rôle. Tous à la fois, toutes les
+  // 0,4 s (jusqu'au 22/12/2026), 1 900 arbres en attente bloquaient l'image plus de 100 ms
+  poserAttente(x, z) {
+    const n = this.arbres.length;
+    const t0 = performance.now();
+    let essais = 0;
+    for (let k = 0; k < n; k++) {
+      if (this.tour >= n) this.tour = 0;
+      const a = this.arbres[this.tour++];
+      if (a.pose || Math.hypot(x - a.x, z - a.z) > PORTEE) continue;
+      this.poser(a);
+      if (++essais >= ESSAIS_MIN && performance.now() - t0 > TEMPS_POSE) break;
+    }
+  }
+
+  // range les arbres par niveau selon la place { x, z } du joueur ; avec une caméra, ceux qu'elle ne voit pas sont sautés
+  update({ x, z }, dt = 0, camera = null) {
+    if (!this.charge) return;
+    if (this.aSemer.size) {
+      const t0 = performance.now();
+      for (const [k, [couche, i, j]] of this.aSemer) {
+        this.aSemer.delete(k);
+        this.semer(k, chenesDeSection(couche, i, j));
+        if (performance.now() - t0 > 2) break;
+      }
+    }
+    for (const l of this.lots) [l.avant, l.liste] = [l.liste, []];
+    if (camera) champ.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.objet.matrixWorld));
+    this.poserAttente(x, z);
+    // ombres : arbres proches (vus de l'astre) en tête de liste, voir limiterOmbre
+    const s = U.uSunDir.value;
+    const h = Math.hypot(s.x, s.z) || 1;
+    const loins = OMBRES.map(() => []);
+    for (const a of this.arbres) {
+      if (!a.pose || a.noye) continue;
+      const d = Math.hypot(x - a.x, z - a.z);
+      if (d > PORTEE) continue;
+      // un grand arbre garde son détail de plus loin
+      // (fond : rangée derrière d'autres arbres, qui la cachent à moitié)
+      const vu = (d * (1 + 0.45 * (a.fond || 0))) / Math.max(1, Math.sqrt(a.sc));
+      a.niveau = niveauPour(vu, a.niveau);
+      // sphère large : caméra de l'image d'avant, courbure du monde et vent
+      boule.center.set(a.x, a.y + 6 * a.sc - d * d * 2e-6, a.z);
+      boule.radius = 11 * Math.max(1, a.sc) + d * 0.04;
+      if (!camera || champ.intersectsSphere(boule)) this.niveaux[a.niveau].liste.push(a);
+      const o = OMBRES.findIndex((n) => vu < n.fin);
+      if (o < 0) continue;
+      const le = ((a.x - x) * s.x + (a.z - z) * s.z) / h;
+      const travers = ((a.x - x) * s.z - (a.z - z) * s.x) / h;
+      (Math.max(Math.abs(travers), Math.abs(le * s.y)) < CARTE_FINE ? this.ombres[o].liste : loins[o]).push(a);
+    }
+    loins.forEach((l, o) => this.ombres[o].liste.push(...l));
+    for (const l of this.lots) {
+      if (!this.sale && l.liste.length === l.avant.length && l.liste.every((a, i) => a === l.avant[i])) continue;
+      for (const m of l.meshes) {
+        m.count = l.liste.length;
+        l.liste.forEach((a, i) => {
+          m.setMatrixAt(i, a.matrice);
+          if (m.instanceColor) m.instanceColor.array.set(a.teinte, i * 3);
+        });
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    }
+    this.sale = false;
+  }
+}

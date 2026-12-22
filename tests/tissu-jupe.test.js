@@ -136,6 +136,7 @@ describe('jupe et robe simulées sur le personnage (jupeTissu)', () => {
       const { U } = await import('../src/core/globals.js');
       const force = U.uWindStrength.value;
       U.uWindStrength.value = 0;
+      ch.repos = null; // la jupe dessinée est celle du corps droit : sans la pose de repos (locomotion/repos.js)
       let mouv = 0;
       const pos = ch.jupe.mesh.geometry.attributes.position;
       for (let i = 0; i < 240; i++) {

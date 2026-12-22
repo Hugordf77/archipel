@@ -3,10 +3,14 @@
 //   nature    : oiseaux le jour, mouettes, grillons la nuit
 //   météo     : pluie
 //   effets    : « pop », coquillages, carillons, pas, arrosoir
-//   musique   : piste Illumoria en boucle (boîte à musique de secours si le fichier est absent) ;
-//               sur l'écran-titre, le thème au piano (pianoTitre.js), la piste du jeu attend
+//   musique   : piano, violon et cordes selon le moment (musique.js ; boîte à musique de secours si aucun fichier
+//               n'est lisible) ; sur l'écran-titre, le thème au piano (pianoTitre.js), la musique du jeu attend
 // Chaque canal a son propre volume, plus un volume général.
+import { MusiqueJeu } from './musique.js';
 import { PianoTitre } from './pianoTitre.js';
+import { COUPS_LAME, sonLame } from './sonLame.js';
+import { CRIS, CRIS_DU_COUP, crieEffort } from './voixEffort.js';
+import { VOIX_PLACE, ecouteVoix } from './voixPlace.js';
 
 export const CHANNELS = ['master', 'ambience', 'nature', 'weather', 'sfx', 'music'];
 export const CHANNEL_LABELS = {
@@ -18,6 +22,11 @@ export const CHANNEL_LABELS = {
   music: 'Musique',
 };
 
+// mixage des coups d'épée (mixCombat) : la voix devant, la lame en air autour d'elle
+const NIVEAU_LAME = 0.3;
+const NIVEAU_VOIX = 0.5;
+const NIVEAU_PAROLE = 2.3; // répliques de l'enfant (public/audio/voix), à pleine voix tout près de lui
+const ECHO_PAROLE = 0.55; // réponse du lieu à ces répliques (parts : VOIX_PLACE)
 const PENTA = [0, 2, 4, 7, 9]; // gamme pentatonique majeure
 const midiToHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -33,11 +42,10 @@ export class AudioEngine {
     this.waveCrash = 0;
     this.grassFootstepBuffer = null;
     this.grassFootstepLoading = false;
-    this.backgroundMusicBuffer = null;
-    this.backgroundMusicSource = null;
-    this.backgroundMusicLoading = false;
+    this.musique = null; // MusiqueJeu, dès que le son est permis
     this.jumpBuffer = null;
     this.jumpSoundLoading = false;
+    this.priseLame = 0;
     // écran-titre : la musique du jeu attend la fin du titre (libererMusique), le thème joue
     this.musiqueRetenue = false;
     this.fonduMusique = 0;
@@ -51,8 +59,9 @@ export class AudioEngine {
   // Doit être appelé depuis un geste utilisateur (politique d'autoplay)
   resume() {
     if (!this.ctx) this.init();
-    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().then(() => this.startBackgroundMusic());
-    else this.startBackgroundMusic();
+    // Safari a aussi l'état « interrupted » (onglet quitté, autre application) : tout ce qui ne joue pas est relancé
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume()?.catch?.(() => {});
+    this.musique?.reprendre();
   }
 
   init() {
@@ -67,10 +76,13 @@ export class AudioEngine {
     this.out = c.createGain();
     this.out.connect(comp);
     this.bus = {};
+    // tout sauf les effets passe par le fond, qui s'efface quand l'enfant parle (parler)
+    this.fond = c.createGain();
+    this.fond.connect(this.out);
     for (const ch of CHANNELS) {
       if (ch === 'master') continue;
       const g = c.createGain();
-      g.connect(this.out);
+      g.connect(ch === 'sfx' ? this.out : this.fond);
       this.bus[ch] = g;
     }
     // réverbération douce partagée
@@ -89,8 +101,11 @@ export class AudioEngine {
     this.buildAmbience();
     this.applyVolumes();
     this.loadGrassFootstep();
-    this.loadBackgroundMusic();
+    this.musique = new MusiqueJeu(c, this.bus.music, { base: `${import.meta.env.BASE_URL}audio/musique/` });
     this.loadJumpSound();
+    Object.keys(CRIS).forEach((nom, i) => [1, 2].forEach((g) => setTimeout(() => this.cri(nom, g), 4000 + (i * 2 + g) * 120)));
+    // sons de l'épée prêts avant le premier coup, un par un pour ne pas retenir l'image
+    for (let i = 0; i < 20; i++) setTimeout(() => this.priseDe(1 + (i % 5), Math.floor(i / 5)), 1500 + i * 120);
   }
 
   async loadJumpSound() {
@@ -108,44 +123,6 @@ export class AudioEngine {
     } finally {
       this.jumpSoundLoading = false;
     }
-  }
-
-  async loadBackgroundMusic() {
-    if (!this.ctx || this.backgroundMusicBuffer || this.backgroundMusicLoading) return;
-    const ctx = this.ctx;
-    this.backgroundMusicLoading = true;
-    try {
-      const response = await fetch('/audio/Illumoria.mp3');
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const encoded = await response.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(encoded);
-      if (this.ctx !== ctx) return;
-      this.backgroundMusicBuffer = decoded;
-      this.startBackgroundMusic();
-    } catch (error) {
-      console.warn('Musique de fond indisponible ; utilisation de la boîte à musique de secours.', error);
-    } finally {
-      this.backgroundMusicLoading = false;
-    }
-  }
-
-  startBackgroundMusic() {
-    if (!this.ctx || !this.backgroundMusicBuffer || this.backgroundMusicSource || this.musiqueRetenue) return;
-    const source = this.ctx.createBufferSource();
-    source.buffer = this.backgroundMusicBuffer;
-    source.loop = true;
-    // entrée en fondu après l'écran-titre
-    const fondu = this.ctx.createGain();
-    const t = this.ctx.currentTime;
-    fondu.gain.setValueAtTime(this.fonduMusique ? 0 : 1, t);
-    if (this.fonduMusique) fondu.gain.linearRampToValueAtTime(1, t + this.fonduMusique);
-    source.connect(fondu);
-    fondu.connect(this.bus.music);
-    source.onended = () => {
-      if (this.backgroundMusicSource === source) this.backgroundMusicSource = null;
-    };
-    source.start();
-    this.backgroundMusicSource = source;
   }
 
   // ---------------------------------------------------------------------------
@@ -170,7 +147,6 @@ export class AudioEngine {
   libererMusique(fondu = 4) {
     this.musiqueRetenue = false;
     this.fonduMusique = fondu;
-    this.startBackgroundMusic();
   }
 
   async loadGrassFootstep() {
@@ -330,6 +306,8 @@ export class AudioEngine {
     this.rainGain.gain.setTargetAtTime(I.rain * 0.16, t, 0.6);
     this.rainLowGain.gain.setTargetAtTime(I.rain * 0.2, t, 0.6);
 
+    if (!this.musiqueRetenue) this.musique.update(dt, I, this.fonduMusique || undefined);
+
     // événements ponctuels
     const day = 1 - I.night;
     const T = this.timers;
@@ -358,12 +336,12 @@ export class AudioEngine {
     T.note -= dt;
     if (T.note <= 0) {
       T.note = rand(0.7, 1.6) * (I.night > 0.5 ? 1.5 : 1);
-      if (!this.backgroundMusicBuffer && !this.musiqueRetenue && this.vol('music') > 0.001) this.musicNote();
+      if (this.musique.enPanne && !this.musiqueRetenue && this.vol('music') > 0.001) this.musicNote();
     }
     T.pad -= dt;
     if (T.pad <= 0) {
       T.pad = 9;
-      if (!this.backgroundMusicBuffer && !this.musiqueRetenue && this.vol('music') > 0.001) this.musicPad();
+      if (this.musique.enPanne && !this.musiqueRetenue && this.vol('music') > 0.001) this.musicPad();
     }
   }
 
@@ -668,39 +646,274 @@ export class AudioEngine {
     this.noiseBurst({ t0: t0 + 0.02, type: 'highpass', freq: 2600, q: 0.7, peak: 0.006 * a, attack: 0.005, decay: 0.05 });
   }
 
-  // sifflement de la lame, propre à chaque coup : 1 diagonal (descend), 2 latéral (file de côté), 3 diagonal inverse
-  // (remonte), 4 latéral ample (long et grave), 5 saut vertical (plonge)
-  epee(coup = 1) {
+  // la lame fend l'air (sonLame.js), un son par coup : 1 diagonal, 2 latéral, 3 diagonal inverse, 4 latéral ample,
+  // 5 saut vertical ; quatre prises de chaque, jamais deux fois la même de suite, et le son traverse avec la lame
+  epee(coup = 1, dans = 0) {
     if (!this.ready) return;
-    const t0 = this.ctx.currentTime;
-    const S = {
-      1: { f: 2300, v: 850, d: 0.12, p: 0.05, pan: 0 },
-      2: { f: 1500, v: 2500, d: 0.14, p: 0.05, pan: -0.25 },
-      3: { f: 1000, v: 3100, d: 0.12, p: 0.05, pan: 0.15 },
-      4: { f: 720, v: 2000, d: 0.23, p: 0.075, pan: -0.3 },
-      5: { f: 2700, v: 480, d: 0.19, p: 0.075, pan: 0 },
-    }[coup] || { f: 2000, v: 900, d: 0.12, p: 0.05, pan: 0 };
-    const k = 0.95 + Math.random() * 0.1;
-    this.noiseBurst({ t0, freq: S.f * k, q: 2.2, peak: S.p, attack: 0.03, decay: S.d, sweep: S.v * k, pan: S.pan });
-    this.noiseBurst({ t0: t0 + 0.01, type: 'highpass', freq: 5200, q: 0.5, peak: S.p * 0.22, attack: 0.025, decay: S.d * 0.7, kind: 'pink', pan: S.pan });
-    if (coup >= 4) this.noiseBurst({ t0, type: 'lowpass', freq: 420, peak: 0.04, attack: 0.05, decay: S.d, kind: 'pink' });
+    const c = this.ctx;
+    const t0 = c.currentTime + dans;
+    const n = COUPS_LAME[coup] ? coup : 1;
+    this.priseLame = (this.priseLame + 1 + Math.floor(Math.random() * 3)) % 4;
+    const s = c.createBufferSource();
+    s.buffer = this.priseDe(n, this.priseLame);
+    s.playbackRate.value = rand(0.96, 1.04);
+    const g = c.createGain();
+    g.gain.value = NIVEAU_LAME * (n >= 4 ? 1 : 1.5) * rand(0.9, 1.05); // coups brefs : remontés, l'oreille les entend moins
+    let node = s.connect(g);
+    if (c.createStereoPanner) {
+      // vue de dos, le côté de l'épée est à gauche
+      const [de, a] = { 1: [-0.3, 0.2], 2: [0.3, -0.35], 3: [-0.3, 0.2], 4: [0.4, -0.45], 5: [0, 0] }[n];
+      const p = c.createStereoPanner();
+      p.pan.setValueAtTime(de, t0);
+      p.pan.linearRampToValueAtTime(a, t0 + COUPS_LAME[n].sommet * 2);
+      node = node.connect(p);
+    }
+    node.connect(this.mixCombat().lame);
+    s.start(t0);
+  }
+
+  // Console des coups d'épée. Sans elle, voix et lame se battent entre 1 et 2 kHz et le tout devient criard :
+  // la voix garde le médium (corps vers 700 Hz, nasal creusé vers 1,4 kHz, éclat relevé vers 3 kHz), la lame l'air au-dessus
+  // (grave et médium retirés) et s'efface pendant le cri ; un compresseur commun les soude. La réverbération générale, trop
+  // longue, brouillait les enchaînements : la voix a la sienne (echoCri).
+  mixCombat() {
+    if (this.combat) return this.combat;
+    const c = this.ctx;
+    const filtre = (type, f, gain = 0, q = 0.8) => {
+      const b = c.createBiquadFilter();
+      b.type = type;
+      b.frequency.value = f;
+      b.gain.value = gain;
+      b.Q.value = q;
+      return b;
+    };
+    const chaine = (...n) => n.reduce((a, b) => a.connect(b));
+    const colle = c.createDynamicsCompressor();
+    colle.threshold.value = -24;
+    colle.knee.value = 12;
+    colle.ratio.value = 3;
+    colle.attack.value = 0.004;
+    colle.release.value = 0.12;
+    const sortie = c.createGain();
+    sortie.gain.value = 0.6; // le compresseur du navigateur rajoute du niveau
+    chaine(colle, sortie, this.bus.sfx);
+    const voix = filtre('highpass', 220);
+    const voixSortie = filtre('peaking', 1450, -5, 1);
+    chaine(voix, filtre('peaking', 700, 4, 0.7), filtre('peaking', 3300, 7, 0.8), filtre('highshelf', 6000, 5), voixSortie);
+    voixSortie.connect(colle);
+    // résonance : le cri frappe les murs et revient (échos brefs, puis une courte traîne) ; assez courte pour ne pas
+    // baver sur le coup suivant
+    const lieu = c.createConvolver();
+    lieu.buffer = this.echoCri();
+    const retour = c.createGain();
+    retour.gain.value = 0.5;
+    chaine(voixSortie, filtre('highpass', 350), lieu, retour, this.bus.sfx);
+    const lame = filtre('highpass', 420);
+    const creux = c.createGain(); // s'efface sous la voix (effort)
+    chaine(lame, filtre('peaking', 1200, -6, 0.8), filtre('highshelf', 3200, 5), creux, colle);
+    const salle = c.createGain();
+    salle.gain.value = 0.05;
+    chaine(sortie, salle, this.sendFx);
+    this.combat = { voix, lame, creux };
+    return this.combat;
+  }
+
+  // réponse d'une cour de pierre : premières réflexions nettes, puis une traîne d'une demi-seconde qui s'assourdit
+  echoCri() {
+    const c = this.ctx;
+    const n = Math.floor(c.sampleRate * 0.65);
+    const buf = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let bas = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / c.sampleRate;
+        const k = 0.75 * Math.exp(-t * 5) + 0.08;
+        bas += ((Math.random() * 2 - 1) - bas) * k;
+        d[i] = t < 0.02 ? 0 : bas * Math.exp(-t * 8.5) * 0.5 * Math.min(1, (0.65 - t) / 0.1);
+      }
+      for (const [ms, g] of ch ? [[19, 0.6], [34, -0.42], [58, 0.34], [97, 0.2]] : [[23, 0.6], [41, 0.4], [66, -0.3], [108, 0.2]]) d[Math.floor((ms / 1000) * c.sampleRate)] += g * 2.5;
+    }
+    return buf;
+  }
+
+  // une prise (0 à 3), calculée une seule fois
+  priseDe(n, k) {
+    const cle = n * 10 + k;
+    this.lames ??= new Map();
+    if (!this.lames.has(cle)) {
+      const d = sonLame(n, k + 1, this.ctx.sampleRate);
+      const b = this.ctx.createBuffer(1, d.length, this.ctx.sampleRate);
+      b.copyToChannel(d, 0);
+      this.lames.set(cle, b);
+    }
+    return this.lames.get(cle);
+  }
+
+  // cri d'effort du garçon pendant un coup d'épée (voixEffort.js) : jamais deux fois le même de suite, un nouveau cri
+  // coupe le précédent ; dans : s avant de crier
+  effort(coup = 1, dans = 0, { hauteur = 1, niveau = 1 } = {}) {
+    if (!this.ready) return;
+    if (this.parole) return; // une seule voix à la fois : pas de cri pendant qu'il parle
+    const c = this.ctx;
+    const t0 = c.currentTime + 0.005 + dans;
+    const choix = (CRIS_DU_COUP[coup] || CRIS_DU_COUP[1]).filter((n) => n !== this.dernierCri);
+    const nom = choix[Math.floor(Math.random() * choix.length)];
+    this.dernierCri = nom;
+    if (this.voixEnCours) {
+      const v = this.voixEnCours;
+      v.g.gain.setTargetAtTime(0, t0, 0.015);
+      v.s.stop(t0 + 0.1);
+    }
+    const s = c.createBufferSource();
+    s.buffer = this.cri(nom, 1 + Math.floor(Math.random() * 2));
+    s.playbackRate.value = rand(0.97, 1.04) * hauteur;
+    const g = c.createGain();
+    g.gain.value = niveau * NIVEAU_VOIX * (coup >= 4 ? 0.8 : 0.72) * rand(0.9, 1.05); // les petits coups en retrait
+    const mix = this.mixCombat();
+    s.connect(g).connect(mix.voix);
+    mix.creux.gain.setTargetAtTime(0.6, t0, 0.02);
+    mix.creux.gain.setTargetAtTime(1, t0 + CRIS[nom].duree * 0.7, 0.08);
+    const voix = { s, g };
+    this.voixEnCours = voix;
+    s.onended = () => { if (this.voixEnCours === voix) this.voixEnCours = null; };
+    s.start(t0);
+  }
+
+  // répliques de l'enfant (gameplay/VoixEnfant.js) : fichiers chargés une seule fois, à l'approche du golem
+  chargerVoix(ids) {
+    if (!this.ctx) return;
+    this.paroles ??= new Map();
+    for (const id of ids) {
+      if (this.paroles.has(id)) continue;
+      this.paroles.set(id, null);
+      fetch(`${import.meta.env.BASE_URL}audio/voix/${id}.m4a`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((b) => this.ctx.decodeAudioData(b))
+        .then((b) => this.paroles.set(id, b))
+        .catch((e) => console.warn(`Voix « ${id} » indisponible ; le sous-titre s'affiche seul.`, e));
+    }
+  }
+
+  // La voix sort de la bouche : une source placée dans l'espace (placerVoix), voilée par la distance et par la tête, et à
+  // part la réponse du lieu (celle des cris, sans grave), qui ne faiblit pas avec la distance.
+  mixParole() {
+    if (this.voixMix) return this.voixMix;
+    const c = this.ctx;
+    const entree = c.createGain();
+    entree.gain.value = NIVEAU_PAROLE;
+    const voile = c.createBiquadFilter();
+    voile.type = 'lowpass';
+    voile.frequency.value = VOIX_PLACE.clair;
+    voile.Q.value = 0.5;
+    const bouche = c.createPanner();
+    bouche.panningModel = 'HRTF';
+    bouche.distanceModel = 'inverse';
+    bouche.refDistance = VOIX_PLACE.pres;
+    bouche.rolloffFactor = VOIX_PLACE.perte;
+    bouche.coneInnerAngle = 120;
+    bouche.coneOuterAngle = 320;
+    bouche.coneOuterGain = VOIX_PLACE.dos;
+    entree.connect(voile).connect(bouche).connect(this.bus.sfx);
+    const coupe = c.createBiquadFilter();
+    coupe.type = 'highpass';
+    coupe.frequency.value = 380;
+    const lieu = c.createConvolver();
+    lieu.buffer = this.echoCri();
+    const retour = c.createGain();
+    retour.gain.value = VOIX_PLACE.echo * ECHO_PAROLE;
+    entree.connect(coupe).connect(lieu).connect(retour).connect(this.bus.sfx);
+    this.voixMix = { entree, voile, bouche, retour };
+    return this.voixMix;
+  }
+
+  // où est la bouche, dans le repère de la caméra (l'écouteur reste à l'origine, tourné vers −z) : { x, y, z, dx, dy, dz } ;
+  // d'un coup au début d'une réplique (net), puis en douceur à chaque image
+  placerVoix(b, salle = false, net = false) {
+    if (!this.ready) return;
+    const { voile, bouche, retour } = this.mixParole();
+    const e = ecouteVoix(b, salle);
+    const t = this.ctx.currentTime;
+    const mener = (p, v) => {
+      p.cancelScheduledValues(t);
+      if (net) p.setValueAtTime(v, t);
+      else p.setTargetAtTime(v, t, 0.04);
+    };
+    mener(bouche.positionX, b.x);
+    mener(bouche.positionY, b.y);
+    mener(bouche.positionZ, b.z);
+    mener(bouche.orientationX, b.dx);
+    mener(bouche.orientationY, b.dy);
+    mener(bouche.orientationZ, b.dz);
+    mener(voile.frequency, e.coupure);
+    mener(retour.gain, e.echo * ECHO_PAROLE);
+  }
+
+  parler(id) {
+    this.taire();
+    const son = this.paroles?.get(id);
+    if (!this.ready || !son) return;
+    const c = this.ctx;
+    const s = c.createBufferSource();
+    s.buffer = son;
+    const g = c.createGain();
+    s.connect(g).connect(this.mixParole().entree);
+    // musique et ambiance s'effacent un peu, puis reviennent doucement
+    const t = c.currentTime;
+    this.fond.gain.cancelScheduledValues(t);
+    this.fond.gain.setTargetAtTime(0.5, t, 0.06);
+    this.fond.gain.setTargetAtTime(1, t + son.duration, 0.45);
+    const parole = { s, g };
+    this.parole = parole;
+    s.onended = () => { if (this.parole === parole) this.parole = null; };
+    s.start();
+  }
+
+  taire() {
+    const p = this.parole;
+    if (!p) return;
+    this.parole = null;
+    const t = this.ctx.currentTime;
+    p.g.gain.setTargetAtTime(0, t, 0.015);
+    p.s.stop(t + 0.1);
+    this.fond.gain.cancelScheduledValues(t);
+    this.fond.gain.setTargetAtTime(1, t, 0.45);
+  }
+
+  // gémissement de celui qui se relève avec peine : un cri bref, plus grave, étouffé, puis le souffle
+  peine() {
+    if (!this.ready) return;
+    this.effort(1, 0, { hauteur: 0.74, niveau: 0.5 });
+    this.noiseBurst({ t0: this.ctx.currentTime + 0.38, type: 'bandpass', freq: 1150, sweep: 700, q: 1.1, peak: 0.02, attack: 0.06, decay: 0.3, kind: 'pink' });
+  }
+
+  cri(nom, graine) {
+    this.cris ??= new Map();
+    const cle = nom + graine;
+    if (!this.cris.has(cle)) {
+      const d = crieEffort(nom, graine, this.ctx.sampleRate);
+      const b = this.ctx.createBuffer(1, d.length, this.ctx.sampleRate);
+      b.copyToChannel(d, 0);
+      this.cris.set(cle, b);
+    }
+    return this.cris.get(cle);
   }
 
   // saut vertical : la lame et les pieds frappent le sol
   impactEpee(surface = 'grass') {
     if (!this.ready) return;
     const t0 = this.ctx.currentTime;
-    this.tone(120, { t0, type: 'sine', peak: 0.16, attack: 0.003, decay: 0.2, glide: 48 });
-    this.noiseBurst({ t0, type: 'lowpass', freq: surface === 'wood' ? 1500 : 800, peak: 0.12, attack: 0.002, decay: 0.12, kind: 'pink' });
-    this.noiseBurst({ t0: t0 + 0.03, type: 'bandpass', freq: 2200, q: 0.8, peak: 0.025, attack: 0.01, decay: 0.18, sweep: 900 });
+    this.tone(120, { t0, type: 'sine', peak: 0.4, attack: 0.003, decay: 0.2, glide: 48 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: surface === 'wood' ? 1500 : 800, peak: 0.34, attack: 0.002, decay: 0.12, kind: 'pink' });
+    this.noiseBurst({ t0: t0 + 0.03, type: 'bandpass', freq: 2200, q: 0.8, peak: 0.06, attack: 0.01, decay: 0.18, sweep: 900 });
   }
 
   // un coup porte sur une cible
   toucheEpee(coup = 1) {
     if (!this.ready) return;
     const t0 = this.ctx.currentTime;
-    this.tone(coup >= 4 ? 190 : 260, { t0, type: 'triangle', peak: 0.12, attack: 0.002, decay: 0.1, glide: 90 });
-    this.noiseBurst({ t0, freq: 3000, q: 1.5, peak: 0.06, attack: 0.002, decay: 0.07 });
+    this.tone(coup >= 4 ? 190 : 260, { t0, type: 'triangle', peak: 0.3, attack: 0.002, decay: 0.1, glide: 90 });
+    this.noiseBurst({ t0, freq: 3000, q: 1.5, peak: 0.2, attack: 0.002, decay: 0.07 });
   }
 
   // esquive de côté (bref) ou salto arrière (souffle qui tourne)
@@ -718,6 +931,54 @@ export class AudioEngine {
     const a = Math.max(0.3, Math.min(1, amount));
     this.noiseBurst({ t0, type: 'highpass', freq: 2600, q: 0.7, peak: 0.03 * a, attack: 0.006, decay: 0.14, sweep: 4200, kind: 'pink' });
     this.noiseBurst({ t0: t0 + 0.04, freq: 1500, q: 1.2, peak: 0.014 * a, attack: 0.01, decay: 0.1 });
+  }
+
+  // petite faune des prés (entities/fauna/PetiteFaune.js) ; k : force (0 à 1), pan : côté
+  // saut de sauterelle : détente sèche, puis froissement d'ailes en crécelle
+  sauterelle(k = 1, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    const dest = this.bus.nature;
+    this.noiseBurst({ t0, type: 'highpass', freq: 3800, q: 0.8, peak: 0.03 * k, attack: 0.002, decay: 0.03, dest, pan });
+    const n = Math.round(3 + 6 * k);
+    const f = rand(4800, 6200);
+    for (let i = 0; i < n; i++) this.noiseBurst({ t0: t0 + 0.03 + i * 0.021, freq: f, q: 3, peak: 0.02 * k * (1 - i / (n + 2)), attack: 0.003, decay: 0.012, dest, pan });
+  }
+
+  // stridulation : deux à quatre coups d'archet, râpeux et ténus
+  stridule(k = 1, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime + 0.02;
+    const f = rand(5600, 7200);
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 5; j++) this.noiseBurst({ t0: t0 + i * 0.2 + j * 0.024, freq: f, q: 7, peak: 0.02 * k * (0.5 + j * 0.12), attack: 0.004, decay: 0.014, dest: this.bus.nature, pan });
+    }
+  }
+
+  // volée qui décolle : battements d'ailes décalés, qui s'éloignent, et quelques cris d'alarme
+  envolee(k = 1, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    const dest = this.bus.nature;
+    for (let o = 0; o < 4; o++) {
+      const d = o * rand(0.05, 0.12);
+      for (let i = 0; i < 9; i++) this.noiseBurst({ t0: t0 + d + i * rand(0.066, 0.078), freq: 1100 + o * 160 - i * 40, q: 0.9, peak: 0.034 * k * (1 - i / 10), attack: 0.008, decay: 0.036, dest, kind: 'pink', pan: Math.max(-1, Math.min(1, pan + (o - 1.5) * 0.12)) });
+    }
+    for (let i = 0; i < 5; i++) {
+      const f = rand(3300, 4700);
+      this.tone(f, { t0: t0 + 0.08 + i * rand(0.1, 0.17), peak: 0.022 * k, attack: 0.006, decay: 0.05, glide: f * rand(0.72, 0.9), dest, send: 0.3, pan });
+    }
+  }
+
+  // nuée de moucherons traversée : zézaiement ténu à l'oreille
+  moucherons(k = 1, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const f = rand(520, 760);
+      this.tone(f, { type: 'sawtooth', t0: t0 + i * 0.16, peak: 0.0035 * k, attack: 0.12, decay: 0.45, glide: f * rand(0.9, 1.12), dest: this.bus.nature, pan: Math.max(-1, Math.min(1, pan + rand(-0.5, 0.5))) });
+    }
   }
 
   // grimpe : bruissement des palmes au sommet
@@ -758,6 +1019,105 @@ export class AudioEngine {
     this.noiseBurst({ t0, type: 'lowpass', freq: surface === 'sand' ? 1100 : 700, peak: 0.03 + 0.04 * k, attack: 0.005, decay: 0.12 + 0.08 * k, kind: 'pink' });
   }
 
+  // pas du golem, 18 m de pierre : coup sourd, grondement qui roule, cailloux qui retombent. k : 0 (loin) à 1 (tout près) ;
+  // retard (s) : temps du son. De loin, il ne reste que le grave
+  golemPas(k, pan = 0, retard = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime + retard;
+    const v = k ** 1.7;
+    // coup : grave profond, doublé plus haut pour les petits haut-parleurs
+    this.tone(62, { t0, peak: 0.5 * v, attack: 0.006, decay: 0.9, glide: 27, pan: pan * 0.4, send: 0.35 });
+    this.tone(118 + Math.random() * 14, { t0, type: 'triangle', peak: 0.26 * v, attack: 0.004, decay: 0.34, glide: 46, pan, send: 0.3 });
+    // la terre s'écrase
+    this.noiseBurst({ t0, type: 'lowpass', freq: 160 + 900 * k * k, sweep: 70, q: 0.5, peak: 0.6 * v, attack: 0.006, decay: 0.4, kind: 'brown', pan });
+    // le sol roule et tremble après le choc : secousses de plus en plus faibles
+    this.noiseBurst({ t0: t0 + 0.05, type: 'lowpass', freq: 120, sweep: 55, q: 0.8, peak: 0.5 * v, attack: 0.14, decay: 1.5, kind: 'brown', pan: pan * 0.5 });
+    for (let i = 1; i <= 5; i++) {
+      this.tone(48 - i * 2.5 + Math.random() * 4, { t0: t0 + 0.12 * i + Math.random() * 0.02, peak: 0.16 * v * 0.72 ** i, attack: 0.012, decay: 0.13, glide: 30, pan: pan * 0.5 });
+    }
+    // gravats, seulement de près
+    if (k < 0.6) return;
+    const p = (k - 0.6) / 0.4;
+    for (let i = 0; i < 8; i++) {
+      this.noiseBurst({ t0: t0 + 0.06 + Math.random() * 0.75, freq: rand(420, 1700), q: 2.5, peak: 0.035 * p * Math.random(), attack: 0.002, decay: 0.03 + Math.random() * 0.05, pan: Math.max(-1, Math.min(1, pan + Math.random() * 0.5 - 0.25)) });
+    }
+  }
+
+  // la jambe s'arrache du sol : pierres qui frottent
+  golemLeve(k, pan = 0) {
+    if (!this.ready || k < 0.45) return;
+    const t0 = this.ctx.currentTime;
+    const p = (k - 0.45) / 0.55;
+    this.noiseBurst({ t0, freq: 190, sweep: 330, q: 2.2, peak: 0.16 * p, attack: 0.25, decay: 0.6, kind: 'brown', pan });
+    this.noiseBurst({ t0: t0 + 0.12, freq: 620, sweep: 380, q: 3, peak: 0.018 * p, attack: 0.2, decay: 0.4, kind: 'pink', pan });
+  }
+
+  // le bras se charge : les pierres grincent et montent
+  golemArme(k, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.noiseBurst({ t0, freq: 150, sweep: 420, q: 2, peak: 0.34 * k, attack: 0.8, decay: 0.5, kind: 'brown', pan });
+    this.tone(38, { t0, type: 'triangle', peak: 0.22 * k, attack: 0.7, decay: 0.6, glide: 66, pan: pan * 0.5, send: 0.3 });
+    for (let i = 0; i < 9; i++) {
+      this.noiseBurst({ t0: t0 + 0.1 * i + Math.random() * 0.05, freq: rand(300, 900), q: 4, peak: 0.05 * k * (0.4 + 0.07 * i), attack: 0.003, decay: 0.06, pan });
+    }
+  }
+
+  // le bras fend l'air : souffle grave qui enfle puis passe
+  golemSiffle(k, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.noiseBurst({ t0, freq: 180, sweep: 760, q: 0.9, peak: 0.42 * k, attack: 0.2, decay: 0.4, kind: 'pink', pan });
+    this.tone(58, { t0, peak: 0.2 * k, attack: 0.18, decay: 0.4, glide: 34, pan: pan * 0.4 });
+  }
+
+  // la main de pierre frappe le corps : claquement sec, grave profond
+  golemTouche(v = 1) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(95, { t0, peak: 0.6 * v, attack: 0.003, decay: 0.5, glide: 30, send: 0.3 });
+    this.tone(210, { t0, type: 'triangle', peak: 0.26 * v, attack: 0.002, decay: 0.16, glide: 70 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 1900, sweep: 200, q: 0.6, peak: 0.5 * v, attack: 0.002, decay: 0.2, kind: 'pink' });
+  }
+
+  // vent de la vitesse, à redire à chaque image (0 : silence) : souffle large et sifflement, hachés par les rafales
+  souffleVol(k) {
+    if (!this.ready || (!k && !this.ventVitesse)) return;
+    const c = this.ctx;
+    const t = c.currentTime;
+    if (!this.ventVitesse) {
+      const bande = (kind, freq, q) => {
+        const s = this.loop(this.noise[kind]);
+        const f = c.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = freq;
+        f.Q.value = q;
+        const g = c.createGain();
+        g.gain.value = 0;
+        s.connect(f).connect(g).connect(this.bus.sfx);
+        return { s, f, g };
+      };
+      this.ventVitesse = { large: bande('pink', 480, 0.6), siffle: bande('white', 1500, 5), fin: 0 };
+    }
+    const V = this.ventVitesse;
+    if (k) V.fin = 0;
+    else if (!V.fin) V.fin = t;
+    else if (t - V.fin > 1) {
+      // retombé : on rend les sources
+      V.large.s.stop();
+      V.siffle.s.stop();
+      V.large.g.disconnect();
+      V.siffle.g.disconnect();
+      this.ventVitesse = null;
+      return;
+    }
+    const rafale = 0.62 + 0.38 * Math.sin(t * 47) * Math.sin(t * 8.3);
+    V.large.g.gain.setTargetAtTime(0.5 * k * k * rafale, t, k ? 0.02 : 0.12);
+    V.large.f.frequency.setTargetAtTime(320 + 900 * k, t, 0.06);
+    V.siffle.g.gain.setTargetAtTime(0.07 * k ** 3 * rafale, t, k ? 0.03 : 0.1);
+    V.siffle.f.frequency.setTargetAtTime(900 + 1300 * k + 250 * Math.sin(t * 6), t, 0.05);
+  }
+
   bonk() {
     if (!this.ready) return;
     const t0 = this.ctx.currentTime;
@@ -780,6 +1140,15 @@ export class AudioEngine {
     const t0 = this.ctx.currentTime;
     this.noiseBurst({ t0, type: 'bandpass', freq: 1300, q: 1.2, peak: 0.012, attack: 0.03, decay: 0.12, kind: 'pink' });
     this.noiseBurst({ t0: t0 + 0.22, type: 'bandpass', freq: 1100, q: 1.2, peak: 0.009, attack: 0.03, decay: 0.14, kind: 'pink' });
+  }
+
+  // soupir : l'air entre doucement par le nez, puis sort longuement par la bouche (durées : expressions.js, GESTES_VIE)
+  soupir() {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.noiseBurst({ t0, type: 'bandpass', freq: 1500, q: 0.8, peak: 0.008, attack: 0.6, decay: 0.25, kind: 'pink', sweep: 2300 });
+    this.noiseBurst({ t0: t0 + 0.95, type: 'bandpass', freq: 1250, q: 0.9, peak: 0.02, attack: 0.16, decay: 0.95, kind: 'pink', sweep: 620 });
+    this.noiseBurst({ t0: t0 + 0.95, type: 'bandpass', freq: 2900, q: 1.4, peak: 0.006, attack: 0.12, decay: 0.6, kind: 'pink', sweep: 2000 });
   }
 
   step(surface, speed = 1, pan = 0) {

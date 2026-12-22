@@ -8,9 +8,9 @@ import { U, ORIGIN, LAYER_SHADOW, nextId } from '../../core/globals.js';
 import { toonMaterial, foliageMaterial, grassMaterial, feuilleMaterial } from '../../render/shaders/materials.js';
 import { feuillesAtlas, ecorceTexture, grappesAtlas } from '../../render/textures.js';
 import { ArbresProches } from './arbresProches.js';
-import { ISLANDS, islandsInRange } from './regions.js';
+import { ISLANDS, ISLAND_BY_ID, islandsInRange } from './regions.js';
 import { KINDS, KIND_RADIUS, STRIDE, TREES } from './gen/kinds.js';
-import { Surface, TILE } from './gen/surface.js';
+import { Surface, TILE, MARGE_LOIN } from './gen/surface.js';
 import { bloomColorOf } from './gen/zones.js';
 import { BIOMES, PALETTES_HERBE, paletteHerbe } from './biomes.js';
 import { kindModel, CAP_COLORS, ROCKY } from '../../models/vegetation.js';
@@ -18,6 +18,7 @@ import { kindModel, CAP_COLORS, ROCKY } from '../../models/vegetation.js';
 const ROCHES = new Set(['rocher', 'rocher_mousse']);
 import { GRIMPE } from '../../models/physique.gen.js';
 import { HerbeSystem } from '../../render/herbe/HerbeSystem.js';
+import { FleursLoin } from '../../render/herbe/fleursLoin.js';
 import { partModel, rotY, recolorPart } from '../../models/lieux.js';
 import { NavireVolant } from '../plateau/NavireVolant.js';
 import { Dirigeables } from '../ciel/Dirigeables.js';
@@ -25,8 +26,17 @@ import { MAT } from '../../models/kit/materials.js';
 import { trierParCellule, decouper, majCellule, decouperMaillage } from './cellules.js';
 import { buildRivers, buildLake, buildFallFoam } from '../env/rivers.js';
 import { setGroundProvider, addObstacles, removeObstacles } from '../navigation.js';
+import { valeur, unirBoites, PAS } from '../edition/couche.js';
+import { COUCHE } from '../edition/terrain.js';
+import { distanceTerre } from '../edition/terres.js';
+import { decalage } from '../edition/formes.js';
+import { solEaux, niveauEaux, toucheEaux, procheEaux, coupeEaux } from '../edition/eaux.js';
+import { EauxPosees } from '../env/eauxPosees.js';
+import { contexteMer, hauteurMer, merPorte } from './gen/mer.js';
 
-export const LOD_DIST = [220, 600]; // au-delà : silhouette (LOD2)
+export const LOD_DIST = [220, 1100]; // au-delà : silhouette (LOD2) ; 600 jusqu'au 17/12/2026 (lieux et rivières vus de plus loin)
+// île entière : relief au pas double (8 m) au-delà de cette distance de son bord
+const RELIEF_LOIN = 260;
 // clé stable d'un lieu généré (type et place au décimètre) : retraits du mode Création (poses.json)
 export const cleLieu = (p) => `${p.t}@${Math.round(p.x * 10) / 10},${Math.round(p.z * 10) / 10}`;
 const HYST = 30;
@@ -197,8 +207,13 @@ export class IslandManager {
     this.terraDiffs = terraDiffs;
     this.onNear = onNear;
     this.onPoi = onPoi;
-    // découvertes (îles, lieux) : coupées pendant l'écran-titre, où le héros pose sur le Plateau venté
+    // découvertes (îles, lieux) : coupées par la carte 3D et le mode Création, qui survolent le monde
     this.decouvrir = true;
+    // Atelier du monde : îles touchées par l'aperçu du geste en cours, dernier envoi de la couche au Worker
+    this.gesteIds = new Set();
+    this.coucheReq = 0;
+    this.onRelief = null; // (boîte absolue) : relief final en place (chênes, chemins, objets à reposer)
+    this.alt = 0; // hauteur de la caméra de la carte 3D au-dessus du point visé (0 en jeu)
     this.fauna = null;
     this.entries = new Map();
     this.jobs = [];
@@ -247,7 +262,12 @@ export class IslandManager {
     });
     // herbe en tapis des tuiles au mètre (brins procéduraux, render/herbe/)
     this.herbe = new HerbeSystem({ id: this.terrainId });
+    // nappes de fleurs blanches au-delà du tapis, jusqu'à 750 m
+    this.fleursLoin = new FleursLoin({ id: this.terrainId, herbe: this.herbe });
     this._focus = new THREE.Vector3();
+    // lacs et cours d'eau posés dans l'Atelier ; eauxH : ceux que porte déjà le relief chargé (apercuFormes)
+    this.eaux = new EauxPosees({ root });
+    this.eauxH = COUCHE.eaux;
     // silhouettes d'ombre des couronnes : 20 triangles (80 en détail 1), 30 000 par île proche dans les ombres
     this.proxyGeo = new THREE.IcosahedronGeometry(1, 0);
     this.anims = []; // ailes de moulin, roues à aubes
@@ -278,7 +298,9 @@ export class IslandManager {
     }
     if (!this.depth.pending && Math.hypot(px - this.depth.cx, pz - this.depth.cz) > 220) this.requestDepth(px, pz);
     for (const e of this.entries.values()) if (e.want === 0 && e.plan) this.updateTiles(e, px, pz);
+    this.eaux.update(COUCHE.eaux);
     this.herbe.update(this._focus.set(px - ORIGIN.x, 0, pz - ORIGIN.z));
+    this.fleursLoin.update(px, pz);
     this.proches.update(this.entries, px, pz, dt);
     this.herbe.regrow(dt);
     this.smallT = (this.smallT || 0) - dt;
@@ -333,12 +355,14 @@ export class IslandManager {
         this.entries.set(desc.id, e);
       }
       const d = Math.hypot(desc.x - px, desc.z - pz) - desc.r;
-      e.d = d;
+      // carte 3D (carte3d/Carte3D.js) : vue d'en haut, les niveaux suivent la distance à la caméra (alt : hauteur
+      // de la caméra au-dessus du point visé, 0 en jeu)
+      e.d = this.alt > 0 ? Math.hypot(Math.max(0, d), this.alt) : d;
       // l'archipel est fini : au pire, une île reste en silhouette (jamais déchargée)
       let want = 2;
       for (let l = 0; l < 2; l++) {
         const lim = LOD_DIST[l] + (e.want !== -1 && e.want <= l ? HYST : 0);
-        if (d < lim) {
+        if (e.d < lim) {
           want = l;
           break;
         }
@@ -348,10 +372,14 @@ export class IslandManager {
         e.nearQueued = true;
         this.queueNear(e);
       }
-      if (want !== 0 && e.near && e.d > 300) this.dropNear(e);
-      if (e.lod1 && want === 2 && e.d > 900) this.dropLod1(e);
+      // carte 3D ouverte (alt > 0) : rien n'est jeté, seul l'affichage change de niveau. Le relief chargé reste
+      // en mémoire (sol du joueur au retour, hauteurs des repères et des épingles, pas de rechargement en redescendant)
+      if (!this.alt) {
+        if (want !== 0 && e.near && e.d > 300) this.dropNear(e);
+        if (e.lod1 && want === 2 && e.d > LOD_DIST[1] + 300) this.dropLod1(e);
+      }
       this.applyVisibility(e);
-      if (this.decouvrir && d < 70 && !this.discovered.has(desc.id)) {
+      if (this.decouvrir && !desc.mer && d < 70 && !this.discovered.has(desc.id)) {
         this.discovered.add(desc.id);
         this.onDiscover?.(desc);
       }
@@ -377,13 +405,20 @@ export class IslandManager {
     if (has1) {
       e.lod1.group.visible = w >= 0 && w <= 1;
       if (e.lod1.far) e.lod1.far.visible = !(w === 0 && e.near);
+      if (e.lod1.terrainLoin) {
+        const loin = w === 1 && e.d > RELIEF_LOIN + (e.lod1.terrainLoin.visible ? 0 : HYST);
+        e.lod1.terrainLoin.visible = loin;
+        e.lod1.terrain.visible = !loin;
+      }
     }
     if (e.near) e.near.visible = w === 0;
     for (const t of e.tiles.values()) t.group.visible = w === 0 && t.active;
+    // le trou suit l'affichage des tuiles (carte 3D : île au niveau 1 avec ses tuiles cachées)
+    this.applyHole(e);
   }
 
-  pump() {
-    if (this.inflight >= 2) return;
+  pump(max = 2) {
+    if (this.inflight >= max) return;
     let best = null;
     for (const e of this.entries.values()) {
       if (e.want < 0) continue;
@@ -399,7 +434,8 @@ export class IslandManager {
     for (const e of this.entries.values()) {
       if (e.want !== 0 || !e.plan || !e.window) continue;
       for (const key of e.window.keys) {
-        if (e.tiles.has(key) || e.tilePending.has(key)) continue;
+        // tuiles à refaire après une retouche de l'Atelier : l'ancienne reste affichée jusqu'à la nouvelle
+        if ((e.tiles.has(key) && !e.refaire?.has(key)) || e.tilePending.has(key)) continue;
         const [tx, tz] = key.split(',').map(Number);
         const cx = e.desc.x + (tx + 0.5) * TILE;
         const cz = e.desc.z + (tz + 0.5) * TILE;
@@ -411,6 +447,7 @@ export class IslandManager {
       tile.e.tilePending.add(tile.key);
       this.inflight++;
       this.worker.postMessage({ type: 'tile', desc: tile.e.desc, tx: tile.tx, tz: tile.tz, terra: this.terraTuile(tile.e), req: ++this.req });
+      if (tile.e.refaire?.delete(tile.key) && !tile.e.refaire.size) tile.e.refaire = null;
       return;
     }
     if (!best) return;
@@ -418,6 +455,8 @@ export class IslandManager {
     this.inflight++;
     this.stats.requests++;
     this.worker.postMessage({ type: 'island', desc: best.e.desc, lod: best.lod, req: ++this.req });
+    // silhouettes d'une terre nouvelle (3 ms chacune, par dizaines) : plusieurs à la fois
+    if (best.lod === 2 && best.e.desc.mer) this.pump(8);
   }
 
   requestDepth(px, pz) {
@@ -458,6 +497,10 @@ export class IslandManager {
     }
     this.inflight = Math.max(0, this.inflight - 1);
     const e = this.entries.get(m.id);
+    if (m.type === 'couche') {
+      this.coucheFaite(m);
+      return;
+    }
     if (m.type === 'tile') {
       this.stats.tileMs.push(m.ms);
       if (this.stats.tileMs.length > 200) this.stats.tileMs.shift();
@@ -466,7 +509,13 @@ export class IslandManager {
       const key = `${m.tile.tx},${m.tile.tz}`;
       e.tilePending.delete(key);
       if (e.want !== 0) return;
-      this.job('tuile', () => this.buildTile(e, m.tile));
+      // tuile refaite (Atelier) : remplace l'ancienne d'un coup, sans trou
+      this.job('tuile', () => {
+        if (e.tiles.has(key)) this.remplacerTuile(e, key, m.tile);
+        else this.buildTile(e, m.tile);
+        // demandée avant la dernière retouche de l'Atelier : affichée, puis refaite
+        if (m.req < (e.coucheReq || 0) && e.tiles.has(key)) (e.refaire ||= new Set()).add(key);
+      });
       return;
     }
     this.stats.workerMs.push(m.ms);
@@ -474,6 +523,15 @@ export class IslandManager {
     if (!e) return;
     // le LOD1 reste « en cours » jusqu'à son assemblage (lod1-assemblage), plusieurs travaux plus
     // tard : sinon pump le redemande entre-temps et l'île reçoit un second groupe « ile-4m »
+    // relief retouché par l'Atelier : remplacé sur place, après l'assemblage d'un LOD1 encore en cours
+    if (m.retouche) {
+      if (m.lod === 2) this.job('lod2-retouche', () => this.retoucherLod2(e, m));
+      else {
+        const attente = this.coucheAttente;
+        this.job('lod1-retouche', () => this.retoucherLod1(e, m, attente));
+      }
+      return;
+    }
     if (m.lod === 2 || e.want < 0) e.pending[m.lod] = false;
     if (e.want < 0) return;
     if (m.lod === 2) this.job('lod2', () => this.buildLod2(e, m));
@@ -502,6 +560,7 @@ export class IslandManager {
     mesh.name = 'silhouette';
     e.group.add(mesh);
     e.lod2 = mesh;
+    e.vu2 = m.req;
     this.applyVisibility(e);
   }
 
@@ -511,7 +570,7 @@ export class IslandManager {
     const group = new THREE.Group();
     group.name = 'ile-4m';
     group.visible = false;
-    const L = { group, terrain: null, far: null, pois: null };
+    const L = { group, terrain: null, terrainLoin: null, far: null, pois: null, req: m.req };
     // relief et végétation lointaine découpés en morceaux de 160 m (cellules.js, decouperMaillage) : trois
     // n'en dessine que ce qui est dans le champ ; material porté par le groupe (applyHole)
     const morceaux = (geo, mt, nom) => {
@@ -539,9 +598,22 @@ export class IslandManager {
     });
     this.job('lod1-relief', () => {
       if (!this.entries.has(e.desc.id)) return;
-      const mat = toonMaterial({ vertexColors: true, terrain: true, paths: false, id: this.terrainId, rim: 0.6, hole: true });
-      L.terrain = morceaux(meshGeometry(m.mesh), mat, 'relief-4m');
+      const mat = toonMaterial({ vertexColors: true, terrain: true, paths: false, id: this.terrainId, rim: 0.6 });
+      const geo = meshGeometry(m.mesh);
+      // gardés pour l'aperçu du pinceau de l'Atelier (sommets partagés par tous les morceaux)
+      L.geo = geo;
+      L.morceaux = morceaux;
+      L.terrain = morceaux(geo, mat, 'relief-4m');
       group.add(L.terrain);
+      if (!m.mesh.indexLoin?.length) return;
+      // pas double : les sommets du relief fin (mêmes tampons), un autre index
+      const loin = new THREE.BufferGeometry();
+      for (const [nom, attr] of Object.entries(geo.attributes)) loin.setAttribute(nom, attr);
+      loin.setIndex(new THREE.BufferAttribute(m.mesh.indexLoin, 1));
+      loin.boundingSphere = geo.boundingSphere;
+      L.terrainLoin = morceaux(loin, mat, 'relief-8m');
+      L.terrainLoin.visible = false;
+      group.add(L.terrainLoin);
     });
     this.job('lod1-loin', () => {
       if (!this.entries.has(e.desc.id)) return;
@@ -549,6 +621,9 @@ export class IslandManager {
         L.far = morceaux(meshGeometry(m.far), this.mats.far, 'vegetation-lointaine');
         group.add(L.far);
       }
+    });
+    this.job('lod1-fleurs', () => {
+      if (this.entries.has(e.desc.id) && m.fleurs?.length) L.fleurs = this.fleursLoin.ajouter(group, e.desc, m.fleurs);
     });
     this.job('lod1-eau', () => {
       if (!this.entries.has(e.desc.id)) return;
@@ -702,6 +777,8 @@ export class IslandManager {
   // Premier plan : végétation complète, obstacles, faune, interactions
   queueNear(e) {
     const plan = e.plan;
+    // refait avant d'être fini (retouches de l'Atelier à la suite) : seul le dernier va au bout
+    const gen = (e.nearGen = (e.nearGen || 0) + 1);
     const near = new THREE.Group();
     near.name = 'premier-plan';
     near.visible = false;
@@ -721,14 +798,16 @@ export class IslandManager {
       // rempli par tranches de 3 ms : le travail se remet en tête de file jusqu'à la dernière instance
       const st = { i: 0, meshes: null };
       const job = () => {
+        if (gen !== e.nearGen) return;
         if (this.buildKind(e, near, plan, ki, list, ctx, st)) this.jobs.unshift(job);
       };
       job.label = 'vegetation';
       this.jobs.push(job);
     }
     this.job('premier-plan', () => {
+      if (gen !== e.nearGen) return;
       if (!this.entries.has(e.desc.id) || e.want !== 0 && e.d > 300) {
-        e.nearQueued = false;
+        if (!e.near) e.nearQueued = false;
         return;
       }
       if (ctx.crowns.length) {
@@ -746,6 +825,15 @@ export class IslandManager {
         decouper(px, near);
         ctx.proxy = px;
       }
+      // premier plan refait après une retouche de l'Atelier : l'ancien s'en va maintenant (troupeaux et habitants
+      // gardés)
+      const remplace = !!e.near;
+      if (remplace) {
+        e.near.traverse((o) => o.isInstancedMesh && o.dispose());
+        e.group.remove(e.near);
+        removeObstacles(e.obstacles);
+        e.hidden = new Set();
+      }
       e.items = ctx;
       e.near = near;
       e.group.add(near);
@@ -753,8 +841,10 @@ export class IslandManager {
       addObstacles(e.obstacles);
       const hidden = this.hiddenItems?.(e.desc.id);
       if (hidden) for (const id of hidden) this.setItemVisibleById(e, Number(id), false);
-      this.fauna?.addIsland(e);
-      this.onNear?.(e, true);
+      if (!remplace) {
+        this.fauna?.addIsland(e);
+        this.onNear?.(e, true);
+      }
       this.applyVisibility(e);
     });
   }
@@ -831,6 +921,9 @@ export class IslandManager {
         // tronc grimpable : pied du modèle (4 cm sous le sol, comme composeItem), rotation et échelle ;
         // il disparaît avec l'obstacle (île déchargée, arbre coupé)
         if (grimpe) o.grimpe = { kind, x: o.x, y: y - 0.04, z: o.z, rot, sc, def: grimpe };
+        // modèle posé à cet endroit : la lame cherche son point de contact sur sa géométrie (gameplay/contactLame.js)
+        o.modele = o.grimpe || { kind, x: o.x, y: y - 0.04, z: o.z, rot, sc };
+        if (solid && ROCKY.has(kind)) o.teinte = _c.copy(rock).multiplyScalar(b).getHex();
         ctx.obstacles.push(o);
         ctx.idxObs ||= new Map();
         ctx.idxObs.set(idx, o);
@@ -862,6 +955,7 @@ export class IslandManager {
     e.group.remove(e.near);
     e.near = null;
     e.nearQueued = false;
+    e.nearGen = (e.nearGen || 0) + 1;
     removeObstacles(e.obstacles);
     e.obstacles = [];
     e.items = null;
@@ -881,6 +975,7 @@ export class IslandManager {
       if (o.isMesh && !o.isInstancedMesh && o.geometry && !partCacheHas(o.geometry)) o.geometry.dispose();
       if (o.material?.uniforms?.uHole) o.material.dispose();
     });
+    if (e.lod1.fleurs) this.fleursLoin.retirer(e.lod1.fleurs);
     this.anims = this.anims.filter((a) => !isAncestor(e.lod1.group, a.obj));
     e.group.remove(e.lod1.group);
     e.lod1 = null;
@@ -948,7 +1043,15 @@ export class IslandManager {
     const mat = e.lod1?.terrain?.material;
     if (!mat) return;
     const v = mat.uniforms.uHole.value;
-    if (!e.hole) v.set(1e9, 1e9, -1e9, -1e9);
+    // trou seulement si les tuiles au mètre qui le remplissent sont affichées (niveau 0)
+    const troue = !!e.hole && e.want === 0;
+    // sans trou, un shader sans « discard » : la carte graphique saute alors les pixels cachés (22/12/2026, cadence)
+    if (troue !== 'TERRAIN_HOLE' in mat.defines) {
+      if (troue) mat.defines.TERRAIN_HOLE = '';
+      else delete mat.defines.TERRAIN_HOLE;
+      mat.needsUpdate = true;
+    }
+    if (!troue) v.set(1e9, 1e9, -1e9, -1e9);
     else v.set(e.desc.x + e.hole[0] - ORIGIN.x, e.desc.z + e.hole[1] - ORIGIN.z, e.desc.x + e.hole[2] - ORIGIN.x, e.desc.z + e.hole[3] - ORIGIN.z);
   }
 
@@ -1014,6 +1117,17 @@ export class IslandManager {
     if (hidden && hidden.length) for (const id of hidden) if (t.idIndex.has(Number(id))) this.setTileItemVisible(t, t.idIndex.get(Number(id)), false);
     this.masquerPetits(e, t);
     this.tryActivate(e);
+  }
+
+  remplacerTuile(e, key, data) {
+    const old = e.tiles.get(key);
+    if (!old || !this.entries.has(e.desc.id) || e.want !== 0) return;
+    this.disposeTile(e, old);
+    e.tiles.delete(key);
+    this.buildTile(e, data);
+    const t = e.tiles.get(key);
+    if (t && e.window?.active) t.active = e.window.keys.includes(key);
+    this.applyVisibility(e);
   }
 
   disposeTile(e, t) {
@@ -1241,6 +1355,7 @@ export class IslandManager {
   // zone (absolue) dont les chemins ont changé : herbe et petits éléments des tuiles chargées
   remasquerSol(x0, z0, x1, z1) {
     this.herbe.remasquer(x0, z0, x1, z1);
+    this.fleursLoin.remasquer(x0, z0, x1, z1);
     for (const e of this.entries.values()) {
       for (const t of e.tiles.values()) {
         const ax = e.desc.x + t.x0;
@@ -1352,12 +1467,472 @@ export class IslandManager {
   }
 
   // ---------------------------------------------------------------------------
+  // Atelier du monde (docs/atelier-monde/PLAN.md, 2.4) : couche d'édition du relief.
+  //
+  // apercuCouche : aperçu immédiat d'un coup de pinceau, sur le fil principal. avant, apres : couche d'avant et
+  // d'après le coup (avant : copie des seuls carreaux touchés) ; boite : boîte absolue du coup. Le relief chargé
+  // (plan.H, lu par la surface au mètre et heightAt) est décalé selon le masque du plan, puis les sommets du
+  // relief à 4 m et des tuiles au mètre sont relevés. Le résultat exact arrive ensuite du Worker (envoyerCouche).
+  apercuCouche(boite, avant, apres) {
+    // l'eau garde son lit : le relief est repris depuis celui d'avant la couche
+    if (toucheEaux(COUCHE.eaux, ...boite)) return void this.apercuFormes(boite);
+    const touchees = [];
+    for (const e of this.entries.values()) {
+      const P = e.plan;
+      if (!P?.M) continue;
+      const { n, s, ext, H, M } = P;
+      const lx0 = boite[0] - PAS - e.desc.x;
+      const lz0 = boite[1] - PAS - e.desc.z;
+      const lx1 = boite[2] + PAS - e.desc.x;
+      const lz1 = boite[3] + PAS - e.desc.z;
+      if (lx1 < -ext || lz1 < -ext || lx0 > ext || lz0 > ext) continue;
+      const i0 = Math.max(0, Math.floor((lx0 + ext) / s));
+      const j0 = Math.max(0, Math.floor((lz0 + ext) / s));
+      const i1 = Math.min(n - 1, Math.ceil((lx1 + ext) / s));
+      const j1 = Math.min(n - 1, Math.ceil((lz1 + ext) / s));
+      let fait = false;
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const k = j * n + i;
+          if (!M[k]) continue;
+          const x = e.desc.x - ext + i * s;
+          const z = e.desc.z - ext + j * s;
+          const d = valeur(apres, x, z) - valeur(avant, x, z);
+          if (d === 0) continue;
+          H[k] += (M[k] / 255) * d;
+          fait = true;
+        }
+      }
+      if (!fait) continue;
+      touchees.push(e.desc.id);
+      this.gesteIds.add(e.desc.id);
+      this.releverLod1(e, i0 - 1, j0 - 1, i1 + 1, j1 + 1);
+      // relief au mètre : bicubique sur la grille de 4 m (deux cases de portée)
+      this.releverTuiles(e, -ext + (i0 - 2) * s, -ext + (j0 - 2) * s, -ext + (i1 + 2) * s, -ext + (j1 + 2) * s);
+    }
+    return touchees;
+  }
+
+  // Aperçu immédiat des formes de l'Atelier (outilFormes.js) dans une boîte absolue : relief recalculé depuis celui
+  // d'avant la couche (plan.Hb), que la forme ait bougé, grandi ou disparu. Au-delà d'un kilomètre carré, une case
+  // sur deux est calculée, les autres sont leur milieu : le Worker rend le relief exact au lâcher.
+  // Lacs et cours d'eau viennent en dernier, comme dans le plan (gen/edition.js) ; eauSeule : seuls eux ont changé.
+  apercuFormes(boite, eauSeule = false) {
+    const eaux = COUCHE.eaux;
+    const vieilles = this.eauxH;
+    this.eauxH = eaux;
+    const mouille = toucheEaux(eaux, ...boite) || toucheEaux(vieilles, ...boite);
+    const saut = !eauSeule && (boite[2] - boite[0]) * (boite[3] - boite[1]) > 1e6 ? 2 : 1;
+    for (const e of this.entries.values()) {
+      const P = e.plan;
+      if (!P?.M || !P.Hb) continue;
+      const { n, s, ext, H, M, Hb } = P;
+      const i0 = Math.max(0, Math.floor((boite[0] - e.desc.x + ext) / s));
+      const j0 = Math.max(0, Math.floor((boite[1] - e.desc.z + ext) / s));
+      const i1 = Math.min(n - 1, Math.ceil((boite[2] - e.desc.x + ext) / s));
+      const j1 = Math.min(n - 1, Math.ceil((boite[3] - e.desc.z + ext) / s));
+      if (i0 > i1 || j0 > j1) continue;
+      for (let j = j0; j <= j1 && !eauSeule; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const k = j * n + i;
+          if (saut === 2 && (i % 2 || j % 2) && i > i0 && j > j0 && i < i1 && j < j1) continue;
+          if (M[k]) H[k] = Hb[k] + (M[k] / 255) * decalage(COUCHE, e.desc.x - ext + i * s, e.desc.z - ext + j * s, Hb[k]);
+        }
+      }
+      if (saut === 2) {
+        const milieu = (k, a, b) => {
+          if (M[k] && M[a] && M[b]) H[k] = Hb[k] + ((M[k] / 255) * (H[a] - Hb[a] + H[b] - Hb[b])) / 2;
+        };
+        for (let j = j0 + 1; j < j1; j++) {
+          if (j % 2) continue;
+          for (let i = i0 + 1; i < i1; i++) if (i % 2) milieu(j * n + i, j * n + i - 1, j * n + i + 1);
+        }
+        for (let j = j0 + 1; j < j1; j++) if (j % 2) for (let i = i0 + 1; i < i1; i++) milieu(j * n + i, (j - 1) * n + i, (j + 1) * n + i);
+      }
+      for (let j = j0; j <= j1 && mouille; j++) {
+        const z = e.desc.z - ext + j * s;
+        for (let i = i0; i <= i1; i++) {
+          const k = j * n + i;
+          const x = e.desc.x - ext + i * s;
+          const eu = procheEaux(vieilles, x, z);
+          const part = P.Me ? P.Me[k] / 255 : 1;
+          if (!eu && !procheEaux(eaux, x, z)) continue;
+          // sol sans eau ; place protégée (lieu aplani) : le sol chargé, si l'ancienne eau n'y changeait rien
+          let h = H[k];
+          if (M[k]) {
+            if (eauSeule) h = Hb[k] + (M[k] / 255) * decalage(COUCHE, x, z, Hb[k]);
+          } else if (eu && solEaux(vieilles, x, z, Hb[k], { part }) !== Hb[k]) h = Hb[k];
+          H[k] = solEaux(eaux, x, z, h, e.desc.mer ? { digue: M[k] < 128 ? Infinity : 0.1 } : { part });
+        }
+      }
+      this.gesteIds.add(e.desc.id);
+      this.releverLod1(e, i0 - 1, j0 - 1, i1 + 1, j1 + 1);
+      this.releverTuiles(e, -ext + (i0 - 2) * s, -ext + (j0 - 2) * s, -ext + (i1 + 2) * s, -ext + (j1 + 2) * s);
+    }
+  }
+
+  // places où la couche n'agit pas ou peu (lieux posés, bords de l'eau) dans une boîte absolue : disques [x, z, rayon]
+  protegees(boite) {
+    const out = [];
+    for (const e of this.entries.values()) {
+      const P = e.plan;
+      if (!P?.M || e.desc.mer) continue;
+      const r = P.core || P.ext - 4;
+      // une case sur deux
+      const bas = (b, o) => Math.max(1, Math.ceil((Math.max(b - o, -r) + P.ext) / P.s / 2)) * 2;
+      const haut = (b, o) => Math.floor((Math.min(b - o, r) + P.ext) / P.s);
+      const i0 = bas(boite[0], e.desc.x);
+      const i1 = haut(boite[2], e.desc.x);
+      for (let j = bas(boite[1], e.desc.z), j1 = haut(boite[3], e.desc.z); j <= j1; j += 2) {
+        for (let i = i0; i <= i1; i += 2) if (P.M[j * P.n + i] < 128) out.push([e.desc.x - P.ext + i * P.s, e.desc.z - P.ext + j * P.s, P.s]);
+      }
+    }
+    return out;
+  }
+
+  // relief d'avant la couche d'édition en un point absolu (m) ; null : pas chargé
+  solDeBase(x, z) {
+    let h = null;
+    for (const e of this.entries.values()) {
+      const P = e.plan;
+      const r = P && (P.core || P.ext - 4);
+      if (!P?.Hb || Math.abs(x - e.desc.x) > r || Math.abs(z - e.desc.z) > r) continue;
+      const v = P.Hb[Math.round((z - e.desc.z + P.ext) / P.s) * P.n + Math.round((x - e.desc.x + P.ext) / P.s)];
+      if (h === null || v > h) h = v;
+    }
+    if (h === null && (merPorte(x, z) || distanceTerre(COUCHE, x, z) > 0)) h = hauteurMer(contexteMer(COUCHE), x, z).h;
+    return h;
+  }
+
+  // relief avec le pinceau et les formes, sans les lacs et cours d'eau de l'Atelier (outilEaux.js) ; null : pas chargé
+  solSansEau(x, z) {
+    const h = this.solDeBase(x, z);
+    return h === null ? null : h + (this.masqueAt(x, z) ?? 1) * decalage(COUCHE, x, z, h);
+  }
+
+  // niveau de l'eau douce générée (lacs et rivières d'origine), 0 sinon
+  eauGeneree(x, z) {
+    const e = this.entryAt(x, z);
+    return e ? e.surf.niveauGenere(x - e.desc.x, z - e.desc.z) : 0;
+  }
+
+  // part du pinceau permise en un point absolu (masque du plan : 0 protégé, 1 libre) ; null : hors de la grille
+  // d'une île, ou relief pas encore chargé
+  masqueAt(x, z) {
+    // le masque d'une île passe avant celui de la mer, qui la longe par en dessous
+    const e = this.entreeEn(x, z, (q) => !q.desc.mer) || this.entreeEn(x, z, (q) => q.desc.mer);
+    const P = e?.plan;
+    if (!P?.M) return null;
+    const i = Math.round((x - e.desc.x + P.ext) / P.s);
+    const j = Math.round((z - e.desc.z + P.ext) / P.s);
+    return P.M[j * P.n + i] / 255;
+  }
+
+  // Sol des pinceaux lisser et aplanir (edition/pinceaux.js) : relief du plan, sans le relief fin, retouches en cours
+  // comprises. Rend sol(x, z) pour les points d'une boîte absolue ; null là où l'île n'est pas chargée. Au large, une
+  // section pas encore chargée répond par sa formule ; `large` (Map, une par geste) garde ces calculs.
+  lecteurSol(boite, large) {
+    const iles = [];
+    const mers = [];
+    for (const e of this.entries.values()) {
+      const P = e.plan;
+      if (!P) continue;
+      const r = P.core || P.ext - 4;
+      if (e.desc.x + r < boite[0] || e.desc.x - r > boite[2] || e.desc.z + r < boite[1] || e.desc.z - r > boite[3]) continue;
+      (e.desc.mer ? mers : iles).push({ P, x: e.desc.x, z: e.desc.z, r });
+    }
+    const lire = (liste, x, z) => {
+      let h = null;
+      for (const q of liste) {
+        const lx = x - q.x;
+        const lz = z - q.z;
+        if (Math.abs(lx) > q.r || Math.abs(lz) > q.r) continue;
+        const { H, n, s, ext } = q.P;
+        const fi = (lx + ext) / s;
+        const fj = (lz + ext) / s;
+        const i = Math.min(n - 2, Math.floor(fi));
+        const j = Math.min(n - 2, Math.floor(fj));
+        const u = fi - i;
+        const v = fj - j;
+        const k = j * n + i;
+        const y = (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + n] * (1 - u) + H[k + n + 1] * u) * v;
+        if (h === null || y > h) h = y;
+      }
+      return h;
+    };
+    return (x, z) => {
+      const ile = lire(iles, x, z);
+      const mer = lire(mers, x, z);
+      if (mer !== null && ile !== null) return Math.max(ile, mer);
+      // section de la mer absente : utile au large et sur une terre nouvelle (sous une île pas encore chargée, le
+      // fond de la mer tromperait le pinceau)
+      if (ile !== null && !COUCHE.terres.size) return ile;
+      const cle = `${x},${z}`;
+      let q = large.get(cle);
+      if (q === undefined) {
+        q = null;
+        if (merPorte(x, z) || distanceTerre(COUCHE, x, z) > 0) {
+          const { h, part } = hauteurMer(contexteMer(COUCHE), x, z);
+          q = { h, part };
+        }
+        large.set(cle, q);
+      }
+      if (!q) return ile;
+      const large1 = mer === null ? solEaux(COUCHE.eaux, x, z, q.h + q.part * decalage(COUCHE, x, z, q.h)) : mer;
+      return ile === null ? large1 : Math.max(ile, large1);
+    };
+  }
+
+  // sommets du relief à 4 m (positions, normales) d'un rectangle de cases, d'après plan.H
+  releverLod1(e, i0, j0, i1, j1) {
+    const L = e.lod1;
+    if (!L?.geo) return;
+    const { H, n, s } = e.plan;
+    const pos = L.geo.attributes.position;
+    const nor = L.geo.attributes.normal;
+    if (pos.count !== n * n) return;
+    const { x: ax, z: az } = e.desc;
+    const { ext } = e.plan;
+    const eaux = toucheEaux(COUCHE.eaux, ax - ext, az - ext, ax + ext, az + ext) ? COUCHE.eaux : null;
+    i0 = Math.max(0, i0);
+    j0 = Math.max(0, j0);
+    i1 = Math.min(n - 1, i1);
+    j1 = Math.min(n - 1, j1);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const k = j * n + i;
+        const nx = (H[j * n + Math.max(0, i - 1)] - H[j * n + Math.min(n - 1, i + 1)]) / (2 * s);
+        const nz = (H[Math.max(0, j - 1) * n + i] - H[Math.min(n - 1, j + 1) * n + i]) / (2 * s);
+        const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+        pos.setY(k, eaux ? coupeEaux(eaux, ax - ext + i * s, az - ext + j * s, H[k], s * MARGE_LOIN) : H[k]);
+        nor.setXYZ(k, nx * inv, inv, nz * inv);
+      }
+    }
+    pos.needsUpdate = true;
+    nor.needsUpdate = true;
+    // les boîtes des morceaux ne suivent pas l'aperçu : pas d'élimination hors champ jusqu'au relief du Worker
+    for (const G of [L.terrain, L.terrainLoin]) if (G) for (const me of G.children) me.frustumCulled = false;
+  }
+
+  // sommets des tuiles au mètre dans un rectangle (coordonnées de l'île, m), d'après e.surf
+  releverTuiles(e, x0, z0, x1, z1) {
+    const S = e.surf;
+    if (!S) return;
+    for (const t of e.tiles.values()) {
+      const vi0 = Math.max(0, Math.floor(x0 - t.x0));
+      const vj0 = Math.max(0, Math.floor(z0 - t.z0));
+      const vi1 = Math.min(TILE, Math.ceil(x1 - t.x0));
+      const vj1 = Math.min(TILE, Math.ceil(z1 - t.z0));
+      if (vi0 > vi1 || vj0 > vj1) continue;
+      // cachée (carte 3D) : jetée à la fin du geste (coucheFaite), rien à montrer
+      if (!t.group.visible) continue;
+      const pos = t.mesh.geometry.attributes.position;
+      const nor = t.mesh.geometry.attributes.normal;
+      for (let vj = vj0; vj <= vj1; vj++) {
+        const z = t.z0 + vj;
+        for (let vi = vi0; vi <= vi1; vi++) {
+          const x = t.x0 + vi;
+          const k = vj * (TILE + 1) + vi;
+          pos.setY(k, S.height(x, z));
+          const nx = (S.height(x - 1, z) - S.height(x + 1, z)) / 2;
+          const nz = (S.height(x, z - 1) - S.height(x, z + 1)) / 2;
+          const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+          nor.setXYZ(k, nx * inv, inv, nz * inv);
+        }
+      }
+      pos.needsUpdate = true;
+      nor.needsUpdate = true;
+      t.mesh.frustumCulled = false;
+      if (t.herbe) this.herbe.readGround(t);
+    }
+  }
+
+  // carreaux changés ([[clé, Float32Array | null]]) et boîte absolue changée : envoyés au Worker, qui retouche ses
+  // plans ; la réponse (coucheFaite) fait refaire relief, végétation et tuiles des îles touchées
+  // terres : carreaux de terre gagnée sur la mer ([[clé, { d, n } | null]]) et leur boîte ; les sections neuves sont
+  // déjà dans ISLANDS (regions.js, majSectionsMer), le Worker crée les siennes en recevant le message
+  envoyerCouche(carreaux, boite, terres = [], boiteTerres = null) {
+    this.refreshT = 0;
+    this.coucheReq = ++this.req;
+    this.coucheT0 = performance.now();
+    for (const id of this.gesteIds) {
+      const e = this.entries.get(id);
+      if (e) e.coucheReq = this.coucheReq;
+    }
+    this.gesteIds.clear();
+    const tampons = [...carreaux.filter((q) => q[1]).map((q) => q[1].buffer), ...terres.filter((q) => q[1]).flatMap((q) => [q[1].d.buffer, q[1].n.buffer])];
+    this.worker.postMessage({ type: 'couche', carreaux, boite, terres, boiteTerres, formes: COUCHE.formes, eaux: COUCHE.eaux, req: this.coucheReq }, tampons);
+    return this.coucheReq;
+  }
+
+  // section de la mer affichée au moins dans la version `req` (aperçu des terres nouvelles, apercuTerre.js) ; une
+  // section qui n'existe pas (terre annulée avant d'être née) n'a rien à montrer
+  sectionAJour(id, req) {
+    if (!ISLAND_BY_ID.has(id)) return this.coucheVue >= req;
+    const e = this.entries.get(id);
+    if (!e || e.want < 0) return false;
+    if (e.lod1 && e.want <= 1) return e.lod1.req >= req;
+    return !!e.lod2 && e.vu2 >= req;
+  }
+
+  // section remplacée à l'écran par son aperçu
+  cacherSection(id, cachee) {
+    const e = this.entries.get(id);
+    if (e) e.group.visible = !cachee;
+  }
+
+  coucheFaite(m) {
+    this.stats.coucheMs = m.ms;
+    this.coucheVue = m.req;
+    // un envoi plus récent suit : sa réponse refera tout
+    const ids = new Set(m.ids);
+    this.coucheAttente = { boite: m.boite, reste: 0, t0: this.coucheT0 };
+    const demander = (e, lod) => {
+      this.inflight++;
+      if (lod === 1) this.coucheAttente.reste++;
+      this.worker.postMessage({ type: 'island', desc: e.desc, lod, retouche: true, req: ++this.req });
+    };
+    const b = m.boite;
+    const joueur = this.posJoueur?.() || this.player; // (player : point visé, quand la carte est ouverte)
+    // les plus proches d'abord
+    const touchees = [...this.entries.values()].filter((e) => ids.has(e.desc.id)).sort((p, q) => p.d - q.d);
+    // vues de loin : la silhouette d'abord (quelques ms), le relief fin ensuite
+    for (const e of touchees) if (e.lod2 && e.want === 2) demander(e, 2);
+    for (const e of touchees) {
+      e.coucheReq = Math.max(e.coucheReq || 0, m.req);
+      // section de la mer vue de loin (carte 3D) : sa silhouette suffit. Son relief détaillé est jeté, rechargé en
+      // s'approchant ; le refaire tout de suite (0,1 s par section, par dizaines) retarderait le geste suivant.
+      // Celle du joueur est gardée : son sol.
+      const loin = e.desc.mer && e.want === 2 && !e.pending[1] && Math.max(Math.abs(joueur.x - e.desc.x), Math.abs(joueur.z - e.desc.z)) > 300;
+      if (loin && e.lod1) {
+        this.dropNear(e);
+        this.dropLod1(e);
+        this.applyVisibility(e);
+      } else if (e.lod1 || e.pending[1]) demander(e, 1);
+      // tuiles au mètre qui touchent la zone : refaites si on les voit, jetées sinon (le trou se referme)
+      const x0 = b[0] - 8 - e.desc.x;
+      const z0 = b[1] - 8 - e.desc.z;
+      const x1 = b[2] + 8 - e.desc.x;
+      const z1 = b[3] + 8 - e.desc.z;
+      let jetee = false;
+      for (const [key, t] of [...e.tiles]) {
+        if (t.x0 > x1 || t.x0 + TILE < x0 || t.z0 > z1 || t.z0 + TILE < z0) continue;
+        if (e.want === 0) (e.refaire ||= new Set()).add(key);
+        else {
+          this.disposeTile(e, t);
+          e.tiles.delete(key);
+          jetee = true;
+        }
+      }
+      if (jetee) {
+        e.window = null;
+        e.hole = null;
+        this.applyHole(e);
+      }
+    }
+    for (const e of touchees) if (e.lod2 && e.want !== 2) demander(e, 2);
+    if (!this.coucheAttente.reste) this.finirRelief(this.coucheAttente);
+    if (!this.depth.pending) this.requestDepth(this.player.x, this.player.z);
+  }
+
+  finirRelief(attente) {
+    this.stats.retoucheMs = performance.now() - attente.t0;
+    this.onRelief?.(attente.boite);
+  }
+
+  // un aperçu plus récent que ce résultat ? (geste en cours, ou envoyé après la demande) : sa réponse suivra
+  retouchePerimee(e, m) {
+    return this.gesteIds.has(e.desc.id) || m.req < (e.coucheReq || 0);
+  }
+
+  // LOD1 retouché : nouveau plan (relief, couleurs, végétation), mêmes lieux, même eau (protégés par le masque).
+  // Découpé en travaux (une image chacun au pire) ; l'ancien maillage reste affiché jusqu'au nouveau.
+  retoucherLod1(e, m, attente) {
+    const fini = () => {
+      if (attente && --attente.reste === 0) this.finirRelief(attente);
+    };
+    const L = e.lod1;
+    if (!this.entries.has(e.desc.id) || !L?.terrain || this.retouchePerimee(e, m)) return fini();
+    const plan = m.plan;
+    e.plan = plan;
+    e.surf = new Surface(plan, this.terraDiffs?.(e.desc.id) || null);
+    e.surf.aplat = e.aplat = this.aplatDe?.(e) || null;
+    const remplacer = (nom, G) => {
+      const vieux = L[nom];
+      if (vieux) {
+        for (const me of vieux.children) me.geometry.dispose();
+        L.group.remove(vieux);
+        if (G) G.visible = vieux.visible;
+      }
+      L[nom] = G;
+      if (G) L.group.add(G);
+    };
+    const la = () => this.entries.has(e.desc.id) && e.lod1 === L;
+    // travaux à la suite, en tête de file (avant la végétation du premier plan)
+    this.enTete([
+      ['lod1-retouche-relief', () => {
+        if (!la()) return;
+        const mat = L.terrain.material;
+        const geo = meshGeometry(m.mesh);
+        L.geo = geo;
+        remplacer('terrain', L.morceaux(geo, mat, 'relief-4m'));
+        let loin = null;
+        if (m.mesh.indexLoin?.length) {
+          loin = new THREE.BufferGeometry();
+          for (const [nom, attr] of Object.entries(geo.attributes)) loin.setAttribute(nom, attr);
+          loin.setIndex(new THREE.BufferAttribute(m.mesh.indexLoin, 1));
+          loin.boundingSphere = geo.boundingSphere;
+        }
+        remplacer('terrainLoin', loin && L.morceaux(loin, mat, 'relief-8m'));
+        // un geste commencé entre-temps : son aperçu, déjà dans le plan, passe au nouveau maillage
+        if (this.retouchePerimee(e, m)) this.releverLod1(e, 0, 0, plan.n - 1, plan.n - 1);
+        L.req = m.req;
+      }],
+      ['lod1-retouche-loin', () => {
+        if (!la()) return;
+        remplacer('far', m.far?.index.length ? L.morceaux(meshGeometry(m.far), this.mats.far, 'vegetation-lointaine') : null);
+      }],
+      ['lod1-retouche-fleurs', () => {
+        if (!la()) return;
+        if (L.fleurs) this.fleursLoin.retirer(L.fleurs);
+        L.fleurs = m.fleurs?.length ? this.fleursLoin.ajouter(L.group, e.desc, m.fleurs) : null;
+        this.applyVisibility(e);
+        this.applyHole(e);
+        // premier plan (arbres, buissons, rochers) : refait, l'ancien reste affiché jusqu'au nouveau
+        if (e.near || e.nearQueued) this.queueNear(e);
+        fini();
+      }],
+    ]);
+  }
+
+  enTete(travaux) {
+    const fns = travaux.map(([label, fn]) => Object.assign(fn, { label }));
+    this.jobs.unshift(...fns);
+  }
+
+  retoucherLod2(e, m) {
+    if (!this.entries.has(e.desc.id) || !e.lod2) return;
+    e.lod2.geometry.dispose();
+    e.lod2.geometry = meshGeometry(m.mesh);
+    e.vu2 = m.req;
+  }
+
+  // ---------------------------------------------------------------------------
   // Requêtes du jeu
   // île (ou section) qui porte ce point : le carré propre d'une section passe avant les marges
+  // (terre nouvelle : la mer ne l'emporte que là où son sol est le plus haut)
   entryAt(x, z) {
+    const mer = this.entreeEn(x, z, (e) => e.desc.mer);
+    const ile = this.entreeEn(x, z, (e) => !e.desc.mer);
+    if (!mer || !ile) return ile || mer;
+    const h = (e) => e.surf.height(x - e.desc.x, z - e.desc.z);
+    return h(mer) > h(ile) ? mer : ile;
+  }
+
+  entreeEn(x, z, filtre) {
     let fallback = null;
     for (const e of this.entries.values()) {
-      if (!e.surf) continue;
+      if (!e.surf || !filtre(e)) continue;
       const lx = Math.abs(x - e.desc.x);
       const lz = Math.abs(z - e.desc.z);
       if (lx >= e.plan.ext || lz >= e.plan.ext) continue;
@@ -1408,13 +1983,47 @@ export class IslandManager {
       }
       if (best === null || h > best) best = h;
     }
+    // planchers qui débordent de leur section (château du Sommet, 20/12/2026 : sa moitié avant est dans la
+    // section voisine, qui ne les porte pas) : comptés aussi hors de la section, filtrés par leur boîte
+    if (best === null) return best;
+    for (const e of this.entries.values()) {
+      if (!e.surf || !e.decks.length) continue;
+      if (e._boiteDecksDe !== e.decks) {
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (const d of e.decks) {
+          const r = d.w / 2;
+          x0 = Math.min(x0, d.x0 - r, d.x1 - r); x1 = Math.max(x1, d.x0 + r, d.x1 + r);
+          z0 = Math.min(z0, d.z0 - r, d.z1 - r); z1 = Math.max(z1, d.z0 + r, d.z1 + r);
+        }
+        e._boiteDecks = [x0, z0, x1, z1];
+        e._boiteDecksDe = e.decks;
+      }
+      const lx = x - e.desc.x;
+      const lz = z - e.desc.z;
+      const ext = e.plan.ext - 1;
+      if (Math.abs(lx) <= ext && Math.abs(lz) <= ext) continue; // déjà compté
+      const b = e._boiteDecks;
+      if (lx < b[0] || lz < b[1] || lx > b[2] || lz > b[3]) continue;
+      for (const d of e.decks) {
+        const dx = d.x1 - d.x0;
+        const dz = d.z1 - d.z0;
+        const l2 = dx * dx + dz * dz || 1e-9;
+        const t = ((lx - d.x0) * dx + (lz - d.z0) * dz) / l2;
+        if (t < 0 || t > 1) continue;
+        const ex = lx - d.x0 - dx * t;
+        const ez = lz - d.z0 - dz * t;
+        if (ex * ex + ez * ez > (d.w / 2) * (d.w / 2)) continue;
+        const y = d.y0 + (d.y1 - d.y0) * t - Math.sin(t * Math.PI) * d.sag;
+        if (y > best - 0.4) best = Math.max(best, y);
+      }
+    }
     return best;
   }
 
   // niveau de l'eau (lacs et rivières), sinon la mer
   waterLevelAt(x, z) {
     const e = this.entryAt(x, z);
-    return e ? e.surf.waterLevel(x - e.desc.x, z - e.desc.z) : 0;
+    return e ? e.surf.waterLevel(x - e.desc.x, z - e.desc.z) : niveauEaux(COUCHE.eaux, x, z);
   }
 
   nearest(x, z) {

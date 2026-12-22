@@ -181,6 +181,7 @@ export const TABS = [
   { id: 'carnet', label: 'Carnet' },
   // carte : seul accès tactile à la carte quand l'interface épurée cache ses boutons (APK)
   { id: 'carte', label: 'Carte' },
+  { id: 'tenue', label: 'Tenue' },
   { id: 'inventaire', label: 'Inventaire' },
   { id: 'atelier', label: 'Atelier' },
   { id: 'reglages', label: 'Réglages' },

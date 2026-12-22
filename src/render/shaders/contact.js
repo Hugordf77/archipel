@@ -17,7 +17,7 @@
 // au-delà (m) : plus d'occlusion, fondu sur le dernier tiers
 export const OCCLUSION_LOIN = 110;
 
-const PROFONDEUR = /* glsl */ `
+export const PROFONDEUR = /* glsl */ `
 uniform sampler2D tDepth;
 uniform vec2 uPlans; // near, far
 float zVue(vec2 uv) {

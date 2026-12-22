@@ -63,34 +63,6 @@ export function leafAtlas() {
   return tex;
 }
 
-// Atlas 2x2 de bouffées de nuages
-export function cloudAtlas() {
-  const S = 256;
-  const cell = S / 2;
-  const c = canvas(S, S);
-  const g = c.getContext('2d');
-  const rand = rng(77);
-  for (let k = 0; k < 4; k++) {
-    const ox = (k % 2) * cell + cell / 2;
-    const oy = Math.floor(k / 2) * cell + cell / 2;
-    const blobs = 5 + Math.floor(rand() * 3);
-    for (let i = 0; i < blobs; i++) {
-      const a = rand() * Math.PI * 2;
-      const d = rand() * cell * 0.16;
-      const r = cell * (0.16 + rand() * 0.12);
-      const v = 200 + Math.floor(rand() * 55);
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.beginPath();
-      g.arc(ox + Math.cos(a) * d, oy + Math.sin(a) * d, Math.min(r, cell * 0.46 - d), 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  return tex;
-}
-
 // Bruit de valeur périodique (pour une texture qui se répète sans couture)
 function tileNoise(size, period, seed) {
   const rand = rng(seed);

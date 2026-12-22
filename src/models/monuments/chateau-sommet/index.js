@@ -14,6 +14,7 @@ import { fiche, part } from '../../kit/fiches.js';
 import physique, {
   ENCEINTE, SOMMETS, TOURS, cote, SOCLE, MARCHES, LOGIS, TOURELLES, GRANDE_TOUR,
 } from './physique.js';
+import physiqueBlender from './physique-blender.js';
 
 const PIERRE = '#e2d6bf';
 const PIERRE_B = '#d9ccb2';
@@ -170,7 +171,9 @@ function donjon(b) {
   b.add(G.lathe([[rh - 0.1, y + hh - 0.05], [rh + 1.4, y + hh + 0.5], [0, y + hh + g.t]], 12), TOIT_B, { ...F, p: [g.x, 0, g.z] });
 }
 
-// v: 1 : physique seule (la pose en jeu ; le dessin est le repère permanent, world/env/chateau.js)
+// v: 1 : physique seule (la pose en jeu ; le dessin est le repère permanent, world/env/chateau.js). Depuis le
+// 20/12/2026, c'est la physique du château de Blender (physique-blender.js) ; le dessin v1 ci-dessus reste celui du
+// catalogue, avec sa propre physique.
 export function chateauFondations(p) {
   const b = new Builder();
   const o = { rand: mulberry32(1515) };
@@ -178,7 +181,8 @@ export function chateauFondations(p) {
     enceinte(b, o);
     donjon(b);
   }
-  return { solid: b, obstacles: lire(physique.obstacles, p), decks: lire(physique.planchers, p) };
+  const ph = p.v === 1 ? physiqueBlender : physique;
+  return { solid: b, obstacles: lire(ph.obstacles, p), decks: lire(ph.planchers, p) };
 }
 
 export default fiche('MON-015', 'chateau-sommet', 'Château du Sommet givré', part('chateau_fondations'), {

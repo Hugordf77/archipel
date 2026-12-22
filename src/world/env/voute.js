@@ -21,6 +21,28 @@ export function zenithVoute(heure) {
   return [c * Math.sin(th), Math.sin(POLE_ELEVATION), c * Math.cos(th)];
 }
 
+// Grandes galaxies, vues vers minuit : azimut (degrés, 0 au nord, 90 à l'est), hauteur (degrés), rayon (degrés), portrait
+// (0 spirale, 1 spirale barrée, 2 par la tranche), inclinaison (1 de face, 0 par la tranche), orientation
+// (degrés), force. La plus grande est près du pôle céleste : visible toute la nuit, à hauteur de regard.
+export const GALAXIES = [
+  { az: 34, el: 33, rayon: 15, portrait: 0, incl: 0.56, tour: -28, force: 1 },
+  { az: 128, el: 27, rayon: 7.5, portrait: 1, incl: 0.8, tour: 35, force: 0.8 },
+  { az: 205, el: 33, rayon: 9, portrait: 2, incl: 1, tour: 24, force: 0.75 },
+  { az: 282, el: 30, rayon: 8.5, portrait: 0, incl: 0.85, tour: 70, force: 0.75 },
+  { az: 330, el: 62, rayon: 5.5, portrait: 1, incl: 0.5, tour: -50, force: 0.7 },
+  { az: 80, el: 66, rayon: 5, portrait: 2, incl: 1, tour: -62, force: 0.7 },
+];
+
+// direction d'un point du ciel de minuit (azimut et hauteur en degrés), en espace voûte (sky.js, tourneVoute à 0 h)
+export function versVoute(az, el) {
+  const a = (az * Math.PI) / 180;
+  const e = (el * Math.PI) / 180;
+  const d = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
+  const s = Math.sin(POLE_ELEVATION);
+  const c = Math.cos(POLE_ELEVATION);
+  return [d[0], d[1] * s - d[2] * c, d[1] * c + d[2] * s];
+}
+
 function rng(seed) {
   let s = (seed * 9301 + 49297) >>> 0;
   return () => {

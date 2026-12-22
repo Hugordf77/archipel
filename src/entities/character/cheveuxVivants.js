@@ -6,7 +6,7 @@
 // (reglagesPerso.js) : 0 rend les ressorts par groupe d'avant (cheveux.js).
 import * as THREE from 'three';
 import { creerMeches, pasMeches, poserBoule, NOEUDS } from './mechesSim.js';
-import { Filaments } from './filaments.js';
+import { Filaments, filsCoupe } from './filaments.js';
 import { PERSO } from './reglagesPerso.js';
 import { boneToRoot } from '../locomotion/rig.js';
 import { B, REST, HC, GABARIT, versReel } from '../../models/personnage/index.js';
@@ -48,10 +48,80 @@ const CORPS = [
   [B.NECK, [0, 1.09, 0], 0.075],
 ];
 
-export class CheveuxVivants {
+// Mèches simulées dans le repère de la tête : ce que la tête et le corps leur font sentir (commun à la coupe dessinée,
+// ci-dessous, et à celle du modèle renforcé, chevelureModele.js)
+export class ChevelureSimulee {
+  // repos : nœuds des mèches (repère de l'os HEAD, NOEUDS par mèche) ; groupes : leur groupe (mechesSim.js)
+  preparer(ch, repos, groupes) {
+    this.ch = ch;
+    this.corps = CORPS.map(([os, c, r]) => {
+      const p = versReel(os, c);
+      return { os, c: p.map((v, k) => v - REST[os][k]), repos: p.map((v, k) => v - REST[B.HEAD][k]), r: (r * GABARIT.corps) / (GABARIT.tete?.[1] ?? 1) };
+    });
+    this.sim = creerMeches(repos, groupes, {
+      ellipsoides: volumesTete(),
+      boules: this.corps.map((b) => ({ c: b.repos, r: b.r })),
+    });
+    this.tete = new THREE.Vector3();
+    this.racine = new THREE.Vector3();
+    this.mTete = new THREE.Matrix4();
+    this.qTete = [0, 0, 0, 1];
+    this.dep = [0, 0, 0];
+    this.vu = false;
+    this.actif = true;
+  }
+
+  // dt (s), temps (s), vent du monde [x, y, z] (m/s), vel : vitesse du moteur (m/s, monde), si elle est connue
+  avancer(dt, temps, vent, vel = null) {
+    const ch = this.ch;
+    const rp = ch.root.position;
+    const rq = ch.root.quaternion;
+    this.actif = true;
+    boneToRoot(ch._rig, B.HEAD, this.mTete).decompose(_p, _q, _s);
+    _q.premultiply(rq);
+    _p.applyQuaternion(rq);
+    // première image ou téléportation : tout à la coiffure
+    if (!this.vu || rp.distanceToSquared(this.racine) > 4) {
+      this.sim.pret = false;
+      this.vu = true;
+      this.tete.copy(_p);
+      this.racine.copy(rp);
+    }
+    // déplacement ressenti : la racine (vitesse du moteur, sans les à-coups de l'interpolation) et une part de
+    // la pose
+    for (let k = 0; k < 3; k++) {
+      const a = AXES[k];
+      this.dep[k] = (vel ? vel[a] * dt : rp[a] - this.racine[a]) + (_p[a] - this.tete[a]) * PART_POSE;
+    }
+    this.tete.copy(_p);
+    this.racine.copy(rp);
+    _q.toArray(this.qTete);
+    _mI.copy(this.mTete).invert();
+    let os = -1;
+    for (let i = 0; i < this.corps.length; i++) {
+      const b = this.corps[i];
+      if (b.os !== os) {
+        boneToRoot(ch._rig, b.os, _mT);
+        _mT.premultiply(_mI);
+        os = b.os;
+      }
+      _v.fromArray(b.c).applyMatrix4(_mT);
+      poserBoule(this.sim, i, _v.x, _v.y, _v.z);
+    }
+    pasMeches(this.sim, this.qTete, this.dep, vent, temps, dt);
+  }
+
+  // vitesse de l'air ressentie par la tête (m/s)
+  air(vent, dt) {
+    const i = dt > 1e-4 ? 1 / dt : 0;
+    return Math.hypot(vent[0] - this.dep[0] * i, vent[1] - this.dep[1] * i, vent[2] - this.dep[2] * i);
+  }
+}
+
+export class CheveuxVivants extends ChevelureSimulee {
   // ch : le personnage, sa géométrie déjà construite (mesh.geometry, pose de liaison)
   constructor(ch) {
-    this.ch = ch;
+    super();
     const g = ch.mesh.geometry;
     this.geo = g;
     const pos = g.attributes.position;
@@ -109,32 +179,17 @@ export class CheveuxVivants {
         for (let k = 0; k < 3; k++) repos.push(p[k] - REST[B.HEAD][k]);
       }
     }
-    this.corps = CORPS.map(([os, c, r]) => {
-      const p = versReel(os, c);
-      return { os, c: p.map((v, k) => v - REST[os][k]), repos: p.map((v, k) => v - REST[B.HEAD][k]), r: (r * GABARIT.corps) / (GABARIT.tete?.[1] ?? 1) };
-    });
-    this.sim = creerMeches(repos, this.liste.map((m) => MECHES_LISTE[m].groupe), {
-      ellipsoides: volumesTete(),
-      boules: this.corps.map((b) => ({ c: b.repos, r: b.r })),
-    });
+    this.preparer(ch, repos, this.liste.map((m) => MECHES_LISTE[m].groupe));
     this.donnees = donneesMeches();
     pos.setUsage(THREE.DynamicDrawUsage);
     nor.setUsage(THREE.DynamicDrawUsage);
-
-    this.tete = new THREE.Vector3();
-    this.racine = new THREE.Vector3();
-    this.mTete = new THREE.Matrix4();
-    this.qTete = [0, 0, 0, 1];
-    this.dep = [0, 0, 0];
-    this.vu = false;
-    this.actif = true;
     this.fils = null;
   }
 
   // filaments (filaments.js ; bascule `fils`) : créés à la première image où ils sont demandés
   majFils() {
     const veut = PERSO.fils > 0;
-    if (veut && !this.fils) this.fils = new Filaments(this.ch, this.sim, this.liste);
+    if (veut && !this.fils) this.fils = new Filaments(this.ch, filsCoupe(this.ch, this.sim, this.liste));
     if (this.fils) this.fils.mesh.visible = veut;
     this.ch.mat.uniforms.uSousFils.value = veut ? SOUS.ton : 1;
     return veut;
@@ -162,50 +217,11 @@ export class CheveuxVivants {
     return a;
   }
 
-  // dt (s), temps (s), vent du monde [x, y, z] (m/s), vel : vitesse du moteur (m/s, monde), si elle est connue
   update(dt, temps, vent, vel = null) {
-    const ch = this.ch;
-    const rp = ch.root.position;
-    const rq = ch.root.quaternion;
-    this.actif = true;
-    boneToRoot(ch._rig, B.HEAD, this.mTete).decompose(_p, _q, _s);
-    _q.premultiply(rq);
-    _p.applyQuaternion(rq);
-    // première image ou téléportation : tout à la coiffure
-    if (!this.vu || rp.distanceToSquared(this.racine) > 4) {
-      this.sim.pret = false;
-      this.vu = true;
-      this.tete.copy(_p);
-      this.racine.copy(rp);
-    }
-    // déplacement ressenti : la racine (vitesse du moteur, sans les à-coups de l'interpolation) et une part de
-    // la pose
-    for (let k = 0; k < 3; k++) {
-      const a = AXES[k];
-      this.dep[k] = (vel ? vel[a] * dt : rp[a] - this.racine[a]) + (_p[a] - this.tete[a]) * PART_POSE;
-    }
-    this.tete.copy(_p);
-    this.racine.copy(rp);
-    _q.toArray(this.qTete);
-    _mI.copy(this.mTete).invert();
-    let os = -1;
-    for (let i = 0; i < this.corps.length; i++) {
-      const b = this.corps[i];
-      if (b.os !== os) {
-        boneToRoot(ch._rig, b.os, _mT);
-        _mT.premultiply(_mI);
-        os = b.os;
-      }
-      _v.fromArray(b.c).applyMatrix4(_mT);
-      poserBoule(this.sim, i, _v.x, _v.y, _v.z);
-    }
-    pasMeches(this.sim, this.qTete, this.dep, vent, temps, dt);
+    this.avancer(dt, temps, vent, vel);
     const fils = this.majFils();
     this.poser(fils ? SOUS.section : 1);
-    if (fils) {
-      const i = dt > 1e-4 ? 1 / dt : 0;
-      this.fils.update(Math.hypot(vent[0] - this.dep[0] * i, vent[1] - this.dep[1] * i, vent[2] - this.dep[2] * i));
-    }
+    if (fils) this.fils.update(this.sim.p, this.air(vent, dt), dt);
   }
 
   // porte les nœuds simulés aux sommets affichés et aux mèches guides du shader (sens des brins) ; k : part gardée

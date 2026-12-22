@@ -3,10 +3,10 @@
 // sillage et caméra de navigation. Coordonnées absolues (origine flottante gérée au rendu).
 import * as THREE from 'three';
 import { BOATS, buildBoat } from '../models/bateaux/index.js';
-import { groundAt, waterDepth, canStand, blockedByObstacle } from '../world/navigation.js';
+import { groundAt, waterDepth, waterLevelAt, canStand, blockedByObstacle } from '../world/navigation.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { PORT, distancePort } from '../world/depart.js';
-import { setSeaConditions, waveHeightAt } from '../world/env/water.js';
+import { setSeaConditions, waterSurfaceAt } from '../world/env/water.js';
 import { CURVE, STYLE } from '../render/shaders/chunks.js';
 import { ARCHIPEL, worldLimit } from '../world/archipel.js';
 
@@ -268,9 +268,11 @@ export class Sailing {
     const portZ = nz + hx * side;
     const starX = nx + hz * side;
     const starZ = nz - hx * side;
+    // une chute d'eau ou un rapide arrête le bateau
+    const niveau = waterLevelAt(this.pos.x, this.pos.z);
     const clearWater = [
       [bowX, bowZ], [sternX, sternZ], [nx, nz], [portX, portZ], [starX, starZ],
-    ].every(([x, z]) => waterDepth(x, z) > 0.45);
+    ].every(([x, z]) => waterDepth(x, z) > 0.45 && Math.abs(waterLevelAt(x, z) - niveau) < 0.6);
     if (clearWater) {
       this.pos.x = nx;
       this.pos.z = nz;
@@ -305,13 +307,14 @@ export class Sailing {
     const side = m.width ? m.width * 0.42 : 0.55;
     const hx = Math.sin(this.heading);
     const hz = Math.cos(this.heading);
+    // mer, ou niveau du fleuve ou du lac où il flotte
     const depth = Math.max(0.45, waterDepth(this.pos.x, this.pos.z));
     const t = U.uTime.value;
-    const center = waveHeightAt(this.pos.x, this.pos.z, depth, t);
-    const bow = waveHeightAt(this.pos.x + hx * half, this.pos.z + hz * half, depth, t);
-    const stern = waveHeightAt(this.pos.x - hx * half, this.pos.z - hz * half, depth, t);
-    const port = waveHeightAt(this.pos.x - hz * side, this.pos.z + hx * side, depth, t);
-    const starboard = waveHeightAt(this.pos.x + hz * side, this.pos.z - hx * side, depth, t);
+    const center = waterSurfaceAt(this.pos.x, this.pos.z, depth);
+    const bow = waterSurfaceAt(this.pos.x + hx * half, this.pos.z + hz * half, depth);
+    const stern = waterSurfaceAt(this.pos.x - hx * half, this.pos.z - hz * half, depth);
+    const port = waterSurfaceAt(this.pos.x - hz * side, this.pos.z + hx * side, depth);
+    const starboard = waterSurfaceAt(this.pos.x + hz * side, this.pos.z - hx * side, depth);
     smoothDamp(this.floatSpring, center, 0.42, dt);
     const pitchTarget = THREE.MathUtils.clamp(-(bow - stern) / Math.max(1, half * 2), -0.11, 0.11);
     const rollTarget = THREE.MathUtils.clamp((port - starboard) / Math.max(0.8, side * 2), -0.09, 0.09);
@@ -389,7 +392,7 @@ export class Sailing {
       const back = this.model.len * 0.5;
       for (const side of [-1, 1]) {
         if (this.puffs.length >= 48) this.puffs.shift();
-        this.puffs.push({ x: this.pos.x - hx * back + hz * side * 0.4, z: this.pos.z - hz * back - hx * side * 0.4, t: 0, life: 2.2 + sp * 0.12, s: 0.6 + sp * 0.08, side, rot: this.heading });
+        this.puffs.push({ x: this.pos.x - hx * back + hz * side * 0.4, z: this.pos.z - hz * back - hx * side * 0.4, y: waterLevelAt(this.pos.x, this.pos.z), t: 0, life: 2.2 + sp * 0.12, s: 0.6 + sp * 0.08, side, rot: this.heading });
       }
     }
     const m = this._m;
@@ -404,7 +407,7 @@ export class Sailing {
       // les deux bras du sillage s'écartent en V
       const spread = k * 1.6 * p.side;
       this._q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.rot);
-      m.compose(new THREE.Vector3(p.x + Math.cos(p.rot) * spread, 0.2, p.z - Math.sin(p.rot) * spread), this._q, new THREE.Vector3(s, 1, s * 1.8));
+      m.compose(new THREE.Vector3(p.x + Math.cos(p.rot) * spread, p.y + 0.2, p.z - Math.sin(p.rot) * spread), this._q, new THREE.Vector3(s, 1, s * 1.8));
       this.wake.setMatrixAt(i, m);
       this.wakeFade.setX(i, (1 - k) * (1 - k));
     });

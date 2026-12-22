@@ -58,6 +58,17 @@ export class CameraRig {
     this.fovCur = 0;
     this.shakeAmp = 0;
     this.shakeT = 0;
+    this.grondeAmp = 0;
+    this.grondeT = 0;
+    this.ventAmp = 0; // vent de la vitesse (projeté en l'air) : 0 à 1
+    this.ventCur = 0;
+    this.ventT = 0;
+    this.ventRoulis = 0;
+    // cadrage demandé par l'action, à redire à chaque image : 'menace' (géant qui arme son coup) ou 'envol'
+    this.cadre = null;
+    this.menaceK = 0;
+    this.menacePart = 1;
+    this.envolK = 0;
     this.bobY = 0;
     this.bobV = 0;
     this.sway = 0;
@@ -119,6 +130,16 @@ export class CameraRig {
 
   shake(amount) {
     this.shakeAmp = Math.max(this.shakeAmp, amount);
+  }
+
+  // sol qui gronde (pas du golem) : plus lent et plus long qu'un choc ; amount en mètres
+  gronder(amount) {
+    this.grondeAmp = Math.max(this.grondeAmp, amount);
+  }
+
+  // vent qui secoue l'image : à redire à chaque image (0 à 1), retombe seul
+  souffler(amount) {
+    this.ventAmp = Math.max(this.ventAmp, amount);
   }
 
   // balancement d'un pas : la caméra plonge à peine et penche du côté du pied (≈ amount mètres)
@@ -231,6 +252,23 @@ export class CameraRig {
     const speedZoom = this.mode === 'follow' && !this.followWater ? Math.min(1.8, this.followSpeed * 0.12) : 0;
     let distance = (this.cur.distance + speedZoom) * this.occDist * (1 + CLIMB_BACK * ck) * (1 - 0.5 * up);
     if (sk) distance += (Math.min(distance, this.distSalle(this._salle, yaw, pitch)) - distance) * sk;
+    // géant qui arme son coup : on recule et on descend pour le voir en entier ; envol : on colle au corps
+    const suivi = this.mode === 'follow' && !this.salle;
+    this.menaceK += ((suivi && this.cadre === 'menace' ? 1 : 0) - this.menaceK) * damp(this.cadre === 'menace' ? 3.2 : 1.6, dt);
+    this.envolK += ((suivi && this.cadre === 'envol' ? 1 : 0) - this.envolK) * damp(this.cadre === 'envol' ? 5 : 1.6, dt);
+    this.cadre = null;
+    if (this.menaceK > 0.001 && !low) {
+      const p = pitch + (Math.min(pitch, 0.16) - pitch) * this.menaceK;
+      const d = distance + (Math.max(distance, 19) - distance) * this.menaceK;
+      // jamais dans le relief : on s'arrête au plus loin possible
+      let part = 1;
+      while (part > 0 && this.blocked(yaw, pitch + (p - pitch) * part, distance + (d - distance) * part)) part -= 0.1;
+      part = Math.max(0, part);
+      this.menacePart += (part - this.menacePart) * damp(part < this.menacePart ? 9 : 3, dt);
+      pitch += (p - pitch) * this.menacePart;
+      distance += (d - distance) * this.menacePart;
+    }
+    if (this.envolK > 0.001) distance += (Math.min(distance, 6.5) - distance) * this.envolK;
     const cp = Math.cos(pitch);
     // la cible est en coordonnées absolues ; la caméra vit en coordonnées locales
     const fx = this.focus.x - ORIGIN.x;
@@ -254,6 +292,27 @@ export class CameraRig {
       this.camera.position.z += Math.sin(this.shakeT * 53 + 2.1) * a;
       this.shakeAmp *= Math.exp(-9 * dt);
     } else this.shakeAmp = 0;
+    if (this.grondeAmp > 0.0005) {
+      this.grondeT += dt;
+      const a = this.grondeAmp;
+      this.camera.position.x += Math.sin(this.grondeT * 37) * a * 0.6;
+      this.camera.position.y += (Math.sin(this.grondeT * 43 + 0.7) + 0.5 * Math.sin(this.grondeT * 71)) * a;
+      this.camera.position.z += Math.sin(this.grondeT * 31 + 2.1) * a * 0.6;
+      this.grondeAmp *= Math.exp(-3.6 * dt);
+    } else this.grondeAmp = 0;
+    // vent : tremblement serré, dont la force va et vient par rafales
+    this.ventCur += (this.ventAmp - this.ventCur) * damp(this.ventAmp > this.ventCur ? 14 : 5, dt);
+    this.ventAmp = 0;
+    this.ventRoulis = 0;
+    if (this.ventCur > 0.002) {
+      this.ventT += dt;
+      const t = this.ventT;
+      const a = this.ventCur * (0.65 + 0.35 * Math.sin(t * 9) * Math.sin(t * 5.3 + 1));
+      this.camera.position.x += (Math.sin(t * 73) + 0.6 * Math.sin(t * 41 + 1)) * a * 0.09;
+      this.camera.position.y += (Math.sin(t * 89 + 2) + 0.6 * Math.sin(t * 53)) * a * 0.11;
+      this.camera.position.z += (Math.sin(t * 67 + 4) + 0.6 * Math.sin(t * 37 + 2)) * a * 0.09;
+      this.ventRoulis = (Math.sin(t * 59) * 0.012 + Math.sin(t * 6.5) * 0.05) * a;
+    }
     // balancement des pas : ressort un peu sous-amorti (petit rebond), invisible au repos
     const bw = 22;
     this.bobV += (-bw * bw * this.bobY - 2 * 0.55 * bw * this.bobV) * dt;
@@ -272,8 +331,8 @@ export class CameraRig {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
-    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + this.lookOffset.y + climbLook + up * distance * 0.12, fz + this.lookOffset.z);
-    if (this.tilt) this.camera.rotation.z += this.tilt;
+    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + this.lookOffset.y + climbLook + up * distance * 0.12 + this.menaceK * 3.5, fz + this.lookOffset.z);
+    if (this.tilt || this.ventRoulis) this.camera.rotation.z += this.tilt + this.ventRoulis;
     this.camera.updateMatrixWorld();
 
     // monde courbé : origine sur la cible, direction = avant de la caméra

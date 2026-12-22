@@ -1,11 +1,8 @@
-// Habillage de l'écran-titre : nom du jeu, « Appuyez sur une touche », menu, question de
-// confirmation, aide des commandes et voile des coupes entre les plans. Aucune logique ici : Titre.js
-// (src/app/) dit quoi montrer (étape, entrées, curseur) et reçoit les gestes de la souris.
+// Habillage de l'écran-titre, sur fond noir : emblème, nom du jeu, « Appuyez sur une touche », menu et question de
+// confirmation. Aucune logique ici : Titre.js (src/app/) dit quoi montrer (étape, entrées, curseur) et reçoit les gestes
+// de la souris.
 import { h } from './dom.js';
 import { LIBELLES } from './titreLogic.js';
-
-// trait de pinceau sous le nom : une houle qui se dessine
-const VAGUE = `<svg viewBox="0 0 320 24" aria-hidden="true"><path d="M6 14 C 40 4, 64 4, 92 13 S 146 23, 172 13 S 226 3, 254 12 S 300 20, 314 10" /></svg>`;
 
 export class EcranTitre {
   // root : #ui ; gestes : onAppui (premier appui hors du menu), onSurvol(i), onChoix(i)
@@ -17,22 +14,15 @@ export class EcranTitre {
     // immobile (le menu devient la confirmation) ne choisit rien à sa place
     this.souris = { x: -1, y: -1 };
     this.figee = null;
-    const lettres = [...'Archipel'].map((c, i) => h('span', { style: { '--i': i } }, c));
-    this.voile = h('div', { class: 'titre-voile' });
-    this.logo = h('header', { class: 'titre-logo' },
-      h('h1', { class: 'titre-nom', 'aria-label': 'Archipel' }, lettres),
-      h('div', { class: 'titre-trait', html: VAGUE }),
-      h('p', { class: 'titre-sous' }, 'L’archipel des souvenirs'));
+    // le même emblème que l'écran de chargement (index.html)
+    this.logo = h('header', { class: 'titre-logo' }, h('h1', { class: 'titre-nom' }, 'Archipel'));
+    const embleme = document.querySelector('#loading .embleme');
+    if (embleme) this.logo.prepend(embleme.cloneNode(true));
     this.invite = h('p', { class: 'titre-invite' }, 'Appuyez sur une touche');
     this.question = h('p', { class: 'titre-question' }, 'Une partie est en cours. Tout effacer pour recommencer ?');
     this.liste = h('div', { class: 'titre-liste', role: 'menu' });
     this.menu = h('nav', { class: 'titre-menu' }, this.question, this.liste);
-    this.aide = h('p', { class: 'titre-aide' },
-      h('span', {}, h('b', {}, '↑ ↓'), ' choisir'),
-      h('span', {}, h('b', {}, 'Entrée'), ' / ', h('b', {}, '✕'), ' valider'),
-      h('span', {}, h('b', {}, 'Échap'), ' / ', h('b', {}, '◯'), ' retour'));
-    this.el = h('div', { class: 'titre-ecran', dataset: { etape: 'intro' } },
-      this.voile, h('div', { class: 'titre-ombre' }), this.logo, this.invite, this.menu, this.aide);
+    this.el = h('div', { class: 'titre-ecran', dataset: { etape: 'intro' } }, this.logo, this.invite, this.menu);
     this.el.addEventListener('pointermove', (e) => {
       this.souris.x = e.clientX;
       this.souris.y = e.clientY;
@@ -76,10 +66,6 @@ export class EcranTitre {
       }, h('span', { class: 'titre-puce', 'aria-hidden': 'true' }, '✦'), h('span', {}, LIBELLES[id]))));
     }
     [...this.liste.children].forEach((b, i) => b.classList.toggle('actif', i === curseur));
-  }
-
-  setVoile(v) {
-    this.voile.style.opacity = v.toFixed(3);
   }
 
   // le menu s'efface (départ de la partie) ; l'élément reste jusqu'à detruire()

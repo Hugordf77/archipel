@@ -229,6 +229,17 @@ describe('PNJ : périmètre des bourgs', () => {
     for (const h of H.liste) expect(Math.hypot(h.x - 8, h.z - 2)).toBeLessThanOrEqual(10);
   });
 
+  it('villages vides : seul le pré aux chênes garde ses deux habitants sculptés', () => {
+    const H = new Habitants(monde(), { presents: false });
+    expect(H.bourg('pre').genomes.map((g) => g.nom).sort()).toEqual(['Barnabé', 'Guilhem']);
+    H.charge = () => true;
+    H.libre = () => true;
+    H.afficher = () => {};
+    const pre = H.bourg('pre');
+    simuler(H, { pos: new THREE.Vector3(pre.x + 30, 1, pre.z) }, 0.2);
+    expect(H.liste.map((h) => h.nom).sort()).toEqual(['Barnabé', 'Guilhem']);
+  });
+
   it('réglages : relus depuis les données du monde, rayon borné, fichier relu à l’identique', () => {
     const H = new Habitants(monde(), { reglages: { version: 1, bourgs: [{ id: 'plateau', x: 20, z: -760, rayon: 500 }, { id: 'inconnu', x: 0, z: 0, rayon: 5 }] } });
     const p = H.bourg('plateau');

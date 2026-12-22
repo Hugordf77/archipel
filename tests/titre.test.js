@@ -1,16 +1,14 @@
-// Écran-titre : menu (étapes, curseur, confirmation), plans de caméra, thème au piano (partition et
-// partiels), nouvelle partie, entrées clavier du titre (src/ui/titreLogic.js, src/audio/pianoTitre.js,
-// src/app/Titre.js)
+// Écran-titre : menu (étapes, curseur, confirmation), thème au piano (partition et partiels), nouvelle partie, entrées
+// clavier du titre, écran de chargement (src/ui/titreLogic.js, src/audio/pianoTitre.js, src/app/Titre.js,
+// src/ui/chargement.js)
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  LIEU_TITRE, PLANS, DUREE_PLANS, FONDU_PLAN, planAt, poseAt, voileAt, versMonde,
   entreesMenu, creerMenu, entreesVisibles, eveiller, deplacer, choisir, valider, retour, etatNouvellePartie,
 } from '../src/ui/titreLogic.js';
 import { MESURES, ACCORDS, GAMME, TEMPO, TEMPS, evenements, partiels, hz } from '../src/audio/pianoTitre.js';
 import { Titre, titreAPasser } from '../src/app/Titre.js';
 import { createDefaultState } from '../src/core/state.js';
-import { ILE_BY_ID } from '../src/world/islands/regions.js';
-import { ARCHIPEL } from '../src/world/archipel.js';
+import { imageFluide } from '../src/ui/chargement.js';
 
 describe('menu du titre', () => {
   it('propose Continuer seulement quand une partie existe', () => {
@@ -86,70 +84,6 @@ describe('menu du titre', () => {
     // copie, pas partage
     ancien.settings.quality = 'low';
     expect(neuf.settings.quality).toBe('high');
-  });
-});
-
-describe('plans de caméra', () => {
-  it('les plans se suivent et bouclent', () => {
-    expect(planAt(0).i).toBe(0);
-    expect(planAt(PLANS[0].duree + 0.01).i).toBe(1);
-    expect(planAt(DUREE_PLANS - 0.01).i).toBe(PLANS.length - 1);
-    expect(planAt(DUREE_PLANS + 0.01).i).toBe(0);
-    expect(DUREE_PLANS).toBeGreaterThan(50);
-  });
-
-  it('chaque plan part de « de » et arrive à « a », sans à-coup', () => {
-    let t0 = 0;
-    for (const P of PLANS) {
-      expect(poseAt(t0 + 1e-6).cam[0]).toBeCloseTo(P.de.cam[0], 3);
-      expect(poseAt(t0 + P.duree - 1e-6).cam[0]).toBeCloseTo(P.a.cam[0], 3);
-      // pas de saut entre deux images à 60 i/s au milieu du plan
-      const a = poseAt(t0 + P.duree / 2);
-      const b = poseAt(t0 + P.duree / 2 + 1 / 60);
-      for (let k = 0; k < 3; k++) expect(Math.abs(a.cam[k] - b.cam[k])).toBeLessThan(0.02);
-      t0 += P.duree;
-    }
-  });
-
-  it('fondu au papier autour de chaque coupe, image nette au milieu, pas de fondu à l’ouverture', () => {
-    expect(voileAt(0)).toBe(0);
-    expect(voileAt(PLANS[0].duree / 2)).toBe(0);
-    expect(voileAt(PLANS[0].duree - 1e-3)).toBeGreaterThan(0.99);
-    expect(voileAt(PLANS[0].duree + 1e-3)).toBeGreaterThan(0.99);
-    expect(voileAt(PLANS[0].duree + FONDU_PLAN + 0.01)).toBe(0);
-    // au retour du premier plan (boucle), le fondu d'entrée existe
-    expect(voileAt(DUREE_PLANS + 1e-3)).toBeGreaterThan(0.99);
-  });
-
-  it('repère du héros : devant, à droite, au-dessus', () => {
-    const est = { x: 10, y: 5, z: 20, cap: Math.PI / 2 };
-    const p = versMonde([2, 3, 1], est);
-    // regard vers l'est (+X) : sa droite est le sud (+Z)
-    expect(p.x).toBeCloseTo(12, 6);
-    expect(p.z).toBeCloseTo(23, 6);
-    expect(p.y).toBe(6);
-  });
-
-  it('la caméra ne frôle jamais le héros et le Moulin du Large reste hors du cadre', () => {
-    const gi = ILE_BY_ID.get('grande-ile');
-    const pose = ARCHIPEL.islands.find((i) => i.id === 'grande-ile').poses.find((p) => p.nom === 'Moulin du Large');
-    // repère de l'île → monde
-    const moulin = { x: gi.x + pose.at[0], z: gi.z + pose.at[1] };
-    expect(Math.hypot(moulin.x - LIEU_TITRE.x, moulin.z - LIEU_TITRE.z)).toBeLessThan(15);
-    const hero = { x: LIEU_TITRE.x, y: 0, z: LIEU_TITRE.z, cap: LIEU_TITRE.cap };
-    for (let t = 0; t < DUREE_PLANS; t += 0.25) {
-      const P = poseAt(t);
-      const c = versMonde(P.cam, hero);
-      const v = versMonde(P.vise, hero);
-      expect(Math.hypot(c.x - hero.x, c.z - hero.z)).toBeGreaterThan(2);
-      // demi-angle horizontal d'un écran 16:9
-      const demi = Math.atan(Math.tan((P.fov * Math.PI) / 360) * (16 / 9));
-      const vise = Math.atan2(v.z - c.z, v.x - c.x);
-      const versMoulin = Math.atan2(moulin.z - c.z, moulin.x - c.x);
-      let d = Math.abs(versMoulin - vise);
-      if (d > Math.PI) d = 2 * Math.PI - d;
-      expect(d, `plan ${P.plan} à ${t} s`).toBeGreaterThan(demi + 0.05);
-    }
   });
 });
 
@@ -278,5 +212,47 @@ describe('entrées du titre', () => {
     session.setItem('archipel:sans-titre', '1');
     expect(titreAPasser()).toBe(true);
     expect(titreAPasser()).toBe(false);
+  });
+});
+
+describe('écran de chargement', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  // images simulées : durées données (ms), puis 16 ms
+  const derouler = async (durees, options) => {
+    const file = [];
+    vi.stubGlobal('requestAnimationFrame', (f) => file.push(f));
+    let fini = false;
+    imageFluide(options).then(() => (fini = true));
+    let t = 0;
+    let n = 0;
+    while (!fini && n < 500 && file.length) {
+      file.shift()((t += durees[n] ?? 16));
+      n++;
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    return { n, t, fini };
+  };
+
+  it('ne se lève qu’après une suite d’images fluides, pas pendant les saccades du démarrage', async () => {
+    const lisse = await derouler([]);
+    expect(lisse).toMatchObject({ n: 13, fini: true });
+    const saccade = await derouler([16, 16, 900, 16, 16, 16, 400]);
+    expect(saccade.fini).toBe(true);
+    expect(saccade.n).toBe(7 + 12);
+  });
+
+  it('se lève quand même sur une machine lente ou un onglet caché', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', () => {});
+    let fini = false;
+    imageFluide({ max: 8000 }).then(() => (fini = true));
+    await vi.advanceTimersByTimeAsync(7900);
+    expect(fini).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(fini).toBe(true);
   });
 });

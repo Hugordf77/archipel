@@ -157,7 +157,16 @@ export const BASE_TUNING = {
   fallenFriction: 9, // m/s² : glissade à plat ventre
   fallenTime: 0.7, // s au sol avant de se relever seul
   fallenEarly: 0.3, // s : ensuite, sauter ou rouler relève plus vite
+  projGravite: 21, // m/s² : projeté en l'air (revers du golem), l'envol se lit mieux qu'un saut
+  projDrag: 1.5, // m/s²
+  projRebond: 0.42, // part de l'impact rendue à chaque contact
+  projRebonds: 3, // au plus, puis à plat ventre
+  projVire: 2.6, // rad/s : le vent fait zigzaguer le corps
+  projRafale: 20, // m/s² : et le soulève par à-coups
   getupTime: 0.5,
+  sonneTime: 1.1, // s : après un envol, sonné au sol, rien n'y fait
+  peineTime: 3.5, // s pour se relever alors (pose.js, PEINE : s'appuie, retombe, recommence, titube)
+  peineRetombe: 0.95, // s : le bras lâche
 
   // --- saut, chute, atterrissage -----------------------------------------------
   gravity: 26, // m/s²
