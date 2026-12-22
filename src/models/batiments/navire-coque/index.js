@@ -123,7 +123,7 @@ function pavois(b, o) {
           const [dx, dy] = P[Math.round(t * (P.length - 1))];
           return [s * (st.W + 0.08 + dx), st.T + dy];
         };
-        loft(sts, P.length - 1, cap, { bandes: 1, inverser: s > 0 }).forEach((g, i) => b.add(g, i % 2 ? MOUSSE_C : MOUSSE, { id: o.idToit, ...F }));
+        loft(sts, P.length - 1, cap, { bandes: 1, inverser: s > 0 }).forEach((g, i) => b.add(g, o.simple ? POUTRE : i % 2 ? MOUSSE_C : MOUSSE, { id: o.idToit, ...F }));
       }
     }
     // poteaux : aux deux ressauts (du pont principal au-dessus de la lisse haute) et à l'ouverture
@@ -132,7 +132,7 @@ function pavois(b, o) {
       const y0 = pontPrincipal(z) - 0.05;
       b.add(prisme(oc(o, 0.5, 0.5, 0.1), y1 - y0), POUTRE_F, { p: [s * (station(z).W - 0.1), (y0 + y1) / 2, z], id: o.idBois, ...F });
     }
-    if (o.leger) continue;
+    if (o.leger || o.simple) continue;
     // coulures de mousse sous la lisse, hors de l'ouverture et des bouts effilés (où la coque rentre, elles
     // s'en écarteraient)
     for (let z = -26; z < 20; z += 3 + o.rand() * 1.4) {
@@ -182,7 +182,7 @@ function ponts(b, o) {
   const yc0 = pontPrincipal(CHATEAU);
   const yc1 = yc0 + 3;
   const xc = demiPont(CHATEAU, yc0);
-  b.add(prisme(rect(2 * xc, 0.3), 3), ENDUIT, { p: [0, yc0 + 1.5, CHATEAU - 0.15], id: o.idMur, ...F });
+  b.add(prisme(rect(2 * xc, 0.3), 3), o.simple ? BORDAGE_F : ENDUIT, { p: [0, yc0 + 1.5, CHATEAU - 0.15], id: o.idMur, ...F });
   const fc = new Builder(o.idBois);
   const fen = (x) => ({ x, w: 0.9, h: 0.95, yc: yc0 + 1.65 });
   panDeBois(fc, 2 * xc, yc0, yc1, [fen(-5.6), fen(-2.8), { x: 0, w: 1.2, h: 2.15, yb: yc0 - 0.03, porte: true }, fen(2.8), fen(5.6)], o);
@@ -230,7 +230,7 @@ function poupe(b, o) {
   const st = station(POUPE);
   const yp = pont(POUPE);
   b.add(prisme(rect(2 * (st.W - BORDE), 0.06), lisse(POUPE) - yp), BORDAGE_F, { p: [0, (lisse(POUPE) + yp) / 2, POUPE + BORDE - 0.03], id: o.idCoque, ...F });
-  b.add(prisme(oc(o, 0.5, 0.4, 0.12), 2 * st.W + 0.4).clone().rotateZ(Math.PI / 2), MOUSSE, { p: [0, lisse(POUPE) + 0.12, POUPE + 0.12], id: o.idToit, ...F });
+  b.add(prisme(oc(o, 0.5, 0.4, 0.12), 2 * st.W + 0.4).clone().rotateZ(Math.PI / 2), o.simple ? POUTRE : MOUSSE, { p: [0, lisse(POUPE) + 0.12, POUPE + 0.12], id: o.idToit, ...F });
 }
 
 // --- cuivres : plaques bombées rivetées, hublots ----------------------------------------------------
@@ -239,7 +239,7 @@ const PLAQUES = [[1, 12.5, 6.8, 9, 3.3, 0.4], [1, 8.2, 9.7, 7, 2.6, 0.34], [-1, 
 const HUBLOTS = [-22, -16, -10, -4, 2, 8, 14, 19];
 const Y_HUBLOT = 11.4;
 function cuivres(b, o) {
-  for (const [s, zc, yc, L, H, f] of PLAQUES) {
+  for (const [s, zc, yc, L, H, f] of o.simple ? [] : PLAQUES) {
     const id = nextId();
     b.add(epouser(plaqueBombee(L, H, f, o.leger ? 10 : 16), s, zc, yc), CUIVRE, { id, ...F });
     // liseré de rivets près du bord
@@ -283,6 +283,8 @@ function beaupre(b, o) {
   // sous-barbe vers l'étrave, haubans vers les flancs du gaillard
   corde(le(0.97), [0, 9.4, 32.4]);
   for (const s of [-1, 1]) corde(le(0.97), [s * 2.3, lisse(29) + 0.1, 29]);
+  // navire à flot : rien ne pend du beaupré jusque dans l'eau
+  if (o.simple) return;
   // cordage pendu qui porte la nacelle (petite corbeille tournée) ; un autre qui pend librement
   const pn = le(0.8);
   const yn = 3.0;
@@ -362,13 +364,16 @@ export function navireCoque(p) {
   const leger = p.v === 1;
   const ids = { idMur: b.defaultId, idCoque: nextId(), idPont: nextId(), idBois: nextId(), idToit: nextId(), idCuivre: nextId(), idCorde: nextId() };
   // un hasard par partie (une retouche de l'une ne déplace pas les autres)
-  const h = (k) => ({ rand: mulberry32(2014 + 977 * k), leger, ...ids });
+  const h = (k) => ({ rand: mulberry32(2014 + 977 * k), leger, simple: !!p.simple, ...ids });
   bordages(b, h(0));
   pavois(b, h(1));
   ponts(b, h(2));
   poupe(b, h(3));
   cuivres(b, h(4));
   beaupre(b, h(5));
+  // simple (essai des navires du fleuve, src/world/fleuve/) : coque de bois nu, sans mousse, plaques de cuivre, nacelle ni
+  // façade d'enduit ; à flot, donc sans berceau
+  if (p.simple) return { solid: b };
   // en vol (navire volant du Plateau venté, src/world/plateau/NavireVolant.js) : sans berceau de rochers
   if (!p.vol) berceau(b, h(6));
   return { solid: b, obstacles: lire(physique.obstacles, p), decks: lire(physique.planchers, p) };

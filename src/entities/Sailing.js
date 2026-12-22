@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BOATS, buildBoat } from '../models/bateaux/index.js';
 import { groundAt, waterDepth, waterLevelAt, canStand, blockedByObstacle } from '../world/navigation.js';
+import { dansNavire } from '../world/fleuve/navires.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { PORT, distancePort } from '../world/depart.js';
 import { setSeaConditions, waterSurfaceAt } from '../world/env/water.js';
@@ -144,7 +145,7 @@ export class Sailing {
     const rain = this.game.weather?.rain || 0;
     const targetWind = storm ? 1.8 : 1 + rain * 0.35;
     U.uWindStrength.value = THREE.MathUtils.lerp(U.uWindStrength.value, targetWind, damp(0.3, dt));
-    setSeaConditions(U.uWindStrength.value, rain, storm);
+    setSeaConditions(U.uWindStrength.value, rain);
   }
 
   // ---------------------------------------------------------------------------
@@ -268,11 +269,13 @@ export class Sailing {
     const portZ = nz + hx * side;
     const starX = nx + hz * side;
     const starZ = nz - hx * side;
+    // navires du fleuve (essai, world/fleuve/navires.js) : leur coque arrête le bateau, sauf s'il s'y trouve déjà
+    const pris = dansNavire(this.pos.x, this.pos.z);
     // une chute d'eau ou un rapide arrête le bateau
     const niveau = waterLevelAt(this.pos.x, this.pos.z);
     const clearWater = [
       [bowX, bowZ], [sternX, sternZ], [nx, nz], [portX, portZ], [starX, starZ],
-    ].every(([x, z]) => waterDepth(x, z) > 0.45 && Math.abs(waterLevelAt(x, z) - niveau) < 0.6);
+    ].every(([x, z]) => waterDepth(x, z) > 0.45 && Math.abs(waterLevelAt(x, z) - niveau) < 0.6 && (pris || !dansNavire(x, z)));
     if (clearWater) {
       this.pos.x = nx;
       this.pos.z = nz;
@@ -315,9 +318,9 @@ export class Sailing {
     const stern = waterSurfaceAt(this.pos.x - hx * half, this.pos.z - hz * half, depth);
     const port = waterSurfaceAt(this.pos.x - hz * side, this.pos.z + hx * side, depth);
     const starboard = waterSurfaceAt(this.pos.x + hz * side, this.pos.z - hx * side, depth);
-    smoothDamp(this.floatSpring, center, 0.42, dt);
+    smoothDamp(this.floatSpring, center, 0.25, dt);
     const pitchTarget = THREE.MathUtils.clamp(-(bow - stern) / Math.max(1, half * 2), -0.11, 0.11);
-    const rollTarget = THREE.MathUtils.clamp((port - starboard) / Math.max(0.8, side * 2), -0.09, 0.09);
+    const rollTarget = THREE.MathUtils.clamp((starboard - port) / Math.max(0.8, side * 2), -0.09, 0.09);
     const settle = damp(3.2, dt);
     this.floatPitch += (pitchTarget - this.floatPitch) * settle;
     this.floatRoll += (rollTarget - this.floatRoll) * settle;

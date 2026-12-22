@@ -319,59 +319,104 @@ function trianglesModele(obj) {
 function piecesDevant(occ, exclus, n, d, u, v) {
   const tris = [];
   const q = new THREE.Vector3();
-  for (const o of occ) {
-    if (exclus(o)) continue;
-    if (o.n[0] * n.x + o.n[1] * n.y + o.n[2] * n.z < 0.3) continue;
-    const pts = [];
-    let ok = true;
-    for (let k = 0; k < 3; k++) {
-      q.fromArray(o.P, k * 3);
-      const h = q.dot(n) - d;
-      if (h < -0.03 || h > 0.35) {
-        ok = false;
-        break;
-      }
-      pts.push([q.dot(u), q.dot(v)]);
-    }
-    if (ok) tris.push(pts);
+  const { x: nx, y: ny, z: nz } = n;
+  for (let i = 0; i < occ.length; i++) {
+    const o = occ[i];
+    const { P, n: m } = o;
+    if (m[0] * nx + m[1] * ny + m[2] * nz < 0.3) continue;
+    const h0 = P[0] * nx + P[1] * ny + P[2] * nz - d;
+    if (h0 < -0.03 || h0 > 0.35) continue;
+    const h1 = P[3] * nx + P[4] * ny + P[5] * nz - d;
+    if (h1 < -0.03 || h1 > 0.35) continue;
+    const h2 = P[6] * nx + P[7] * ny + P[8] * nz - d;
+    if (h2 < -0.03 || h2 > 0.35 || exclus(o)) continue;
+    tris.push([0, 3, 6].map((k) => [q.fromArray(P, k).dot(u), q.dot(v)]));
   }
   // groupes : pièces dont les boîtes se touchent, fusionnées tant que le groupe reste presque plein dans
   // sa boîte (≥ 70 %) : le verre et le cadre d'une fenêtre, les deux triangles d'une poutre droite se
   // rassemblent ; une fenêtre ne s'unit pas au poteau voisin, une poutre en biais reste en triangles
   const PLEIN = 0.7;
-  const groupes = tris.map((pts) => {
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    const aire = Math.abs((pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1])) / 2;
-    return { b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], aire, tris: [pts], vivant: true };
-  });
-  const touche = (A, B) => A[0] <= B[2] + 0.005 && B[0] <= A[2] + 0.005 && A[1] <= B[3] + 0.005 && B[1] <= A[3] + 0.005;
-  const plein = (b, aire) => {
-    const boite = (b[2] - b[0]) * (b[3] - b[1]);
-    return boite > 1e-5 && aire / boite >= PLEIN;
+  // Boîtes et aires à plat (x0, y0, x1, y1), et date du dernier changement de chaque groupe : une paire déjà comparée ne l'est
+  // plus tant qu'aucun des deux n'a changé. Même résultat que comparer toutes les paires à chaque passe, sans les 50 s de
+  // blocage au démarrage sous WebKit (appli macOS, Safari).
+  const N = tris.length;
+  const B = new Float64Array(N * 4);
+  const aire = new Float64Array(N);
+  const morceaux = tris.map((pts) => [pts]);
+  const vivant = new Uint8Array(N).fill(1);
+  const change = new Float64Array(N); // date du dernier changement
+  const vu = new Float64Array(N).fill(-1); // date du dernier parcours
+  for (let g = 0; g < N; g++) {
+    const [p, q2, r] = tris[g];
+    B[g * 4] = Math.min(p[0], q2[0], r[0]);
+    B[g * 4 + 1] = Math.min(p[1], q2[1], r[1]);
+    B[g * 4 + 2] = Math.max(p[0], q2[0], r[0]);
+    B[g * 4 + 3] = Math.max(p[1], q2[1], r[1]);
+    aire[g] = Math.abs((q2[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q2[1] - p[1])) / 2;
+  }
+  // paquets de 32 groupes voisins dans la liste : boîte commune et dernier changement, pour sauter tout un paquet
+  const NP = Math.ceil(N / 32);
+  const BP = new Float64Array(NP * 4);
+  const changeP = new Float64Array(NP);
+  for (let p = 0; p < NP; p++) BP.set([Infinity, Infinity, -Infinity, -Infinity], p * 4);
+  const paquet = (g) => {
+    const p = (g >> 5) * 4;
+    BP[p] = Math.min(BP[p], B[g * 4]);
+    BP[p + 1] = Math.min(BP[p + 1], B[g * 4 + 1]);
+    BP[p + 2] = Math.max(BP[p + 2], B[g * 4 + 2]);
+    BP[p + 3] = Math.max(BP[p + 3], B[g * 4 + 3]);
   };
-  for (let change = true; change;) {
-    change = false;
-    for (const g of groupes) {
-      if (!g.vivant) continue;
-      for (const h of groupes) {
-        if (h === g || !h.vivant || !touche(g.b, h.b)) continue;
-        const b = [Math.min(h.b[0], g.b[0]), Math.min(h.b[1], g.b[1]), Math.max(h.b[2], g.b[2]), Math.max(h.b[3], g.b[3])];
-        if (!plein(b, g.aire + h.aire)) continue;
-        g.b = b;
-        g.aire += h.aire;
-        g.tris.push(...h.tris);
-        h.vivant = false;
-        change = true;
+  for (let g = 0; g < N; g++) paquet(g);
+  const plein = (x0, y0, x1, y1, a) => {
+    const boite = (x1 - x0) * (y1 - y0);
+    return boite > 1e-5 && a / boite >= PLEIN;
+  };
+  let date = 0;
+  for (let encore = true; encore;) {
+    encore = false;
+    for (let g = 0; g < N; g++) {
+      if (!vivant[g]) continue;
+      const avant = vu[g];
+      vu[g] = ++date;
+      const i = g * 4;
+      for (let h = 0; h < N; h++) {
+        if ((h & 31) === 0) {
+          const p = h >> 5;
+          const k = p * 4;
+          if ((change[g] <= avant && changeP[p] <= avant) || B[i] > BP[k + 2] + 0.005 || BP[k] > B[i + 2] + 0.005 || B[i + 1] > BP[k + 3] + 0.005 || BP[k + 1] > B[i + 3] + 0.005) {
+            h += 31;
+            continue;
+          }
+        }
+        if (h === g || !vivant[h] || (change[g] <= avant && change[h] <= avant)) continue;
+        const k = h * 4;
+        if (!(B[i] <= B[k + 2] + 0.005 && B[k] <= B[i + 2] + 0.005 && B[i + 1] <= B[k + 3] + 0.005 && B[k + 1] <= B[i + 3] + 0.005)) continue;
+        const x0 = Math.min(B[k], B[i]);
+        const y0 = Math.min(B[k + 1], B[i + 1]);
+        const x1 = Math.max(B[k + 2], B[i + 2]);
+        const y1 = Math.max(B[k + 3], B[i + 3]);
+        if (!plein(x0, y0, x1, y1, aire[g] + aire[h])) continue;
+        B[i] = x0;
+        B[i + 1] = y0;
+        B[i + 2] = x1;
+        B[i + 3] = y1;
+        aire[g] += aire[h];
+        for (const t of morceaux[h]) morceaux[g].push(t);
+        vivant[h] = 0;
+        change[g] = ++date;
+        changeP[g >> 5] = date;
+        paquet(g);
+        encore = true;
       }
     }
   }
   const rects = [];
   const libres = [];
-  for (const g of groupes) {
-    if (!g.vivant) continue;
-    if (plein(g.b, g.aire)) rects.push(g.b);
-    else libres.push(...g.tris);
+  for (let g = 0; g < N; g++) {
+    if (!vivant[g]) continue;
+    const b = [B[g * 4], B[g * 4 + 1], B[g * 4 + 2], B[g * 4 + 3]];
+    if (plein(...b, aire[g])) rects.push(b);
+    else for (const t of morceaux[g]) libres.push(t);
   }
   return { rects, libres };
 }

@@ -221,7 +221,8 @@ describe('archipel des souvenirs (open world)', () => {
     expect(trees).toBeGreaterThan(5000);
     // décor : buissons, rochers, fougères… mais aucune ressource (filons, cristaux, baies)
     for (const r of ['filon_cuivre', 'filon_fer', 'cristal', 'buisson_baies', 'obsidienne']) expect(DECOR.has(r)).toBe(false);
-    expect(p.rivers.length).toBeGreaterThanOrEqual(4);
+    // les rivières ne sont plus tirées par île : réseau du monde entier (tests/rivieres.test.js)
+    expect(p.rivers).toEqual([]);
     // le Lac céleste : un lac d'eau douce à l'est, sous son aire
     const L = ZONE_BY_ID.get('lac-celeste');
     const lake = p.lakes.find((q) => {
@@ -418,12 +419,11 @@ describe('plan d’île', () => {
   });
 });
 
+// rivières tirées par le générateur (plans d'essai) ; celles du monde : tests/rivieres.test.js
 describe('eau douce', () => {
   it('fait toujours descendre les rivières jusqu’à la mer, un lac ou un confluent', async () => {
-    let n = 0;
     for (const { d, p } of await samplePlans()) {
       for (const rv of p.rivers) {
-        n++;
         expect(['mer', 'lac', 'confluent']).toContain(rv.end);
         for (let q = 4; q < rv.pts.length; q += 4) expect(rv.pts[q + 2], `${d.id} rivière ${rv.id}`).toBeLessThanOrEqual(rv.pts[q - 2] + 1e-4);
         const last = rv.pts[rv.pts.length - 2];
@@ -431,7 +431,6 @@ describe('eau douce', () => {
         if (rv.end === 'lac') expect(p.lakes.some((lk) => Math.abs(last - lk.level) < 1.5)).toBe(true);
       }
     }
-    expect(n).toBeGreaterThanOrEqual(8);
   });
 
   it('ne laisse fuir aucun lac (seule la rivière exutoire descend sous son niveau)', async () => {

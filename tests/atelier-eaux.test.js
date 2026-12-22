@@ -18,6 +18,8 @@ const lac = (o = {}) => creerEau({ id: 'l', t: 'lac', x: 0, z: 0, y: 10, r: 60, 
 const pente = (x, z) => 20 - x * 0.04 + 0.4 * Math.sin(z / 30) + (x > 500 ? -(x - 500) * 0.05 : 0);
 const droit = (x0, z0, x1, z1, n = 30) => Array.from({ length: n + 1 }, (_, k) => [x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n]);
 
+import { KIND_INDEX } from '../src/world/islands/gen/kinds.js';
+
 describe('lacs', () => {
   it('fond à la profondeur voulue, rive au niveau de l’eau, digue là où le sol est plus bas, rien au loin', () => {
     for (const [r, a, graine] of [[12, 1, 1], [60, 2, 2], [500, 1.5, 9]]) {
@@ -176,7 +178,12 @@ describe('dans les îles', () => {
     }
     expect(lacs).toBeGreaterThan(50);
     expect(rivieres).toBeGreaterThan(60);
-    for (let q = 0; q < plan.items.length; q += 7) expect(eauSous(c.eaux, desc.x + plan.items[q + 1], desc.z + plan.items[q + 3], -3)).toBe(null);
+    // aucune plante dans l'eau ; des blocs dans les cours d'eau seulement (gen/flora.js)
+    const BLOCS = [KIND_INDEX.rocher, KIND_INDEX.rocher_mousse];
+    for (let q = 0; q < plan.items.length; q += 7) {
+      const e = eauSous(c.eaux, desc.x + plan.items[q + 1], desc.z + plan.items[q + 3], -3);
+      if (e) expect([e.t, BLOCS.includes(plan.items[q])]).toEqual(['cours', true]);
+    }
     // de près comme de loin, l'eau tient : à 2 m de la rive, le sol au mètre la dépasse
     for (const [x, z] of contourLac(L, 60, 2)) if (!eauSous([R], x, z, 6)) expect(surf.height(x - desc.x, z - desc.z)).toBeGreaterThan(L.y);
     expect(buildLOD2(desc, null, c).positions).not.toEqual(buildLOD2(desc, null, creerCouche()).positions);

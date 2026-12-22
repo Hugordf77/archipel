@@ -501,6 +501,7 @@ export class Game {
     if (this.creation?.actif) this.creation.voler(dt);
     else if (this.airRide.riding) this.airRide.update(dt, this.input);
     else this.player.update(dt, intent);
+    this.airRide.preparer(dt);
     this.consumeLocoEvents();
     this.combat.update(dt);
     this.locoFx?.update(dt);
@@ -637,6 +638,11 @@ export class Game {
     if (this.airRide?.riding) {
       this.nearItem = null;
       this.nearAnimal = null;
+      // scène de l'oiseau : l'image reste nue
+      if (this.airRide.flightPhase === 'appel') {
+        this.ui.hidePrompt();
+        return;
+      }
       const p = projectCurved(this._v2.set(this.player.pos.x, this.player.pos.y + 1.8, this.player.pos.z), this.camera, window.innerWidth, window.innerHeight, this._v);
       if (p.visible) {
         if (this.airRide.flightPhase === 'freefall') {

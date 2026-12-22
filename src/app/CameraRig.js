@@ -66,6 +66,13 @@ export class CameraRig {
     this.ventRoulis = 0;
     // cadrage demandé par l'action, à redire à chaque image : 'menace' (géant qui arme son coup) ou 'envol'
     this.cadre = null;
+    // plan de cinéma (scène de l'oiseau, AirRide.js), à garder tant qu'il dure : { yaw, pitch, dist, roulis, champ, vif,
+    // point, vel, sol } ; yaw continu, point visé en coordonnées absolues ; mélange 0 → 1
+    this.scene = null;
+    this.sceneK = 0;
+    this.sceneRoulis = 0;
+    this.chuteVy = 0; // chute libre pilotée : vitesse verticale à suivre sans retard, à redire à chaque image
+    this.sceneV = [0, 0, 0]; // vitesses de l'angle, de la hauteur et de la distance (ressort)
     this.menaceK = 0;
     this.menacePart = 1;
     this.envolK = 0;
@@ -213,10 +220,33 @@ export class CameraRig {
       this._leadTarget.x += this.followVelocity.x * lead;
       this._leadTarget.z += this.followVelocity.z * lead;
     }
-    this.focus.lerp(this._leadTarget, k);
-    this.cur.yaw = lerpAngle(this.cur.yaw, this.yaw, damp(rate * 1.2, dt));
-    this.cur.pitch += (this.pitch - this.cur.pitch) * damp(rate, dt);
-    this.cur.distance += (this.distance - this.cur.distance) * damp(rate, dt);
+    const S = this.mode === 'follow' ? this.scene : null;
+    this.sceneK += ((S ? 1 : 0) - this.sceneK) * damp(S ? 12 : 3, dt);
+    if (S) {
+      // la visée avance avec le joueur (aucun retard à pleine vitesse) et rejoint le point voulu
+      // angle, hauteur et distance sur un ressort critique : la caméra part et change de plan sans secousse
+      const w = S.vif * 1.7;
+      const e = Math.exp(-w * dt);
+      const versLa = (cle, but, i) => {
+        const x = this.cur[cle] - but;
+        const a = this.sceneV[i] + w * x;
+        this.cur[cle] = but + (x + a * dt) * e;
+        this.sceneV[i] = (this.sceneV[i] - w * a * dt) * e;
+      };
+      this.focus.addScaledVector(S.vel, dt).lerp(S.point, damp(S.vif * 1.6, dt));
+      versLa('yaw', S.yaw, 0);
+      versLa('pitch', S.pitch, 1);
+      versLa('distance', S.dist, 2);
+    } else {
+      this.sceneV.fill(0);
+      this.focus.y += this.chuteVy * dt;
+      this.focus.lerp(this._leadTarget, k);
+      this.cur.yaw = lerpAngle(this.cur.yaw, this.yaw, damp(rate * 1.2, dt));
+      this.cur.pitch += (this.pitch - this.cur.pitch) * damp(rate, dt);
+      this.cur.distance += (this.distance - this.cur.distance) * damp(rate, dt);
+    }
+    this.chuteVy = 0;
+    this.sceneRoulis += ((S ? S.roulis : 0) - this.sceneRoulis) * damp(5, dt);
 
     // grimpe : mélange doux vers la caméra du tronc (et retour au saut)
     const climbOn = this.mode === 'follow' && this.climbTheta !== null;
@@ -269,6 +299,12 @@ export class CameraRig {
       distance += (d - distance) * this.menacePart;
     }
     if (this.envolK > 0.001) distance += (Math.min(distance, 6.5) - distance) * this.envolK;
+    // plan de cinéma : l'angle et la distance demandés, sans correction
+    const nk = 1 - this.sceneK;
+    if (this.sceneK > 0.001) {
+      pitch += (this.cur.pitch - pitch) * this.sceneK;
+      distance += (this.cur.distance - distance) * this.sceneK;
+    }
     const cp = Math.cos(pitch);
     // la cible est en coordonnées absolues ; la caméra vit en coordonnées locales
     const fx = this.focus.x - ORIGIN.x;
@@ -278,6 +314,10 @@ export class CameraRig {
       this.focus.y + Math.sin(pitch) * distance,
       fz + Math.cos(yaw) * cp * distance,
     );
+    if (S?.sol) {
+      const gy = S.sol(this.focus.x + Math.sin(yaw) * cp * distance, this.focus.z + Math.cos(yaw) * cp * distance) + 0.45;
+      if (this.camera.position.y < gy) this.camera.position.y = gy;
+    }
     // au ras du sol ou de la mer, jamais dessous
     if (low && this.groundFn) {
       const gy = Math.max(0, this.groundFn(this.focus.x + Math.sin(yaw) * cp * distance, this.focus.z + Math.cos(yaw) * cp * distance)) + 0.6;
@@ -325,14 +365,15 @@ export class CameraRig {
       this.camera.position.z -= Math.sin(yaw) * this.sway;
     }
     if (this.fovBase === null) this.fovBase = this.camera.fov;
-    this.fovCur += (this.fovKick - this.fovCur) * damp(4, dt);
+    this.fovCur += ((S ? S.champ : this.fovKick) - this.fovCur) * damp(S ? 9 : 4, dt);
     const fov = this.fovBase + this.fovCur;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
-    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + this.lookOffset.y + climbLook + up * distance * 0.12 + this.menaceK * 3.5, fz + this.lookOffset.z);
-    if (this.tilt || this.ventRoulis) this.camera.rotation.z += this.tilt + this.ventRoulis;
+    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + (this.lookOffset.y + climbLook + up * distance * 0.12) * nk + this.menaceK * 3.5, fz + this.lookOffset.z);
+    const roulis = this.tilt + this.ventRoulis + this.sceneRoulis;
+    if (roulis) this.camera.rotation.z += roulis;
     this.camera.updateMatrixWorld();
 
     // monde courbé : origine sur la cible, direction = avant de la caméra

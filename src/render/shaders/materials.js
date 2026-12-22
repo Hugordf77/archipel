@@ -1506,6 +1506,11 @@ void main() {
   matHerbe *= 1.0 - terreW;
   matTerre = terreW;
   falW *= 1.0 - terreW;
+  // gravier et vase des rivières (brun sombre, gen/zones.js) : mouillés, la neige de la saison n'y tient pas ;
+  // ni entre eux et l'herbe (mélange brun-vert), où elle faisait un liseré blanc
+  float lP = dot(vColor, LT);
+  float jauneP = vColor.g - vColor.b;
+  matNeige *= 1.0 - max(smoothstep(0.36, 0.26, lP) * smoothstep(0.0, 0.025, jauneP), smoothstep(0.8, 0.7, lP) * smoothstep(0.045, 0.08, jauneP));
   #endif
   #ifdef PLIS
   // PLIS DES VÊTEMENTS (le tissu marqué : pull, manches, salopette, jupe ; pas la peau, sa couleur ; ni le

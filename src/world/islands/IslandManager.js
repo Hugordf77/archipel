@@ -21,6 +21,8 @@ import { HerbeSystem } from '../../render/herbe/HerbeSystem.js';
 import { FleursLoin } from '../../render/herbe/fleursLoin.js';
 import { partModel, rotY, recolorPart } from '../../models/lieux.js';
 import { NavireVolant } from '../plateau/NavireVolant.js';
+import { FlotteFleuve } from '../fleuve/FlotteFleuve.js';
+import { FLOTTE } from '../fleuve/navires.js';
 import { Dirigeables } from '../ciel/Dirigeables.js';
 import { MAT } from '../../models/kit/materials.js';
 import { trierParCellule, decouper, majCellule, decouperMaillage } from './cellules.js';
@@ -271,8 +273,10 @@ export class IslandManager {
     // silhouettes d'ombre des couronnes : 20 triangles (80 en détail 1), 30 000 par île proche dans les ombres
     this.proxyGeo = new THREE.IcosahedronGeometry(1, 0);
     this.anims = []; // ailes de moulin, roues à aubes
-    // le Navire-forteresse qui vole autour du Plateau venté (décor)
-    this.navire = new NavireVolant({ root, material: this.mats.struct });
+    // le Navire-forteresse qui vole autour du Plateau venté (décor), et l'essai du 22/12/2026 qui le remplace : des navires
+    // simples à flot sur le fleuve (réglages et retour en arrière : fleuve/navires.js)
+    this.navire = FLOTTE.navireVolant ? new NavireVolant({ root, material: this.mats.struct }) : null;
+    this.flotte = FLOTTE.active ? new FlotteFleuve({ root, material: this.mats.struct }) : null;
     // les dirigeables qui croisent vers 400 m au-dessus de l'archipel (décor)
     this.dirigeables = new Dirigeables({ root, material: this.mats.struct });
 
@@ -333,7 +337,8 @@ export class IslandManager {
       if (!a.obj.parent?.visible) continue;
       a.obj.rotation[a.axis] += dt * a.speed * (a.wind ? 0.4 + wind * 0.7 : 1);
     }
-    this.navire.update(dt, px, pz, wind);
+    this.navire?.update(dt, px, pz, wind);
+    this.flotte?.update(dt, px, pz);
     this.dirigeables.update(dt, px, pz);
     const fm = performance.now() - t0;
     this.stats.maxFrameMs = Math.max(this.stats.maxFrameMs, fm);

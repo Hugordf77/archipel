@@ -1,16 +1,16 @@
 # Graph Report - src  (2026-12-22)
 
 ## Corpus Check
-- 682 files · ~1,053,029 words
+- 695 files · ~1,073,553 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 6626 nodes · 17779 edges · 301 communities (276 shown, 25 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 508 edges (avg confidence: 0.76)
+- 6795 nodes · 18262 edges · 321 communities (299 shown, 22 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 527 edges (avg confidence: 0.76)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0f17a4ee`
+- Built from commit: `13ebe353`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -250,7 +250,6 @@
 - Robes des PNJ (PNJ-022 à PNJ-025)
 - Formes d'yeux des PNJ (PNJ-046 à PNJ-050)
 - marine.js
-- dirigeable/index.js
 - Sky
 - voute.js
 - Surface
@@ -274,9 +273,9 @@
 - Decor
 - Peintre
 - navire-escalier/physique.js
-- .add
 - Habillage
 - marine.js
+- poserFleurs
 - poserFleurs
 - EcranTitre
 - lointain.js
@@ -298,17 +297,36 @@
 - EffetsCoup
 - toucheEaux
 - voute.js
+- SunShadow
 - lointain.js
 - traceur.js
 - .update
+- EcranTitre
 - .effort
+- leapStep
+- ordre.js
+- season.js
 - inventoryPreview.js
+- dirigeable/index.js
+- IslandFauna
 - placement.js
 - nuitCeleste.js
-- textures.js
+- VoixEnfant
+- registry.js
+- murs/physique.js
+- collectibles.js
+- arbres.js
+- .preload
+- projectCurved
 - inventoryUI.js
+- remparts/physique.js
+- traceur.js
 - tuning.js
+- hacheModele.js
 - FleursLoin
+- virage.js
+- chateau.js
+- Weather
 
 ## God Nodes (most connected - your core abstractions)
 1. `lire()` - 145 edges
@@ -317,29 +335,29 @@
 4. `Builder` - 107 edges
 5. `prisme()` - 98 edges
 6. `nextId()` - 95 edges
-7. `mulberry32()` - 93 edges
-8. `groundAt()` - 88 edges
-9. `AudioEngine` - 83 edges
-10. `toonMaterial()` - 77 edges
+7. `mulberry32()` - 95 edges
+8. `AudioEngine` - 90 edges
+9. `groundAt()` - 87 edges
+10. `toonMaterial()` - 79 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `buildRig()` --indirect_call--> `bone()`  [INFERRED]
-  src/entities/locomotion/rig.js → src/models/kit/formes.js
-- `ruinesAlternative()` --indirect_call--> `cap()`  [INFERRED]
-  src/models/monuments/ruines-alternative/index.js → src/models/personnage/coupes/chibi.js
 - `evenements()` --indirect_call--> `m()`  [INFERRED]
   src/audio/pianoTitre.js → src/world/archipel.js
+- `placer()` --calls--> `mulberry32()`  [EXTRACTED]
+  src/world/fleuve/navires.js → src/core/random.js
 - `quitterAncienneIle()` --indirect_call--> `p()`  [INFERRED]
   src/core/state.js → src/world/pnj/nommes.js
 - `bilanZone()` --indirect_call--> `def()`  [INFERRED]
   src/production/completude.js → src/data/items.js
+- `tempsAvantChoc()` --indirect_call--> `p()`  [INFERRED]
+  src/entities/appelOiseau.js → src/world/pnj/nommes.js
 
 ## Import Cycles
-- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/accessoires/index.js -> src/entities/pnj/Pnj.js`
-- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/bas/index.js -> src/entities/pnj/Pnj.js`
-- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/chaussures/index.js -> src/entities/pnj/Pnj.js`
-- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/corps/index.js -> src/entities/pnj/Pnj.js`
 - 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/coupes/index.js -> src/entities/pnj/Pnj.js`
+- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/accessoires/index.js -> src/entities/pnj/Pnj.js`
+- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/chaussures/index.js -> src/entities/pnj/Pnj.js`
+- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/bas/index.js -> src/entities/pnj/Pnj.js`
+- 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/corps/index.js -> src/entities/pnj/Pnj.js`
 - 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/couvre-chefs/index.js -> src/entities/pnj/Pnj.js`
 - 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/hauts/index.js -> src/entities/pnj/Pnj.js`
 - 3-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/robes/index.js -> src/entities/pnj/Pnj.js`
@@ -347,36 +365,40 @@
 - 4-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/bas/index.js -> src/models/pnj/hauts/index.js -> src/entities/pnj/Pnj.js`
 - 4-file cycle: `src/entities/pnj/Pnj.js -> src/models/pnj/assemble.js -> src/models/pnj/robes/index.js -> src/models/pnj/hauts/index.js -> src/entities/pnj/Pnj.js`
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/cheveuxVivants.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
+- 4-file cycle: `src/entities/character/Character.js -> src/entities/character/jupeTissu.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/echarpeTissu.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/epeeEnMain.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
-- 4-file cycle: `src/entities/character/Character.js -> src/entities/character/jupeTissu.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/visageMobile.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
+- 5-file cycle: `src/entities/character/Character.js -> src/entities/character/cheveuxVivants.js -> src/entities/character/filaments.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 5-file cycle: `src/entities/character/Character.js -> src/entities/character/chevelureModele.js -> src/entities/character/cheveuxVivants.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 5-file cycle: `src/entities/character/Character.js -> src/entities/character/chevelureModele.js -> src/entities/character/filaments.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
-- 5-file cycle: `src/entities/character/Character.js -> src/entities/character/cheveuxVivants.js -> src/entities/character/filaments.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 5-file cycle: `src/entities/character/Character.js -> src/entities/character/visageMobile.js -> src/entities/character/yeuxVolume.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 
-## Communities (301 total, 25 thin omitted)
+## Communities (321 total, 22 thin omitted)
 
 ### Community 0 - ".add"
-Cohesion: 0.05
-Nodes (79): arbreGeant(), barque(), barqueAmarree(), barqueEchouee(), epave(), ancre(), boueeEchouee(), cabane() (+71 more)
+Cohesion: 0.06
+Nodes (82): arbreGeant(), barque(), barqueAmarree(), barqueEchouee(), AILE, ballon(), ballonNavire(), BANDE (+74 more)
 
 ### Community 1 - "motor.js"
-Cohesion: 0.06
-Nodes (123): abscisseMur(), advance(), AIR, airStep(), approach(), backOrSide(), BANKING, bankStep() (+115 more)
+Cohesion: 0.09
+Nodes (36): AIR, backOrSide(), BANKING, bankStep(), BASE, canJump(), CLIMBING, coupDe() (+28 more)
 
 ### Community 2 - "Builder"
-Cohesion: 0.07
-Nodes (57): boiteEspece(), bambou(), champiGeant(), pin(), pine(), pinGivre(), sapinNeige(), fougereArbo() (+49 more)
+Cohesion: 0.04
+Nodes (95): arbreFruitier(), fruits(), TEINTE, arbrePompon(), TEINTE, bambou(), bouleau(), TEINTE (+87 more)
 
 ### Community 3 - "fiches.js"
 Cohesion: 0.06
-Nodes (44): ARM0, _b, BRAS, COUDE, COUDE_DOS, COUDE_HAUT, damp(), DEMI (+36 more)
+Nodes (48): ARM0, _b, BRAS, COUDE, COUDE_DOS, COUDE_HAUT, damp(), DEMI (+40 more)
 
 ### Community 4 - "pose.js"
 Cohesion: 0.07
-Nodes (60): airPose(), APPUI, ARM_DYN, _ax, bankAngle(), bankDrop(), bodyBank(), bonkPose() (+52 more)
+Nodes (61): airPose(), APPUI, appuiMarche(), ARM_DYN, _ax, bankAngle(), bankDrop(), bodyBank() (+53 more)
+
+### Community 5 - "Game"
+Cohesion: 0.06
+Nodes (4): Game, titreAPasser(), openCartographerPanel(), openMapPanel()
 
 ### Community 6 - "etat.js"
 Cohesion: 0.05
@@ -384,239 +406,247 @@ Nodes (71): def(), itemId(), itemsDeZone(), MODELE, MODELE_CHECKLIST, MODELE_PAR
 
 ### Community 7 - "AudioEngine"
 Cohesion: 0.06
-Nodes (57): appentis(), barre(), boite(), CERCLE_S, CERCLES, CHEMINEE_P, chevron(), courbe() (+49 more)
+Nodes (68): appentis(), barre(), boite(), CERCLE_S, CERCLES, CHEMINEE_P, chevron(), courbe() (+60 more)
 
 ### Community 8 - "mulberry32"
-Cohesion: 0.06
-Nodes (69): fbm(), weighted(), BOITES, CASES, CIMES, cle(), horsSentier(), masqueSentiers() (+61 more)
+Cohesion: 0.12
+Nodes (27): couleurRebond(), densiteHerbeBiome(), paletteHerbe(), PALETTES_HERBE, REBOND_PAVE, rebondSol(), rgb(), AMP (+19 more)
 
 ### Community 9 - "moulin-tour/index.js"
 Cohesion: 0.11
 Nodes (52): ailes(), angles(), ANNEXE, archivolte(), AVANCEE, barre(), CACHE, cadre() (+44 more)
 
 ### Community 10 - "ruines-alternative/index.js"
-Cohesion: 0.10
-Nodes (51): nextId(), _a, autres(), _b, baieOgivale(), bloc(), blocLibre(), chanfrein() (+43 more)
+Cohesion: 0.09
+Nodes (50): _a, autres(), _b, baieOgivale(), bloc(), blocLibre(), chanfrein(), claveaux() (+42 more)
+
+### Community 11 - "GamepadInput"
+Cohesion: 0.08
+Nodes (13): _aim, BTN, center(), GamepadInput, identifyController(), PAD_DEFAULTS, padName(), pickFocus() (+5 more)
 
 ### Community 12 - "corps/index.js"
-Cohesion: 0.07
-Nodes (62): SH, bracelet(), box(), mixHex(), Parts, vide(), buildChibiGeometry(), TORSO (+54 more)
+Cohesion: 0.08
+Nodes (56): SH, queue(), limb(), box(), mixHex(), buildChibiGeometry(), AXE_Z, band() (+48 more)
 
 ### Community 13 - "heightAt"
 Cohesion: 0.05
-Nodes (37): A_LEG, ARM, _ax, B_LEG, buildRig(), _c, _chain, _d (+29 more)
+Nodes (43): _but, cavalierOs(), cavalierPose(), CHEVILLE, clamp(), MAIN, SELLE, A_LEG (+35 more)
 
 ### Community 14 - "gen/forme.js"
 Cohesion: 0.11
-Nodes (32): espece, espece, espece, espece, espece, BUTTERFLY_PIVOTS, butterflyGeometry(), CRAB_LEG_PIVOTS (+24 more)
+Nodes (30): espece, espece, espece, espece, espece, BUTTERFLY_PIVOTS, butterflyGeometry(), CRAB_LEG_PIVOTS (+22 more)
 
 ### Community 15 - "avatar.js"
-Cohesion: 0.10
-Nodes (35): AVANT, BIJOU_COLORS, BIJOU_NAMES, CLOTH_COLORS, CLOTH_NAMES, CUIR, defaultAvatar(), DENIM (+27 more)
+Cohesion: 0.08
+Nodes (44): AVANT, BIJOU_COLORS, BIJOU_NAMES, CLOTH_COLORS, CLOTH_NAMES, CUIR, defaultAvatar(), DENIM (+36 more)
 
 ### Community 16 - "cerf/index.js"
-Cohesion: 0.07
-Nodes (37): arbreFruitier(), fruits(), TEINTE, arbrePompon(), TEINTE, bouleau(), TEINTE, arbreCerisier() (+29 more)
+Cohesion: 0.09
+Nodes (14): MOELLONS, fiche(), part(), v3(), UP, colonnes, Builder, _e (+6 more)
 
 ### Community 17 - "globals.js"
-Cohesion: 0.09
-Nodes (12): reglerPerso(), bande(), ordreOpaque(), perce(), rang(), rangs, FSPass, lin() (+4 more)
+Cohesion: 0.15
+Nodes (5): reglerPerso(), FSPass, lin(), makeRT(), Pipeline
 
 ### Community 18 - "herbe.js"
-Cohesion: 0.06
-Nodes (53): fenetre(), _a, archivolte(), _b, CACHE, cadre(), coque(), _d (+45 more)
+Cohesion: 0.05
+Nodes (79): _a, archivolte(), autres(), _b, CACHE, cadre(), coque(), _d (+71 more)
 
 ### Community 19 - "Game.js"
-Cohesion: 0.06
-Nodes (103): appentis(), barre(), boite(), CAILLOUX, caisse(), CERCLE, CERCLE2, CHEMINEE (+95 more)
+Cohesion: 0.17
+Nodes (13): APPENTIS, AUVENT, chaine(), CORPS, ESCALADE, poteauX(), r2(), RUE (+5 more)
 
 ### Community 20 - "nextId"
-Cohesion: 0.07
-Nodes (30): couleur, actif(), bouton(), choix(), COUL, curseur(), deg(), el() (+22 more)
+Cohesion: 0.15
+Nodes (26): hashString(), couleur, COUL, solSous(), solSous(), angle(), BAS, BORNES (+18 more)
 
 ### Community 21 - "navire-machinerie/index.js"
 Cohesion: 0.07
 Nodes (30): bancFalaise(), bancFalaiseBlocs(), bancFalaiseGeo(), BANCS_FALAISE, bancSimple(), bloc(), _c, _n (+22 more)
 
 ### Community 22 - "navire-fort/index.js"
-Cohesion: 0.06
-Nodes (39): build(), buildHibou(), grandArbre(), trunkAlong(), chantier, couture, etabli, four (+31 more)
+Cohesion: 0.05
+Nodes (44): grandArbre(), trunkAlong(), echoppe(), chantier, couture, etabli, four, article() (+36 more)
 
 ### Community 23 - "HerbeSystem.js"
-Cohesion: 0.04
-Nodes (49): DISTANCES, ORIGIN, U, TraineeLame, _blanc, CHAUD, LAME, LUEUR (+41 more)
+Cohesion: 0.06
+Nodes (27): ORIGIN, U, _d, TraineeLame, _sens, cuits(), f(), ageAuSol() (+19 more)
 
 ### Community 24 - "inventoryScreen.js"
-Cohesion: 0.10
-Nodes (40): FACULTATIFS, SLOT_NAMES, actionsFor(), badgeOf(), byName(), CAT_LABEL, CAT_ORDER, clampCursor() (+32 more)
+Cohesion: 0.08
+Nodes (43): BUGS, FISH, FLOWER_COLORS, itemIcon(), ITEMS, SHAPES, STATION_NAMES, TIERS (+35 more)
 
 ### Community 25 - "navire-maison/index.js"
-Cohesion: 0.07
-Nodes (27): _zero, Collectibles, pechesEchoppe(), seeded(), tresorsPlage(), echoppe(), halo(), MAT (+19 more)
+Cohesion: 0.06
+Nodes (41): ANDOUILLERS, ARRIERE, AVANT, avec(), AXE_TETE, axis, C0, CC (+33 more)
 
 ### Community 26 - "Character.js"
 Cohesion: 0.14
 Nodes (15): AVANT, BRAS, clamp(), GESTES, _h, lisse(), _m, NOMS (+7 more)
 
 ### Community 27 - "h"
-Cohesion: 0.07
-Nodes (22): Casquette, CHARNIERE, _m, SAUT, _v, CheveuxModele, courbe(), PansModele (+14 more)
+Cohesion: 0.06
+Nodes (33): _a, BALANCE, balancer(), BAS, Boucles, _d, _m, _mr (+25 more)
 
 ### Community 28 - "Player.js"
-Cohesion: 0.09
-Nodes (27): CAP_COLORS, PALETTES_HERBE, cleCellule(), decouper(), decouperMaillage(), majCellule(), trierParCellule(), bloomColorOf() (+19 more)
+Cohesion: 0.18
+Nodes (10): mat(), cleCellule(), decouper(), decouperMaillage(), majCellule(), trierParCellule(), composeItem(), LOW_KINDS (+2 more)
 
 ### Community 29 - "Sailing.js"
-Cohesion: 0.11
-Nodes (14): BASE, bordsOeil(), CADRE_OEIL, CILS, EPAIS, epaisseur(), FORMES, GESTES (+6 more)
+Cohesion: 0.14
+Nodes (13): BASE, bordsOeil(), CADRE_OEIL, CILS, EPAIS, epaisseur(), FORMES, GESTES (+5 more)
 
 ### Community 30 - "props.js"
-Cohesion: 0.05
-Nodes (69): borner(), el(), fmt(), FORCE, OutilMonde, RAYON, RAYON_TERRE, RELIEFS (+61 more)
+Cohesion: 0.06
+Nodes (50): borner(), el(), fmt(), FORCE, OutilMonde, RAYON, RAYON_TERRE, RELIEFS (+42 more)
 
 ### Community 31 - "navire-coque/index.js"
 Cohesion: 0.03
-Nodes (114): ANNEAU, ARDOISES, barre(), boite(), borne(), BuilderM, CERCLES, CHAINE (+106 more)
+Nodes (110): ANNEAU, ARDOISES, barre(), boite(), borne(), BuilderM, CERCLES, CHAINE (+102 more)
 
 ### Community 32 - "IslandManager"
-Cohesion: 0.19
-Nodes (3): isAncestor(), meshGeometry(), partCacheHas()
+Cohesion: 0.07
+Nodes (76): appentis(), barre(), boite(), CAILLOUX, caisse(), CERCLE, CERCLE2, CHEMINEE (+68 more)
 
 ### Community 33 - "archipel.js"
 Cohesion: 0.10
 Nodes (33): abat, BAS, BUT, caches, CANAUX, clamp(), COMBAT, combatPose() (+25 more)
 
-### Community 34 - "Gather"
-Cohesion: 0.13
-Nodes (3): Gather, moins(), p()
+### Community 35 - "flowers.js"
+Cohesion: 0.18
+Nodes (36): advance(), bonk(), bonkStep(), dodgeAdvance(), dodgeStep(), emit(), endMove(), fallenStep() (+28 more)
 
 ### Community 36 - "surface.js"
-Cohesion: 0.05
-Nodes (65): GX, GY, makeNoise(), mulberry32(), BLOQUANTS, debutOcc(), DECOR, floraBloc() (+57 more)
+Cohesion: 0.06
+Nodes (75): weighted(), BOITES, CASES, CIMES, cle(), masqueSentiers(), montagnes(), ranger() (+67 more)
 
 ### Community 38 - "Character"
-Cohesion: 0.11
-Nodes (15): cellUV(), FACE, CHEVEUX, IRIS, CACHE, CASE, casesVisage(), CHEEK (+7 more)
+Cohesion: 0.09
+Nodes (23): strideLength(), applyJoints(), remapper(), BASE, _c, geometrieVisage(), materiauPnj(), Pnj (+15 more)
 
 ### Community 39 - "rig.js"
-Cohesion: 0.24
-Nodes (12): F, navireEscalier(), escalier(), PALIER_HAUT, PASSERELLE, pente(), PLANCHERS, plat() (+4 more)
+Cohesion: 0.27
+Nodes (10): escalier(), PALIER_HAUT, PASSERELLE, pente(), PLANCHERS, plat(), POTEAUX, r3() (+2 more)
 
 ### Community 40 - "vache/index.js"
-Cohesion: 0.06
-Nodes (43): ANDOUILLERS, ARRIERE, AVANT, avec(), AXE_TETE, axis, C0, CC (+35 more)
+Cohesion: 0.18
+Nodes (9): actif(), bouton(), choix(), curseur(), deg(), el(), fmt(), ligne() (+1 more)
 
 ### Community 41 - "decor/index.js"
-Cohesion: 0.09
-Nodes (38): PIED, ame(), chaperonDe(), epDe(), facesMur(), matDe(), PIERRE_BAIE, rectsFace() (+30 more)
+Cohesion: 0.10
+Nodes (40): PIED, adoucir(), ame(), boite(), face(), matPerso(), normale(), nuance() (+32 more)
 
 ### Community 42 - "Pipeline.js"
-Cohesion: 0.07
-Nodes (47): borner(), coursRelies(), fmt(), hasard(), OutilEaux, REFUS, refusEau(), poserEau() (+39 more)
+Cohesion: 0.05
+Nodes (63): borner(), coursRelies(), fmt(), hasard(), OutilEaux, REFUS, refusEau(), poserEau() (+55 more)
 
 ### Community 43 - "face.js"
 Cohesion: 0.21
 Nodes (16): faceGeometry(), _ax, _c, clamp01(), craneGeometry(), deforme(), deformeTete(), DOUX (+8 more)
 
 ### Community 44 - "builder.js"
-Cohesion: 0.09
-Nodes (24): advanceGaitPhase(), strideLength(), remapper(), BASE, _c, geometrieVisage(), materiauPnj(), Pnj (+16 more)
+Cohesion: 0.08
+Nodes (24): GENOME, source, GENOME, source, metierDe(), NOMMES, nomsVillageois(), PAR_ILE (+16 more)
 
 ### Community 45 - "navire-moulin/index.js"
-Cohesion: 0.09
-Nodes (24): flowerItemFor(), HARVEST, rollBug(), rollDrops(), rollFish(), strikeTime(), TIER_NAMES, TOOL_NAMES (+16 more)
+Cohesion: 0.20
+Nodes (14): flowerItemFor(), HARVEST, rollBug(), rollDrops(), rollFish(), strikeTime(), TIER_NAMES, TOOL_NAMES (+6 more)
 
 ### Community 46 - "IslandManager.js"
-Cohesion: 0.08
-Nodes (28): fmt(), OutilFormes, tirer(), amplitude(), appliquerFormes(), champ(), champs, dunes() (+20 more)
+Cohesion: 0.09
+Nodes (26): fmt(), OutilFormes, tirer(), amplitude(), appliquerFormes(), champ(), champs, dunes() (+18 more)
 
 ### Community 47 - "navigation.js"
-Cohesion: 0.04
-Nodes (96): PALETTES, borne(), CHEMIN, CHEMIN_DEFAUT, couleurMer(), couleurTerre(), doux(), hex() (+88 more)
+Cohesion: 0.07
+Nodes (57): fbm(), GX, GY, makeNoise(), bosquets, chenesDeSection(), PART, biomeDe() (+49 more)
 
 ### Community 48 - "ciel/relief.js"
-Cohesion: 0.06
-Nodes (53): hashString(), ROCKY, arbrePoseRetire(), CHENES, CHENES_CLAIRIERE, ESPECES_ARBRES, ESPECES_BUISSONS, POSES_BUISSONS (+45 more)
+Cohesion: 0.18
+Nodes (22): buildCielMesh(), cache, cielContext(), DECOR, dessousAt(), dessousQ(), dessusAt(), dessusQ() (+14 more)
 
 ### Community 49 - "coupes/index.js"
 Cohesion: 0.05
-Nodes (65): CHAR_IDS, HAIRS, AXES, ChevelureSimulee, CheveuxVivants, CORPS, _mI, _mT (+57 more)
+Nodes (64): HAIRS, AXES, ChevelureSimulee, CheveuxVivants, CORPS, _mI, _mT, _p (+56 more)
 
 ### Community 51 - "arche-basse/index.js"
-Cohesion: 0.04
-Nodes (82): ARDOISES, _ax, barre(), Bati, boite(), bouquet(), _c, _c2 (+74 more)
+Cohesion: 0.05
+Nodes (78): ARDOISES, atelier(), _ax, barre(), Bati, boite(), bouquet(), _c (+70 more)
 
 ### Community 52 - "mouton/index.js"
-Cohesion: 0.08
-Nodes (37): _a, BALANCE, balancer(), BAS, Boucles, _d, _m, _mr (+29 more)
+Cohesion: 0.15
+Nodes (26): anneauGeometry(), bracelet(), CHAUD, teinte(), TOUR, bas(), bordY(), _c (+18 more)
 
 ### Community 54 - "navire-tourelle/index.js"
-Cohesion: 0.07
-Nodes (7): Creation, faceMaillage(), memeCible(), PERMISES, paramsDeLieu(), casesLigne(), casesPinceau()
+Cohesion: 0.08
+Nodes (5): Creation, paramsDeLieu(), casesLigne(), casesPinceau(), pickGround()
 
 ### Community 55 - "assemble.js"
-Cohesion: 0.23
-Nodes (4): AirRide, damp(), build(), buildAlbatros()
+Cohesion: 0.05
+Nodes (40): Aigle, AXE, _e, angleVrille(), clamp(), creerElan(), ELAN, pasElan() (+32 more)
 
 ### Community 56 - "coupes/chibi.js"
 Cohesion: 0.11
-Nodes (37): decaler(), decouper(), hash(), aire(), assombrir(), B, coinDroit(), COINS (+29 more)
+Nodes (36): decaler(), hash(), aire(), assombrir(), B, coinDroit(), COINS, coinsCase() (+28 more)
 
 ### Community 57 - "gen/terrain.js"
-Cohesion: 0.11
-Nodes (19): Carte3D, damp(), nuit(), ZOOM_MOINS, ZOOM_PLUS, angleCourt(), borner(), CARTE (+11 more)
+Cohesion: 0.05
+Nodes (36): BrumeCarte, Carte3D, damp(), nuit(), ZOOM_MOINS, ZOOM_PLUS, el(), Reperes (+28 more)
 
 ### Community 58 - "groundAt"
-Cohesion: 0.17
-Nodes (33): aCheval(), adoucir(), aire2(), appareil(), appareilLeger(), assise(), bloc(), briques() (+25 more)
+Cohesion: 0.20
+Nodes (29): aCheval(), aire2(), appareil(), appareilLeger(), assise(), bloc(), briques(), _c (+21 more)
 
 ### Community 59 - "Inventory"
-Cohesion: 0.11
-Nodes (34): boite(), face(), normale(), baie(), chapeau(), choisi(), COULEURS, couronne() (+26 more)
+Cohesion: 0.10
+Nodes (20): Aurores, _c, CAM, forceAurore(), passe(), peindreGalaxies(), QUALITE_AURORES, TRI (+12 more)
 
 ### Community 60 - "daycycle.js"
 Cohesion: 0.17
-Nodes (27): bord(), cle(), COL, colAmple(), CORPS, corpsAmple(), coupe(), coupeA() (+19 more)
+Nodes (26): bord(), cle(), COL, colAmple(), CORPS, corpsAmple(), coupe(), coupeA() (+18 more)
 
 ### Community 61 - "toonMaterial"
-Cohesion: 0.09
-Nodes (23): amorti(), avancerVue(), creerVue(), ecartAngle(), foulee(), frac(), lisse(), PAS (+15 more)
+Cohesion: 0.10
+Nodes (22): amorti(), avancerVue(), creerVue(), ecartAngle(), foulee(), frac(), lisse(), PAS (+14 more)
 
 ### Community 62 - "formes.js"
 Cohesion: 0.13
 Nodes (21): cache, geometrieGuilhem(), MASSE, RESTE, LOIN, PAUPIERE, PRES, REST (+13 more)
 
 ### Community 63 - "CameraRig"
-Cohesion: 0.10
-Nodes (29): AGES, BARBES, BORNES, BOUCHES, CARNATIONS, CORPULENCES, COUCHES, COULEURS_TISSU (+21 more)
+Cohesion: 0.09
+Nodes (33): AGES, BARBES, BORNES, BOUCHES, CARNATIONS, CHEVEUX, CORPULENCES, COUCHES (+25 more)
 
 ### Community 64 - "vache"
-Cohesion: 0.17
-Nodes (5): nomsVillageois(), angle(), bornerRayon(), damp(), Habitants
+Cohesion: 0.14
+Nodes (5): angle(), arrondi(), bornerRayon(), damp(), Habitants
 
 ### Community 65 - ".push"
-Cohesion: 0.10
-Nodes (19): GENOME, GENOME, source, metierDe(), NOMMES, PAR_ILE, PAR_METIER, PRENOMS (+11 more)
+Cohesion: 0.17
+Nodes (18): _a, avanceCheville(), borne(), chevilleSur(), DEBOUT, DERAPE, doux(), FAMILLES (+10 more)
+
+### Community 66 - "IslandFauna"
+Cohesion: 0.13
+Nodes (7): Character, matiereModele(), modelePerso(), axisInRoot(), createArmDynamics(), buildAvatarGeometry(), crayonGeometry()
 
 ### Community 67 - "registry.js"
 Cohesion: 0.09
-Nodes (12): cleReglage(), escaladeDePose(), lireFichier(), obstaclesDePose(), obstaclesLocaux(), Poses, quart(), rayonEmprise() (+4 more)
+Nodes (14): reporterFaces(), cleReglage(), escaladeDePose(), estMur(), lireFichier(), obstaclesDePose(), obstaclesLocaux(), Poses (+6 more)
 
 ### Community 68 - "worldWorker.js"
 Cohesion: 0.15
 Nodes (11): ALLURES, angle(), _axe, Cheval, CLIPS, damp(), lecture(), NAV (+3 more)
 
 ### Community 69 - "settingsPanel.js"
-Cohesion: 0.13
-Nodes (23): appliquerFaces(), avecFace(), cache(), COS_SEED, COS_VOISIN, couleurMoyenne(), dansTriangle(), dot3() (+15 more)
+Cohesion: 0.14
+Nodes (17): bornesPlantes(), especesFragment(), especesMaillage(), especesMaterial(), remplir(), champDeSecours(), dataTexture(), especesMaillages() (+9 more)
 
 ### Community 70 - "homeFauna.js"
-Cohesion: 0.15
-Nodes (23): assembleBuilder(), assembleCreature(), assembleKind(), assembleMesh(), assemblePart(), flat(), _id, materiaux() (+15 more)
+Cohesion: 0.21
+Nodes (11): canvas(), contourFeuille(), ecorceTexture(), feuillesAtlas(), grappesAtlas(), leafAtlas(), matieresTextures(), paperTexture() (+3 more)
 
 ### Community 71 - "archipel.js"
-Cohesion: 0.12
-Nodes (26): exportSave(), loadSave(), openDB(), readImportFile(), writeSave(), createDefaultState(), LEGACY_KEYS, LEGACY_SETTINGS (+18 more)
+Cohesion: 0.10
+Nodes (28): exportSave(), loadSave(), openDB(), readImportFile(), writeSave(), createDefaultState(), dayKeyOf(), LEGACY_KEYS (+20 more)
 
 ### Community 72 - "Decor"
 Cohesion: 0.33
@@ -628,19 +658,23 @@ Nodes (14): CAGE, distSegment(), JAMBES, JupeTissu, collisions(), creerTissu(), 
 
 ### Community 74 - ".push"
 Cohesion: 0.04
-Nodes (99): lerp(), vnoise(), chevre(), espece, cochon(), corps, espece, OREILLE (+91 more)
+Nodes (100): lerp(), vnoise(), buildRig(), chevre(), espece, cochon(), corps, espece (+92 more)
 
 ### Community 75 - "arbresProches.js"
 Cohesion: 0.13
 Nodes (13): CALMES, copie(), GESTES_NUIT, GESTES_VIE, melange(), miroir(), PAIRES, REPOS (+5 more)
 
 ### Community 76 - "NavireVolant.js"
-Cohesion: 0.18
-Nodes (8): partModel(), cap(), Dirigeables, ELEMENTS, sol(), sur(), vol, NavireVolant
+Cohesion: 0.10
+Nodes (17): partModel(), cap(), Dirigeables, FlotteFleuve, piece(), AXE, cercles(), FLOTTE (+9 more)
+
+### Community 77 - "Input"
+Cohesion: 0.16
+Nodes (19): avecEau(), base, eauAnimee(), festonner(), filet(), filets(), FLUX, fontainePlace() (+11 more)
 
 ### Community 78 - "navire-escalier/physique.js"
-Cohesion: 0.14
-Nodes (4): cleCase(), Chemins, cleCalque(), cleMorceau()
+Cohesion: 0.15
+Nodes (3): cleCase(), Chemins, cleCalque()
 
 ### Community 80 - "Coque et berceau du navire-forteresse — BAT-014"
 Cohesion: 0.22
@@ -676,15 +710,15 @@ Nodes (7): Captures (26/10/2026, catalogue, rendu « jeu »), DA retenue, Histor
 
 ### Community 88 - ".buildKind"
 Cohesion: 0.14
-Nodes (20): actif(), ajouterCouleurs(), bouton(), CHAPERONS, couleursMur(), CreationUI, deg(), el() (+12 more)
+Nodes (19): actif(), ajouterCouleurs(), bouton(), CHAPERONS, couleursMur(), CreationUI, deg(), el() (+11 more)
 
 ### Community 89 - ".setTileItemVisible"
-Cohesion: 0.10
-Nodes (25): MATIERES, _c4, carteCote(), coteDansLeMonde(), _e4, FANIONS, FEUILLAGE, fini() (+17 more)
+Cohesion: 0.07
+Nodes (39): MATIERES, boiteGeo(), _c4, carteCote(), coteDansLeMonde(), Cumul, _e4, FANIONS (+31 more)
 
 ### Community 90 - ".constructor"
 Cohesion: 0.07
-Nodes (62): FORMES_YEUX, PIECES, tint(), sousVisage(), ACCESSOIRES, anse(), MONTRE, OPTIONS (+54 more)
+Nodes (58): sousVisage(), ACCESSOIRES, anse(), MONTRE, OPTIONS, compte(), construireGeometrie(), contexte() (+50 more)
 
 ### Community 91 - "Habillage de forteresse du navire — BAT-020"
 Cohesion: 0.29
@@ -695,12 +729,12 @@ Cohesion: 0.29
 Nodes (6): DA retenue, Historique, Hélices et encombrement du navire — BAT-021, Mesures, Physique (`physique.js`), Écarts restants
 
 ### Community 93 - "chateau-sommet/index.js"
-Cohesion: 0.14
-Nodes (14): boiteGeo(), Cumul, feuilleGeo(), fleurGeo(), GEO, NON_INDEXEES, ouvertEn(), poserCrochets() (+6 more)
+Cohesion: 0.19
+Nodes (21): abscisseMur(), approach(), bordMur(), clearClimb(), climbStep(), ecartMur(), hautMur(), leaveMur() (+13 more)
 
 ### Community 94 - "flora.js"
-Cohesion: 0.16
-Nodes (19): avecEau(), base, eauAnimee(), festonner(), filet(), filets(), FLUX, fontainePlace() (+11 more)
+Cohesion: 0.07
+Nodes (38): _zero, build(), buildAlbatros(), build(), buildHibou(), SPECIES, decor(), halo() (+30 more)
 
 ### Community 95 - "Cerf — ANI-004"
 Cohesion: 0.33
@@ -731,8 +765,8 @@ Cohesion: 0.33
 Nodes (5): DA retenue, Historique, Mesures (25/10/2026), Muret effondré — MON-010, Écarts restants
 
 ### Community 102 - "main.js"
-Cohesion: 0.08
-Nodes (22): _c, CODE, contact(), ContactLame, croise(), HAUT, _m, _p (+14 more)
+Cohesion: 0.10
+Nodes (20): _c, CODE, contact(), ContactLame, croise(), HAUT, _m, _p (+12 more)
 
 ### Community 103 - "Abeille — ANI-018"
 Cohesion: 0.40
@@ -1131,12 +1165,12 @@ Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Mineraux — ROC-003 à ROC-006, Écarts restants
 
 ### Community 206 - "tissu.js"
-Cohesion: 0.24
-Nodes (9): avecHalo(), base, BuilderMat, FLEURS, MAT, FUT, LANTERNE, LUMIERE (+1 more)
+Cohesion: 0.22
+Nodes (10): avecHalo(), base, BuilderMat, FLEURS, MAT, plat(), FUT, LANTERNE (+2 more)
 
 ### Community 207 - "season.js"
-Cohesion: 0.04
-Nodes (58): uid(), arriveIntent(), climbable(), COUPS, createMotor(), setProfile(), stepMotor(), tuningFor() (+50 more)
+Cohesion: 0.07
+Nodes (26): arriveIntent(), climbable(), COUPS, ESQUIVES, interpolate(), projeterMotor(), resetMotor(), resteCap() (+18 more)
 
 ### Community 208 - "vache"
 Cohesion: 0.07
@@ -1152,7 +1186,7 @@ Nodes (15): HEURE, BERGER, canonicalHour(), COLOR_FIELDS, DayCycle, etoileDuBerg
 
 ### Community 211 - "Chemins.js"
 Cohesion: 0.21
-Nodes (3): Golem, plierGenou(), rotuleGeo()
+Nodes (4): Golem, plierGenou(), rotuleGeo(), tranchant()
 
 ### Community 212 - "Falaises — ROC-011"
 Cohesion: 0.40
@@ -1167,16 +1201,16 @@ Cohesion: 0.33
 Nodes (5): DA retenue, Historique, Mesures (`node scripts/modeles/mesure.mjs BAT-026 --json`, 29/11/2026), Écarts restants, Étal du primeur — BAT-026
 
 ### Community 215 - "homeFauna.js"
-Cohesion: 0.12
-Nodes (22): game, attendre(), BAS, HAUT, MODIFS, RETOUR, Titre, titreAPasser() (+14 more)
+Cohesion: 0.13
+Nodes (20): game, attendre(), BAS, HAUT, MODIFS, RETOUR, Titre, VALIDER (+12 more)
 
 ### Community 216 - "fog.js"
 Cohesion: 0.33
 Nodes (5): DA retenue, Fontaine de la place — STR-029, Historique, Mesures (`node scripts/modeles/mesure.mjs STR-029 --json`, 29/11/2026), Écarts restants
 
 ### Community 217 - "Peintre"
-Cohesion: 0.12
-Nodes (17): cap(), CAP_C, COUCHEE, DRESSEE, FRANGE, HAIR_STYLES, _m, _n (+9 more)
+Cohesion: 0.07
+Nodes (35): BLINKABLE, cellUV(), CHEEK, EXPRESSIONS, EYE, FACE, IRIS, MOUTH (+27 more)
 
 ### Community 218 - "Decor"
 Cohesion: 0.33
@@ -1187,28 +1221,32 @@ Cohesion: 0.29
 Nodes (8): BANDES, cb(), etalPrimeur(), feston(), FRUITS, AUVENT, COMPTOIR, POTEAUX
 
 ### Community 220 - "Surface"
-Cohesion: 0.16
-Nodes (16): AGES, BRAS, BUSTE, CORPULENCES, echelles(), hauteur(), JAMBES, ORDRE (+8 more)
+Cohesion: 0.09
+Nodes (37): chaperonDe(), epDe(), facesMur(), matDe(), PIERRE_BAIE, rectsFace(), baie(), COULEURS (+29 more)
 
 ### Community 221 - "Corps et âges des PNJ (PNJ-001)"
 Cohesion: 0.25
 Nodes (7): Budgets (validés par l'utilisateur le 29/11/2026), Corps et âges des PNJ (PNJ-001), E0 : audit du héros (29/11/2026), Historique, Mesures (`node scripts/modeles/mesure.mjs <id>`, toutes les règles OK), Proportions des âges (`entities/pnj/ossature.js`), Écarts restants
 
 ### Community 222 - "minimap.js"
-Cohesion: 0.16
-Nodes (12): _aim, BTN, center(), identifyController(), PAD_DEFAULTS, padName(), pickFocus(), PS_GLYPHS (+4 more)
+Cohesion: 0.14
+Nodes (22): appliquerFaces(), cache(), COS_SEED, COS_VOISIN, couleurMoyenne(), dansTriangle(), dot3(), ecart() (+14 more)
 
 ### Community 223 - "Weather"
-Cohesion: 0.22
-Nodes (10): arcLame(), ciblesTouchees(), distanceVerticale(), lerp(), reserveArc(), tourner(), Combat, lameActive() (+2 more)
+Cohesion: 0.14
+Nodes (20): nextId(), mulberry32(), flamme(), toile(), F, navireMat(), forme(), FORMES (+12 more)
 
 ### Community 224 - "Interactions"
-Cohesion: 0.11
-Nodes (25): MURS, buildFarVeg(), hex(), SHAPES, BIOME_IDS, B_NONE, BIOME_DRY, BIOME_TALL (+17 more)
+Cohesion: 0.05
+Nodes (65): MURS, islandShape(), shapeExt(), buildFarVeg(), hex(), SHAPES, BIOME_IDS, formeHeight() (+57 more)
 
 ### Community 225 - "genererGenome"
 Cohesion: 0.09
-Nodes (29): donjon(), enceinte(), F, geometrie(), pavillon(), prisme(), profilCourtine(), tour() (+21 more)
+Nodes (30): chateauFondations(), donjon(), enceinte(), F, geometrie(), pavillon(), prisme(), profilCourtine() (+22 more)
+
+### Community 226 - "EcranTitre"
+Cohesion: 0.18
+Nodes (4): uid(), Decor, groundAt(), removeObstacle()
 
 ### Community 227 - "Manoir au beffroi — BAT-025"
 Cohesion: 0.33
@@ -1251,12 +1289,8 @@ Cohesion: 0.40
 Nodes (4): Formes d'yeux des PNJ (PNJ-046 à PNJ-050), Historique, Mesures (`node scripts/modeles/mesure.mjs <id>`, toutes les règles OK), Écarts restants
 
 ### Community 239 - "Sky"
-Cohesion: 0.32
-Nodes (4): matieresSalle(), m(), Habillage, tracerCordes()
-
-### Community 240 - "voute.js"
-Cohesion: 0.18
-Nodes (9): FICHES, BY_ID, CATEGORIES, categoryOf(), MODELS, ORDRE, STATUTS, TAILLES (+1 more)
+Cohesion: 0.28
+Nodes (7): Bandes, bordsBouche(), borne(), bosse(), deplacerPeau(), mix(), pas()
 
 ### Community 241 - "Surface"
 Cohesion: 0.17
@@ -1267,16 +1301,20 @@ Cohesion: 0.18
 Nodes (5): ACCROCHE, degatsChute(), SOL, Vie, vieValide()
 
 ### Community 243 - "inventoryPreview.js"
-Cohesion: 0.29
-Nodes (7): aplanir(), cle(), coeurDeCases(), planLocal(), bitsVoisins(), LOD, NIVEAUX
+Cohesion: 0.24
+Nodes (8): aplanir(), cle(), coeurDeCases(), planLocal(), bitsVoisins(), cleMorceau(), LOD, NIVEAUX
+
+### Community 244 - "remparts/physique.js"
+Cohesion: 0.16
+Nodes (16): AGES, BRAS, BUSTE, CORPULENCES, echelles(), hauteur(), JAMBES, ORDRE (+8 more)
 
 ### Community 245 - ".basculerFaces"
-Cohesion: 0.22
-Nodes (4): ChoixRepliques, TABLE, chaumiere(), ancrer()
+Cohesion: 0.12
+Nodes (14): bruit3D(), CAM, COUCHE, couverture(), hauteurVue(), lumiereNuages(), Nuages, Passe (+6 more)
 
 ### Community 246 - "EcranTitre"
-Cohesion: 0.07
-Nodes (26): Adaptation, _e, etat(), majMatrices(), monde(), _c, CIEL, CIEL_ON (+18 more)
+Cohesion: 0.05
+Nodes (34): Adaptation, _e, etat(), majMatrices(), monde(), bande(), ordreOpaque(), perce() (+26 more)
 
 ### Community 248 - "Kit de murs modulaires — STR-030 à STR-037"
 Cohesion: 0.33
@@ -1290,169 +1328,233 @@ Nodes (15): coeur(), Coeurs, defs(), DESSIN, ECHELLE, el(), epine(), EPINES (+7 
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Remparts de ville — STR-038 à STR-040, Écarts restants
 
+### Community 253 - "accessoires.js"
+Cohesion: 0.48
+Nodes (6): bouffees(), buildCascade(), disposeCascade(), nappe(), profilChute(), buildFallFoam()
+
 ### Community 254 - ".dessiner"
 Cohesion: 0.07
-Nodes (27): AVANT, AXES, _bassin, _but, _cheville, COTES, _dir, DOIGTS (+19 more)
+Nodes (27): pli(), AVANT, AXES, _bassin, _but, _cheville, _dir, DOIGTS (+19 more)
 
 ### Community 255 - "Hotbar"
-Cohesion: 0.15
-Nodes (11): BRINS, cellulesLoin(), HerbeLoin, PALIERS_LOIN, partHerbe(), patchTouffes(), smooth(), TOUFFES (+3 more)
-
-### Community 256 - "lointain.js"
-Cohesion: 0.07
-Nodes (30): drape(), EcharpeTissu, etoffe(), lisse(), pli(), profondeur(), reposPan(), _v (+22 more)
+Cohesion: 0.10
+Nodes (14): Four, rangsDe(), BRINS, cellulesLoin(), cuits(), HerbeLoin, PALIERS_LOIN, partHerbe() (+6 more)
 
 ### Community 257 - "m"
 Cohesion: 0.17
 Nodes (6): affronte, choisirMoment(), MOMENTS, MusiqueJeu, NUIT, PISTES
 
 ### Community 258 - "projectCurved"
-Cohesion: 0.04
-Nodes (55): ARM_BONES, BASE, buildDust(), Character, CLOTH_POINT, _crown, damp(), DOS_ARMES (+47 more)
+Cohesion: 0.06
+Nodes (45): ARM_BONES, BASE, BOUCHE, buildDust(), CLOTH_POINT, _crown, damp(), DOS_ARMES (+37 more)
 
 ### Community 259 - "Decor"
-Cohesion: 0.22
-Nodes (11): densitesEspeces(), fleur(), FLEURS_PRESETS, fleursGeometrie(), fleursMaterial(), loinVert, herbeFragment(), cellulesFleuries() (+3 more)
+Cohesion: 0.21
+Nodes (12): densitesEspeces(), fleur(), FLEURS_PRESETS, fleursGeometrie(), fleursMaterial(), loinVert, herbeFragment(), cellulesFleuries() (+4 more)
 
 ### Community 260 - "Peintre"
-Cohesion: 0.42
-Nodes (8): couNu(), ecart(), FORME, lisse(), POIGNET, poignetNu(), relief(), poser()
+Cohesion: 0.22
+Nodes (15): airStep(), clamp(), doux(), gaitSpeed(), gripAt(), hopAt(), lerp(), locoStep() (+7 more)
 
 ### Community 261 - "navire-escalier/physique.js"
-Cohesion: 0.05
-Nodes (96): autres(), bloc(), chanfrein(), coinsBoite(), facesTronc(), hexa(), hublot(), loft() (+88 more)
-
-### Community 262 - ".add"
-Cohesion: 0.23
-Nodes (13): AILE, ballon(), ballonNavire(), BANDE, CREME, dirigeable(), F, helice() (+5 more)
+Cohesion: 0.06
+Nodes (70): bloc(), chanfrein(), coinsBoite(), feuille(), hexa(), hublot(), loft(), mousse() (+62 more)
 
 ### Community 264 - "marine.js"
-Cohesion: 0.10
-Nodes (13): gesteYeux(), CASES, VisageJoueur, Bandes, bordsBouche(), borne(), bosse(), deplacerPeau() (+5 more)
+Cohesion: 0.19
+Nodes (3): gesteYeux(), VisageMobile, reliefPeau()
 
 ### Community 265 - "poserFleurs"
 Cohesion: 0.18
-Nodes (14): caracteristiques, dessin(), boat(), construire(), hull(), materials(), sailGeometry(), caracteristiques (+6 more)
+Nodes (15): caracteristiques, dessin(), boat(), construire(), hull(), materials(), sailGeometry(), caracteristiques (+7 more)
+
+### Community 266 - "poserFleurs"
+Cohesion: 0.32
+Nodes (3): CASES, VisageJoueur, CADRE_VISAGE
 
 ### Community 267 - "EcranTitre"
-Cohesion: 0.19
-Nodes (16): angleCase(), arme(), armeCombat(), armeEnCase(), ARMES, modelePorte(), MODELES, PAR_CASE (+8 more)
+Cohesion: 0.15
+Nodes (18): angleCase(), arme(), armeCombat(), armeEnCase(), ARMES, caseVisee(), modelePorte(), MODELES (+10 more)
 
 ### Community 268 - "lointain.js"
-Cohesion: 0.12
-Nodes (5): CameraRig, damp(), lerpAngle(), wrapAngle(), computeHorizonDip()
+Cohesion: 0.13
+Nodes (6): CameraRig, damp(), DISTANCES, lerpAngle(), wrapAngle(), computeHorizonDip()
 
 ### Community 269 - "Weather"
-Cohesion: 0.15
-Nodes (4): especesMaillage(), especesMaillages(), HerbeSystem, PRESET_ORDER
+Cohesion: 0.16
+Nodes (4): reglerAnneaux(), uniformesAnneau(), HerbeSystem, PRESET_ORDER
 
 ### Community 270 - "Owl.js"
-Cohesion: 0.47
-Nodes (4): F, forme(), FORMES, HAUBANS
+Cohesion: 0.32
+Nodes (4): matieresSalle(), m(), Habillage, tracerCordes()
 
 ### Community 271 - "Manoir aux tourelles — BAT-024"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Manoir aux tourelles — BAT-024, Écarts restants
 
 ### Community 272 - "ArbresProches"
-Cohesion: 0.31
-Nodes (7): ALLURES, borne(), cles(), NEUTRE, poseRevers(), REVERS, tranchant()
+Cohesion: 0.20
+Nodes (8): boiteEspece(), BOITES, COUL, faceMaillage(), memeCible(), PERMISES, TENUES, avecFace()
 
 ### Community 273 - "formes.js"
-Cohesion: 0.12
-Nodes (14): feuilleMaterial(), boule, CARTE, cartesFeuilles(), champ, Chenes, FACES, limiterOmbre() (+6 more)
+Cohesion: 0.32
+Nodes (11): climbBase(), grab(), trunkLimits(), tryGrab(), CACHE, geo(), trunkClosest(), trunkFrame() (+3 more)
 
 ### Community 274 - "tenues/index.js"
 Cohesion: 0.17
 Nodes (8): borne(), CHEVILLES, HAUT, lisse(), Marche, poserPied(), Ronde, SEMELLE
 
 ### Community 275 - "World"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (8): ACCORDS, clamp(), evenements(), GAMME, hz(), MESURES, partiels(), PianoTitre
 
+### Community 276 - "Surface"
+Cohesion: 0.24
+Nodes (6): LOD_ARBRES, ArbresProches, _c, carteChute(), _m, _v
+
 ### Community 277 - "MarineManager"
-Cohesion: 0.40
-Nodes (4): C, genomeNomme(), GENOMES_NOMMES, PNJ_NOMMES
+Cohesion: 0.16
+Nodes (9): Parts, vide(), AVENTURIER, AVENTURIER_DESSIN, CHIBI, GABARITS, OS_TETE, reduit() (+1 more)
+
+### Community 278 - ".dessinerChemins"
+Cohesion: 0.09
+Nodes (23): CHAR_IDS, drape(), EcharpeTissu, etoffe(), lisse(), profondeur(), reposPan(), _v (+15 more)
 
 ### Community 282 - ".cri"
-Cohesion: 0.24
-Nodes (14): allure(), ALLURES, appui(), BIAIS, borne(), doux(), enfoncement(), hauteurHanche() (+6 more)
+Cohesion: 0.20
+Nodes (17): allure(), ALLURES, appui(), BIAIS, borne(), cheville(), doux(), enfoncement() (+9 more)
 
 ### Community 283 - ".build"
 Cohesion: 0.40
 Nodes (4): Cochon — ANI-029, DA retenue, Historique, Écarts restants
 
 ### Community 284 - "Bandes"
-Cohesion: 0.12
-Nodes (15): damp(), idealTrim(), lerpAngle(), pointOfSail(), Sailing, smoothDamp(), BOAT_ORDER, BOATS (+7 more)
+Cohesion: 0.13
+Nodes (10): damp(), idealTrim(), lerpAngle(), pointOfSail(), Sailing, smoothDamp(), distancePort(), dansNavire() (+2 more)
 
 ### Community 285 - "projectCurved"
-Cohesion: 0.14
-Nodes (9): Four, rangsDe(), cuits(), champDeSecours(), dataTexture(), cuits(), f(), herbeMaterial() (+1 more)
+Cohesion: 0.22
+Nodes (4): ChoixRepliques, TABLE, chaumiere(), ancrer()
 
 ### Community 286 - "visageMobile.js"
-Cohesion: 0.27
-Nodes (4): AU_SOL, lecture(), MOMENTS, VoixEnfant
+Cohesion: 0.38
+Nodes (9): couNu(), ecart(), FORME, lisse(), POIGNET, poignetNu(), relief(), poser() (+1 more)
+
+### Community 287 - "EffetsCoup"
+Cohesion: 0.38
+Nodes (9): angleSalto(), clamp(), finSalto(), graviteVol(), lisse(), pasSalto(), saltoPose(), V (+1 more)
 
 ### Community 289 - "voute.js"
-Cohesion: 0.05
-Nodes (34): bruit3D(), CAM, COUCHE, couverture(), hauteurVue(), lumiereNuages(), Nuages, Passe (+26 more)
+Cohesion: 0.10
+Nodes (19): arcLame(), ciblesTouchees(), distanceVerticale(), lerp(), reserveArc(), tourner(), Combat, lameActive() (+11 more)
+
+### Community 290 - "SunShadow"
+Cohesion: 0.23
+Nodes (3): IlesPosees, lireAuDemarrage(), lireCiel()
 
 ### Community 291 - "lointain.js"
 Cohesion: 0.05
-Nodes (46): JOURS, MOIS, BrumeCarte, el(), Reperes, damp(), Owl, KINDS (+38 more)
+Nodes (51): PALETTES, CARNET, hex(), palOf(), shapeCache, ARCHIPEL, CIEL_PX, ileM() (+43 more)
 
 ### Community 292 - "traceur.js"
-Cohesion: 0.10
-Nodes (30): adoucir(), decroiser(), ecarter(), LONG, PASSES, regulier(), TOURNER, tracer() (+22 more)
+Cohesion: 0.14
+Nodes (23): tracer(), hydraulic(), thermal(), MinHeap, accumulate(), carveRivers(), chaikin(), DI (+15 more)
+
+### Community 294 - "EcranTitre"
+Cohesion: 0.19
+Nodes (3): isAncestor(), meshGeometry(), partCacheHas()
 
 ### Community 295 - ".effort"
-Cohesion: 0.21
+Cohesion: 0.23
 Nodes (6): _d, GRILLE, _k, Peau, semerModele(), SEMIS
 
+### Community 296 - "leapStep"
+Cohesion: 0.12
+Nodes (14): feuilleMaterial(), boule, CARTE, cartesFeuilles(), champ, Chenes, FACES, limiterOmbre() (+6 more)
+
+### Community 298 - "season.js"
+Cohesion: 0.36
+Nodes (6): ALLURES, borne(), cles(), NEUTRE, poseRevers(), REVERS
+
 ### Community 299 - "inventoryPreview.js"
+Cohesion: 0.22
+Nodes (14): borne(), CHEMIN, CHEMIN_DEFAUT, couleurMer(), couleurTerre(), doux(), hex(), lacs (+6 more)
+
+### Community 302 - "placement.js"
+Cohesion: 0.16
+Nodes (15): BLADE_AREA, bladesAt(), bladeWidth(), brinsUtiles(), cellsForTile(), couverture(), fract(), hash12() (+7 more)
+
+### Community 303 - "nuitCeleste.js"
+Cohesion: 0.17
+Nodes (18): abondance(), chargerFleurs(), communaute, densite(), ESPECES, ESPECES_PRESETS, HAUTEURS, LOIN (+10 more)
+
+### Community 304 - "VoixEnfant"
+Cohesion: 0.27
+Nodes (4): AU_SOL, lecture(), MOMENTS, VoixEnfant
+
+### Community 305 - "registry.js"
+Cohesion: 0.18
+Nodes (9): FICHES, BY_ID, CATEGORIES, categoryOf(), MODELS, ORDRE, STATUTS, TAILLES (+1 more)
+
+### Community 307 - "collectibles.js"
+Cohesion: 0.06
+Nodes (31): JOURS, MOIS, damp(), Owl, Collectibles, KINDS, pechesEchoppe(), seeded() (+23 more)
+
+### Community 308 - "arbres.js"
+Cohesion: 0.11
+Nodes (19): ROCKY, arbrePoseRetire(), CHENES, CHENES_CLAIRIERE, ESPECES_ARBRES, ESPECES_BUISSONS, POSES_BUISSONS, sansArbres() (+11 more)
+
+### Community 310 - "projectCurved"
+Cohesion: 0.07
+Nodes (30): Interactions, cielAt(), addObstacle(), cellKey(), cielSous(), _co, _d, distanceMer() (+22 more)
+
+### Community 311 - "inventoryUI.js"
+Cohesion: 0.08
+Nodes (7): h(), replay(), ICON, SousTitre, LIBELLES, EcranTitre, UI
+
+### Community 312 - "remparts/physique.js"
+Cohesion: 0.50
+Nodes (3): COTES, obstaclesGolem(), solSousPieds()
+
+### Community 313 - "traceur.js"
+Cohesion: 0.29
+Nodes (8): adoucir(), decroiser(), ecarter(), LONG, PASSES, regulier(), TOURNER, VIRAGE
+
+### Community 315 - "tuning.js"
+Cohesion: 0.18
+Nodes (13): createMotor(), setProfile(), saltoZero(), BASE_TUNING, bras(), cache, epauleX(), epauleY() (+5 more)
+
+### Community 316 - "hacheModele.js"
+Cohesion: 0.36
+Nodes (7): cartesDe(), chargements, charger(), equiperHache(), equiperSimple(), HACHE, PLACEMENTS
+
+### Community 318 - "virage.js"
+Cohesion: 0.39
+Nodes (8): borne(), creerVirage(), doux(), fouleeVirage(), pasVirage(), ressort(), serrage(), VIRAGE
+
+### Community 320 - "Weather"
 Cohesion: 0.38
 Nodes (3): makePrecip(), seeded(), Weather
 
-### Community 302 - "placement.js"
-Cohesion: 0.13
-Nodes (24): bornesPlantes(), remplir(), NO_CUT, patchGeometry(), BLADE_AREA, bladesAt(), bladeWidth(), brinSommets() (+16 more)
-
-### Community 303 - "nuitCeleste.js"
-Cohesion: 0.13
-Nodes (22): abondance(), chargerFleurs(), communaute, densite(), ESPECES, ESPECES_PRESETS, especesFragment(), especesMaterial() (+14 more)
-
-### Community 307 - "textures.js"
-Cohesion: 0.32
-Nodes (11): canvas(), contourFeuille(), ecorceTexture(), feuillesAtlas(), grappesAtlas(), leafAtlas(), matieresTextures(), paperTexture() (+3 more)
-
-### Community 311 - "inventoryUI.js"
-Cohesion: 0.09
-Nodes (5): h(), replay(), SousTitre, EcranTitre, UI
-
-### Community 315 - "tuning.js"
-Cohesion: 0.14
-Nodes (15): BASE_TUNING, bras(), cache, epauleX(), epauleY(), lateralAt(), os(), REACTIF (+7 more)
-
 ## Knowledge Gaps
-- **1489 isolated node(s):** `DISTANCES`, `JOURS`, `MOIS`, `HAUT`, `BAS` (+1484 more)
+- **1509 isolated node(s):** `DISTANCES`, `JOURS`, `MOIS`, `HAUT`, `BAS` (+1504 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `mulberry32()` connect `surface.js` to `.add`, `Builder`, `navire-escalier/physique.js`, `AudioEngine`, `mulberry32`, `ruines-alternative/index.js`, `Owl.js`, `cerf/index.js`, `herbe.js`, `World`, `Game.js`, `navire-machinerie/index.js`, `navire-maison/index.js`, `navire-coque/index.js`, `lointain.js`, `traceur.js`, `Character`, `builder.js`, `navigation.js`, `ciel/relief.js`, `arche-basse/index.js`, `CameraRig`, `vache`, `.push`, `IslandFauna`, `homeFauna.js`, `NavireVolant.js`, `Input`, `.setTileItemVisible`, `chateau-sommet/index.js`, `genererGenome`, `Sky`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
-- **Why does `groundAt()` connect `season.js` to `Game`, `poserFleurs`, `formes.js`, `nextId`, `HerbeSystem.js`, `navire-maison/index.js`, `Bandes`, `Gather`, `lointain.js`, `navire-moulin/index.js`, `ciel/relief.js`, `navire-tourelle/index.js`, `assemble.js`, `gen/terrain.js`, `vache`, `.push`, `registry.js`, `worldWorker.js`, `Input`, `navire-escalier/physique.js`, `vache`, `.setTileItemVisible`, `chateau-sommet/index.js`, `minimap.js`, `Weather`, `EcranTitre`, `main.js`, `Sky`, `inventoryPreview.js`, `.dessiner`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
-- **Why does `toonMaterial()` connect `lointain.js` to `projectCurved`, `marine.js`, `poserFleurs`, `ruines-alternative/index.js`, `formes.js`, `navire-fort/index.js`, `HerbeSystem.js`, `navire-maison/index.js`, `h`, `Player.js`, `Sailing.js`, `Gather`, `lointain.js`, `builder.js`, `navire-moulin/index.js`, `ciel/relief.js`, `coupes/index.js`, `textures.js`, `mouton/index.js`, `assemble.js`, `toonMaterial`, `IslandFauna`, `worldWorker.js`, `homeFauna.js`, `vache`, `Chemins.js`, `.setTileItemVisible`, `Sky`, `Surface`, `inventoryPreview.js`, `.dessiner`?**
+- **Why does `mulberry32()` connect `Weather` to `.add`, `Builder`, `Game`, `navire-escalier/physique.js`, `AudioEngine`, `ruines-alternative/index.js`, `Owl.js`, `cerf/index.js`, `herbe.js`, `World`, `navire-machinerie/index.js`, `navire-coque/index.js`, `IslandManager`, `traceur.js`, `surface.js`, `Character`, `builder.js`, `IslandFauna`, `navigation.js`, `ciel/relief.js`, `murs/physique.js`, `collectibles.js`, `arche-basse/index.js`, `CameraRig`, `vache`, `NavireVolant.js`, `Peintre`, `.setTileItemVisible`, `flora.js`, `Interactions`, `genererGenome`, `emit`?**
+  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `toonMaterial()` connect `flora.js` to `lointain.js`, `projectCurved`, `fiches.js`, `marine.js`, `poserFleurs`, `Owl.js`, `.dessinerChemins`, `navire-fort/index.js`, `HerbeSystem.js`, `h`, `Sailing.js`, `Gather`, `Character`, `leapStep`, `Pipeline.js`, `navire-moulin/index.js`, `coupes/index.js`, `collectibles.js`, `arbres.js`, `assemble.js`, `hacheModele.js`, `toonMaterial`, `chateau.js`, `IslandFauna`, `worldWorker.js`, `homeFauna.js`, `vache`, `Chemins.js`, `.setTileItemVisible`, `Weather`, `Sky`, `voute.js`, `Surface`, `inventoryPreview.js`, `.dessiner`?**
   _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `groundAt()` connect `EcranTitre` to `Game`, `GamepadInput`, `Owl.js`, `ArbresProches`, `nextId`, `navire-fort/index.js`, `HerbeSystem.js`, `Bandes`, `voute.js`, `Gather`, `leapStep`, `builder.js`, `navire-moulin/index.js`, `collectibles.js`, `projectCurved`, `assemble.js`, `navire-tourelle/index.js`, `gen/terrain.js`, `vache`, `registry.js`, `worldWorker.js`, `navire-escalier/physique.js`, `season.js`, `vache`, `.setTileItemVisible`, `main.js`, `inventoryPreview.js`, `.dessiner`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **What connects `DISTANCES`, `JOURS`, `MOIS` to the rest of the system?**
-  _1489 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1509 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `.add` be split into smaller, more focused modules?**
-  _Cohesion score 0.04693486590038314 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06459078476751526 - nodes in this community are weakly interconnected._
 - **Should `motor.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.05587301587301587 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0915915915915916 - nodes in this community are weakly interconnected._
 - **Should `Builder` be split into smaller, more focused modules?**
-  _Cohesion score 0.06631578947368422 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.03767741935483871 - nodes in this community are weakly interconnected._

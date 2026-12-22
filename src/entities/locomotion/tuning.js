@@ -57,6 +57,7 @@ export const BASE_TUNING = {
   // adhérence latérale (m/s²) : ωmax = grip · SURFACES.grip / v, rayon minimal v² / grip
   gripRun: 16, // jusqu'à la course (rayon 0,42 m à walkMax, 2,25 m à la course)
   gripSprint: 15, // … au sprint : ωmax = 1,6 rad/s comme avant (rayon ≈ 5,9 m)
+  turnLoss: 0.06, // part de vitesse perdue dans une courbe tenue en course, à pleine adhérence
   // glisse : au-delà de la course, une part de la rotation du cap ne passe pas tout de suite
   // à la vitesse ; ce retard latéral s'efface avec l'adhérence (1/s, × SURFACES.grip au sol)
   slipMax: 0.35,
@@ -184,6 +185,15 @@ export const BASE_TUNING = {
   airDrag: 0.4, // m/s², sans entrée
   longJumpSpeed: 6.0,
   longJumpBoost: 1.0,
+  // salto avant dans le vide (salto.js)
+  saltoVide: 4, // m : vide sous les pieds, au moins une fois sur la trajectoire prévue
+  saltoElan: 4, // m/s : au-dessus, quitter le bord sans sauter compte aussi (la marche, non)
+  saltoAttente: 0.07, // s en l'air avant la première prévision (le bord franchi, le saut encore possible)
+  saltoTard: 0.6, // s en l'air : au-delà, il ne part plus
+  saltoLent: 0.92, // s : durée du tour quand il y a la place
+  saltoVite: 0.5, // s : durée la plus courte
+  saltoMarge: 0.16, // s gardées entre la fin du tour et le sol
+  saltoPrepa: 0.32, // s avant le sol : les jambes se préparent
   stepUp: 0.4, // m : marche montée automatiquement
   snapDown: 0.35, // m : en dessous, on reste collé au sol ; au-delà, on tombe
   landHeavy: 9, // m/s d'impact : réception roulée (ou accroupie à l'arrêt)

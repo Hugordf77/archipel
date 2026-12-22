@@ -20,15 +20,12 @@ describe('physique déterministe de l’eau', () => {
   it('échantillonne les mêmes coordonnées et le même temps à 30, 60 et 120 Hz', () => {
     const samples = [30, 60, 120].map((fps) => {
       const dt = 1 / fps;
-      let value = 0;
       let time = 0;
-      for (let i = 0; i < fps * 2; i++) {
-        value = waveHeightAt(18, -74, 10, time, 0.7, 0.4, 1.2, 0.38);
-        time += dt;
-      }
-      return value;
+      for (let i = 0; i < fps * 2; i++) time += dt;
+      // au même instant (2 s), quel que soit le nombre d'images pour y arriver
+      return waveHeightAt(18, -74, 10, time, 0.7, 0.4, 1.2, 0.38);
     });
-    expect(Math.max(...samples) - Math.min(...samples)).toBeLessThan(0.02);
+    expect(Math.max(...samples) - Math.min(...samples)).toBeLessThan(1e-6);
   });
 
   it('garde l’eau douce à son niveau, sans houle, et partage le temps shader', () => {

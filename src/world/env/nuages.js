@@ -137,6 +137,9 @@ vec3 nuDir(vec2 uv) {
 }
 `;
 
+export const NUAGES_CARTE = CARTE; // lue aussi par les reflets de l'eau (optiqueEau.js)
+export const NUAGES_VUS = { u: null }; // réglages des derniers nuages dessinés
+
 // --- la carte : marche dans le volume ----------------------------------------------------------------
 const CARTE_FRAG = /* glsl */ `
 precision highp sampler3D;
@@ -520,6 +523,7 @@ export class Nuages {
 
   // une image : quelques tuiles, puis les décalages du moment ; qualite : low | medium | high ; force : 0 à 1
   rendre(r, camera, qualite, force = 1) {
+    NUAGES_VUS.u = this.u;
     this.u.uNuForce.value = this.forme ? force : 0;
     if (!this.forme || force <= 0) return;
     const vx = this.cam.x;

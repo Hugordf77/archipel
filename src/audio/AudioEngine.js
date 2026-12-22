@@ -1118,6 +1118,85 @@ export class AudioEngine {
     V.siffle.f.frequency.setTargetAtTime(900 + 1300 * k + 250 * Math.sin(t * 6), t, 0.05);
   }
 
+  // sifflet à deux doigts : deux notes qui montent, soufflées, avec leur écho dans la vallée
+  sifflet() {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    const note = (dt, f0, f1, decay, peak) => {
+      this.tone(f0, { t0: t0 + dt, peak, attack: 0.018, decay, glide: f1, send: 0.7 });
+      this.tone(f0 * 2.01, { t0: t0 + dt, peak: peak * 0.16, attack: 0.02, decay: decay * 0.8, glide: f1 * 2.01, send: 0.4 });
+      this.noiseBurst({ t0: t0 + dt, freq: f0 * 1.1, sweep: f1 * 1.1, q: 9, peak: peak * 0.55, attack: 0.012, decay });
+    };
+    note(0, 1650, 2350, 0.16, 0.13);
+    note(0.2, 1900, 3250, 0.4, 0.17);
+    // écho
+    note(0.62, 1900, 3250, 0.3, 0.028);
+  }
+
+  // élan vers le ciel : souffle qui explose sous les pieds et file vers l'aigu
+  bondCiel() {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(120, { t0, peak: 0.4, attack: 0.004, decay: 0.45, glide: 38 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 2400, sweep: 300, q: 0.6, peak: 0.3, attack: 0.004, decay: 0.35, kind: 'pink' });
+    this.noiseBurst({ t0: t0 + 0.05, freq: 350, sweep: 2600, q: 1.1, peak: 0.22, attack: 0.12, decay: 0.8, kind: 'pink' });
+  }
+
+  // cri perçant du grand oiseau, puis l'air qu'il fend en arrivant (duree : s avant le contact)
+  arriveeOiseau(duree = 0.7) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    for (const [dt, f0, f1, d, p] of [[0, 1250, 2050, 0.14, 0.07], [0.1, 2100, 1050, 0.42, 0.09]]) {
+      this.tone(f0, { t0: t0 + dt, type: 'sawtooth', peak: p * 0.5, attack: 0.02, decay: d, glide: f1, send: 0.6, pan: -0.25 });
+      this.tone(f0 * 1.5, { t0: t0 + dt, type: 'triangle', peak: p, attack: 0.02, decay: d, glide: f1 * 1.5, send: 0.6, pan: -0.25 });
+      this.noiseBurst({ t0: t0 + dt, freq: f0 * 1.8, sweep: f1 * 1.8, q: 5, peak: p * 0.6, attack: 0.015, decay: d, pan: -0.25 });
+    }
+    this.noiseBurst({ t0, freq: 240, sweep: 1900, q: 0.8, peak: 0.42, attack: Math.max(0.1, duree * 0.92), decay: 0.16, kind: 'pink' });
+  }
+
+  // contact : coup mat dans les plumes, puis deux grands battements d'ailes
+  chocOiseau() {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(88, { t0, peak: 0.6, attack: 0.003, decay: 0.42, glide: 32 });
+    this.tone(190, { t0, type: 'triangle', peak: 0.2, attack: 0.002, decay: 0.13, glide: 80 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 1500, sweep: 220, q: 0.6, peak: 0.42, attack: 0.002, decay: 0.24, kind: 'pink' });
+    for (const [dt, p] of [[0.13, 0.4], [0.5, 0.26]]) {
+      this.noiseBurst({ t0: t0 + dt, freq: 210, sweep: 620, q: 0.8, peak: p, attack: 0.07, decay: 0.24, kind: 'pink' });
+      this.tone(62, { t0: t0 + dt, peak: p * 0.5, attack: 0.05, decay: 0.2, glide: 40 });
+    }
+  }
+
+  // l'aigle bascule dans le vide : un cri long qui descend, puis l'air qui se met à hurler
+  piqueAigle() {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    for (const [dt, f0, f1, d, p] of [[0, 1500, 2350, 0.12, 0.08], [0.09, 2400, 900, 0.75, 0.1]]) {
+      this.tone(f0, { t0: t0 + dt, type: 'sawtooth', peak: p * 0.5, attack: 0.015, decay: d, glide: f1, send: 0.6 });
+      this.tone(f0 * 1.5, { t0: t0 + dt, type: 'triangle', peak: p, attack: 0.015, decay: d, glide: f1 * 1.5, send: 0.6 });
+      this.noiseBurst({ t0: t0 + dt, freq: f0 * 1.8, sweep: f1 * 1.8, q: 5, peak: p * 0.6, attack: 0.015, decay: d });
+    }
+    this.noiseBurst({ t0: t0 + 0.1, freq: 260, sweep: 1500, q: 0.8, peak: 0.26, attack: 0.7, decay: 0.7, kind: 'pink' });
+  }
+
+  // l'aigle se redresse après un piqué : les ailes claquent, puis l'air file ; k : 0 à 1
+  redressement(k = 1) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(82, { t0, peak: 0.46 * k, attack: 0.003, decay: 0.5, glide: 30 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 2600, sweep: 220, q: 0.6, peak: 0.42 * k, attack: 0.004, decay: 0.2, kind: 'pink' });
+    this.noiseBurst({ t0: t0 + 0.04, freq: 420, sweep: 2300, q: 1, peak: 0.24 * k, attack: 0.1, decay: 0.9, kind: 'pink' });
+  }
+
+  // un coup d'aile de l'aigle : l'air poussé, grave et doux ; k : force (0 à 1)
+  coupAile(k = 0.7) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    const h = 0.94 + Math.random() * 0.12;
+    this.noiseBurst({ t0, freq: 190 * h, sweep: 520 * h, q: 0.8, peak: 0.13 * k, attack: 0.09, decay: 0.26, kind: 'pink' });
+    this.tone(58 * h, { t0, peak: 0.06 * k, attack: 0.06, decay: 0.2, glide: 40 });
+  }
+
   bonk() {
     if (!this.ready) return;
     const t0 = this.ctx.currentTime;

@@ -186,6 +186,11 @@ export function floraBloc(F, bi, bj) {
   };
   for (const [x, z, r] of F.emprises) marquer(x, z, r, false);
   const pathNear = pathNearDe(F);
+  // berge d'un cours d'eau (pas d'un lac) : une case de cours à 2 cases au plus
+  const berge = (i, j) => {
+    for (let b = Math.max(0, j - 2); b <= Math.min(n - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(n - 1, i + 2); a++) if (water[b * n + a] === 2) return true;
+    return false;
+  };
   const hAt = (x, z) => bilinear(H, n, (x + ext) / s, (z + ext) / s);
   const area = step * step;
   const ci0 = bi * BLOC_CASES;
@@ -208,7 +213,22 @@ export function floraBloc(F, bi, bj) {
       const j = Math.round(fj);
       if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) continue;
       const k = j * n + i;
-      if (water[k] || H[k] < 0.6) continue;
+      if (H[k] < 0.6) continue;
+      // blocs roulés dans les cours d'eau et sur leurs berges : rares au calme, serrés dans les torrents
+      if (water[k] === 2 || (!water[k] && wetDist[k] < 12 && berge(i, j))) {
+        const torrent = Math.max(0, Math.min(1, (slope[k] - 0.05) / 0.3));
+        if (roll < (area / 100) * (0.35 + 6 * torrent) * (water[k] ? 1 : 0.6) && slope[k] < 1.3 && !pathNear(x, z, 1)) {
+          const pierre = vr < 0.4 ? 'rocher_mousse' : 'rocher';
+          const ki = KIND_INDEX[pierre];
+          const gros = 0.45 + 1.5 * sr * sr;
+          if (marquer(x, z, KIND_RADIUS[pierre] * gros + 0.2, true)) {
+            items.push(ki, x, hAt(x, z), z, rot, gros, vr);
+            ids.push(stableId(desc.seed, ki, x + ox, z + oz));
+          }
+          continue;
+        }
+      }
+      if (water[k]) continue;
       const zn = zone[k];
       const table = tables[ZI[k]][zn];
       if (!table || !table.length) continue;

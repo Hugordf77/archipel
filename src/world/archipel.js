@@ -351,6 +351,7 @@ function ileM(isl) {
     seed: hash(isl.id),
     ilot: !!isl.ilot,
     zone,
+    rivieres: false, // tracées pour tout le monde à la fois : eaux de terrain.json
     ...(isl.poses ? { poses: isl.poses } : {}),
     ...(isl.terrassements ? { terrassements: isl.terrassements } : {}),
     ...(isl.faune ? { faune: isl.faune } : {}),

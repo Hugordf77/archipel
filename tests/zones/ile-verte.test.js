@@ -38,7 +38,8 @@ const ZONES_GRANDE_ILE = ['cote-aux-villages', 'foret-des-souvenirs', 'plateau-v
 const PLAGE_NORD = { x: 0, z: -148 }; // ACC-03 : plage de la Côte aux villages, à côté du port
 // sortie du port vers le large ; la petite île de départ, en (0, 0), n'y est plus
 const SORTIE_PORT = [[PORT.bateau.x, PORT.bateau.z], [-5.6, -62], [0, 0], [0, 120]];
-// points d'intérêt et repères de la fiche, à pied d'œuvre sur la Grande Île
+// points d'intérêt et repères de la fiche, à pied d'œuvre sur la Grande Île ; POI-11, l'embouchure de l'ancienne rivière 0,
+// n'existe plus (réseau du monde, tests/rivieres.test.js)
 const POINTS = [
   { nom: 'étiquette de la Côte aux villages', x: -100, z: -400, zone: 'cote-aux-villages' },
   { nom: 'prairie au-dessus de la plage nord', x: 0, z: -200, zone: 'cote-aux-villages' },
@@ -48,14 +49,12 @@ const POINTS = [
   { nom: 'passage plateau / forêt', x: -29, z: -1030, zone: 'foret-des-souvenirs' },
   { nom: 'dessus du Plateau venté', x: 600, z: -880, zone: 'plateau-vente' },
   { nom: 'point haut du plateau', x: 716, z: -980, zone: 'plateau-vente' },
-  { nom: 'embouchure de la rivière 0 (POI-11)', x: 376, z: -344, zone: 'cote-aux-villages' },
 ];
-// sorties par la mer de la fiche (SOR-01 à SOR-05) : une côte praticable par zone au moins
+// sorties par la mer de la fiche (SOR-01 à SOR-05) : une côte praticable par zone au moins. SOR-01 et SOR-04 (côte nord)
+// ne donnent plus sur la mer : terres gagnées dans l'Atelier du monde (21/12/2026), où coule la rivière riv-2b (22/12)
 const SORTIES = [
-  { id: 'SOR-01', x: -1044, z: -1900, zone: 'foret-des-souvenirs' },
   { id: 'SOR-02', x: -1164, z: -1020, zone: 'foret-des-souvenirs' },
   { id: 'SOR-03', x: -484, z: -204, zone: 'cote-aux-villages' },
-  { id: 'SOR-04', x: -1348, z: -1532, zone: 'foret-des-souvenirs' },
   { id: 'SOR-05', x: 1288, z: -956, zone: 'plateau-vente' },
 ];
 

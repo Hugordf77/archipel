@@ -33,6 +33,7 @@
 // m.gel : arrêt sur image (s) pendant lequel rien n'avance (freezeMotor ; m.gelActif = false le coupe).
 import { tuningFor, SURFACES } from './tuning.js';
 import { trunkFrame, trunkClosest, trunkSAtY, trunkLength } from './trunk.js';
+import { saltoZero, finSalto, pasSalto } from './salto.js';
 
 export const H = 1 / 120;
 const TAU = Math.PI * 2;
@@ -85,6 +86,7 @@ export function createMotor(profile = 'realiste') {
     jumpBuf: 0, jumpCutDone: false, jumpLong: false,
     rollBuf: 0, rollQueued: false, chain: 0, sinceRoll: 10, carry: false,
     stopOnly: false, landHeavy: false, from: 0, to: 0,
+    sens: 1, // côté par lequel se fait le demi-tour (± 1, signe du cap), choisi au début du dérapage
     projete: 0, // en plein vol après un coup reçu (état TRIP) : 1, puis +1 à chaque rebond
     sonne: false, // retombé d'un envol : a du mal à se relever (FALLEN, GETUP)
     projAlea: 0, // 0 à 1 : tirage de cet envol (trajectoire, rebonds, culbute)
@@ -116,6 +118,9 @@ export function createMotor(profile = 'realiste') {
     // élan de course gardé, trajet prévu et parcouru du geste, temps avant l'impact du saut vertical
     coup: 0, coupId: 0, attBuf: 0, comboT: 0, elanV: 0, prevu: 0, fait: 0, tti: 0, leapOn: false, sursaut: false, gardeSaut: false, y0: 0,
     cote: 0, hop: 0, pHop: 0, hopV: 0, invincible: false, gel: 0, gelActif: true,
+    // salto avant dans le vide (salto.js) : en vol, permis, tour (0 → 1, puis au-delà), vitesse et vitesse visée (1/s),
+    // jambes prêtes au sol (0 → 1), temps prévu avant le sol, temps avant la prochaine prévision
+    ...saltoZero(),
     acc: 0,
     events: [],
   };
@@ -161,6 +166,7 @@ export function resetMotor(m, x, y, z, heading = m.heading) {
   m.coup = m.attBuf = m.comboT = m.elanV = m.prevu = m.fait = m.tti = m.cote = 0;
   m.hop = m.pHop = m.hopV = m.gel = 0;
   m.leapOn = m.sursaut = m.gardeSaut = m.invincible = false;
+  finSalto(m);
   m.acc = 0;
   setState(m, 'IDLE');
 }
@@ -276,6 +282,7 @@ function substep(m, I, env, h) {
   stateStep(m, I, env, h);
   if (m.trunkExit) exitStep(m, env, h);
   if (m.murExit) sortieMurStep(m, env, h);
+  if (pasSalto(m, I, env, h)) emit(m, 'salto');
   const surf = SURFACES[env.surface] || SURFACES.grass;
   measureAccel(m, I, h, surf, vx0, vz0, from);
   bankStep(m, I, h);
@@ -788,6 +795,7 @@ function locoStep(m, I, env, h, surf, has, dTheta, target, aScale) {
   if (free || m.state === 'LAND' || m.state === 'ROLL_RECOVER') {
     // demi-tour à pleine allure : dérapage
     if (has && !I.noSkid && m.v > T.skidMinSpeed && Math.abs(dTheta) > T.skidAngle) {
+      m.sens = Math.sign(dTheta) || 1;
       startSkid(m, false);
       return;
     }
@@ -820,6 +828,9 @@ function locoStep(m, I, env, h, surf, has, dTheta, target, aScale) {
   V *= 1 + runningPaceVariation(m, I, T, V, h);
   // virage franc : on ralentit un peu pour tourner (jamais plus de 40 %)
   if (has) V *= 0.6 + 0.4 * Math.max(0, Math.cos(dTheta));
+  // courbe tenue en course : un peu moins vite, selon la force qui tire vers l'extérieur ; au sprint, rien de plus :
+  // l'adhérence freine déjà (gripScrub)
+  if (has && m.grounded && !I.sprint) V *= 1 - T.turnLoss * clamp((Math.abs(m.aLat) - 4) / 10, 0, 1);
   longitudinal(m, V, has, h, surf, aScale);
   // ellipse d'adhérence dépassée (pas précédent) : la vitesse s'érode selon l'excès
   if (m.gripOver > 0 && m.grounded) m.v = Math.max(0, m.v - T.gripScrub * m.gripOver * gripAt(m.v, T) * m.surfGrip * h);
@@ -862,11 +873,22 @@ function skidStep(m, I, env, h, surf, has, dTheta, target) {
   }
 }
 
+// Angle signé qui reste à tourner jusqu'à la direction visée, du côté du demi-tour
+export function resteCap(m) {
+  if (m.state !== 'SKID' && m.state !== 'PIVOT') return 0;
+  const d = m.state === 'PIVOT' ? wrapAngle(m.to - m.heading) : m.inputAngle;
+  return d * m.sens < 0 && Math.abs(d) > 2.4 ? d + m.sens * Math.PI * 2 : d;
+}
+
 function pivotStep(m, I, env, h, has, target) {
   const T = m.T;
   if (has) m.to = target;
   const k = smooth01(clamp(m.t / T.pivotTime, 0, 1));
-  m.heading = wrapAngle(m.from + wrapAngle(m.to - m.from) * k);
+  // toujours du côté où le corps s'est mis en travers, même si la direction demandée passe de l'autre côté de 180°
+  let d = wrapAngle(m.to - m.from);
+  if (d * m.sens < 0 && Math.abs(d) > 2.4) d += m.sens * Math.PI * 2;
+  else if (d) m.sens = Math.sign(d);
+  m.heading = wrapAngle(m.from + d * k);
   m.v *= Math.exp(-18 * h);
   move(m, env, h, T.radius);
   vertical(m, env, h);

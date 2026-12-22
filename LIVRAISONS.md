@@ -46,6 +46,33 @@ et domaine concerné).
   `tests/water-physics.test.js`, `tests/collisions.test.js`.
 - **Agent** : `locomotion-physique` (défauts reproductibles de déplacement, saut, chute, roulade, pente,
   collision ; ne touche pas aux modèles).
+- **Course et virages** (22/12/2026, non commité) :
+  - Pieds plantés : `locomotion/pasPoses.js` (`PasPoses`, réglages `PAS`, `DERAPE`), appelé par `Character.js` après
+    `applyJoints` et la pose de repos. Chaque pied reste où il tombe jusqu'à sa poussée, sur terrain plat, en pente et en
+    virage ; le départ part des pieds debout, l'arrêt finit par un petit pas qui les ramène sous les hanches.
+  - Corps mené par la tête : `locomotion/virage.js` (`VIRAGE`, `pasVirage`) : tête, puis épaules, puis bassin ;
+    inclinaison avancée pour pencher au début du virage ; foulée plus courte en virage serré (`fouleeVirage`, lue par
+    `Player.js`).
+  - Demi-tour : le corps se met en travers pendant le freinage, pivote sur le pied planté, toujours du même côté
+    (`m.sens`, `resteCap` de `motor.js`), puis relance ; poses `skidPose` et `pivotPose`.
+  - Déplacement : en course seulement, jusqu'à 6 % de vitesse en moins dans une courbe tenue (`turnLoss`). Le sprint, le
+    dérapage et le temps du demi-tour gardent leurs réglages. Cadence : 3,5 appuis/s en course, 4,2 au sprint (`CADENCE`).
+  - Mesurer : `npx vite-node scripts/rendu/mesure_course.js [parcours…]` (glissement, pied sous le sol, à-coups ; parcours
+    de référence dans `parcours_course.js`) ; planches d'images : `scripts/rendu/course.js` dans `/catalogue.html`.
+    Tests : `tests/virages.test.js` (22).
+- **Salto dans le vide** (22/12/2026, non commité). Demande : « quand je saute de la falaise le personnage fasse une saute de
+  salto decontracté et style ».
+  - Un tour avant, groupé sans raideur, puis ouverture bras écartés et chute détendue ; les jambes se préparent au sol. Un
+    seul tour, quelle que soit la hauteur.
+  - Quand : au saut, ou en quittant le bord en courant (pas en marchant), si la trajectoire prévue passe à plus de 4 m
+    au-dessus du sol ou de l'eau avec le temps de finir le tour. Vaut aussi depuis un rempart ou un toit. Jamais sur le plat,
+    une marche, un talus de 3 m, en portant un objet, ni en sautant d'un tronc ou d'un mur.
+  - Où : `locomotion/salto.js` (`volPrevu`, `pasSalto`, `angleSalto`, `saltoPose`, calcul pur) ; réglages `saltoVide`,
+    `saltoElan`, `saltoLent`… de `tuning.js`. Ce n'est pas un état du moteur (toujours `JUMP` et `FALL`), donc réception,
+    eau, prises, attaque et oiseau ne changent pas. `Player` : `env.niveau` (sol ou eau), `loco.saltoU`, `loco.saltoSol`.
+    Coupé en plein tour, le corps finit sa rotation vers l'avant (`tourReste`, `Character.js`).
+  - Images : `scripts/rendu/salto.js` (`studio` dans `/catalogue.html`, léger ; `planche` dans le jeu, jamais
+    avec un deuxième jeu ou Blender ouvert : la mémoire sature). Tests : `tests/salto.test.js` (15).
 - **Planchers posés et bâtiments visitables** (30/11/2026) : `navigation.js` `addPlanchers` / `removePlanchers`
   (segments de largeur, format des decks des lieux, lus par `groundAt` : sol « wood », marches de moins de 0,4 m
   montées seules) ; portes et salles des poses dans `src/gameplay/poses.js` (ci-dessous) ; caméra d'intérieur
@@ -512,7 +539,8 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   `tests/world.test.js` adapté (la Grande Île n'a pour faune que ses troupeaux). En jeu : 21 bêtes chargées
   sur leurs sections, caresse « Vache » notée sous `grande-ile` ; captures
   `captures/troupeaux-moutons-corniche.png`, `troupeaux-vaches-cote.png`, `troupeaux-vaches-lac.png`.
-- **Le Navire-forteresse vole autour du Plateau venté** (01/11/2026, commit `4867f67`) : décor, on ne
+- **Le Navire-forteresse vole autour du Plateau venté** (01/11/2026, commit `4867f67` ; masqué depuis le 22/12/2026,
+  voir « Navires simples sur le fleuve ») : décor, on ne
   monte pas à bord (choix de l'utilisateur ; la pose au sol de `27fd499` est retirée). Éléments et
   trajectoire dans `src/world/plateau/forteresse-navire.js` (`ELEMENTS`, `VOL`, `vol(t)` : cercle de 190 m
   autour du dôme, y 108, un tour en 6 min, houle, roulis, tangage) ; `NavireVolant.js`, créé et mis à jour
@@ -700,6 +728,78 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - Vérifier : `tests/sentiers.test.js` ; marche simulée en jeu sur le sentier des Aiguilles (70 points sur 70, 71 m de montée
   en 59 s, au plus 0,5 m du sentier).
 
+### Navires simples sur le fleuve (ESSAI, 22/12/2026, non commité)
+
+- **Essai « juste pour voir »** (demande : « l'ancien navire volant, je veux que ça soit des navires simples sur le fleuve,
+  enlève les bâtiments dessus et mets-en plein ») : 19 navires à flot sur le grand bras d'eau au sud du village, proue vers
+  l'ouest, coque de 29 à 40 m, trois mâts à voiles, aucun bâtiment, léger roulis. L'ancien Navire-forteresse n'est plus
+  affiché dans le ciel ; son modèle, ses fichiers et son test sont gardés.
+- **Régler** : tout est dans `FLOTTE`, `src/world/fleuve/navires.js` (`nombre`, `ecart`, `echelle`, `voies`, `flottaison`, houle) ;
+  eaux à laisser libres dans `LIBRES` (port, deux manoirs posés dans l'eau, îlot du plateau).
+- **Retirer l'essai** : dans `FLOTTE`, `active: false` ; pour revoir l'ancien navire dans le ciel, `navireVolant: true`.
+- Dessin : `FlotteFleuve.js` (créé par `IslandManager`), deux géométries partagées par tous : 10 566 triangles à moins de
+  190 m, 3 698 au-delà, rien au-delà de 2 600 m. Coque : option `simple` de `navire-coque/index.js` (bois nu, sans mousse, cuivre
+  ni nacelle), éteinte par défaut ; mâts : `navire-mat`, agrandis.
+- La coque arrête le bateau du joueur (`Sailing.js`) et les nageurs. **Limites** : on ne monte pas à bord ; un oiseau ne se pose
+  pas dessus ; deux répliques d'habitants parlent encore du navire volant (`pnj/dialogues.js`).
+- Vérifier : `npx vitest run tests/zones/navires-fleuve.test.js` (eau sous toute la coque, écarts, port libre, budget) ; en jeu,
+  au port du village (−8 ; −127) puis en bateau ; `__ile.game.islands.flotte`.
+
+### Refonte de l'eau (22/12/2026, étapes 1 à 4 sur 5 : mouvement, transparence, soleil, rivières)
+
+- **Demande** : « refondes la physique de l'eau avec blender d'une façon ultra realiste + semi transparante avec les rayons du
+  soleil ». Étapes : 1. mouvement (fait, validé) ; 2. transparence et reflets (fait, validé) ; 3. rayons et taches de
+  lumière (fait) ; 4. rivières et lacs, tracés compris (fait, avis de l'utilisateur attendu) ; 5. version allégée, cadence, tests.
+- **Grandes vagues** : `src/world/env/vagues.js`, une seule formule pour l'image (`GLSL_VAGUES`) et la physique (`houleEn`,
+  `assiette`) : 24 ondes de 3,6 à 47 m, à leur vraie vitesse, de directions fixes ; le vent répartit la force entre elles.
+  L'ancienne houle tournait autour du point (0, 0) et glissait au loin dès que le vent tournait.
+- **Rides** : `src/world/env/rides.js`, texture animée cuite par Blender (`scripts/monde/eau/rides.sh`, environ 5 s) : surface du
+  modificateur Océan, dont chaque onde avance en boucle de 3,2 s sans raccord ; `public/textures/eau/rides.webp`, 0,6 Mo.
+- **Ce qui suit la surface** : bateau du joueur (son roulis penchait du mauvais côté, corrigé), nage, navires du fleuve
+  (`assietteEnMer`), bouées et caisses (`marine.js`), oiseaux d'eau (`islandFauna.js`). La tempête lève la mer peu à peu.
+- **Transparence** : `src/world/env/optiqueEau.js`. L'eau est dessinée après tous les objets opaques et lit une copie de l'image et
+  de la profondeur (`copieScene.js`, une par image). Fond dévié par la surface, rouge absorbé d'abord, couleur selon la profondeur.
+- **Sol marin** : le relief n'est maillé que jusqu'à 1,5 m sous la mer (l'ancienne eau cachait le reste). Plus bas, l'eau dessine
+  elle-même sable, herbiers et roches d'après la carte des hauteurs, sans triangle de plus. Décor seulement, sans collision.
+- **Reflets** : navires et côtes visibles à l'écran, sinon ciel et nuages (carte de `nuages.js`) ; éclat du soleil selon la rugosité.
+- **Écume** : dentelle et bruit cuits par Blender (`scripts/monde/eau/ecume.sh`, `ecume.webp` et `bruit.webp`, 45 Ko) : vagues du
+  bord, liseré des coques, moutons de tempête.
+- **Soleil dans l'eau** : taches de lumière au fond cuites par Blender à partir des mêmes rides (`rides.sh`, `taches.webp`,
+  0,4 Mo, boucle de 3,2 s), lues là où le rayon dévié perce la surface (`lumiereFond`) ; rayons visibles de près (moins de 75 m,
+  `rayonsSoleil`, 5 pas) ; ombres du ponton, des navires et des nuages sur le fond (`ombreFond`). Force selon la hauteur du
+  soleil ; presque rien sous la pluie, faible au clair de lune.
+- **Qualité basse** : ni copie, ni reflets du décor, ni rayons ; le fond et ses taches de lumière restent (sol marin dessiné partout).
+- **Comparer** : `__ile.game.pipeline.settings.eau = 0` remet l'ancienne eau (`eauAncienne.js`, à supprimer en fin de chantier),
+  `null` la nouvelle ; bascule `eau` du banc.
+- **Mesure** (tracé de la scène, 1152 × 864, qualité moyenne, médiane de 5, ancienne puis nouvelle) : vue rasante 4,67 et 6,02 ms,
+  plongée 3,65 et 4,69, plage 8,65 et 10,29. En jeu, 16,7 ms par image avec les deux eaux au dernier relevé, mais la résolution
+  s'adapte à la charge : à confirmer à l'étape 5.
+- **Mesure après l'étape 3** (1116 × 1050, qualité moyenne, médiane de 7, ancienne puis nouvelle) : rasante 4,38 et 7,01 ms,
+  plongée 3,57 et 5,54, plage 9,06 et 11,94, dont 0,9 à 1,3 ms pour le soleil. Sur la plage, 16,7 ms par image avec les deux eaux,
+  à la même résolution. Surcoût à réduire à l'étape 5.
+- **Vu en jeu** (22/12) : calme, tempête, pluie, soir, nuit, plage, vue du ciel, nage, radeau, navires, un lac, qualités basse et
+  haute. Pas encore vu : style peint.
+- **Tracé des rivières (étape 4)** : « même leur placement, je veux un truc vraiment réaliste ». Hydrologie du monde entier :
+  la pluie coule sur le relief réel, s'accumule, et la largeur suit le débit ; méandres en plaine, confluents vers l'aval, lacs
+  dans les vrais creux avec leur exutoire. 58 cours d'eau (39 km) et 9 lacs. Calcul : `scripts/monde/rivieres.mjs` (pur) ; ce
+  qu'ils évitent, lacs et pluie : `scripts/monde/lieux-rivieres.mjs` ; écriture (moins d'une minute, ne touche ni au relief peint
+  ni aux eaux posées à la main) : `npx vite-node scripts/monde/construire-rivieres.mjs -- --ecrire`.
+- **Relief d'avant** : `docs/atelier-monde/sauvegardes/2026-12-22-avant-rivieres/terrain.json`. Les anciennes rivières tirées par
+  île, qui finissaient dans les terres, sont coupées (`rivieres: false`, `archipel.js`). Le bras de mer du sud garde sa place
+  (navires, port) ; ses rives sont devenues irrégulières et 18 îlots bordent les côtes (`--cotes`, une seule fois).
+- **Lits et berges** : `edition/eaux.js` (`naturel`) : berge raide dehors et douce dedans, fosses et seuils, estuaire évasé, vallée
+  fondue dans le relief ; gués à moins de 50 cm là où un sentier traverse (`gues`). Blocs roulés dans les torrents (`gen/flora.js`),
+  gravier et vase sans neige de saison (`gen/zones.js`, `materials.js`).
+- **Eau courante** : `src/world/env/coursEau.js`, même shader que la mer (`RIVIERE`) : rides emportées par le courant, eau blanche
+  aux seuils, voiles des cascades, galets ; tout glisse vers l'eau de mer à l'embouchure, sans couture.
+- **Mesure de l'étape 4** (1285 × 1209, qualité haute) : tracé de la scène 2,97 ms au bord d'un fleuve et 2,57 au bord d'un torrent,
+  contre 3,03 et 2,17 rivières cachées. Images par seconde en 1428 × 1344 : environ 30 avec la nouvelle eau comme avec
+  l'ancienne ; relevés trop dispersés (22 à 34 ms par image) pour les départager, à refaire à l'étape 5.
+- **Digue et mer** : la berge d'une rivière ne relève plus le fond marin d'une île voisine (`solEaux`) ; elle avait bouché la
+  sortie du port. Les rives gardent leur forme d'origine à moins de 100 m d'un sentier.
+- **Limites** : trois gorges de 27 à 31 m de profondeur (riv-5, 7 et 12) ; pas de pont ; une barque ne dérive pas dans le courant.
+- **Vérifier** : `npx vitest run tests/vagues.test.js tests/eau-copie.test.js tests/water-physics.test.js tests/zones/navires-fleuve.test.js tests/rivieres.test.js`.
+
 ### Production de l’open world (workflow, checklist des 19 zones, carte de chantier)
 
 - **Référence** : `docs/PRODUCTION.md` (architecture, rôles, contrats, statuts, calcul de complétude,
@@ -766,6 +866,55 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - Tableau de bord de production : `dashboard.html`, `dashboard/` (`management.json` : relations entre
   agents).
 
+### Aigle géant, la monture du vol (sculpté sous Blender, 22/12/2026, non commité)
+
+- **But** : remplacer l'oiseau simple. Choix de Hugo : aigle géant, roux et crème, fier mais attachant, sans harnais.
+  Envergure ≈ 10 m.
+- **Fabrication** : `scripts/modeles/aigle/blender/` : `construit.sh` (volumes, plumes, cuisson), puis `jeu.sh` (squelette de
+  27 os et export). Contrôles : `apercu.sh` (vues), `vol.sh` (un battement, l'assise, le virage et le piqué, avec les vraies
+  poses du jeu). Mesures et os dans `anatomie.py`, plumes et couleurs dans `plumes.py`. Travail : `captures/blender/aigle/`.
+- **Fichiers du jeu** : `public/modeles/aigle/` (4,5 Mo) : `aigle.glb` (corps 16 992 triangles, plumes en volume 18 022 ;
+  version légère 5 056, seule à porter l'ombre, et seule dessinée au-delà de 75 m) et six textures. L'ancien oiseau (ANI-028)
+  ne sert plus que pendant le chargement.
+- **En jeu** (`src/entities/aigle/`) : `Aigle.js` (chargement, affichage), `poseAigle.js` (ailes, queue, tête, pattes,
+  paupières ; rythme du vol), `cavalier.js` (assise), `elan.js` (piqué). Branché dans `AirRide.js`.
+  - Battements : l'abaissement est vif, l'aile se replie en remontant, et le corps se soulève à chaque coup (`portance`).
+    En route, sept coups puis 1,3 s de plané ; sans touche, il plane surtout ; en piqué, jamais.
+  - Cavalier : à califourchon à la base du cou (`SELLE`), pieds et mains posés par cinématique inverse ; il encaisse les coups
+    d'aile et tourne avec l'oiseau.
+  - Atterrissage : l'aigle sort ses pattes, se pose debout, le joueur saute à terre, l'aigle repart.
+  - **Piqué** (`elan.js`) : Ctrl (L2) maintenu, l'aigle crie, fait un tour sur lui-même (à plus de 45 m du sol) et tombe presque
+    à la verticale, ailes repliées, jusqu'à ≈ 100 m/s. Relâcher : les ailes claquent, l'air éclate en couronne, l'image tremble
+    et il part à ≈ 95 m/s (28 en vol normal) ; il file encore à ≈ 66 m/s six secondes après. Virer serré ou monter use l'élan.
+    Près du sol, il se redresse seul et rase à 3 m, en soulevant la poussière ou l'eau ; lancé, il passe par-dessus le relief.
+    Filets blancs au bout des ailes : `trainees.js` (un appel de dessin). Caméra : `_updateCamera` d'`AirRide.js`. Secousses
+    coupées dans les réglages : ni vrille, ni tremblement, champ de vision presque fixe. Réglages : `ELAN`, `VRILLE`.
+- **Vérifier** : `tests/aigle.test.js` (poses, rythme, assise) et `tests/aigle-vol.test.js` (vol complet joué par le vrai
+  `AirRide` avec le vrai fichier : appel, virage, piqué, vrille, cadrage par la vraie
+  caméra, relief, atterrissage, départ).
+
+### Appel de l'oiseau (22/12/2026, non commité)
+
+Demande : « quand t'appelle l'oiseau pour voler je veux que ça soit spectaculaire, le personnage tombe en chute libre et il
+siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récupère d'un coup sec ».
+
+- **Scène** (≈ 4,7 s) : élan, bond de 75 m, bascule en chute libre, la caméra fait le tour et vient sur son visage, il
+  siffle, l'oiseau surgit par-dessous et le prend sur le dos (bref arrêt, secousse, plumes), le vol part aussitôt.
+  Depuis une chute (F puis G, saut dans le vide), la scène commence à la chute ou au sifflet selon la hauteur.
+  Un deuxième appui sur G (↑ à la manette) fait arriver l'oiseau tout de suite (≈ 1,3 s en tout).
+- **Où** : `src/entities/appelOiseau.js` (déroulé, trajectoires et plan de caméra, calcul pur ; réglages `APPEL`) ;
+  `src/entities/AirRide.js` (lancement, choc, reprise du vol) ; `src/entities/locomotion/chutePose.js` (poses de chute, de
+  sifflet et de choc) ; `src/entities/traitsVent.js` (traits de vent, un seul appel de dessin) ; `CameraRig.scene`
+  (plan de cinéma, ressort amorti, jamais sous le sol) ; sons `sifflet`, `bondCiel`, `arriveeOiseau`, `chocOiseau`
+  (`AudioEngine.js`, synthèse).
+- **Garde-fous** : jamais sous 3,4 m du sol ou de l'eau ; bond raccourci sous une île du ciel ; refus dans une pièce. La
+  secousse suit le réglage existant.
+- **Corrigé au passage** : l'oiseau piquait du nez selon l'axe du monde et non selon son cap (`rotation.order = 'YXZ'`) ;
+  après une chute libre jusqu'au sol, le personnage restait plié en courant ; la caméra de chute libre le laissait
+  sortir du cadre.
+- **Tests** : `tests/appel-oiseau.test.js` (11). Images : `captures/oiseau-avant-*.png`, `oiseau-apres-sol.png`,
+  `oiseau-essai-*.png`.
+
 ### Écran-titre (menu de démarrage)
 
 - **Refait simple le 22/12/2026** (non commité) : fond noir, nom « Archipel », puis Continuer (si une partie existe),
@@ -803,6 +952,19 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - **0.3.0-prototype** (30/11/2026, étiquette `v0.3.0-prototype`, notes `android/NOTES-VERSION.md`) :
   interface épurée et cœurs ; au téléphone, Retour ouvre le menu à onglets (dont la carte), seul accès tactile
   aux panneaux maintenant que les boutons ronds sont cachés. Sans le travail non commité des autres sessions.
+
+### macOS (appli prototype)
+
+- **Demande** (22/12/2026) : « commite la nouvelle version sur github en appli mac os ». Coque sans dépendance (`macos/`) : une
+  fenêtre `WKWebView` en Swift qui sert `dist/` depuis l'appli sous `archipel://jeu/`, Apple Silicon et Intel, macOS 13 ou plus
+  récent ; signature locale seulement (macOS demande une confirmation au premier lancement). Détails : `macos/LISEZMOI.md`.
+- **Publication** : `.github/workflows/macos.yml`, étiquette `mac-v*` (à part de `v*`, réservée à l'APK), notes
+  `macos/NOTES-VERSION.md`. Première version : `mac-v0.5.0-prototype`.
+- **Démarrage** : `piecesDevant` (`gameplay/faces.js`) bloquait le jeu 50 s sous WebKit (toutes les paires de pièces comparées à
+  chaque passe) ; réécrite à résultat égal (300 cas comparés) : environ 10 s. Il en reste à gagner dans `habiller`.
+- **Vérifier** : `npm run build && SANS_DMG=1 macos/construire.sh 0.5.0-prototype && macos/essai.sh` (image, erreurs, images par
+  seconde dans `macos/sortie/`). Vu le 22/12 : écran-titre et Côte aux villages, aucune erreur, 20 images par seconde en 2352 ×
+  1476. **Pas encore vu** : son, manette, sauvegarde au moment de quitter, Mac Intel.
 
 ### Ciel nocturne (branche `claude/ciel`)
 
@@ -1032,6 +1194,40 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 
 ## État courant (30/11/2026)
 
+- **Aigle géant** (22/12, non commité) : voir « Aigle géant, la monture du vol ».
+  - Vu en jeu : appel, vol, virage, piqué et atterrissage, avec une première version (ailes plus étroites, cavalier debout).
+  - Pas encore vu en jeu : ailes larges, assise, nouveaux battements, piqué et élan (jugés par les tests et des rendus
+    Blender) ; sons jamais écoutés. L'ordinateur a planté (8 Go) avec Blender et deux navigateurs ouverts : plus de Chrome.
+  - Suite complète (22/12) : 1 042 réussis, 12 échecs, les mêmes qu'avant (liste ci-dessous). Graphe à jour.
+  - Cadence avant : 41 à 50 images/s en vol. **Après : à mesurer** (`cadenceVol`, `scripts/rendu/oiseau.js`), surtout à
+    pleine vitesse, où le décor doit se charger deux fois plus vite.
+- **Navires simples sur le fleuve** (ESSAI, 22/12, non commité) : voir la section du même nom. Pas encore vu en jeu, cadence
+  non mesurée, graphe non mis à jour ; avis de Hugo attendu (garder, régler ou retirer).
+  - Suite complète : aucun nouvel échec, les 12 d'avant (liste ci-dessous). Machine chargée, `herbe`, `atelier-eaux-outil`, l'île
+    d'essai de `world` et `models` ont dépassé leur temps ; relancés seuls, ils ne gardent que les échecs connus.
+- **Refonte de l'eau** (22/12, étapes 1 à 4) : voir « Refonte de l'eau ». Avis de l'utilisateur attendu sur les rivières, puis
+  étape 5 (version allégée, cadence, suppression de l'ancienne eau).
+- **Appli macOS 0.5.0** (22/12) : voir « macOS ». Tout le travail en attente de la copie principale est commité avec elle.
+  Suite complète avant ce commit : 1 062 réussis, 11 échecs. Dix sont connus : `world` (4, emprise agrandie à la main), `models`
+  (4 : PER-001 et PER-028), `empreintes` (1), `interieurs` BAT-025 (1). Le onzième, `grimpe-pose` (0,2007 rad pour une limite de
+  0,2), n'est sorti qu'une fois, machine chargée ; seul, il passe deux fois sur deux. `ile-verte` passe de nouveau.
+- **Appel de l'oiseau** (22/12, non commité) : voir « Appel de l'oiseau ».
+  - Essayé en jeu : au sol, abrégé, chute haute et basse, en vol, dans l'eau, contre un arbre, lâché de 12 et 90 m, à 2 km de
+    l'origine. Au plus près du sol : 8,8 m. Commandes actives dès le choc. Aucun message d'erreur.
+  - Cadence : médiane 16,7 ms avant et après ; 95 % des images sous 31 à 34 ms avant, 18 à 21 ms après. Un à-coup isolé
+    (100 à 200 ms) reste possible au tout premier appel juste après le chargement.
+  - Reste : sons jamais écoutés, vraie manette et saut réel d'une falaise non essayés.
+  - Suite complète : 1 007 réussis, 13 échecs : les 12 d'avant (liste ci-dessous) et `atelier-eaux-outil` (« étang, lac, puis
+    fleuve… »), qui échoue environ une fois sur deux, y compris sans ces changements (forme du lac tirée au hasard).
+- **Course et virages** (22/12, non commité) : voir « Physique et locomotion du joueur ».
+  - Glissement d'un pied par appui : course 15,4 → 0,9 cm, sprint 23,5 → 0,9, marche 17,5 → 9, virages 3 à 7 cm. Pied
+    enfoncé au demi-tour : 22,5 → 0,8 cm ; en montée : 18,9 → 0.
+  - En jeu : 57 à 60 images/s en courant ; `Character.update` 0,60 → 0,50 ms (médiane sur 1 800 images).
+  - Attentes changées exprès dans `locomotion.test.js` (pas de marche, cadence du sprint, inclinaison du dérapage) et
+    `grimpe-pose.test.js` (élan : genou jusqu'à 0,2 rad par pas ; la grimpe garde 0,15).
+  - Reste : la marche glisse encore un peu à la pose du pied ; la caméra ne tourne pas d'elle-même dans les virages.
+  - Suite complète : 12 échecs, les mêmes qu'avant (liste ci-dessous). Deux autres (budget d'herbe, plan de l'île d'essai)
+    ont dépassé leur temps parce que le jeu tournait à côté ; relancés seuls, ils passent.
 - **Mouton et cochon** (22/12) : voir « Mouton et cochon (sculptés sous Blender) ». Six moutons en fourrure : 58 à
   60 images/s, 60 sans la fourrure. Près des cochons : même cadence avec et sans eux. Suite complète : 975 réussis, 12 échecs, les
   mêmes qu'avant (liste ci-dessous). Disque de l'ordinateur presque plein (1,8 Go) ; `captures/` en occupe 7,7 Go.

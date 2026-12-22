@@ -44,7 +44,7 @@ d'objets proches (index.js exporte alors une liste de fiches ; physique.js est i
 
 Deux anciens chemins restent, réduits à une ligne de réexport, parce que des fichiers d'un autre outil
 (non modifiables ici) les importent encore : `boats/bateaux.js` (lu par `src/app/Game.js`) et
-`animals/albatros.js` (lu par `src/entities/AirRide.js`).
+`animals/albatros.js` (lu par `src/entities/aigle/Aigle.js`, le temps du chargement).
 
 ## Contrat d'un dossier
 

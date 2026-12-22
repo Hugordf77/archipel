@@ -69,7 +69,8 @@ export function buildTerrain(desc, timings = {}) {
   const T = Math.max(14, land * (0.06 - relief * 0.035));
   let rivers = [];
   // îles sèches : déserts, atolls, hauts-fonds, et celles qui le déclarent (volcan en activité)
-  const dry = c.desc.biome === 'dunes' || c.desc.biome === 'atoll' || c.F.immerge || c.F.sec;
+  const dry = c.desc.biome === 'dunes' || c.desc.biome === 'atoll' || c.F.immerge || c.F.sec
+    || c.desc.rivieres === false; // cours d'eau du monde entier, d'une île à l'autre : terrain.json (scripts/monde/rivieres.mjs)
   if (hmax > 7 && !dry) rivers = traceRivers(H, F, dir, acc, lakeOf, n, s, c.ext, T).rivers;
   // on garde les plus grosses rivières (débit à l'embouchure)
   rivers.sort((a, b) => acc[b.cells[b.cells.length - 1]] - acc[a.cells[a.cells.length - 1]]);

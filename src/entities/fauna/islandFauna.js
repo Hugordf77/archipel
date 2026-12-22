@@ -8,6 +8,7 @@ import { toonMaterial, glowMaterial } from '../../render/shaders/materials.js';
 import { LAYER_SHADOW, U } from '../../core/globals.js';
 import { mulberry32 } from '../../core/random.js';
 import { SPECIES_LABEL } from '../../world/islands/gen/spawns.js';
+import { waterSurfaceAt } from '../../world/env/water.js';
 import { SPECIES } from '../../models/animaux/index.js';
 import { MAT } from '../../models/kit/materials.js';
 import { Betes } from './BetesModeles.js';
@@ -120,7 +121,8 @@ export class IslandFauna {
     const g = im.heightAt(an.x, an.z) ?? -16;
     if (an.def.swim || an.def.fish) {
       const w = im.waterLevelAt(an.x, an.z);
-      return an.def.fish ? Math.max(g + 0.2, w - 0.45) : w;
+      // nageurs : sur la vague dessinée
+      return an.def.fish ? Math.max(g + 0.2, w - 0.45) : waterSurfaceAt(an.x, an.z, Math.max(0, w - g));
     }
     return g;
   }

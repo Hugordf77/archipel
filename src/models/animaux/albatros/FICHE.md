@@ -19,3 +19,5 @@ Aucun relevé pour l’instant.
 ## Historique
 
 - 18/10/2026 : fiche créée.
+- 22/12/2026 : remplacé en vol par l'aigle géant sculpté sous Blender (`src/entities/aigle/`) ; ce modèle ne s'affiche plus que
+  le temps du chargement.

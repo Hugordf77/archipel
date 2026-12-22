@@ -778,12 +778,13 @@ describe('pose de locomotion', () => {
   });
 
   it('adapte la distance entre appuis alternés à une cadence crédible', () => {
-    // Longueurs rapportées aux allures réglées : cadence 3,5 appuis/s en course, 3,95 au sprint.
-    expect(strideLength(T.walkMax)).toBeCloseTo(1.05, 5);
+    // Longueurs rapportées aux allures réglées : cadence 3,5 appuis/s en course, 4,2 au sprint ; en marche vive, un pas
+    // que la jambe peut suivre pied planté (22/12/2026 : 1,05 m faisait glisser le pied de 17 cm).
+    expect(strideLength(T.walkMax)).toBeCloseTo(0.86, 5);
     expect(T.run / strideLength(T.run)).toBeCloseTo(CADENCE.run, 5);
     expect(T.sprint / strideLength(T.sprint)).toBeCloseTo(CADENCE.sprint, 5);
     expect(strideLength(T.sprint)).toBeGreaterThan(strideLength(T.run));
-    expect(T.sprint / strideLength(T.sprint)).toBeLessThan(4);
+    expect(T.sprint / strideLength(T.sprint)).toBeLessThan(4.5);
   });
 
   it('alterne les appuis ; pied à plat devant, poussée sur la pointe, talon vers la fesse, genou devant', () => {
@@ -827,7 +828,7 @@ describe('pose de locomotion', () => {
         const [g, d] = semelle(i);
         expect(Math.min(g.bas, d.bas)).toBeGreaterThan(-0.005); // rien sous le sol
         if (Math.min(g.bas, d.bas) > 0.025) vol++;
-        if (i < N * 0.17) expect(g.bas, `${v} ${i}`).toBeLessThan(0.025);
+        if (i < N * (v === T.sprint ? 0.14 : 0.17)) expect(g.bas, `${v} ${i}`).toBeLessThan(0.025);
       }
       expect(vol / N).toBeGreaterThan(0.3);
       const recul = ((semelle(N * 0.04)[0].z - semelle(N * 0.12)[0].z) / 0.08) * (v / (2 * strideLength(v)));
@@ -911,7 +912,12 @@ describe('pose de locomotion', () => {
       expect(X.spin).toBeLessThan(Math.PI * 2);
     }
     expect(pose({ state: 'ROLL', rollT: 0.5 }).X.spin).toBeCloseTo(Math.PI, 5);
-    expect(pose({ state: 'SKID', t: 0.1 }).T.lean).toBeLessThan(-0.2); // buste en arrière
+    // dérapage : couché contre l'élan (vers l'arrière de la glissade), en travers du côté du demi-tour ; arrêt net : de face
+    const sk = pose({ state: 'SKID', t: 0.12, v: 5, sens: 1, inputAngle: Math.PI }).T;
+    const arriere = sk.lean * Math.cos(sk.bodyYaw) - -sk.bodyRoll * Math.sin(sk.bodyYaw);
+    expect(arriere).toBeLessThan(-0.2);
+    expect(sk.bodyYaw).toBeGreaterThan(0.3);
+    expect(pose({ state: 'SKID', t: 0.12, v: 8, stopOnly: true }).T.lean).toBeLessThan(-0.2); // buste en arrière
   });
 });
 

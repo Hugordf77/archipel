@@ -368,6 +368,10 @@ export class LocoFeedback {
         this.rumble(0.1, 0.25, 60);
         this.ring({ ...e, x: e.x + fx * 0.1, z: e.z + fz * 0.1 }, 5, 1.1, 0.14);
         return;
+      case 'salto':
+        audio?.esquive(true);
+        this.rumble(0.06, 0.16, 60);
+        return;
       case 'dodgeLand':
         audio?.land(e.salto ? 5 : 2.5, g.player.loco.surface);
         this.rumble(e.salto ? 0.3 : 0.15, e.salto ? 0.25 : 0.12, e.salto ? 80 : 45);
@@ -492,7 +496,8 @@ export class LocoFeedback {
     const T = BASE_TUNING;
     // projeté en l'air : le vent hurle, secoue l'image et la manette, et file en traînées derrière le corps
     const vole = moving && L.state === 'TRIP' && L.projete ? Math.min(1, Math.hypot(speed, L.vy) / 26) : 0;
-    g.audio?.souffleVol(vole);
+    // (chute libre et scène de l'oiseau : AirRide.js, vent)
+    g.audio?.souffleVol(Math.max(vole, g.airRide?.vent || 0));
     if (rig) {
       if (vole) rig.cadre = 'envol';
       else if (moving && g.golem?.revers && !g.golem.revers.touche && Math.hypot(g.golem.objet.position.x - P.x, g.golem.objet.position.z - P.z) < 18) rig.cadre = 'menace';
@@ -516,6 +521,6 @@ export class LocoFeedback {
         else this.dust(x, y, z, { ...o, size: 0.16 + Math.random() * 0.14, life: 0.5 + Math.random() * 0.3, grow: 0.7 });
       }
     }
-    if (rig) rig.fovKick = vole ? 16 * vole : moving && L.state === 'SPRINT' ? 6 * Math.min(1, Math.max(0, (speed - T.run) / (T.sprint - T.run))) : 0;
+    if (rig) rig.fovKick = vole ? 16 * vole : g.airRide?.champ ? g.airRide.champ : moving && L.state === 'SPRINT' ? 6 * Math.min(1, Math.max(0, (speed - T.run) / (T.sprint - T.run))) : 0;
   }
 }

@@ -13,6 +13,7 @@ import { FLOU_PRE_FRAG, FLOU_BAS_FRAG } from './shaders/flouLointain.js';
 import { VOLUME_FRAG, REBOND_FRAG, REBOND_FLOU_FRAG } from './shaders/lumiere.js';
 import { VUE } from '../world/env/portee.js';
 import { PERSO, reglerPerso } from '../entities/character/reglagesPerso.js';
+import { EAU, reglerEau } from '../world/env/reglagesEau.js';
 
 // STYLE DE RENDU : 'peint' (peinture, encre, papier, toon) ou 'realiste' (lumière physique en HDR,
 // tonemapping ; ni peinture, ni encre, ni papier). Réglage Pipeline.settings.style, bascule A/B « style » ;
@@ -123,6 +124,8 @@ export const PASSES = {
   eclats: { reglage: 'eclats', coupe: 0, active: null },
   faisceaux: { reglage: 'faisceaux', coupe: 0, active: null },
   renvoi: { reglage: 'renvoi', coupe: 0, active: null },
+  // eau : ancienne (coupé) | refonte du 22/12/2026 (actif) ; world/env/water.js
+  eau: { reglage: 'eau', coupe: 0, active: null },
   // style de rendu : peint (coupé) | réaliste (actif)
   style: { reglage: 'style', coupe: 'peint', active: 'realiste' },
   ...Object.fromEntries([...LUMIERE, ...CIEL].map((k) => [k, { reglage: k, coupe: 0, active: null }])),
@@ -343,6 +346,8 @@ export class Pipeline {
       tissus: null,
       meches: null,
       fils: null,
+      // eau : accesseur posé juste après (world/env/reglagesEau.js) ; 0 = ancienne eau
+      eau: null,
     };
     // personnage (chantier « cheveux et vêtements vivants ») : cheveux 0 coupé, 1 frange, 2 toute la coupe ;
     // tissus 0 coupé, 1 jupe et robe simulées ; meches 0 coupé, 1 mèches simulées ;
@@ -350,6 +355,7 @@ export class Pipeline {
     for (const cle of ['cheveux', 'tissus', 'meches', 'fils']) {
       Object.defineProperty(this.settings, cle, { enumerable: true, get: () => PERSO[cle], set: (v) => reglerPerso(cle, v) });
     }
+    Object.defineProperty(this.settings, 'eau', { enumerable: true, get: () => (EAU.nouvelle ? 1 : 0), set: reglerEau });
     // teinte du rebond visée (biome sous le joueur, Game.updateZone) ; U.uBounceColor la rejoint
     this.rebondCible = U.uBounceColor.value.clone();
     // couleur du sol herbeux visée (tapis du biome, Game.updateZone) ; U.uSolHerbe la rejoint
@@ -903,6 +909,7 @@ export class Pipeline {
     this.appliqueLumiere();
     // 0. nuages : quelques tuiles de leur carte, lue par le dôme
     this.nuages?.rendre(r, camera, s.quality, s.nuages ?? 1);
+    EAU.qualite = s.quality;
     this.aurores?.rendre(r, s.quality);
 
     // 1. ombres (pas forcément à chaque image : la scène bouge peu) ; la carte large deux fois moins

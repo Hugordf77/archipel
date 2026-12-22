@@ -5,8 +5,12 @@ import { SMOKE_VERT, SMOKE_FRAG } from '../../render/shaders/fumee.js';
 import { defaultAvatar, sanitizeAvatar, SKINS, HAIR_COLORS, CLOTH_COLORS, BIJOU_COLORS, METAUX } from './avatar.js';
 import { FaceAtlas, faceGeometry, EXPRESSIONS, BLINKABLE, EYE, cellUV } from './face.js';
 import { Repos } from '../locomotion/repos.js';
-import { locomotionPose, LOCO_FAMILY, GRIMPE_FAMILIES, murHandTarget, FAMILY_HALFLIFE, COMBAT_FAMILIES, createArmDynamics, stepArmDynamics, handWeightTarget, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
+import { creerVirage, pasVirage } from '../locomotion/virage.js';
+import { PasPoses } from '../locomotion/pasPoses.js';
+import { locomotionPose, LOCO_FAMILY, GRIMPE_FAMILIES, murHandTarget, FAMILY_HALFLIFE, COMBAT_FAMILIES, createArmDynamics, stepArmDynamics, handWeightTarget, BANK_MAX, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
 import { H as MOTOR_STEP } from '../locomotion/motor.js';
+import { chutePose, chocPose, mainBouche } from '../locomotion/chutePose.js';
+import { cavalierPose, cavalierOs } from '../aigle/cavalier.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
 import { RESSORT, PAN, SAC, JUPE, VENT, GROUPES, hairSpring, stepHair, hairAngles, stepRebond } from './cheveux.js';
 import { VisageJoueur } from './visageJoueur.js';
@@ -145,14 +149,15 @@ class PuffPool {
 }
 
 const BASE = {
-  bodyX: 0, bodyY: 0, bodyZ: 0, lean: 0, bodyRoll: 0, sx: 1, sy: 1, hipsY: 0, hipsZ: 0, torsoX: 0, torsoY: 0, torsoZ: 0,
+  bodyX: 0, bodyY: 0, bodyZ: 0, lean: 0, bodyRoll: 0, bodyYaw: 0, sx: 1, sy: 1, hipsY: 0, hipsZ: 0, torsoX: 0, torsoY: 0, torsoZ: 0,
   neckX: 0, neckY: 0, neckZ: 0,
   headX: 0, headY: 0, headZ: 0,
   armLX: 0, armLZ: -0.2, armRX: 0, armRZ: 0.2, foreL: -0.15, foreR: -0.15,
   wristLX: 0, wristLZ: 0, wristRX: 0, wristRZ: 0,
-  thighL: 0, thighR: 0, shinL: 0, shinR: 0, footL: 0, footR: 0,
+  thighL: 0, thighR: 0, shinL: 0, shinR: 0, footL: 0, footR: 0, ecart: 0,
 };
 const _crown = new THREE.Vector3();
+const HAUT = new THREE.Vector3(0, 1, 0);
 // Jointures qui plient le tissu (materials.js, PLIS) : [os, son parent (−1 : pas de pli à son pivot), os
 // suivant le long du membre (axe), enfant dont la jointure plie aussi cet os (−1 : aucun)] ; taille (le bas
 // du buste), coudes, hanches, genoux. Pas l'épaule : sur le dôme de la manche bouffante, les plis se
@@ -168,6 +173,8 @@ const PLI_JOINTURES = [
   [B.SHIN_L, B.THIGH_L, B.FOOT_L, -1],
   [B.SHIN_R, B.THIGH_R, B.FOOT_R, -1],
 ];
+// main qui siffle (repère de l'os de la tête) : juste devant les lèvres
+const BOUCHE = new THREE.Vector3(0.055, GABARIT.HC - REST[B.HEAD][1] - 0.8 * GABARIT.FACE.R, GABARIT.FACE.R * 1.02);
 const _pliAxe = new THREE.Vector3();
 const OS_CHEVEUX = [B.HAIR_A, B.HAIR_B, B.HAIR_C, B.HAIR_D];
 // point du torse où l'écharpe et le sac mesurent l'accélération (repère de l'os du torse : entre le nœud
@@ -320,8 +327,14 @@ export class Character {
     this.handRise = 0;
     this.handGap = 0;
     this._rig = { spin: this.spin, body: this.body, mesh: this.mesh, bones: this.bones };
+    this._mBouche = new THREE.Matrix4();
+    this._pBouche = new THREE.Vector3();
     // pose de repos : appui, respiration, regard, gestes (locomotion/repos.js)
+    // course et virages : le corps se tourne en chaîne (virage.js), les pieds se plantent (pasPoses.js)
+    this.virage = creerVirage();
+    this.pas = new PasPoses(this._rig);
     this.repos = GABARIT.nom === 'chibi' ? null : new Repos(this._rig);
+    this.pas.repos = this.repos;
     this._shoulder = new THREE.Vector3();
     this._handTarget = new THREE.Vector3();
     this.handContact = new THREE.Vector3();
@@ -336,6 +349,8 @@ export class Character {
     this.climbGap = 0;
     this.perchSpin = false;
     this.flipT = 0;
+    this.enSalto = false; // salto dans le vide en cours (locomotion/salto.js)
+    this.tourReste = 0; // rad : tour interrompu qui finit de se résorber, ajouté à celui de la pose
     this._climbFrame = {};
     this._climbAxis = {};
     this._climbTgt = { [1]: new THREE.Vector3(), [-1]: new THREE.Vector3() };
@@ -643,6 +658,12 @@ export class Character {
     this.orienterArmes();
   }
 
+  // place d'un os par rapport aux pieds, axes du monde (caméra de la scène de l'oiseau)
+  placeOs(os, cap, out) {
+    boneToRoot(this._rig, os, this._mBouche);
+    return out.setFromMatrixPosition(this._mBouche).applyAxisAngle(HAUT, cap);
+  }
+
   // petit rebond squash & stretch (interactions, joie)
   bounce(amount = 1) {
     this.squashImpulse = amount;
@@ -844,96 +865,21 @@ export class Character {
         break;
       }
       case 'glide': {
-        // Pose réactive au vol : lit l'état physique depuis airRide (pitchAngle, bankAngle, speed).
+        // assis à califourchon sur l'aigle, il suit ses coups d'aile (aigle/cavalier.js)
         const airRide = motion?.airRide ?? null;
-        const pitchA  = airRide ? airRide.pitchAngle : 0;
-        const bankA   = airRide ? airRide.bankAngle  : 0;
-        const speedN  = airRide ? THREE.MathUtils.clamp(airRide.speed / 52, 0, 1) : 0;
-
-        // Corps : légère élévation rythmique + oscillation liée aux turbulences
-        T.bodyY = -0.18 + Math.sin(t * 2.2) * 0.025;
-
-        // Torse : se penche en avant en piqué, en arrière en cabré
-        T.torsoX = THREE.MathUtils.lerp(-0.08, 0.22, THREE.MathUtils.smoothstep(pitchA, -0.4, 0.4));
-
-        // Roulis du bassin en virage
-        T.bodyRoll = bankA * 0.35;
-
-        // Bras : plus ouverts à haute vitesse (équilibre actif)
-        T.armLZ = THREE.MathUtils.lerp(-0.42, -0.72, speedN);
-        T.armRZ = -T.armLZ;
-        T.armLX = T.armRX = THREE.MathUtils.lerp(-0.12, -0.28, speedN);
-        T.foreL = T.foreR = -0.32;
-
-        // Jambes : se relèvent en piqué, se détendent en cabré
-        T.thighL = T.thighR = THREE.MathUtils.lerp(-0.48, -0.72, THREE.MathUtils.smoothstep(pitchA, 0.3, -0.3));
-        T.shinL = T.shinR = 0.55 + Math.sin(t * 1.8) * 0.05;
-
-        // Tête : suit le virage (bankA) et le piqué (pitchA)
-        T.headZ = bankA * -0.22;
-        T.headX = THREE.MathUtils.lerp(-0.04, -0.16, THREE.MathUtils.smoothstep(pitchA, 0.3, -0.3));
-
-        T.sy = 1 + breathe * 0.012;
-        expr  = speedN > 0.7 ? 'content' : 'content';
+        cavalierPose(T, airRide?.assise ?? { phase: 0, force: 0, tangage: 0, roulis: 0, allure: 0, regard: 0 });
+        expr = 'content';
+        // l'oiseau vient de le rattraper : il encaisse, genoux pliés, puis s'assied
+        if (airRide?.impact > 0) {
+          chocPose(T, airRide.impact);
+          expr = airRide.impact > 0.55 ? 'effort' : 'joie';
+        }
         break;
       }
       case 'freefall': {
-        // Chute libre : corps horizontal face au vent, bras déployés en ailes,
-        // jambes fléchies en arrière, ou piqué fuselé si plongée rapide (Maj / Shift).
-        const airRide = motion?.airRide ?? null;
-        const diving  = motion?.diving ?? false;
-        const bankA   = airRide ? airRide.bankAngle : 0;
-        const velY    = airRide ? airRide.velocity.y : -30;
-        const fallN   = THREE.MathUtils.clamp((-velY) / 55, 0, 1);
-
-        // Flottement d'air à haute vitesse
-        const windFlutter = Math.sin(t * 28) * 0.035;
-
-        if (diving) {
-          // Piqué tête la première (profil aérodynamique fuselé)
-          T.lean = THREE.MathUtils.lerp(0.65, 1.25, fallN);
-          T.torsoX = 0.22;
-          T.bodyRoll = bankA * 0.75;
-
-          // Bras profilés le long du corps
-          T.armLX = T.armRX = 0.45;
-          T.armLZ = -0.16;
-          T.armRZ = 0.16;
-          T.foreL = T.foreR = -0.15;
-
-          // Jambes tendues vers l'arrière
-          T.thighL = T.thighR = -0.18;
-          T.shinL = T.shinR = 0.22;
-          T.footL = T.footR = 0.35;
-
-          // Tête relevée pour regarder le sol
-          T.headX = -0.55;
-          T.headZ = -bankA * 0.3;
-          expr = 'surpris';
-        } else {
-          // Position en étoile ventrale (skydive classique, équilibre et glisse)
-          T.lean = THREE.MathUtils.lerp(0.38, 0.72, fallN);
-          T.torsoX = -0.16;
-          T.bodyRoll = bankA * 0.65;
-
-          // Bras déployés en ailes dans le vent
-          T.armLX = T.armRX = -0.12 + windFlutter;
-          T.armLZ = -0.78;
-          T.armRZ = 0.78;
-          T.foreL = T.foreR = -0.32;
-
-          // Jambes écartées et genoux relevés vers le haut
-          T.thighL = T.thighR = 0.28;
-          T.shinL = T.shinR = 0.82 + windFlutter;
-          T.footL = T.footR = 0.2;
-
-          // Tête relevée face à l'horizon
-          T.headX = -0.45;
-          T.headZ = -bankA * 0.35;
-          expr = fallN > 0.5 ? 'joie' : 'content';
-        }
-
-        T.sy = 1 + windFlutter * 0.5;
+        // chute libre et scène d'appel de l'oiseau (locomotion/chutePose.js)
+        const vol = motion?.airRide ?? null;
+        expr = chutePose(T, { t: now, vy: vol ? vol.velocity.y : -30, bank: vol ? vol.bankAngle : 0, pique: !!motion?.diving, scene: vol?.appel ?? null });
         break;
       }
       case 'dangle': {
@@ -1177,7 +1123,8 @@ export class Character {
       }
     } else {
       this.fam = null;
-      const k = damp(14, dt);
+      // (scène de l'oiseau : gestes plus vifs)
+      const k = damp(motion?.airRide?.appel || motion?.airRide?.impact > 0 ? 20 : 14, dt);
       for (const key in T) {
         const nj = j[key] + (T[key] - j[key]) * k;
         this.jv[key] = (nj - j[key]) * idt0;
@@ -1188,6 +1135,16 @@ export class Character {
     const X = this.lx;
     const perch = useLoco && LOCO_FAMILY[L.state] === 'perch';
     const projete = useLoco && L.state === 'TRIP' && L.projete;
+    const tourne = useLoco && (LOCO_FAMILY[L.state] === 'roll' || LOCO_FAMILY[L.state] === 'salto');
+    const saute = useLoco && LOCO_FAMILY[L.state] === 'air' && L.saltoU > 0;
+    if (projete) this.tourReste = 0;
+    else if (saute !== this.enSalto) {
+      // coupé en plein tour (eau, prise, oiseau, attaque) : passé le quart, il se finit vers l'avant
+      const a = ((this.spinCur % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      this.tourReste = a > Math.PI / 2 ? a - Math.PI * 2 : a;
+      this.flipT = 0;
+    }
+    this.enSalto = saute;
     if (projete) {
       // culbute sur trois axes, qui change de sens à chaque rebond
       const a = L.projAlea * Math.PI * 2;
@@ -1198,7 +1155,13 @@ export class Character {
       this.spinZ += 9 * Math.cos(L.t * 2.9 + a * 3 + n * 2) * r * dt;
       this.flipT = 0;
       this.perchSpin = false;
-    } else if (useLoco && (LOCO_FAMILY[L.state] === 'roll' || LOCO_FAMILY[L.state] === 'salto')) {
+    } else if (saute || this.tourReste) {
+      // salto dans le vide : le tour de la pose, plus ce qui restait d'une roulade ou d'un tour interrompu
+      this.tourReste = Math.abs(this.tourReste) < 0.01 ? 0 : this.tourReste - Math.sign(this.tourReste) * Math.min(Math.abs(this.tourReste) * damp(13, dt), 15 * dt);
+      this.spinCur = (saute || tourne ? X.spin : 0) + this.tourReste;
+      this.flipT = 0;
+      this.perchSpin = false;
+    } else if (tourne) {
       this.spinCur = X.spin;
       this.flipT = 0;
       this.perchSpin = false;
@@ -1227,7 +1190,8 @@ export class Character {
     // la bascule (sans rotation, la hauteur du pivot ne déplace rien) ; ailleurs, il suit la pose
     if (this.perchSpin) this.liftCur = CLIMB.perchLift;
     // salto : pivot posé d'emblée (sans rotation, sa hauteur ne déplace rien)
-    else if (useLoco && L.state === 'FLIP') this.liftCur = liftT;
+    else if ((useLoco && L.state === 'FLIP') || saute) this.liftCur = liftT;
+    else if (this.tourReste) this.liftCur = Math.max(this.liftCur, liftT);
     else this.liftCur += (liftT - this.liftCur) * damp(30, dt);
     this.spin.position.y = this.liftCur;
     this.spin.rotation.set(this.spinCur, this.spinY, this.spinZ);
@@ -1240,8 +1204,18 @@ export class Character {
       const sol = useLoco && !L.swim ? L.sol : null;
       this.repos.os(dt, { sol, pos: motion?.pos || this.root.position, cap: motion?.facing ?? this.root.rotation.y });
     }
+    // pieds plantés pendant la marche et la course (après le repos : au départ, ils partent de là où il les tient)
+    this.pas.os(dt, useLoco ? L : null, motion?.pos || this.root.position, motion?.facing ?? this.root.rotation.y, j, this.virage);
     // mains, lame et pieds des coups et des esquives
     this.epee.update(dt, useLoco ? L : null, X, motion?.pos || this.root.position, motion?.facing ?? this.root.rotation.y);
+    // sifflet : la main droite va à la bouche (scène de l'oiseau, chutePose.js)
+    const siffle = this.pose === 'freefall' ? mainBouche(motion?.airRide?.appel) : 0;
+    if (siffle > 0) {
+      boneToRoot(this._rig, B.HEAD, this._mBouche);
+      reachHand(this._rig, j, 1, this._pBouche.copy(BOUCHE).applyMatrix4(this._mBouche), siffle);
+    }
+    // en selle : jambes de part et d'autre du cou, mains dans les plumes (il s'assied après le choc)
+    if (this.pose === 'glide' && motion?.airRide) cavalierOs(this._rig, j, 1 - THREE.MathUtils.smoothstep(motion.airRide.impact, 0.1, 0.75));
     // main au sol : le bras intérieur va chercher le sol sous l'épaule (cinématique inverse) ;
     // la hauteur du sol vient de la sonde de Player (handRise), pour suivre le relief
     this.handGap = 0;
@@ -1663,6 +1637,7 @@ export class Character {
     }
     // sur un tronc courbe, le corps suit la corde de l'axe des pieds aux mains
     p.bodyTangent = famNow === 'climb' && L.trunk ? trunkChord(L.trunk.pts, p.climbS, this._chord) : null;
+    p.virage = pasVirage(this.virage, L, dt, BANK_MAX);
     this.phase = L.phase;
     locomotionPose(p, T, this.lx);
     // bras vivants : retard des bras sur l'accélération, à-coups à la réception et au contact

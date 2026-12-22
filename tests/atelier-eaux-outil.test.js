@@ -27,9 +27,13 @@ describe('dessin', () => {
     const c = creerEau({ id: 'c', t: 'cours', l: 10, ...tracer(droit(0, 0, 400, 0), { l: 10, sol: falaise }) });
     const g = mailleCours(c);
     const p = g.attributes.position;
-    expect(p.count).toBe((traceCours(c).n + 8) * 2);
-    for (let k = 2; k < p.count; k++) expect(p.getY(k)).toBeLessThanOrEqual(p.getY(k - 2) + 1e-6);
-    expect(g.attributes.aDemi.getX(p.count / 2)).toBeGreaterThan(2);
+    // plusieurs sommets en travers : la surface ondule
+    const rangees = traceCours(c).n + 8;
+    const large = p.count / rangees;
+    expect(large).toBeGreaterThanOrEqual(3);
+    expect(Number.isInteger(large)).toBe(true);
+    for (let k = large; k < p.count; k++) expect(p.getY(k)).toBeLessThanOrEqual(p.getY(k - large) + 1e-6);
+    expect(g.attributes.aDemi.getX(Math.floor(p.count / 2))).toBeGreaterThan(2);
     const [f] = chutesCours(c);
     expect(f.drop).toBeGreaterThan(3.5);
     expect(Math.abs(c.pts[0][0] + f.x - 200)).toBeLessThan(15);

@@ -110,7 +110,9 @@ function contexteCouleurs(desc) {
     soil: hex('#cfae86'),
     villageG: hex('#d6d9a6'),
     orchard: hex('#bfdc9c'),
-    bed: hex('#bcd9cf'),
+    // gravier et vase des lits : sombres, le sol nu sous 0,75 m garde sa couleur telle quelle (materials.js)
+    bed: hex('#3a3225'),
+    vase: hex('#352c1d'),
     c: [0, 0, 0],
     t2: [0, 0, 0],
   };
@@ -145,8 +147,9 @@ function couleurCase(K, P, k, i, j) {
     case Z.FORET: mix(c, forestFloor, 0.7, c); break;
     case Z.LISIERE: mix(c, forestFloor, 0.35, c); break;
     case Z.CLAIRIERE: mix(c, acc, 0.25, c); break;
-    case Z.MARAIS: mix(c, K.marsh, 0.65, c); break;
-    case Z.ROSELIERE: mix(c, K.reeds, 0.6, c); break;
+    case Z.MARAIS: mix(c, K.marsh, 0.65, c); if (h < 1.6) mix(c, K.vase, 0.8 * (1 - smooth(0.7, 1.3, h)), c); break;
+    // berge basse : terre humide, le vert des prés ne commence que vers 0,75 m (materials.js)
+    case Z.ROSELIERE: mix(c, K.reeds, 0.6, c); if (h < 1.6) mix(c, K.vase, 1 - smooth(0.7, 1.3, h), c); break;
     case Z.MAQUIS: mix(c, K.maquis, 0.55, c); break;
     case Z.ROCHE: {
       const strata = 0.5 + 0.5 * Math.sin(h * 0.9 + nn(x / 25, z / 25) * 3);
@@ -168,7 +171,7 @@ function couleurCase(K, P, k, i, j) {
     }
     case Z.VILLAGE: mix(c, K.villageG, 0.5, c); break;
     case Z.LAC:
-    case Z.RIVIERE: mix(K.bed, sand, 0.3, c); break;
+    case Z.RIVIERE: mix(K.bed, sand, 0.07 * patch, c); break;
     default: break;
   }
   // sol sous l'herbe ; les prés fleuris aussi : plus de bandes aux couleurs des fleurs peintes sur le
@@ -176,7 +179,8 @@ function couleurCase(K, P, k, i, j) {
   mix(c, solH, dH, c);
   // pentes raides de toute zone : roche qui affleure
   // (la neige tient jusqu'à des pentes plus fortes)
-  const cl = zone[k] === Z.NEIGE ? smooth(1.3, 1.9, slope[k]) * 0.6 : smooth(0.62, 0.9, slope[k]);
+  // lit et berge basse : gravier et vase, même en pente
+  const cl = zone[k] === Z.RIVIERE || (zone[k] === Z.ROSELIERE && h < 1.6) ? 0 : zone[k] === Z.NEIGE ? smooth(1.3, 1.9, slope[k]) * 0.6 : smooth(0.62, 0.9, slope[k]);
   if (cl > 0 && zone[k] !== Z.ROCHE) mix(c, mix(cliff, rock, 0.5, t2), cl * (P.givre?.[k] ? 0.45 : 0.8), c);
   return P.chaud?.[k] ? 0 : P.cendre?.[k] ? 20 : AMP[zone[k]] ?? 30;
 }
@@ -340,7 +344,10 @@ function classerCase(E, O, k, x, z, h, sl, water, coast, wet, zi) {
   if (water === 1) zn = Z.LAC;
   else if (water === 2) zn = Z.RIVIERE;
   else if (h < -0.3) zn = Z.MER;
-  else if (h < 1.45 && sl < 0.5 && coast < 45) zn = biome === 'dunes' ? Z.DUNE : Z.PLAGE;
+  // plage : au bord de la mer, pas le long d'une rivière plus proche qu'elle
+  else if (h < 1.45 && sl < 0.5 && coast < 45 && !(wet < 40 && wet <= coast + 4)) zn = biome === 'dunes' ? Z.DUNE : Z.PLAGE;
+  // berge basse d'une rivière, même raide : terre humide et roseaux
+  else if (h < 1.6 && wet < 8 && wet <= coast + 4) zn = Z.ROSELIERE;
   else if (feu && laveVive(c, x, z)) {
     zn = Z.LAVE;
     O.chaud[k] = 1;

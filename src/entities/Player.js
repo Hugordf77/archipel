@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { groundAt, obstacleAt, waterDepth, pushOut, troncsProches, mursProches, toitDevant, setGroundRef } from '../world/navigation.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { waterSurfaceAt } from '../world/env/water.js';
-import { createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur, projeterMotor } from './locomotion/motor.js';
-import { strideLength, advanceGaitPhase } from './locomotion/pose.js';
+import { resteCap, createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur, projeterMotor } from './locomotion/motor.js';
+import { strideLength, advanceGaitPhase, phaseRelance } from './locomotion/pose.js';
+import { fouleeVirage } from './locomotion/virage.js';
 import { NAGE } from '../models/personnage/gabarit.js';
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -70,7 +71,8 @@ export class Player {
     this.loco = {
       state: 'IDLE', t: 0, v: 0, vLat: 0, vy: 0, omega: 0, heading: 0, inputAngle: 0, grounded: true, phase: 0, stride: 0.5, sprintTime: 0, slopeAlong: 0, chain: 0, airTime: 0, impact: 0, rollT: 0, landHeavy: false, stopOnly: false, jumpLong: false, swim: false, surface: 'grass',
       accF: 0, // = aLong (compatibilité de pose.js et Character.js)
-      aLat: 0, aLong: 0, bank: 0, bankTarget: 0, gripUse: 0,
+      aLat: 0, aLong: 0, bank: 0, bankVel: 0, bankTarget: 0, gripUse: 0,
+      sens: 1, resteCap: 0, // demi-tour (dérapage, pivot) : côté (± 1, signe du cap), angle qui reste à tourner
       handDown: false, handSide: 0, handX: 0, handY: 0, handZ: 0, handRise: 0,
       // Tronc (états CLIMB, CLIMB_TOP ; géométrie dans locomotion/trunk.js) : racine en
       // A(climbS) + (trunkR + trunkGap) · n(climbTheta), cap climbTheta + π. climbTangent : tangente
@@ -83,6 +85,7 @@ export class Player {
       // racine → dessus du bord ; murPente : pente du bord vers le x local + ; murT : avancée du hissage ; toit : posé sur un toit
       mur: null, murD: 0, murH: 0, murPente: 0, murT: 0, toit: false,
       climbTurn: 0, climbDist: 0, climbArc: 0, trunk: null, topT: 0, trunkJump: null, interp: 1,
+      saltoU: 0, saltoSol: 0, // salto dans le vide : tour (0 aucun, 1 bouclé, continue ensuite), jambes prêtes au sol
       // Épée et esquives (locomotion/combatPose.js) : coup 1 à 4 ; coupId change à chaque geste ; tti : s avant
       // l'impact du saut vertical ; hop : hauteur du bond au-dessus du sol (comprise dans pos.y) ; cote ±1 ;
       // reste : m encore à parcourir dans le geste ; gel : arrêt sur image ; epee : tenue en main ;
@@ -96,6 +99,12 @@ export class Player {
       slopeZ: 0,
       // plus haute surface atteignable depuis les pieds : dans une maison, son plancher ; sur le toit, le toit
       ground: (x, z) => groundAt(x, z, this.motor.y).y,
+      // là où finit une chute : le sol, ou l'eau si elle est assez profonde pour nager
+      niveau: (x, z) => {
+        const s = groundAt(x, z, this.motor.y);
+        const d = s.deck ? 0 : waterDepth(x, z);
+        return d > SWIM_IN ? s.y + d : s.y;
+      },
       sweep: (m, dx, dz, r, out) => this.sweep(m, dx, dz, r, out),
       // troncs grimpables proches (même objet d'une image à l'autre tant que l'arbre existe)
       trunks: (x, z) => troncsProches(x, z, TRUNK_SEARCH, this._trunks),
@@ -503,7 +512,12 @@ export class Player {
     const dDist = m.dist - this._lastDist;
     this._lastDist = m.dist;
     const speed = this.actualSpeed;
-    const stride = m.state === 'GUARD' ? m.T.gardePas : strideLength(speed);
+    const stride = m.state === 'GUARD' ? m.T.gardePas : strideLength(speed) * fouleeVirage(m.aLat);
+    // sortie de demi-tour : la foulée reprend sur la poussée de la jambe d'appui
+    if (m.state !== this._etatPrec) {
+      if (this._etatPrec === 'PIVOT' && STEPPING.has(m.state)) this.stepPhase = phaseRelance(m.sens);
+      this._etatPrec = m.state;
+    }
     if (m.grounded && !swim && STEPPING.has(m.state) && speed > 0.12) {
       const phaseAdvance = (Math.PI * dDist) / stride;
       this.stepPhase = advanceGaitPhase(this.stepPhase, dDist, stride);
@@ -531,6 +545,9 @@ export class Player {
     L.accF = m.aLong;
     L.bank = m.bank;
     L.bankTarget = m.bankTarget;
+    L.bankVel = m.bankVel;
+    L.sens = m.sens;
+    L.resteCap = resteCap(m);
     L.gripUse = m.gripUse;
     L.handDown = m.handDown;
     L.handSide = m.handSide;
@@ -596,6 +613,9 @@ export class Player {
     const tard = m.gel > 1e-9 ? 0 : (1 - L.interp) * H;
     const combat = COUPS.has(m.state) || ESQUIVES.has(m.state);
     if (combat) L.t = Math.max(0, m.t - tard);
+    // salto dans le vide (salto.js), à l'instant montré
+    L.saltoU = m.saltoU > 0 ? Math.max(1e-6, m.saltoU - m.saltoVit * tard) : 0;
+    L.saltoSol = m.saltoSol;
     L.coup = m.coup;
     L.coupId = m.coupId;
     L.tti = m.tti + (m.leapOn ? tard : 0);

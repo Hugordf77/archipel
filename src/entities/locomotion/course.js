@@ -13,20 +13,21 @@ const CUISSE = R[7][1] - R[8][1];
 const TIBIA = [R[8][1] - R[16][1], R[16][2] - R[8][2]]; // genou → cheville : vers le bas, vers l'avant
 const JAMBE = Math.hypot(...TIBIA);
 const BIAIS = Math.atan2(TIBIA[1], TIBIA[0]);
-const CHEVILLE = R[16][1];
+export const CHEVILLE = R[16][1];
 const k = GABARIT.corps;
-const POINTE = 0.165 * k; // de la cheville au bout de l'appui (pied d'une pièce : on roule presque sur la pointe)
-const TALON = 0.085 * k;
+export const POINTE = 0.165 * k; // de la cheville au bout de l'appui (pied d'une pièce : on roule presque sur la pointe)
+export const TALON = 0.085 * k;
 
-// course et sprint : part du cycle au sol ; cheville devant et derrière le bassin à la pose et au départ (m) ; hauteur de
+// course et sprint : part du cycle au sol ; cheville devant et derrière le bassin à la pose et au départ (m), écart égal au
+// chemin que fait le corps pendant l'appui (2 · foulée · appui ; le pied ne glisse pas, 22/12/2026) ; hauteur de
 // la hanche (part de la hanche debout) et sa course ; pied au départ ; clés du retour [place, cuisse, genou, cheville]
 const ALLURES = [
   {
-    appui: 0.21, devant: 0.2, derriere: 0.34, haut: 0.955, rebond: 0.03, pousse: 0.8,
+    appui: 0.19, devant: 0.2, derriere: 0.437, haut: 0.955, rebond: 0.03, pousse: 0.8,
     cles: [[0.15, 0.44, 0.95, 0.35], [0.36, -0.04, 1.78, 0.1], [0.57, -0.78, 1.8, -0.25], [0.79, -0.95, 1.02, -0.2]],
   },
   {
-    appui: 0.185, devant: 0.2, derriere: 0.37, haut: 0.935, rebond: 0.032, pousse: 0.92,
+    appui: 0.16, devant: 0.21, derriere: 0.503, haut: 0.935, rebond: 0.032, pousse: 0.92,
     cles: [[0.14, 0.48, 1.05, 0.4], [0.35, -0.1, 2.02, 0.12], [0.56, -1.02, 2.05, -0.25], [0.79, -1.2, 1.12, -0.2]],
   },
 ];
@@ -45,6 +46,9 @@ export function allure(sp) {
   return o;
 }
 
+// part du cycle où le pied est au sol (sp : part de sprint)
+export const partAppui = (sp) => mix(ALLURES[0].appui, ALLURES[1].appui, sp);
+
 // hauteur de la hanche (m) : au plus bas au milieu de l'appui, au plus haut au milieu de l'envol
 export function hauteurHanche(u, A) {
   return HANCHE * A.haut - A.rebond * Math.cos(4 * Math.PI * (u - A.appui * 0.46));
@@ -57,14 +61,12 @@ function pied(p, A) {
   const bras = inc > 0 ? POINTE : TALON;
   const y = CHEVILLE * Math.cos(inc) + bras * Math.sin(Math.abs(inc));
   // la semelle recule à vitesse constante avec le sol ; la cheville avance quand elle bascule sur la pointe
-  const z = mix(A.devant, -A.derriere, p) + (inc > 0 ? POINTE * (1 - Math.cos(inc)) + CHEVILLE * Math.sin(inc) : 0) * 0.6;
+  const z = mix(A.devant, -A.derriere, p) + (inc > 0 ? POINTE * (1 - Math.cos(inc)) + CHEVILLE * Math.sin(inc) : 0);
   return [inc, z, y];
 }
 
-// jambe à l'appui : angles dans le monde de la cuisse, genou, pied dans le monde
-function appui(p, A) {
-  const [inc, z, y] = pied(p, A);
-  const h = hauteurHanche(p * A.appui, A) - y;
+// deux segments : [cuisse (monde), genou] pour une cheville à z devant et h sous la hanche
+function plier(z, h) {
   // jambe presque tendue : extension adoucie, sinon le genou claque
   const L = CUISSE + JAMBE;
   const d1 = L * 0.9;
@@ -73,8 +75,13 @@ function appui(p, A) {
   const dir = Math.atan2(-z, h); // > 0 vers l'arrière
   const a = Math.acos(borne((CUISSE ** 2 + d * d - JAMBE ** 2) / (2 * CUISSE * d), -1, 1));
   const g = Math.PI - Math.acos(borne((CUISSE ** 2 + JAMBE ** 2 - d * d) / (2 * CUISSE * JAMBE), -1, 1));
-  const cuisse = dir - a;
-  const genou = g + BIAIS;
+  return [dir - a, g + BIAIS];
+}
+
+// jambe à l'appui : angles dans le monde de la cuisse, genou, pied dans le monde
+function appui(p, A) {
+  const [inc, z, y] = pied(p, A);
+  const [cuisse, genou] = plier(z, hauteurHanche(p * A.appui, A) - y);
   return [cuisse, genou, inc - cuisse - genou];
 }
 
@@ -146,6 +153,18 @@ export function poseCourse(ph, sp, lean, { gain = 1, plie = 1 } = {}, o = {}) {
   // le buste plie un peu à l'amorti, la tête hoche juste après
   o.torsoX = 0.03 + 0.025 * c2;
   o.nod = Math.cos(2 * (ph - 2 * Math.PI * milieu) - 0.7);
+  return o;
+}
+
+// Cheville du côté c ('L', 'R') pour les articulations T, dans le plan de la foulée (sans l'inclinaison du virage) :
+// y au-dessus des pieds du corps, z devant la racine, inc inclinaison du pied (> 0 : pointe en bas)
+export function cheville(T, c, o = {}) {
+  const a = T.lean + T[`thigh${c}`];
+  const b = a + T[`shin${c}`];
+  const h = HANCHE * T.sy;
+  o.y = T.bodyY * BODY_Y_K + h * Math.cos(T.lean) - (CUISSE * Math.cos(a) + TIBIA[0] * Math.cos(b) + TIBIA[1] * Math.sin(b)) * T.sy;
+  o.z = h * Math.sin(T.lean) - (CUISSE * Math.sin(a) + TIBIA[0] * Math.sin(b) - TIBIA[1] * Math.cos(b)) * T.sy;
+  o.inc = b + T[`foot${c}`];
   return o;
 }
 

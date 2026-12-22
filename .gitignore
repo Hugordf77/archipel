@@ -21,3 +21,9 @@ android/signature.p12
 
 # références visuelles (captures d'autres jeux) : à regarder, pas à versionner
 docs/direction/references/
+
+# Coque macOS (macos/LISEZMOI.md) : appli et image disque construites
+macos/sortie/
+
+# Python
+__pycache__/

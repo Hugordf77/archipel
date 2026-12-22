@@ -38,7 +38,8 @@ const _p = new THREE.Vector3();
 // Pose les articulations j sur le corps et les os. À pied (footPivot), le corps pivote sous le
 // pied intérieur (côté où il penche) au lieu du centre des pieds : ce pied ne s'enfonce pas.
 export function applyJoints(body, bones, j, liftCur = 0, footPivot = false) {
-  _e.set(j.lean, 0, j.bodyRoll);
+  // (bodyYaw : le corps tourné sur ses appuis, en avance sur le cap ; dérapage et demi-tour)
+  _e.set(j.lean, j.bodyYaw || 0, j.bodyRoll, 'YXZ');
   _q.setFromEuler(_e);
   // pivot P = (px, 0, 0) ; position = P − R·P, plus le rebond vertical
   const px = !footPivot ? 0 : j.bodyRoll < 0 ? FOOT_HALF_GAP : j.bodyRoll > 0 ? -FOOT_HALF_GAP : 0;
@@ -47,6 +48,7 @@ export function applyJoints(body, bones, j, liftCur = 0, footPivot = false) {
   // (bodyX, bodyZ : bassin porté au-dessus de la jambe d'appui, au repos ; repos.js)
   body.position.set(px * share - _p.x + (j.bodyX || 0), j.bodyY * BODY_Y_K - liftCur - _p.y, -_p.z + (j.bodyZ || 0));
   body.rotation.copy(_e);
+  _e.order = 'XYZ';
   body.scale.set(j.sx, j.sy, j.sx);
   bones[B.HIPS].rotation.set(0, (j.hipsY || 0) - j.torsoY * 0.4, j.hipsZ);
   bones[B.TORSO].rotation.set(j.torsoX, j.torsoY, j.torsoZ - j.hipsZ * 0.7);
@@ -58,10 +60,11 @@ export function applyJoints(body, bones, j, liftCur = 0, footPivot = false) {
   bones[B.ARM_R].rotation.set(j.armRX, 0, j.armRZ);
   bones[B.FORE_R].rotation.set(j.foreR, 0, 0);
   bones[B.HAND_R].rotation.set(j.wristRX, 0, j.wristRZ);
-  bones[B.THIGH_L].rotation.set(j.thighL, 0, -j.hipsZ);
+  // (ecart : jambes ouvertes, chute libre ; chutePose.js)
+  bones[B.THIGH_L].rotation.set(j.thighL, 0, -j.hipsZ - (j.ecart || 0));
   bones[B.SHIN_L].rotation.set(j.shinL, 0, 0);
   bones[B.FOOT_L].rotation.set(j.footL, 0, 0);
-  bones[B.THIGH_R].rotation.set(j.thighR, 0, -j.hipsZ);
+  bones[B.THIGH_R].rotation.set(j.thighR, 0, -j.hipsZ + (j.ecart || 0));
   bones[B.SHIN_R].rotation.set(j.shinR, 0, 0);
   bones[B.FOOT_R].rotation.set(j.footR, 0, 0);
 }
@@ -293,8 +296,8 @@ export function hipInBody(rig, side, out) {
 }
 
 // Amène la cheville en `ankle`, genou vers le cap `yaw`, pied tourné de `footYaw` et penché de `pitch` (talon levé
-// > 0) ; mélangé à la pose des os par w. Rend ce qui manque pour atteindre la cible (m).
-export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w) {
+// > 0) et roulé de `roll` ; mélangé à la pose des os par w. Rend ce qui manque pour atteindre la cible (m).
+export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w, roll = 0) {
   if (w <= 1e-4) return 0;
   const L = LEG[side];
   const bones = rig.bones;
@@ -326,7 +329,7 @@ export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w) {
   // pied à plat (ou talon levé) dans le repère du personnage
   boneToBody(rig, L.shin, _m1);
   _m1.decompose(_v1, _q2, _v2);
-  _q1.setFromEuler(_e.set(pitch, footYaw, 0, 'YXZ'));
+  _q1.setFromEuler(_e.set(pitch, footYaw, roll, 'YXZ'));
   _e.order = 'XYZ';
   bones[L.foot].quaternion.slerp(_q2.invert().multiply(_q1), w);
   return Math.max(0, D - LEG_LENGTH);

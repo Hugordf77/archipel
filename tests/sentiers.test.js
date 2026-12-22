@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { eauSous } from '../src/world/edition/eaux.js';
 import { SENTIERS, MASSIFS, sentierPres, massifEn, horsSentier, pasPermis, sentiersDuPlan, REPLAT, MONTEE } from '../src/world/chemins/sentiers.js';
 import { tracer, adoucir, entailler, decroiser } from '../src/world/chemins/traceur.js';
 import { COUCHE } from '../src/world/edition/terrain.js';
@@ -74,7 +75,9 @@ describe('sentiers du jeu', () => {
       for (let k = 1; k < n; k++) {
         const [x0, z0] = [s.pts[k * 3 - 3], s.pts[k * 3 - 2]];
         const [x, z, y] = [s.pts[k * 3], s.pts[k * 3 + 1], s.pts[k * 3 + 2]];
-        if (Math.abs(sol(x, z) - y) > 1.5) loin++;
+        // à gué, le sentier descend dans le vallon de la rivière (moins de 70 cm d'eau : tests/rivieres.test.js) ; pente tenue
+        const gue = !!eauSous(COUCHE.eaux, x, z, 45);
+        if (Math.abs(sol(x, z) - y) > (gue ? 4.5 : 1.5)) loin++;
         pire = Math.max(pire, Math.abs(sol(x, z) - sol(x0, z0)) / (Math.hypot(x - x0, z - z0) || 1));
       }
       expect([s.id, loin]).toEqual([s.id, 0]);

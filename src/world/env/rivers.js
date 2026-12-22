@@ -1,10 +1,13 @@
 // Eau douce des îles générées : rivières (rubans qui suivent leur niveau, donc des
 // cascades là où il chute), lacs (shader d'eau au niveau du lac), écume au pied des chutes.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U } from '../../core/globals.js';
 import { NOISE, CURVE, TOON, MRT_OUT, STYLE } from '../../render/shaders/chunks.js';
-import { waterMaterial } from './water.js';
+import { waterMaterial, planEau, WATER_PHYSICS } from './water.js';
+import { ruban } from './coursEau.js';
 
+// ancienne rivière : encore celle des rigoles des rues, et de l'ancienne eau (settings.eau = 0)
 const riverVert = /* glsl */ `
 ${CURVE}
 attribute vec2 aFlow; // x : distance le long du lit (m), y : pente (chute par mètre)
@@ -61,14 +64,7 @@ void main() {
 
 let riverMat = null;
 export function riverMaterial() {
-  riverMat ||= new THREE.ShaderMaterial({
-    name: 'riviere',
-    glslVersion: THREE.GLSL3,
-    uniforms: { ...U },
-    vertexShader: riverVert,
-    fragmentShader: riverFrag,
-    side: THREE.DoubleSide,
-  });
+  riverMat ||= waterMaterial({ waveAmp: WATER_PHYSICS.pondWaveAmplitude * 0.5, foam: 0.6, etang: true, cours: [riverVert, riverFrag] });
   return riverMat;
 }
 
@@ -89,48 +85,17 @@ export function rigoleMaterial() {
 
 // rubans de toutes les rivières d'une île (coordonnées locales à l'île)
 export function buildRivers(rivers) {
-  const pos = [];
-  const uv = [];
-  const flow = [];
-  const idx = [];
-  let v = 0;
-  for (const rv of rivers) {
-    const p = rv.pts;
+  const parts = [];
+  for (const { pts: p } of rivers) {
     const m = p.length / 4;
     if (m < 2) continue;
-    let dist = 0;
-    for (let i = 0; i < m; i++) {
-      const a = Math.max(0, i - 1);
-      const b = Math.min(m - 1, i + 1);
-      let tx = p[b * 4] - p[a * 4];
-      let tz = p[b * 4 + 1] - p[a * 4 + 1];
-      const tl = Math.hypot(tx, tz) || 1;
-      tx /= tl;
-      tz /= tl;
-      if (i > 0) dist += Math.hypot(p[i * 4] - p[(i - 1) * 4], p[i * 4 + 1] - p[(i - 1) * 4 + 1]);
-      const half = p[i * 4 + 3] * 0.5 + 0.35;
-      const drop = (p[a * 4 + 2] - p[b * 4 + 2]) / Math.max(0.5, tl);
-      const y = p[i * 4 + 2] + 0.02;
-      // à l'embouchure, le ruban plonge doucement sous la mer
-      for (const side of [-1, 1]) {
-        pos.push(p[i * 4] - tz * half * side, y, p[i * 4 + 1] + tx * half * side);
-        uv.push(side < 0 ? 0 : 1, 0);
-        flow.push(dist, drop);
-      }
-      if (i < m - 1) idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
-      v += 2;
-    }
+    const P = Array.from({ length: m }, (_, i) => [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]);
+    parts.push(ruban(P, P.map((_, i) => p[i * 4 + 3] / 2), { arrondi: false }));
   }
-  if (!v) return null;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2));
-  g.setIndex(idx);
-  g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, riverMaterial());
+  if (!parts.length) return null;
+  const mesh = planEau(parts.length > 1 ? mergeGeometries(parts) : parts[0], riverMaterial());
+  mesh.geometry.computeBoundingSphere();
   mesh.name = 'rivieres';
-  mesh.renderOrder = 2;
   return mesh;
 }
 
@@ -168,7 +133,7 @@ export function buildLake(lake, plan) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, waterMaterial({ level: lake.level, waveAmp: 0.025, foam: 0.85 }));
+  const mesh = planEau(g, waterMaterial({ level: lake.level, waveAmp: WATER_PHYSICS.pondWaveAmplitude, foam: 0.85, etang: true, maille: [s, 0] }));
   mesh.name = 'lac';
   return mesh;
 }

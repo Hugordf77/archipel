@@ -1,0 +1,58 @@
+# Appli macOS de l'Archipel (prototype) : construit le jeu web, l'emballe dans une fenêtre WKWebView (macos/) et produit une
+# image disque (.dmg) pour Apple Silicon et Intel, signée localement (pas de compte développeur Apple).
+#  - à la main (onglet Actions, « Run workflow ») : le .dmg est joint à l'exécution (artefact) ;
+#  - à la pose d'une étiquette mac-v* (ex. mac-v0.5.0-prototype) : publié en pré-version dans Releases.
+# Étiquette à part de celle d'Android (v*, apk.yml) : chaque appli se publie seule. Voir macos/LISEZMOI.md.
+name: Appli macOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['mac-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Jeu web (vite build)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/mac-v* ]]; then nom="${GITHUB_REF_NAME#mac-v}"; else nom="0.5.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "nom=$nom" >> "$GITHUB_OUTPUT"
+
+      - name: Appli et image disque
+        run: macos/construire.sh "${{ steps.version.outputs.nom }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archipel-macos-${{ steps.version.outputs.nom }}
+          path: macos/sortie/archipel-*.dmg
+
+      - name: Pré-version GitHub (étiquette mac-v*)
+        if: startsWith(github.ref, 'refs/tags/mac-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" macos/sortie/archipel-*.dmg \
+            --prerelease \
+            --title "Archipel ${{ steps.version.outputs.nom }} pour Mac" \
+            --notes-file macos/NOTES-VERSION.md

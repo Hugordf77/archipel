@@ -8,12 +8,13 @@
 //     gorge) et ne passe pas sous la berge (une digue en pente douce, là où le terrain est plus bas que l'eau).
 // Les berges se posent avant les lits : une rivière qui sort d'un lac perce la digue du lac.
 import { makeNoise, fbm } from '../../core/noise.js';
-import { boiteEau, PORTEE, POINTS_MAX } from './eauxDonnees.js';
+import { boiteEau, PORTEE, POINTS_MAX, EVASE } from './eauxDonnees.js';
 
 // versant : une pente douce près de l'eau (herbe), raide seulement loin d'elle ou au fond d'une gorge
-const talus = (e) => 0.05 + 0.3 * e + 0.005 * e * e + 200 * (e / PORTEE) ** 6;
+// f : raideur de la rive d'un cours naturel (1 ailleurs) ; elle ne compte que près de l'eau
+const talus = (e, f = 1) => 0.05 + 0.3 * e * (f + (1 - f) * Math.min(1, e / 60)) + 0.005 * e * e + 200 * (e / PORTEE) ** 6;
 const BERGE = 4; // m : largeur de la berge avant la pente de la digue
-const berge = (e) => (e < BERGE ? Math.min(0.2, talus(e)) : 0.2 - 0.5 * (e - BERGE));
+const berge = (e, f) => (e < BERGE ? Math.min(0.2, talus(e, f)) : 0.2 - 0.5 * (e - BERGE));
 const doux = (a, b, v) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -29,7 +30,12 @@ function rive(L) {
   for (let k = 0; k < ANGLES; k++) {
     const c = Math.cos((k / ANGLES) * TOUR);
     const s = Math.sin((k / ANGLES) * TOUR);
-    R[k] = L.r * Math.max(0.55, Math.min(1.38, 1 + 0.34 * fbm(n, c * 1.1 + 5, s * 1.1, 2) + 0.06 * fbm(n, c * 3 - 3, s * 3 + 9, 2)));
+    R[k] = L.r * Math.max(0.55, Math.min(1.38, 1 + 0.42 * fbm(n, c * 1.1 + 5, s * 1.1, 1) + 0.07 * fbm(n, c * 3 - 3, s * 3 + 9, 2)));
+  }
+  // rive ronde : le bruit, lu sur un cercle, ferait des pointes
+  for (let t = 0; t < 14; t++) {
+    const a = R.slice(0, ANGLES);
+    for (let k = 0; k < ANGLES; k++) R[k] = (a[(k + ANGLES - 4) % ANGLES] + 2 * a[k] + a[(k + 4) % ANGLES]) / 4;
   }
   R[ANGLES] = R[0];
   return R;
@@ -52,8 +58,9 @@ function preparerCours(e) {
   const long = cumul[n - 1] || 1;
   // demi-largeur : étroit à la source, sa pleine largeur aux deux tiers du cours
   const demi = Float64Array.from(P, (_, k) => (e.l / 2) * (e.plein ? 1 : 0.45 + 0.55 * doux(0, 0.65, cumul[k] / long)));
+  const nature = e.l0 ? naturel(e, P, cumul, demi) : null;
   const pas = Math.max(16, e.l / 2);
-  const p = { P, demi, cumul, long, n, pas, loin: new Map(), pres: new Map() };
+  const p = { P, demi, nature, cumul, long, n, pas, loin: new Map(), pres: new Map() };
   const ranger = (index, maille, k, m) => {
     const [a, b] = [P[k], P[k + 1]];
     const i0 = Math.floor((Math.min(a[0], b[0]) - m) / maille);
@@ -86,6 +93,39 @@ function preparerCours(e) {
   return p;
 }
 
+// Cours naturel : largeur qui grandit avec le débit, inégale d'un endroit à l'autre, évasée à la mer (demi, modifié) ;
+// courbe : virage en chaque point (−1 à 1, positif vers la gauche) ; creux : seuils et mouilles (part de la profondeur)
+function naturel(e, P, cumul, demi) {
+  const n = P.length;
+  const long = cumul[n - 1] || 1;
+  const nz = makeNoise([...e.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 0x811c9dc5) >>> 0);
+  const courbe = new Float32Array(n);
+  const creux = new Float32Array(n);
+  let cote = n - 1;
+  while (cote > 0 && P[cote][2] < 0.06) cote--;
+  const mer = P[n - 1][2] < 0;
+  for (let k = 0; k < n; k++) {
+    const s = cumul[k];
+    const l = e.plein ? e.l0 + (e.l - e.l0) * (s / long) : e.l0 + (e.l - e.l0) * (s / long) ** 0.7;
+    const v = 1 + 0.55 * fbm(nz, s / (e.l * 5), 3.7, 2) + 0.3 * fbm(nz, s / (e.l * 1.3), 9.1, 2);
+    demi[k] = (l / 2) * Math.max(0.6, Math.min(1.5, v)) * (mer ? 1 + (EVASE / 1.5 - 1) * doux(-4.5 * e.l, 1.2 * e.l, s - cumul[cote]) : 1);
+    creux[k] = Math.max(0.35, 0.72 + 0.75 * fbm(nz, s / (e.l * 4), 21.3, 2));
+    for (const [x, z] of e.gues || []) {
+      const g = 1 - doux(e.l * 0.4 + 4, e.l * 1.2 + 14, Math.hypot(P[k][0] - x, P[k][1] - z));
+      if (g > 0) creux[k] += (Math.min(creux[k], 0.42 / e.p) - creux[k]) * g;
+    }
+    // virage lu sur trois largeurs : le petit tremblé du tracé ne compte pas
+    let a = k;
+    let b = k;
+    while (a > 0 && s - cumul[a] < e.l * 1.5) a--;
+    while (b < n - 1 && cumul[b] - s < e.l * 1.5) b++;
+    const [ux, uz, vx, vz] = [P[k][0] - P[a][0], P[k][1] - P[a][1], P[b][0] - P[k][0], P[b][1] - P[k][1]];
+    const q = Math.hypot(ux, uz) * Math.hypot(vx, vz);
+    courbe[k] = q > 1e-6 ? Math.max(-1, Math.min(1, ((ux * vz - uz * vx) / q) * 1.6)) : 0;
+  }
+  return { courbe, creux };
+}
+
 // calculs gardés par objet eau (jamais modifié)
 const prets = new WeakMap();
 function preparer(e) {
@@ -98,9 +138,13 @@ function preparer(e) {
   return p;
 }
 
-// Mesure d'une eau en un point : S.e (distance à la rive), S.lvl (niveau), S.lit (sol du fond) ; faux si trop loin
-const S = { e: 0, lvl: 0, lit: 0 };
+// Mesure d'une eau en un point : S.e (distance à la rive), S.lvl (niveau), S.lit (sol du fond), S.f (raideur de
+// la rive), S.w (part du versant : un cours naturel ne taille que sa vallée, le relief d'origine reprend ensuite) ; faux
+// si trop loin
+const S = { e: 0, lvl: 0, lit: 0, f: 1, w: 1 };
 function mesurer(q, p, x, z, pres) {
+  S.f = 1;
+  S.w = 1;
   if (q.t === 'lac') {
     const dx = x - q.x;
     const dz = z - q.z;
@@ -149,6 +193,23 @@ function mesurer(q, p, x, z, pres) {
   if (best >= (pres ? BERGE + 2 : PORTEE)) return false;
   S.e = best;
   S.lvl = P[bk][2] + (P[bk + 1][2] - P[bk][2]) * bt;
+  const { nature } = p;
+  if (nature) {
+    // dehors du virage (1) : rive rongée, raide, eau profonde ; dedans (−1) : grève en pente douce
+    const [a, b] = [P[bk], P[bk + 1]];
+    const cote = Math.sign((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]));
+    const v = -cote * (nature.courbe[bk] + (nature.courbe[bk + 1] - nature.courbe[bk]) * bt);
+    S.f = v > 0 ? 0.6 + 1.5 * v : 0.6 + 0.42 * v;
+    const larg = q.l * 0.5;
+    S.w = 1 - doux(6 + larg * 0.7, 26 + larg * 2.4, best);
+    if (best < 0) {
+      const h = demi[bk] + (demi[bk + 1] - demi[bk]) * bt;
+      const c = Math.min(1, 1 + best / h);
+      const m = nature.creux[bk] + (nature.creux[bk + 1] - nature.creux[bk]) * bt;
+      S.lit = S.lvl - q.p * Math.max(0.12, m) * Math.min(1, 0.3 + (1.4 * h) / q.l) * (1 - c ** (v > 0 ? 2 + 2.5 * v : 2 + 0.7 * v)) * (1 + 0.75 * v * c);
+    }
+    return true;
+  }
   if (best < 0) {
     const h = demi[bk] + (demi[bk + 1] - demi[bk]) * bt;
     const c = 1 + best / h; // 0 au milieu, 1 à la rive
@@ -175,9 +236,16 @@ export function solEaux(eaux, x, z, h, { pres = false, digue = 0, marge = 0, par
     if (S.e < 0) lit = Math.min(lit, S.lit);
     else if (S.e < marge) lit = Math.min(lit, S.lvl - 0.4);
     else {
-      haut = Math.min(haut, S.lvl + talus(S.e));
+      const t = S.lvl + talus(S.e, S.f);
+      if (S.w > 0) haut = Math.min(haut, S.w === 1 ? t : h + (Math.min(h, t) - h) * S.w);
       // près du niveau de la mer, la digue s'efface : l'embouchure reste ouverte
-      if (digue !== Infinity) bas = Math.max(bas, S.lvl + berge(S.e) - 3 * (1 - doux(0.05, 0.5, S.lvl)) - digue);
+      // cours naturel : pas de digue en mer, son embouchure reste un chenal
+      // et là où ce plan est sous la mer (fond de l'île voisine), rien à retenir : la terre est dans un autre plan
+      const t2 = q.l0 ? doux(-3, -0.5, h) : doux(-9, -4, h);
+      if (digue !== Infinity && t2 > 0 && !(q.l0 && S.lvl < 0.1)) {
+        const d = S.lvl + berge(S.e, S.f) - 3 * (1 - doux(0.05, 0.5, S.lvl)) - digue;
+        bas = Math.max(bas, t2 < 1 ? h + (d - h) * t2 : d);
+      }
     }
   }
   let y = h < bas ? bas : h;

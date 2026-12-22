@@ -325,6 +325,7 @@ describe('grimpe aux arbres : pose sur le tronc', () => {
     const none = new THREE.Vector3();
     // script : [durée (s), intention] — élan, saut vers le palmier, accroche en l'air, puis grimpe
     const script = [
+      [1.0, { move: none }], // debout d'abord, comme en jeu (repos.js plie un peu les genoux)
       [0.3, { move: fwd }],
       [1 / hz, { move: fwd, jump: true, jumpHeld: true }],
       [0.6, { move: fwd, jumpHeld: true }],
@@ -343,6 +344,7 @@ describe('grimpe aux arbres : pose sur le tronc', () => {
     let worst = 0;
     let worstKey = '';
     let worstBone = 0;
+    let worstCourse = 0;
     let worstSpin = 0;
     let climbT = 0;
     let gapWorst = 0;
@@ -383,7 +385,9 @@ describe('grimpe aux arbres : pose sur le tronc', () => {
         worstSpin = Math.max(worstSpin, Math.abs(c.spinCur - prevSpin));
         prevSpin = c.spinCur;
         c.bones.forEach((b, n) => {
-          if (!first) worstBone = Math.max(worstBone, b.quaternion.angleTo(q[n]));
+          const saut = first ? 0 : b.quaternion.angleTo(q[n]);
+          if (!states.has('CLIMB')) worstCourse = Math.max(worstCourse, saut);
+          else worstBone = Math.max(worstBone, saut);
           q[n].copy(b.quaternion);
         });
       }
@@ -396,6 +400,8 @@ describe('grimpe aux arbres : pose sur le tronc', () => {
     expect(gapWorst).toBeLessThanOrEqual(0.015);
     expect(worst, worstKey).toBeLessThan(0.15);
     expect(worstBone).toBeLessThan(0.15);
+    // élan avant l'accroche : le genou se replie vite après la poussée (pied planté : pasPoses.js), ≈ 23 rad/s
+    expect(worstCourse).toBeLessThan(0.2);
     expect(worstSpin).toBeLessThan(0.15);
   });
 });

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { waterDepth } from './navigation.js';
+import { waterSurfaceAt } from './env/water.js';
 import { ARCHIPEL } from './archipel.js';
 import { hashString, mulberry32 } from '../core/random.js';
 import { marineMesh } from '../models/objets/index.js';
@@ -73,7 +74,8 @@ export class MarineManager {
         rec.obj.position.z = rec.z + Math.cos(phase * 0.7) * 1.5;
         rec.obj.rotation.y += dt * (0.15 + wind * 0.03);
       } else if (DRIFTING.has(rec.type)) {
-        rec.obj.position.y = rec.baseY + Math.sin(this.t * 1.7 + rec.phase) * (storm ? 0.09 : 0.04);
+        // de près, posé sur la vague dessinée
+        if (Math.hypot(rec.x - px, rec.z - pz) < 250) rec.obj.position.y = rec.baseY + waterSurfaceAt(rec.x, rec.z, waterDepth(rec.x, rec.z));
         rec.obj.rotation.z = Math.sin(this.t * 1.3 + rec.phase) * (storm ? 0.09 : 0.035);
       }
     }
