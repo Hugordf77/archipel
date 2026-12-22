@@ -3,11 +3,11 @@
 import { mulberry32, weighted } from '../../../core/random.js';
 import { Z } from './zones.js';
 
-export const SPECIES = ['mouton', 'chevre', 'vache', 'lapin', 'cerf', 'renard', 'herisson', 'ecureuil', 'tortue', 'crabe', 'mouette', 'perroquet', 'flamant', 'canard', 'grenouille', 'poisson', 'papillon', 'abeille', 'luciole', 'phoque', 'pingouin', 'lezard', 'escargot'];
+export const SPECIES = ['mouton', 'chevre', 'vache', 'lapin', 'cerf', 'renard', 'herisson', 'ecureuil', 'tortue', 'crabe', 'mouette', 'perroquet', 'flamant', 'canard', 'grenouille', 'poisson', 'papillon', 'abeille', 'luciole', 'phoque', 'pingouin', 'lezard', 'escargot', 'cochon'];
 export const SPECIES_LABEL = {
   mouton: 'Mouton', chevre: 'Chèvre', vache: 'Vache', lapin: 'Lapin', cerf: 'Cerf', renard: 'Renard', herisson: 'Hérisson', ecureuil: 'Écureuil',
   tortue: 'Tortue', crabe: 'Crabe', mouette: 'Mouette', perroquet: 'Perroquet', flamant: 'Flamant rose', canard: 'Canard', grenouille: 'Grenouille',
-  poisson: 'Poisson', papillon: 'Papillon', abeille: 'Abeille', luciole: 'Luciole', phoque: 'Phoque', pingouin: 'Pingouin', lezard: 'Lézard', escargot: 'Escargot géant',
+  poisson: 'Poisson', papillon: 'Papillon', abeille: 'Abeille', luciole: 'Luciole', phoque: 'Phoque', pingouin: 'Pingouin', lezard: 'Lézard', escargot: 'Escargot géant', cochon: 'Cochon',
 };
 
 // [espèce, poids, taille de groupe min, max, biomes autorisés (null = tous)]

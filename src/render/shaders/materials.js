@@ -170,6 +170,14 @@ vec4 pliJointure(float p, float c, vec3 pos, vec3 nor) {
   return vec4(dot(pos - J.xyz, ax), dot(nor, dedans), dot(nor, cote), flex);
 }
 #endif
+#ifdef COQUES
+// fourrure : la peau répétée en couches, de plus en plus loin (aCoque : 0 peau, 1 pointe des poils)
+attribute float aCoque;
+uniform float uPoil; // longueur des poils (m)
+varying float vCoque;
+varying vec3 vPosPoil; // au repos : la fourrure suit la bête
+varying vec3 vNorPoil;
+#endif
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying vec3 vColor;
@@ -177,6 +185,13 @@ varying float vViewDist;
 void main() {
   vec3 transformed = position;
   vec3 objectNormal = normal;
+  #ifdef COQUES
+  vCoque = aCoque;
+  vPosPoil = position;
+  vNorPoil = normal;
+  transformed += normal * (aCoque * uPoil);
+  transformed.y -= aCoque * aCoque * uPoil * 0.22; // le poids de la laine
+  #endif
   #ifdef FENTES
   bougerVisage(transformed, objectNormal);
   #endif
@@ -490,6 +505,18 @@ uniform float uJour;
 #ifdef CARTES_PBR
 uniform sampler2D uCarteLumiere;
 #endif
+#ifdef CARTES_ROBE
+// animal à robe : part de la tache, clarté du poil dans la tache, longueur du duvet
+uniform sampler2D uCarteRobe;
+uniform vec3 uRobe;
+#endif
+#ifdef COQUES
+// matière de laine faite brin par brin sous Blender (scripts/modeles/animaux/blender/laine.py) : normale, clarté, hauteur
+uniform sampler2D uLaine;
+varying float vCoque;
+varying vec3 vPosPoil;
+varying vec3 vNorPoil;
+#endif
 #ifdef CARTES
 uniform float uTime;
 varying vec2 vUv;
@@ -526,7 +553,12 @@ vec3 reliefCarte(vec3 N, vec3 P, vec2 uv) {
   vec3 B = px * ux.y + py * uy.y;
   float k = max(dot(T, T), dot(B, B));
   if (k < 1e-20) return N;
+  #ifdef COQUES
+  vec3 r = vec3(texture(uLaine, uv).xy * 2.0 - 1.0, 0.0);
+  r.z = sqrt(max(0.0, 1.0 - dot(r.xy, r.xy)));
+  #else
   vec3 r = texture(uCarteRelief, uv).xyz * 2.0 - 1.0;
+  #endif
   #ifdef CARTES_PERSO
   r.y = -r.y; // glTF : le vert monte, v descend
   #endif
@@ -903,6 +935,20 @@ void main() {
   vec2 fenteB = bordsBouche(clamp(uB, -1.0, 1.0));
   if (abs(uB) < 1.0 && pV.y < fenteB.x && pV.y > fenteB.y) discard;
   #endif
+  #ifdef COQUES
+  // une seule projection, sur l'axe le plus de face (limite brouillée) ; la même dans mouton.py, projection()
+  vec3 wL = abs(normalize(vNorPoil)) + 0.2 * sin(vPosPoil.yzx * vec3(61.0, 53.0, 67.0) + vPosPoil.zxy * vec3(47.0, 71.0, 43.0));
+  vec3 gxL = dFdx(vPosPoil);
+  vec3 gyL = dFdy(vPosPoil);
+  vec2 uvL, dxL, dyL;
+  if (wL.x > wL.y && wL.x > wL.z) { uvL = vPosPoil.zy; dxL = gxL.zy; dyL = gyL.zy; }
+  else if (wL.y > wL.z) { uvL = vPosPoil.xz; dxL = gxL.xz; dyL = gyL.xz; }
+  else { uvL = vPosPoil.xy; dxL = gxL.xy; dyL = gyL.xy; }
+  uvL /= 0.11;
+  vec4 laineC = textureGrad(uLaine, uvL, dxL / 0.11, dyL / 0.11);
+  float longL = texture(uCarteRobe, vUv).b;
+  if (laineC.a * longL < vCoque) discard; // aucun brin à cette hauteur
+  #endif
   vec3 N = normalize(vNormalW);
   #ifdef DOUBLE_SIDED
   if (!gl_FrontFacing) N = -N;
@@ -911,7 +957,24 @@ void main() {
   vec3 albedo = uColor * vColor;
   #ifdef CARTES
   vec3 masqueC = texture(uCarteMasques, vUv).rgb;
-  #ifdef CARTES_PBR
+  #ifdef CARTES_ROBE
+  // masques en occlusion, rugosité, métal ; la tache prend la teinte de la robe, poil à poil
+  vec3 robeC = texture(uCarteRobe, vUv).rgb;
+  #ifdef COQUES
+  robeC = vec3(1.0, laineC.b, 0.0);
+  masqueC = vec3(mix(1.0, masqueC.r, 0.6), 0.9, 0.0);
+  #endif
+  vec3 poilC = mix(texture(uCarteCouleur, vUv).rgb, uRobe * mix(1.0, robeC.g * 2.0, 0.8), robeC.r);
+  // entre valeurs d'affichage et linéaires, un peu désaturé : l'étalonnage du jeu pousse déjà le rose et le brun
+  poilC = pow(poilC, vec3(1.45, 1.42, 1.32));
+  albedo *= mix(vec3(dot(poilC, vec3(0.3, 0.59, 0.11))), poilC, 0.8) * mix(0.6, 1.0, masqueC.r);
+  matSpec = mix(0.3, 1.0, masqueC.r);
+  #ifdef COQUES
+  // pied des poils dans l'ombre des boucles ; blanc retenu, sinon le plein soleil efface le relief
+  albedo *= 0.93 * mix(vec3(0.6, 0.55, 0.52), vec3(1.0), smoothstep(0.12, 0.72, vCoque / max(longL, 0.1)));
+  matSpec *= 0.3;
+  #endif
+  #elif defined(CARTES_PBR)
   // épée : masques en occlusion, rugosité, métal (comme dans le glTF)
   // bois (ni métal, ni cuir ou ambre plus lisses) : éclairci, ses creux restent lisibles à la distance de jeu
   float boisC = (1.0 - masqueC.b) * smoothstep(0.56, 0.68, masqueC.g);
@@ -922,7 +985,11 @@ void main() {
   albedo *= texture(uCarteCouleur, vUv).rgb * mix(0.42, 1.0, masqueC.b);
   matSpec = masqueC.b * 0.7; // le fond des fissures ne renvoie pas le ciel
   #endif
+  #ifdef COQUES
+  N = normalize(mix(N, reliefCarte(N, vWorldPos, uvL), 0.55));
+  #else
   N = reliefCarte(N, vWorldPos, vUv);
+  #endif
   #endif
   #ifdef CARTES_PERSO
   // place + 2 en largeur : étoffe que couvrait une autre pièce à la cuisson, sans relief ni ombres cuites
@@ -1616,7 +1683,7 @@ void main() {
   #endif
   // rendu réaliste : rugosité et métal du matériau (uRough, uMetal), puis par matière
   matMetal = uMetal;
-  #ifdef CARTES_PBR
+  #if defined(CARTES_PBR) || defined(CARTES_ROBE)
   matRough = masqueC.g * mix(1.0, 0.5, masqueC.b);
   matMetal = masqueC.b;
   matNeige = 0.0;
@@ -1777,6 +1844,7 @@ void main() {
   col += lumiereStyle(uSunColor) * eclatC * 0.75 * mix(0.4, 1.0, sh) * mix(1.0, 0.35, uNight);
   // lueur propre (cœur de l'ambre), un peu plus vive la nuit
   col += lumiereStyle(texture(uCarteLumiere, vUv).rgb * mix(0.8, 1.3, uNight));
+  #elif defined(CARTES_ROBE)
   #elif defined(CARTES)
   // runes et yeux : cœur jaune, bords orange, halo sur la pierre ; respiration lente, plus vive la nuit
   float braise = (0.9 + 0.1 * sin(uTime * 0.9)) * mix(0.85, 1.0, uNight);
@@ -1864,7 +1932,8 @@ export function toonMaterial(opts = {}) {
     // matières réalistes (attribut aMat, render/builder.js MATIERES ; photos de render/textures.js)
     matieres = false,
     // modèle sculpté à textures cuites (CARTES) : { couleur, relief, masques }, textures sans espace colorimétrique ;
-    // avec « lumiere » en plus (CARTES_PBR), les masques sont occlusion, rugosité et métal
+    // avec « lumiere » en plus (CARTES_PBR), les masques sont occlusion, rugosité et métal ; de même avec « robe » (CARTES_ROBE,
+    // entities/fauna/BetesModeles.js), dont la teinte des taches est uRobe ; « laine » en plus : couches de fourrure (COQUES)
     cartes = null,
     // joueur à textures cuites (CARTES_PERSO, entities/character/persoModele.js) : { couleur, relief, masques } ; brins : reflets
     // le long des mèches (BRINS_CUITS)
@@ -1897,6 +1966,8 @@ export function toonMaterial(opts = {}) {
   if (matieres) defines.MATIERES = '';
   if (cartes) defines.CARTES = '';
   if (cartes?.lumiere) defines.CARTES_PBR = '';
+  if (cartes?.robe) defines.CARTES_ROBE = '';
+  if (cartes?.laine) defines.COQUES = '';
   if (cartesPerso) defines.CARTES_PERSO = '';
   if (brins) defines.BRINS_CUITS = '';
   const texM = matieres ? matieresTextures() : null;
@@ -1953,6 +2024,14 @@ export function toonMaterial(opts = {}) {
     mat.uniforms.uCarteMasques = { value: atlas.masques };
     if (cartesPerso) mat.uniforms.uJour = { value: 0 };
     if (cartes?.lumiere) mat.uniforms.uCarteLumiere = { value: cartes.lumiere };
+    if (cartes?.robe) {
+      mat.uniforms.uCarteRobe = { value: cartes.robe };
+      mat.uniforms.uRobe = { value: new THREE.Color(1, 1, 1) };
+    }
+    if (cartes?.laine) {
+      mat.uniforms.uLaine = { value: cartes.laine };
+      mat.uniforms.uPoil = { value: 0.026 };
+    }
   }
   if (texM) {
     mat.uniforms.uMatCouleur = { value: texM.couleur };

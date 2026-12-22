@@ -100,6 +100,7 @@ import animaux_albatros from './animaux/albatros/index.js';
 import animaux_canard from './animaux/canard/index.js';
 import animaux_cerf from './animaux/cerf/index.js';
 import animaux_chevre from './animaux/chevre/index.js';
+import animaux_cochon from './animaux/cochon/index.js';
 import animaux_crabe from './animaux/crabe/index.js';
 import animaux_ecureuil from './animaux/ecureuil/index.js';
 import animaux_escargot from './animaux/escargot/index.js';
@@ -243,6 +244,7 @@ export const FICHES = [
   ...avec(animaux_canard, 'src/models/animaux/canard/index.js'),
   ...avec(animaux_cerf, 'src/models/animaux/cerf/index.js'),
   ...avec(animaux_chevre, 'src/models/animaux/chevre/index.js'),
+  ...avec(animaux_cochon, 'src/models/animaux/cochon/index.js'),
   ...avec(animaux_crabe, 'src/models/animaux/crabe/index.js'),
   ...avec(animaux_ecureuil, 'src/models/animaux/ecureuil/index.js'),
   ...avec(animaux_escargot, 'src/models/animaux/escargot/index.js'),

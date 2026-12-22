@@ -1,4 +1,4 @@
-// Faune des îles générées : 23 espèces dessinées par pièces instanciées (une
+// Faune des îles générées : 24 espèces dessinées par pièces instanciées (une
 // géométrie par pièce, un appel de dessin par pièce et par espèce). Comportements
 // simples et paisibles : errer, brouter, s'écarter du joueur, dormir, voler, nager.
 // Coordonnées absolues (les maillages vivent dans le groupe racine du monde).
@@ -10,6 +10,7 @@ import { mulberry32 } from '../../core/random.js';
 import { SPECIES_LABEL } from '../../world/islands/gen/spawns.js';
 import { SPECIES } from '../../models/animaux/index.js';
 import { MAT } from '../../models/kit/materials.js';
+import { Betes } from './BetesModeles.js';
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -33,6 +34,8 @@ export class IslandFauna {
     this._s = new THREE.Vector3();
     this.hearts = [];
     this.t = 0;
+    // de près, vaches, moutons et cochons prennent leur modèle sculpté ; au loin, ou tant qu'il charge, les pièces instanciées
+    this.betes = new Betes({ root: this.root, sol: (x, z) => game.islands.heightAt(x, z) });
   }
 
   kind(sp) {
@@ -135,6 +138,7 @@ export class IslandFauna {
 
   update(dt, player) {
     this.t += dt;
+    this.betes.debut();
     const night = U.uNight.value > 0.55;
     const P = player.pos;
     for (const k of this.kinds.values()) {
@@ -149,8 +153,9 @@ export class IslandFauna {
       const full = dist < 80;
       // simplifié au loin : un pas de simulation sur quatre
       if (full || ((this.t * 60) | 0) % 4 === 0) this.behave(an, full ? dt : dt * 4, dist, dx, dz, night);
-      this.draw(an, full, dist);
+      if (!this.betes.montrer(an, dt, dist, P)) this.draw(an, full, dist);
     }
+    this.betes.fin();
     for (const k of this.kinds.values()) {
       for (const set of k.low ? [k, k.low] : [k]) {
         for (const im of set.meshes) {

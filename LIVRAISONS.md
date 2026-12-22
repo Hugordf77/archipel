@@ -399,6 +399,37 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - **Limites** : on ne peut pas le blesser ; on ne l'escalade pas ; couleur en 3 072 px, relief et masques en 2 048 px
   (environ 90 Mo de mémoire graphique), pas essayé sur téléphone ; rendus de présentation Blender (étape 7) non faits.
 
+### Vache (sculptée sous Blender, 22/12/2026)
+
+- **But** : premier animal refait. Même dessin que ANI-003 (robe tachée, collier bleu, cloche, corps rond, pattes courtes),
+  style cartoon gardé, plus crédible de près : poil, mufle, yeux tout noirs sans cils, cornes et toupet.
+- **Fabrication** : `scripts/modeles/vache/blender/` ; `jeu.sh tout` refait tout (`construit.sh` maillages, `peinture.sh`
+  textures et planche, `jeu.py` squelette de 27 os et export). Sorties de travail dans `captures/blender/vache/`.
+- **Fichiers du jeu** : `public/modeles/vache/` (3,6 Mo) : `vache.glb` (`vache_pres` 23 520 triangles, `vache_loin` 5 199) et
+  quatre textures ; `robe.webp` dit où va la teinte de la robe (brune, noire, rouge).
+- **En jeu** : `src/entities/fauna/BetesModeles.js` (affichage : détaillée à moins de 13 m, légère jusqu'à 62 m, pièces
+  d'origine au-delà ou pendant le chargement ; 12 bêtes à squelette au plus) et `betesLogique.js` (réglages par espèce, pas à quatre temps,
+  broutage, rumination, regard vers le joueur, oreilles, queue, paupières, sommeil, caresse). Le comportement reste dans
+  `islandFauna.js` ; matériau : `CARTES_ROBE` dans `materials.js`.
+- **Vérifier** : `tests/betes.test.js` ; en jeu, `__ile.tp(-40, -524)` (quatre vaches, trois robes).
+
+### Mouton et cochon (sculptés sous Blender, 22/12/2026)
+
+- **But** : suite des animaux refaits. Mouton ANI-001 : même dessin, plus crédible, avec une vraie fourrure. Cochon ANI-029 :
+  nouvelle espèce, franchement cartoon (corps en boule, grosse tête, groin en bouton, sourire, queue en tire-bouchon).
+- **Fabrication** : `scripts/modeles/animaux/blender/` (outils communs aux bêtes, dont la vache). Dans l'ordre :
+  `construit.sh <animal>`, `laine.sh` (mouton seulement), `peinture.sh <animal> <teinte>`, `jeu.sh <animal>`. Volumes, squelette
+  et poids dans `mouton.py` et `cochon.py`. Sorties de travail : `captures/blender/<animal>/`.
+- **Laine** : `laine.py` fait pousser 32 552 brins bouclés dans Blender sur un carré de 11 cm qui se raccorde, et en tire
+  `laine.webp` (relief, clarté, hauteur). Le jeu répète la peau de laine (`bete_poil`, 4 399 triangles) en couches de plus en
+  plus hautes et ne garde que les points où un brin existe (`COQUES`, `materials.js`) : 18 couches à moins de 7 m, 9 jusqu'à
+  24 m, aucune au-delà (laine peinte).
+- **Fichiers du jeu** : `public/modeles/mouton/` (4,8 Mo) et `public/modeles/cochon/` (2 Mo).
+- **Troupeau** : cinq cochons sur un pré plat à 143 m du départ (`faune` et `pres` de la Grande Île, `archipel.js`).
+- **Limites** : quand le mouton broute, la laine de la nuque s'étire et paraît peignée ; pas essayé sur téléphone.
+- **Vérifier** : `tests/betes.test.js`, `tests/zones/troupeaux.test.js` ; en jeu, `__ile.tp(-118, -496)` (cochons) et
+  `__ile.tp(466, -773)` (moutons).
+
 ### PNJ (fabrication et personnalisation des habitants)
 
 - **Chantier** : peupler les villes de PNJ de la famille du héros, à partir d'un génome déterministe, avec une
@@ -1001,6 +1032,11 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 
 ## État courant (30/11/2026)
 
+- **Mouton et cochon** (22/12) : voir « Mouton et cochon (sculptés sous Blender) ». Six moutons en fourrure : 58 à
+  60 images/s, 60 sans la fourrure. Près des cochons : même cadence avec et sans eux. Suite complète : 975 réussis, 12 échecs, les
+  mêmes qu'avant (liste ci-dessous). Disque de l'ordinateur presque plein (1,8 Go) ; `captures/` en occupe 7,7 Go.
+- **Vache refaite** (22/12) : voir « Vache (sculptée sous Blender) ». Cadence près du troupeau : 53 images/s avec
+  ou sans elle. Suite complète : 961 réussis, 12 échecs, les mêmes qu'avant (liste ci-dessous). Suite : les autres animaux.
 - **Montagnes, sentiers, terre et clarté** (22/12, non commité) : voir « Montagnes du fleuve et sentiers ».
   - Image éclaircie (« tout est trop sombre ») : `REALISTE` de `Pipeline.js`, exposition de jour 0,85 → 1,12, ciel 0,7 → 0,88,
     lumière du sol 2,2 → 2,85. Contrôlé à 10 h, midi, soir, nuit et sur la neige : aucun blanc brûlé.

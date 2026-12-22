@@ -108,20 +108,21 @@ const ILES_PX = [
     // sans plateau elle faisait une levée de 66 m dans la prairie (tracé d'origine : production/fiches/
     // ZONE-ILE-VERTE.json#plan_plateau_vente.montee.points)
     // troupeaux posés à la main (repère de l'île, m ; gen/spawns.js, poserTroupeaux) : moutons ANI-001 sur
-    // le haut du Plateau venté, vaches ANI-003 sur la Côte aux villages et au bord du Lac céleste. Chacun
+    // le haut du Plateau venté, vaches ANI-003 sur la Côte aux villages et au bord du Lac céleste, cochons ANI-029 près du départ. Chacun
     // sur un pré (prairie ou fleurs, pente ≤ 0,22) sans arbre, rocher ni buisson dans son rayon
     // d'errance r, loin de l'eau, de la côte, des lieux, de la corniche et des bords de section
     // (tests/zones/troupeaux.test.js) ; robes : robe de chaque bête, dans l'ordre (mouton : 0 crème,
-    // 1 blanc, 2 noir ; vache : 0 pie brune, 1 pie noire, 2 pie rouge)
+    // 1 blanc, 2 noir ; vache : 0 pie brune, 1 pie noire, 2 pie rouge ; cochon : 0 rose, 1 pie noire, 2 roux)
     faune: [
       { sp: 'mouton', x: 472, z: 384, count: 6, r: 10, robes: [1, 0, 1, 1, 0, 2], nom: 'Moutons de la Corniche' },
       { sp: 'mouton', x: 688, z: 280, count: 5, r: 10, robes: [0, 1, 1, 0, 1], nom: 'Moutons du Large' },
       { sp: 'vache', x: -28, z: 632, count: 4, r: 12, robes: [0, 1, 2, 0], nom: 'Vaches de la Côte' },
       { sp: 'vache', x: -192, z: 744, count: 3, r: 12, robes: [1, 2, 0], nom: 'Vaches du Bocage' },
       { sp: 'vache', x: 672, z: -224, count: 3, r: 12, robes: [2, 0, 1], nom: 'Vaches du Lac céleste' },
+      { sp: 'cochon', x: -116, z: 660, count: 5, r: 10, robes: [0, 1, 0, 2, 0], nom: 'Cochons de la Côte' },
     ],
     // prés dégagés [x, z, rayon] : ni arbre, ni buisson, ni rocher tirés (gen/flora.js) ; un par troupeau (r + 2 m)
-    pres: [[472, 384, 12], [688, 280, 12], [-28, 632, 14], [-192, 744, 14], [672, -224, 14]],
+    pres: [[472, 384, 12], [688, 280, 12], [-28, 632, 14], [-192, 744, 14], [672, -224, 14], [-116, 660, 12]],
   },
   {
     id: 'ruines-gelees', name: 'Les Ruines gelées', zone: 'ruines-gelees', biome: 'glace', base: { h: 14, larg: 160 }, plage: 12, falaise: 0.45,

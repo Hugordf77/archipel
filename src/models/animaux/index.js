@@ -1,5 +1,5 @@
-// Animaux : API que le jeu importe. SPECIES réunit les 23 espèces de la faune des îles (ANI-001 à
-// ANI-023), une par dossier, dans l'ordre du registre. Chaque pièce d'une espèce :
+// Animaux : API que le jeu importe. SPECIES réunit les 24 espèces de la faune des îles (ANI-001 à
+// ANI-023, et ANI-029), une par dossier, dans l'ordre du registre. Chaque pièce d'une espèce :
 // { geo, pivot [x, y, z], anim, side, phase, parent? } ; le jeu les instancie (IslandFauna).
 // Ongulés : pièces dessinées à la main. Le pelage est teinté par animal (tint 1, sommets clairs
 // multipliés par la couleur de la robe) ; yeux, museau, sabots, cornes et bois ne le sont pas.
@@ -30,11 +30,12 @@ import { espece as phoque } from './phoque/index.js';
 import { espece as pingouin } from './pingouin/index.js';
 import { espece as lezard } from './lezard/index.js';
 import { espece as escargot } from './escargot/index.js';
+import { espece as cochon } from './cochon/index.js';
 
 export const SPECIES = {
   mouton, chevre, vache, cerf, renard, lapin, herisson, ecureuil,
   tortue, crabe, mouette, perroquet, flamant, canard, grenouille, poisson,
-  papillon, abeille, luciole, phoque, pingouin, lezard, escargot,
+  papillon, abeille, luciole, phoque, pingouin, lezard, escargot, cochon,
 };
 
 export { butterflyGeometry, crabGeometry, gullGeometry, GULL_PIVOTS, BUTTERFLY_PIVOTS, CRAB_LEG_PIVOTS } from './faune-depart/index.js';

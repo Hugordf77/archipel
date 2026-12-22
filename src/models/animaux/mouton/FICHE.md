@@ -22,3 +22,6 @@ Aucun relevé pour l’instant.
 - 18/10/2026 : ANI-001 validé au catalogue.
 - 19/10/2026 : boucles du manteau affinées, teinte des sabots harmonisée ; mesures et contrôle visuel revus.
 - 18/10/2026 : fiche créée.
+- 22/12/2026 : de près, le jeu montre une version sculptée sous Blender d'après ce modèle, avec une vraie fourrure
+  (`scripts/modeles/animaux/blender/mouton.py` et `laine.py`, `src/entities/fauna/BetesModeles.js`). Ce modèle, inchangé, reste
+  celui du catalogue et des moutons à plus de 62 m.

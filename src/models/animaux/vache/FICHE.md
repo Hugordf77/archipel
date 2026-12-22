@@ -96,3 +96,5 @@ Règles communes : `docs/DA.md`.
   bord net, naseaux creusés, cloche suisse et collier rond à boucle, pattes au tiers de G avec onglons fendus et
   ergots, houppe en mèches, version allégée, troupeau de 3 vaches à Pommeraie. 9 785 triangles (allégé :
   3 104).
+- 22/12/2026 : de près, le jeu montre une version sculptée sous Blender d'après ce modèle (`scripts/modeles/vache/blender/`,
+  `src/entities/fauna/BetesModeles.js`). Ce modèle, inchangé, reste celui du catalogue et des vaches à plus de 62 m.

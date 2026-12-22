@@ -207,6 +207,7 @@ export const TAILLES = {
   'ANI-026': [0.46, 0.04, 0.28],
   'ANI-027': [0.72, 0.93, 0.59],
   'ANI-028': [7.5, 1.48, 4.38],
+  'ANI-029': [0.51, 0.85, 1.08],
   'PER-001': [0.66, 1.62, 0.61],
   'PER-002': [0.66, 1.62, 0.61],
   'PER-003': [0.66, 1.62, 0.61],
@@ -315,6 +316,7 @@ export const USAGE = {
   'part:chateau_fondations': ['Le Sommet givré'],
   'part:moulin_tour': ['Le Plateau venté'],
   'part:ruines_alternative': ['Le Plateau venté'],
+  'species:cochon': ['La Côte aux villages'],
   'species:mouton': ['Le Plateau venté'],
   'species:vache': ['Le Lac céleste', 'La Côte aux villages'],
 };
