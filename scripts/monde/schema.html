@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurelia, carte des assets</title>
+<!-- Modèle lu par scripts/monde/graphe.py, qui remplace le bloc de données et écrit docs/carte-assets.html. -->
+<style>
+:root {
+  color-scheme: light dark;
+  --fond: #f6f9f9; --carte: #ffffff; --creux: #eaf0f0; --trait: #d3dddd; --encre: #14282b; --encre-2: #4f6568;
+  --n1: #7fb9ae; --n2: #559c92; --n3: #357f78; --n4: #1d635f; --n5: #0c4746;
+  --ombre: 0 1px 2px rgb(20 40 43 / .07); --choix: #b4530f;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --fond: #0f1a1d; --carte: #172529; --creux: #142024; --trait: #2a3c40; --encre: #e6efef; --encre-2: #9db1b3;
+  --n1: #2f6f6a; --n2: #428d86; --n3: #5dada3; --n4: #83ccc0; --n5: #b4e8dc; --ombre: none; --choix: #f0a35e;
+} }
+:root[data-theme="dark"] {
+  --fond: #0f1a1d; --carte: #172529; --creux: #142024; --trait: #2a3c40; --encre: #e6efef; --encre-2: #9db1b3;
+  --n1: #2f6f6a; --n2: #428d86; --n3: #5dada3; --n4: #83ccc0; --n5: #b4e8dc; --ombre: none; --choix: #f0a35e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1360px; margin: 0 auto; padding: 48px 32px 80px; }
+h1 { margin: 0; font-size: 38px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+.intro { max-width: 64ch; margin: 12px 0 0; color: var(--encre-2); font-size: 16px; }
+.intro b { color: var(--encre); font-weight: 600; }
+h2 { margin: 64px 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+h2 + p { margin: 0 0 20px; color: var(--encre-2); max-width: 64ch; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--choix); outline-offset: 2px; }
+
+/* schéma : une ligne par famille, une colonne par niveau */
+.schema { margin-top: 40px; }
+.rang, .tete { display: grid; grid-template-columns: 148px repeat(5, minmax(0, 1fr)); column-gap: 10px; }
+.tete { align-items: stretch; position: sticky; top: 0; z-index: 2; background: var(--fond); padding-bottom: 12px; border-bottom: 1px solid var(--trait); }
+.marche { display: flex; flex-direction: column; }
+.marche .haut { display: flex; align-items: baseline; gap: 8px; }
+.marche .haut b { font-size: 24px; font-weight: 600; line-height: 1; }
+.marche .haut span { color: var(--encre-2); font-size: 13px; }
+.marche p { margin: 6px 0 8px; font-size: 13px; line-height: 1.35; color: var(--encre-2); }
+.marche i { display: block; margin-top: auto; border-radius: 4px 4px 0 0; background: var(--c); height: calc(var(--n) * 9px); }
+.rang { padding: 14px 0; border-bottom: 1px solid var(--trait); align-items: start; }
+.famille { font-weight: 600; line-height: 1.3; padding-top: 7px; }
+.famille small { display: block; font-weight: 400; font-size: 13px; color: var(--encre-2); }
+.case { display: flex; flex-direction: column; gap: 6px; min-height: 100%; }
+.asset { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; cursor: pointer; background: var(--carte);
+  border: 1px solid var(--trait); border-radius: 6px; box-shadow: var(--ombre); padding: 7px 10px 8px; line-height: 1.3; font-size: 14px; }
+.asset span { overflow-wrap: anywhere; }
+.asset em { font-style: normal; font-size: 13px; color: var(--encre-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.asset::after { content: ""; grid-column: 1 / -1; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--c); }
+.asset:hover { border-color: var(--encre-2); }
+.asset[aria-expanded="true"] { border-color: var(--choix); box-shadow: 0 0 0 1px var(--choix); }
+
+/* fiche ouverte sous la ligne : la chaîne de fabrication */
+.fiche { grid-column: 1 / -1; margin-top: 14px; background: var(--creux); border-radius: 8px; padding: 20px 22px 22px; }
+.fiche h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.fiche .pas { margin: 4px 0 18px; max-width: 78ch; }
+.fiche .pas b { font-weight: 600; }
+.chaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+.maillon { position: relative; background: var(--carte); border: 1px solid var(--trait); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+.maillon:not(:last-child)::after { content: ""; position: absolute; left: 100%; top: 21px; width: 28px; border-top: 2px solid var(--n3); }
+.maillon h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.maillon ul { list-style: none; margin: 0; padding: 0; color: var(--encre-2); }
+.maillon li { overflow-wrap: anywhere; line-height: 1.4; padding: 1px 0; }
+.preuves { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--encre-2); }
+.preuves .oui { color: var(--encre); }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; font-size: 13px; color: var(--encre-2); padding: 0 14px 8px 0; }
+td { border-top: 1px solid var(--trait); padding: 9px 14px 9px 0; vertical-align: top; }
+td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td:nth-child(2) { width: 30%; font-weight: 500; }
+.puce { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--c); }
+.hors { columns: 3; column-gap: 32px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--encre-2); }
+.hors li { padding: 3px 0; break-inside: avoid; }
+footer { margin-top: 56px; color: var(--encre-2); font-size: 13px; }
+code { font: 13px ui-monospace, Menlo, monospace; }
+
+@media (max-width: 1080px) {
+  main { padding: 36px 20px 64px; }
+  .rang, .tete { grid-template-columns: 104px repeat(5, minmax(0, 1fr)); column-gap: 7px; }
+  .asset { padding: 6px 8px 7px; font-size: 13px; grid-template-columns: 1fr; }
+  .marche .haut { flex-direction: column; gap: 2px; } .marche p { font-size: 12px; }
+  .chaine { gap: 18px; } .maillon:not(:last-child)::after { width: 18px; }
+  .hors { columns: 2; }
+}
+@media (max-width: 680px) {
+  main { padding: 28px 16px 56px; } h1 { font-size: 30px; }
+  .tete { display: none; }
+  .rang { grid-template-columns: 1fr; row-gap: 10px; }
+  .case:empty { display: none; }
+  .case::before { content: "Niveau " attr(data-n); font-size: 13px; color: var(--encre-2); }
+  .chaine { grid-template-columns: 1fr; gap: 14px; }
+  .maillon:not(:last-child)::after { left: 20px; top: 100%; width: 0; height: 14px; border: 0; border-left: 2px solid var(--n3); }
+  .hors { columns: 1; } td:nth-child(2) { width: auto; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Carte des assets d’Aurelia</h1>
+  <p class="intro" id="intro"></p>
+  <section class="schema" id="schema" aria-label="Assets par famille et par niveau graphique"></section>
+  <h2>Prochains pas</h2>
+  <p>Du niveau le plus bas au plus haut. Chaque ligne dit quoi faire pour monter.</p>
+  <table><thead><tr><th>Niveau</th><th>Asset</th><th>À faire</th></tr></thead><tbody id="pas"></tbody></table>
+  <h2>Au catalogue, mais pas dans la carte</h2>
+  <p id="hors-texte"></p>
+  <ul class="hors" id="hors"></ul>
+  <footer>Relevé du <span id="date"></span> dans les données du jeu. Pour refaire cette page : <code>python3 scripts/monde/graphe.py</code></footer>
+</main>
+<script id="donnees" type="application/json">/*DONNEES*/</script>
+<script>
+const D = JSON.parse(document.getElementById('donnees').textContent);
+const el = (nom, classe, texte) => { const e = document.createElement(nom); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; };
+const nb = (n) => n.toLocaleString('fr-FR');
+const couleur = (e, n) => { e.style.setProperty('--c', `var(--n${n})`); return e; };
+const total = (n) => D.groupes.filter((g) => g.niveau === n).reduce((s, g) => s + g.membres.length, 0);
+const suivis = [1, 2, 3, 4, 5].reduce((s, n) => s + total(n), 0);
+
+const intro = document.getElementById('intro');
+intro.append(el('b', '', `${suivis} éléments en place`), `, rangés par famille et par niveau graphique. ${total(1) + total(2)} sont encore aux niveaux 1 et 2 : `,
+  'ce sont les premiers à reprendre. Choisis un élément pour voir d’où il vient, du script Blender jusqu’à sa place dans la carte.');
+
+const schema = document.getElementById('schema');
+const tete = el('div', 'tete'); tete.append(el('div'));
+for (const n of [1, 2, 3, 4, 5]) {
+  const m = couleur(el('div', 'marche'), n); m.style.setProperty('--n', n);
+  const h = el('div', 'haut'); h.append(el('b', '', n), el('span', '', `${total(n)} élément${total(n) > 1 ? 's' : ''}`));
+  m.append(h, el('p', '', D.echelle[n]), el('i')); tete.append(m);
+}
+schema.append(tete);
+
+let ouvert = null;
+function fermer() { if (ouvert) { ouvert.fiche.remove(); ouvert.bouton.setAttribute('aria-expanded', 'false'); ouvert = null; } }
+function maillon(titre, lignes) {
+  const m = el('div', 'maillon'), ul = el('ul'); m.append(el('h4', '', titre), ul);
+  for (const l of lignes) ul.append(el('li', '', l.replaceAll('/', '/\u200b')));
+  return m;
+}
+function ouvrir(bouton, rang, g) {
+  const meme = ouvert?.bouton === bouton; fermer(); if (meme) return;
+  const f = el('div', 'fiche'), pas = el('p', 'pas'), ch = el('div', 'chaine'), pr = el('ul', 'preuves');
+  pas.append(el('b', '', `Niveau ${g.niveau}. `), 'Prochain pas : ' + g.prochain);
+  ch.append(maillon('Script Blender', g.blender.length ? g.blender : ['Aucun : modelé dans le code']),
+    maillon('Fichier 3D', g.fichiers.length ? g.fichiers : ['Aucun : dessiné par le code']),
+    maillon('Code du jeu', g.code), maillon('Dans la carte', g.lieux));
+  for (const [cle, nom] of [['forme', { simple: 'Formes simples', detail: 'Détail construit pièce par pièce', sculpte: 'Forme sculptée' }[g.preuves.forme]],
+    ['matiere', 'matières'], ['relief', 'relief'], ['loin', 'version lointaine']]) {
+    const oui = cle === 'forme' ? g.preuves.forme !== 'simple' : g.preuves[cle];
+    pr.append(el('li', oui ? 'oui' : '', cle === 'forme' ? nom : `${oui ? '✓ Avec' : '✕ Sans'} ${nom}`));
+  }
+  pr.append(el('li', g.valide ? 'oui' : '', g.valide ? `✓ Validé par Hugo, ${g.valide}` : '✕ Pas encore validé en jeu'));
+  f.append(el('h3', '', g.titre), pas, ch, pr); rang.append(f);
+  bouton.setAttribute('aria-expanded', 'true'); ouvert = { fiche: f, bouton };
+}
+for (const [cle, nom] of D.familles) {
+  const du = D.groupes.filter((g) => g.famille === cle); if (!du.length) continue;
+  const rang = el('div', 'rang'), qui = el('div', 'famille', nom), k = du.reduce((s, g) => s + g.membres.length, 0);
+  qui.append(el('small', '', `${k} élément${k > 1 ? 's' : ''}`)); rang.append(qui);
+  for (const n of [1, 2, 3, 4, 5]) {
+    const c = el('div', 'case'); c.dataset.n = n;
+    for (const g of du.filter((x) => x.niveau === n)) {
+      const b = couleur(el('button', 'asset'), n); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+      b.append(el('span', '', g.titre), el('em', '', g.nombre == null ? '' : nb(g.nombre)));
+      b.addEventListener('click', () => ouvrir(b, rang, g)); c.append(b);
+      if (g.depart) queueMicrotask(() => ouvrir(b, rang, g));
+    }
+    rang.append(c);
+  }
+  schema.append(rang);
+}
+for (const g of [...D.groupes].sort((a, b) => a.niveau - b.niveau)) {
+  const tr = el('tr'), td = el('td'); td.append(couleur(el('span', 'puce'), g.niveau), String(g.niveau));
+  tr.append(td, el('td', '', g.titre), el('td', '', g.prochain)); document.getElementById('pas').append(tr);
+}
+document.getElementById('hors-texte').textContent = `${D.hors.length} modèles gardés en réserve.`;
+for (const h of D.hors) document.getElementById('hors').append(el('li', '', h));
+document.getElementById('date').textContent = D.date;
+</script>
+</body>
+</html>

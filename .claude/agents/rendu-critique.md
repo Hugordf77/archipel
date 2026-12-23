@@ -16,8 +16,9 @@ Le chantier (`node scripts/rendu/banc/chantier.mjs statut REN-xxx`), la planche 
 ## Méthode
 
 - Regarde la planche cadrage par cadrage, l'avant puis l'après. Juge ce qui se voit, pas l'intention du diff.
-- Identité à préserver : automne, peinture Kuwahara, encre, toon, formes rondes. Une image « plus réaliste » qui perd
-  cette identité est une régression.
+- Identité à préserver : celle de `docs/DA.md`, « réaliste coloré, bourré de détail » (décision du 05/12/2026) : lumière
+  physique, matières crédibles, couleurs franches et gaies, ni peinture ni encre. Une image plus plate, plus unie ou plus
+  « jouet » que l'avant est une régression ; un réalisme terne ou qui efface le design voulu aussi.
 - Les chiffres (métriques, GPU) sont mesurés ailleurs : ne les recalcule pas, sers-t'en pour confirmer ou infirmer
   ce que tu vois.
 - Chaque défaut a une cause dans le code, trouvée par lecture (`graphify query`, Grep, Read) : `fichier:ligne`

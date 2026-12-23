@@ -1,0 +1,353 @@
+{
+ "regle": "Toujours monter en qualité graphique : tout travail visible fait gagner un niveau à l'asset travaillé, ou corrige son prochain pas ; jamais il ne redescend.",
+ "echelle": {
+  "1": "formes simples, couleurs unies",
+  "2": "détail construit pièce par pièce, encore en couleurs unies",
+  "3": "sculpté, ou détaillé avec de vraies matières",
+  "4": "sculpté, avec matières, relief et version lointaine",
+  "5": "niveau 4, validé en jeu par Hugo"
+ },
+ "assets": {
+  "espece-rocher": {
+   "prochain": "Sculpter d'autres formes (une seule par espèce aujourd'hui) et remplacer la boule qui les représente au loin.",
+   "preuves": {
+    "matiere": true,
+    "relief": true,
+    "source": "src/models/rochers/blocs/FICHE.md, shader ROCHE"
+   }
+  },
+  "espece-rocher_mousse": {
+   "prochain": "Sculpter d'autres formes (une seule par espèce aujourd'hui) et remplacer la boule qui les représente au loin.",
+   "preuves": {
+    "matiere": true,
+    "relief": true,
+    "source": "src/models/rochers/blocs/FICHE.md, shader ROCHE"
+   }
+  },
+  "modele-BAT-013": {
+   "prochain": "Remonter avec les pièces communes (src/models/kit/maison) et les matières du catalogue, comme BAT-024 : tout est encore en couleurs unies.",
+   "preuves": {
+    "forme": "detail",
+    "loin": true,
+    "source": "src/models/batiments/moulin-tour/index.js"
+   }
+  },
+  "modele-BAT-017": {
+   "prochain": "Même reprise que le moulin-tour : pièces communes et matières du catalogue, aujourd'hui en couleurs unies.",
+   "preuves": {
+    "forme": "detail",
+    "loin": true,
+    "source": "src/models/batiments/navire-moulin/index.js"
+   }
+  },
+  "modele-MON-014": {
+   "prochain": "Pierres sculptées et matière de pierre avec relief : la nef est encore en couleurs unies.",
+   "preuves": {
+    "forme": "detail",
+    "loin": true,
+    "source": "src/models/monuments/ruines-alternative/index.js"
+   }
+  },
+  "modele-BAT-024": {
+   "prochain": "Refaire les fleurs et les pots, encore simples ; revoir en jeu avec Hugo.",
+   "preuves": {
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": true,
+    "loin": true,
+    "source": "src/models/batiments/manoir-tourelles/FICHE.md"
+   }
+  },
+  "modele-BAT-025": {
+   "prochain": "Le remonter avec les pièces communes de BAT-024 (suite prévue du chantier atelier).",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "relief": true,
+    "loin": true,
+    "source": "src/models/batiments/manoir-beffroi/index.js"
+   }
+  },
+  "bete-mouton": {
+   "prochain": "Quand il broute, la laine de la nuque s'étire et paraît peignée : corriger ce passage."
+  },
+  "bete-vache": {
+   "prochain": "Validation en jeu par Hugo ; garder le style cartoon, juste plus crédible."
+  },
+  "bete-cochon": {
+   "prochain": "Validation en jeu par Hugo ; garder le style cartoon, juste plus crédible."
+  },
+  "chenes": {
+   "prochain": "Tous les chênes se ressemblent : sculpter une deuxième silhouette et les grouper en bosquets."
+  },
+  "sapins": {
+   "prochain": "Ajouter les modèles prévus (élancé, jeune, de crête) pour casser la répétition."
+  },
+  "sousbois-amanite": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-branche": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-cepe": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-cone": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-fougere": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-girolle": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-mousse": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-myrtille": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "sousbois-racine": {
+   "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).",
+   "preuves": {
+    "loin": true,
+    "source": "src/world/sapins/SousBois.js : petites pièces effacées entre 18 et 58 m"
+   }
+  },
+  "fleur-coquelicot": {
+   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+  },
+  "fleur-bleuet": {
+   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+  },
+  "fleur-marguerite": {
+   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+  },
+  "fleur-lupin": {
+   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+  },
+  "fleur-bouton_or": {
+   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+  },
+  "herbe": {
+   "prochain": "Sol « camouflage » entre les touffes vu de près : raccorder la couleur du sol aux brins.",
+   "preuves": {
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": true,
+    "loin": true,
+    "source": "src/render/herbe/HerbeSystem.js, herbeLoin.js"
+   }
+  },
+  "chateau": {
+   "prochain": "Étape 7 de docs/chateau/PLAN.md : cuire textures et relief, brancher une version lointaine (chateau_loin.glb n'est chargé par rien)."
+  },
+  "golem": {
+   "prochain": "Rendus de présentation, puis validation en jeu par Hugo."
+  },
+  "cheval": {
+   "prochain": "Le refaire sous Blender avec la méthode de la vache : aujourd'hui modèle d'essai externe, couleurs par sommet, sans texture."
+  },
+  "navire-gonflee": {
+   "prochain": "Tenir le niveau ; ne reprendre que sur un défaut vu en jeu.",
+   "valide": "23/12/2026 : « parfait, remplace tous les navires »"
+  },
+  "navire-roulee": {
+   "prochain": "Tenir le niveau ; ne reprendre que sur un défaut vu en jeu.",
+   "valide": "23/12/2026 : « parfait, remplace tous les navires »"
+  },
+  "navire-serree": {
+   "prochain": "Tenir le niveau ; ne reprendre que sur un défaut vu en jeu.",
+   "valide": "23/12/2026 : « parfait, remplace tous les navires »"
+  },
+  "echoppe": {
+   "prochain": "La refaire avec les pièces communes et les matières du catalogue : première construction vue au départ.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/batiments/echoppe/index.js"
+   }
+  },
+  "hibou": {
+   "prochain": "Le sculpter sous Blender (plumes, regard) avec les outils communs des animaux : premier personnage rencontré.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/animaux/hibou/index.js"
+   }
+  },
+  "miroir": {
+   "prochain": "Refaire le mobilier du départ avec le chêne et le fer du catalogue de matières.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/ouvrages/mobilier-depart/index.js"
+   }
+  },
+  "lanternes": {
+   "prochain": "Refaire le mobilier du départ avec le chêne et le fer du catalogue de matières.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/ouvrages/mobilier-depart/index.js"
+   }
+  },
+  "bancs": {
+   "prochain": "Refaire le mobilier du départ avec le chêne et le fer du catalogue de matières.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/ouvrages/mobilier-depart/index.js"
+   }
+  },
+  "panneaux": {
+   "prochain": "Refaire le mobilier du départ avec le chêne et le fer du catalogue de matières.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/ouvrages/mobilier-depart/index.js"
+   }
+  },
+  "cairns": {
+   "prochain": "Reprendre les pierres sculptées des rochers au lieu de formes simples.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/world/chemins/Balises.js"
+   }
+  },
+  "ponton": {
+   "prochain": "Le refaire en planches et pilotis de chêne, avec usure et trace de l'eau.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/ouvrages/ponton/index.js"
+   }
+  },
+  "bateau-joueur": {
+   "prochain": "Refaire les quatre bateaux avec les matières et la méthode des navires médiévaux : Hugo les voit de tout près.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/bateaux/commun.js"
+   }
+  },
+  "dirigeables": {
+   "prochain": "Leur donner toile, bois et cordage en matières avec relief : encore en couleurs unies.",
+   "preuves": {
+    "forme": "detail",
+    "loin": true,
+    "source": "src/models/bateaux/dirigeable/FICHE.md"
+   }
+  },
+  "iles-ciel": {
+   "prochain": "Donner à la roche suspendue la matière et le relief des falaises.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/world/ciel/IlesCelestes.js"
+   }
+  },
+  "cascades-ciel": {
+   "prochain": "Reprendre l'eau des rivières refaites (écume, transparence, soleil).",
+   "preuves": {
+    "forme": "detail",
+    "source": "src/world/ciel/cascade.js"
+   }
+  },
+  "joueur": {
+   "prochain": "Validation en jeu par Hugo du visage de près (peau, lèvres, yeux)."
+  },
+  "armes": {
+   "prochain": "Refaire la hache au niveau de l'épée et du bouclier : elle n'a aucune texture."
+  },
+  "aigle": {
+   "prochain": "Validation en jeu par Hugo : ailes, assise, battements, piqué."
+  },
+  "habillage": {
+   "prochain": "Sculpter pots et jardinières sous Blender ; varier les feuilles du lierre.",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "source": "src/world/decor/Habillage.js"
+   }
+  },
+  "tresors": {
+   "prochain": "Sculpter coquillage, étoile de mer et perle : on les ramasse de tout près.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/models/objets/tresors/index.js"
+   }
+  },
+  "petite-faune": {
+   "prochain": "Donner plumes et matière au passereau ; peu visible, à faire en dernier.",
+   "preuves": {
+    "forme": "simple",
+    "source": "src/entities/fauna/petiteFauneModeles.js"
+   }
+  }
+ },
+ "paysage": [
+  {
+   "id": "paysage-eau",
+   "nom": "Mer, fleuve et rivières",
+   "code": "src/world/env/water.js",
+   "preuves": {
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": true,
+    "loin": true
+   },
+   "source": "LIVRAISONS.md, Refonte de l'eau",
+   "prochain": "Avis de Hugo sur les rivières, puis étape 5 (version allégée, cadence)."
+  },
+  {
+   "id": "paysage-montagnes",
+   "nom": "Montagnes et parois",
+   "code": "src/render/shaders/roche.js",
+   "preuves": {
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": true,
+    "loin": false
+   },
+   "source": "LIVRAISONS.md, Montagnes du fleuve ; restes du 21/12",
+   "prochain": "Pics lointains un peu mous : leur donner une silhouette nette et de la matière au loin."
+  },
+  {
+   "id": "paysage-sentiers",
+   "nom": "Terre des sentiers",
+   "code": "src/render/shaders/terre.js",
+   "preuves": {
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": true,
+    "loin": true
+   },
+   "source": "LIVRAISONS.md, Montagnes du fleuve et sentiers",
+   "prochain": "Validation en jeu par Hugo."
+  }
+ ]
+}

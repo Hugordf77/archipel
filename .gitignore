@@ -4,9 +4,13 @@ captures
 .DS_Store
 
 # Graphify : seul le rapport est versionné ; graphe, vue et manifeste se régénèrent
-# (/graphify src --update)
+# (python3 scripts/monde/graphe.py)
 graphify-out/*
 !graphify-out/GRAPH_REPORT.md
+# copies de secours datées du graphe
+src/graphify-out/2026-12-1*/
+src/graphify-out/2026-12-2*/
+src/graphify-out/2026-12-3*/
 
 # Coque Android (android/LISEZMOI.md) : sorties de Gradle et jeu copié par le workflow
 android/.gradle/

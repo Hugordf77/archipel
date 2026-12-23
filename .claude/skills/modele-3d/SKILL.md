@@ -30,6 +30,10 @@ Le graphe sert à orienter la lecture : le code et les tests restent la source d
 
 ## 3. Mesurer avant et cadrer le brief
 
+Relève d'abord le niveau graphique (1 à 5) et le prochain pas de l'asset : `graphify query "prochain pas graphique <asset>"`
+(règle « Toujours monter en qualité graphique » de `CLAUDE.md`). Le brief vise ce prochain pas ; la critique dit s'il est
+atteint, sur images. Un modèle qui n'est pas dans la carte n'a pas de niveau : dis-le.
+
 Lance la commande structurée :
 
 ```sh
@@ -64,6 +68,9 @@ Dans le catalogue, `planche.js` permet de produire les vues choisies ; dans le j
 Evis-critique classe les défauts par effet visible et retourne au plus trois défauts prioritaires par tour, avec cause `fichier:ligne` et correction proposée. Ne demande pas de captures pour des défauts sans effet visuel.
 
 ## 7. Livrer
+
+Si l'asset est dans la carte, écris son nouveau prochain pas et ses preuves dans `scripts/monde/niveaux.json`, puis lance
+`python3 scripts/monde/graphe.py` : le niveau ne doit pas baisser.
 
 Mets à jour le `FICHE.md` (DA retenue, écarts restants pertinents, une ligne d'historique datée) et `catalogue/notes.json` si la tâche de modèle l'exige (statut et note datée, changements, triangles, reste à faire). Livre le code, les mesures structurées avant/après, les vérifications pertinentes, les chemins des captures réellement produites et les contrôles visuels omis avec leur raison. Ne prétends pas avoir exécuté un contrôle non lancé.
 

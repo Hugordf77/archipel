@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurelia, carte des assets</title>
+<!-- Modèle lu par scripts/monde/graphe.py, qui remplace le bloc de données et écrit docs/carte-assets.html. -->
+<style>
+:root {
+  color-scheme: light dark;
+  --fond: #f6f9f9; --carte: #ffffff; --creux: #eaf0f0; --trait: #d3dddd; --encre: #14282b; --encre-2: #4f6568;
+  --n1: #7fb9ae; --n2: #559c92; --n3: #357f78; --n4: #1d635f; --n5: #0c4746;
+  --ombre: 0 1px 2px rgb(20 40 43 / .07); --choix: #b4530f;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --fond: #0f1a1d; --carte: #172529; --creux: #142024; --trait: #2a3c40; --encre: #e6efef; --encre-2: #9db1b3;
+  --n1: #2f6f6a; --n2: #428d86; --n3: #5dada3; --n4: #83ccc0; --n5: #b4e8dc; --ombre: none; --choix: #f0a35e;
+} }
+:root[data-theme="dark"] {
+  --fond: #0f1a1d; --carte: #172529; --creux: #142024; --trait: #2a3c40; --encre: #e6efef; --encre-2: #9db1b3;
+  --n1: #2f6f6a; --n2: #428d86; --n3: #5dada3; --n4: #83ccc0; --n5: #b4e8dc; --ombre: none; --choix: #f0a35e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1360px; margin: 0 auto; padding: 48px 32px 80px; }
+h1 { margin: 0; font-size: 38px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+.intro { max-width: 64ch; margin: 12px 0 0; color: var(--encre-2); font-size: 16px; }
+.intro b { color: var(--encre); font-weight: 600; }
+h2 { margin: 64px 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+h2 + p { margin: 0 0 20px; color: var(--encre-2); max-width: 64ch; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--choix); outline-offset: 2px; }
+
+/* schéma : une ligne par famille, une colonne par niveau */
+.schema { margin-top: 40px; }
+.rang, .tete { display: grid; grid-template-columns: 148px repeat(5, minmax(0, 1fr)); column-gap: 10px; }
+.tete { align-items: stretch; position: sticky; top: 0; z-index: 2; background: var(--fond); padding-bottom: 12px; border-bottom: 1px solid var(--trait); }
+.marche { display: flex; flex-direction: column; }
+.marche .haut { display: flex; align-items: baseline; gap: 8px; }
+.marche .haut b { font-size: 24px; font-weight: 600; line-height: 1; }
+.marche .haut span { color: var(--encre-2); font-size: 13px; }
+.marche p { margin: 6px 0 8px; font-size: 13px; line-height: 1.35; color: var(--encre-2); }
+.marche i { display: block; margin-top: auto; border-radius: 4px 4px 0 0; background: var(--c); height: calc(var(--n) * 9px); }
+.rang { padding: 14px 0; border-bottom: 1px solid var(--trait); align-items: start; }
+.famille { font-weight: 600; line-height: 1.3; padding-top: 7px; }
+.famille small { display: block; font-weight: 400; font-size: 13px; color: var(--encre-2); }
+.case { display: flex; flex-direction: column; gap: 6px; min-height: 100%; }
+.asset { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; cursor: pointer; background: var(--carte);
+  border: 1px solid var(--trait); border-radius: 6px; box-shadow: var(--ombre); padding: 7px 10px 8px; line-height: 1.3; font-size: 14px; }
+.asset span { overflow-wrap: anywhere; }
+.asset em { font-style: normal; font-size: 13px; color: var(--encre-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.asset::after { content: ""; grid-column: 1 / -1; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--c); }
+.asset:hover { border-color: var(--encre-2); }
+.asset[aria-expanded="true"] { border-color: var(--choix); box-shadow: 0 0 0 1px var(--choix); }
+
+/* fiche ouverte sous la ligne : la chaîne de fabrication */
+.fiche { grid-column: 1 / -1; margin-top: 14px; background: var(--creux); border-radius: 8px; padding: 20px 22px 22px; }
+.fiche h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.fiche .pas { margin: 4px 0 18px; max-width: 78ch; }
+.fiche .pas b { font-weight: 600; }
+.chaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+.maillon { position: relative; background: var(--carte); border: 1px solid var(--trait); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+.maillon:not(:last-child)::after { content: ""; position: absolute; left: 100%; top: 21px; width: 28px; border-top: 2px solid var(--n3); }
+.maillon h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.maillon ul { list-style: none; margin: 0; padding: 0; color: var(--encre-2); }
+.maillon li { overflow-wrap: anywhere; line-height: 1.4; padding: 1px 0; }
+.preuves { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--encre-2); }
+.preuves .oui { color: var(--encre); }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; font-size: 13px; color: var(--encre-2); padding: 0 14px 8px 0; }
+td { border-top: 1px solid var(--trait); padding: 9px 14px 9px 0; vertical-align: top; }
+td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td:nth-child(2) { width: 30%; font-weight: 500; }
+.puce { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--c); }
+.hors { columns: 3; column-gap: 32px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--encre-2); }
+.hors li { padding: 3px 0; break-inside: avoid; }
+footer { margin-top: 56px; color: var(--encre-2); font-size: 13px; }
+code { font: 13px ui-monospace, Menlo, monospace; }
+
+@media (max-width: 1080px) {
+  main { padding: 36px 20px 64px; }
+  .rang, .tete { grid-template-columns: 104px repeat(5, minmax(0, 1fr)); column-gap: 7px; }
+  .asset { padding: 6px 8px 7px; font-size: 13px; grid-template-columns: 1fr; }
+  .marche .haut { flex-direction: column; gap: 2px; } .marche p { font-size: 12px; }
+  .chaine { gap: 18px; } .maillon:not(:last-child)::after { width: 18px; }
+  .hors { columns: 2; }
+}
+@media (max-width: 680px) {
+  main { padding: 28px 16px 56px; } h1 { font-size: 30px; }
+  .tete { display: none; }
+  .rang { grid-template-columns: 1fr; row-gap: 10px; }
+  .case:empty { display: none; }
+  .case::before { content: "Niveau " attr(data-n); font-size: 13px; color: var(--encre-2); }
+  .chaine { grid-template-columns: 1fr; gap: 14px; }
+  .maillon:not(:last-child)::after { left: 20px; top: 100%; width: 0; height: 14px; border: 0; border-left: 2px solid var(--n3); }
+  .hors { columns: 1; } td:nth-child(2) { width: auto; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Carte des assets d’Aurelia</h1>
+  <p class="intro" id="intro"></p>
+  <section class="schema" id="schema" aria-label="Assets par famille et par niveau graphique"></section>
+  <h2>Prochains pas</h2>
+  <p>Du niveau le plus bas au plus haut. Chaque ligne dit quoi faire pour monter.</p>
+  <table><thead><tr><th>Niveau</th><th>Asset</th><th>À faire</th></tr></thead><tbody id="pas"></tbody></table>
+  <h2>Au catalogue, mais pas dans la carte</h2>
+  <p id="hors-texte"></p>
+  <ul class="hors" id="hors"></ul>
+  <footer>Relevé du <span id="date"></span> dans les données du jeu. Pour refaire cette page : <code>python3 scripts/monde/graphe.py</code></footer>
+</main>
+<script id="donnees" type="application/json">{"echelle": {"1": "formes simples, couleurs unies", "2": "détail construit pièce par pièce, encore en couleurs unies", "3": "sculpté, ou détaillé avec de vraies matières", "4": "sculpté, avec matières, relief et version lointaine", "5": "niveau 4, validé en jeu par Hugo"}, "familles": [["arbres", "Arbres"], ["plantes", "Plantes et fleurs"], ["rochers", "Rochers"], ["batiments", "Bâtiments"], ["ouvrages", "Ouvrages et mobilier"], ["monuments", "Monuments, ruines et ciel"], ["bateaux", "Bateaux et dirigeables"], ["animaux", "Animaux"], ["personnages", "Personnages"], ["objets", "Objets"], ["paysage", "Paysage"]], "groupes": [{"famille": "rochers", "niveau": 3, "prochain": "Sculpter d'autres formes (une seule par espèce aujourd'hui) et remplacer la boule qui les représente au loin.", "membres": ["Rochers", "Rochers moussus"], "titre": "Rochers et rochers moussus", "nombre": 49929, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": false}, "valide": null, "code": ["src/world/islands/IslandManager.js", "src/models/rochers/blocs/index.js", "src/models/rochers/blocs/sculptes.js"], "fichiers": [], "blender": ["scripts/modeles/rochers/blender"], "lieux": ["Terres ajoutées : 33 220", "La Grande Île : 6 752", "Le Volcan endormi : 2 607", "Les Ruines gelées : 1 520", "et 38 autres lieux"], "depart": false}, {"famille": "batiments", "niveau": 2, "prochain": "Remonter avec les pièces communes (src/models/kit/maison) et les matières du catalogue, comme BAT-024 : tout est encore en couleurs unies.", "membres": ["Moulin-tour du plateau"], "titre": "Moulin-tour du plateau", "nombre": 5, "preuves": {"forme": "detail", "matiere": false, "relief": false, "loin": true}, "valide": null, "code": ["src/world/islands/IslandManager.js", "src/models/batiments/moulin-tour/index.js", "src/gameplay/poses.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 5"], "depart": false}, {"famille": "monuments", "niveau": 2, "prochain": "Pierres sculptées et matière de pierre avec relief : la nef est encore en couleurs unies.", "membres": ["Nef effondrée du plateau"], "titre": "Nef effondrée du plateau", "nombre": 2, "preuves": {"forme": "detail", "matiere": false, "relief": false, "loin": true}, "valide": null, "code": ["src/world/islands/IslandManager.js", "src/models/monuments/ruines-alternative/index.js", "src/gameplay/poses.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 2"], "depart": false}, {"famille": "animaux", "niveau": 4, "prochain": "Quand il broute, la laine de la nuque s'étire et paraît peignée : corriger ce passage.", "membres": ["Moutons"], "titre": "Moutons", "nombre": 12, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/entities/fauna/islandFauna.js", "src/entities/fauna/BetesModeles.js", "src/models/animaux/mouton/index.js", "src/gameplay/poses.js"], "fichiers": ["mouton/mouton.glb"], "blender": ["scripts/modeles/animaux/blender"], "lieux": ["La Grande Île : 12"], "depart": false}, {"famille": "animaux", "niveau": 4, "prochain": "Validation en jeu par Hugo ; garder le style cartoon, juste plus crédible.", "membres": ["Vaches", "Cochons"], "titre": "Vaches, cochons", "nombre": 80, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/entities/fauna/islandFauna.js", "src/entities/fauna/BetesModeles.js", "src/models/animaux/vache/index.js", "src/gameplay/poses.js", "src/models/animaux/cochon/index.js"], "fichiers": ["vache/vache.glb", "cochon/cochon.glb"], "blender": ["scripts/modeles/vache/blender", "scripts/modeles/animaux/blender"], "lieux": ["La Grande Île : 80"], "depart": false}, {"famille": "batiments", "niveau": 4, "prochain": "Refaire les fleurs et les pots, encore simples ; revoir en jeu avec Hugo.", "membres": ["Manoir aux tourelles"], "titre": "Manoir aux tourelles", "nombre": 3, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/gameplay/poses.js", "src/models/batiments/manoir-tourelles/index.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 2", "Terres ajoutées : 1"], "depart": false}, {"famille": "batiments", "niveau": 3, "prochain": "Le remonter avec les pièces communes de BAT-024 (suite prévue du chantier atelier).", "membres": ["Manoir au beffroi"], "titre": "Manoir au beffroi", "nombre": 1, "preuves": {"forme": "detail", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/gameplay/poses.js", "src/models/batiments/manoir-beffroi/index.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "batiments", "niveau": 2, "prochain": "Même reprise que le moulin-tour : pièces communes et matières du catalogue, aujourd'hui en couleurs unies.", "membres": ["Tour-moulin centrale du navire-forteresse"], "titre": "Tour-moulin centrale du navire-forteresse", "nombre": 1, "preuves": {"forme": "detail", "matiere": false, "relief": false, "loin": true}, "valide": null, "code": ["src/gameplay/poses.js", "src/models/batiments/navire-moulin/index.js"], "fichiers": [], "blender": [], "lieux": ["Terres ajoutées : 1"], "depart": false}, {"famille": "arbres", "niveau": 4, "prochain": "Tous les chênes se ressemblent : sculpter une deuxième silhouette et les grouper en bosquets.", "membres": ["Chênes"], "titre": "Chênes", "nombre": 7209, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/world/chenes/Chenes.js", "src/world/chenes/places.js", "src/world/arbres.js", "src/world/chenes/neufs.js"], "fichiers": ["chene.glb"], "blender": ["scripts/modeles/chene/blender"], "lieux": ["Terres ajoutées : 6 753", "La Grande Île : 456"], "depart": true}, {"famille": "arbres", "niveau": 4, "prochain": "Ajouter les modèles prévus (élancé, jeune, de crête) pour casser la répétition.", "membres": ["Grands sapins"], "titre": "Grands sapins", "nombre": 369, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/world/sapins/Sapins.js", "src/world/sapins/places.js", "src/world/arbres.js"], "fichiers": ["sapin.glb"], "blender": ["scripts/modeles/sapin/blender"], "lieux": ["Terres ajoutées : 369"], "depart": false}, {"famille": "plantes", "niveau": 4, "prochain": "Étendre du carré de 40 m à tout le bois, puis ajouter le bois mort et les rochers (docs/foret-sapins/PROMPT.md, étape 3).", "membres": ["Amanites du bois de sapins", "Branches mortes du bois de sapins", "Cèpes du bois de sapins", "Cônes du bois de sapins", "Fougères du bois de sapins", "Girolles du bois de sapins", "Mousses du bois de sapins", "Myrtilliers du bois de sapins", "Racines du bois de sapins"], "titre": "Sous-bois des sapins", "nombre": 1408, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/world/sapins/SousBois.js", "src/world/sapins/sousbois.gen.js"], "fichiers": ["sousbois.glb"], "blender": ["scripts/modeles/sousbois/blender"], "lieux": ["Terres ajoutées : 1 408"], "depart": false}, {"famille": "plantes", "niveau": 3, "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief.", "membres": ["Coquelicots", "Bleuets", "Marguerites", "Lupins", "Boutons d'or"], "titre": "Fleurs des prés", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": false, "loin": true}, "valide": null, "code": ["src/render/herbe/especes.js", "src/render/herbe/HerbeSystem.js"], "fichiers": ["fleurs.glb"], "blender": ["scripts/modeles/fleurs/blender"], "lieux": ["semé dans les prés fleuris"], "depart": false}, {"famille": "plantes", "niveau": 4, "prochain": "Sol « camouflage » entre les touffes vu de près : raccorder la couleur du sol aux brins.", "membres": ["Herbe des prés"], "titre": "Herbe des prés", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/render/herbe/HerbeSystem.js", "src/models/plantes/herbe/index.js"], "fichiers": [], "blender": [], "lieux": ["semée partout où le sol est herbu"], "depart": false}, {"famille": "monuments", "niveau": 3, "prochain": "Étape 7 de docs/chateau/PLAN.md : cuire textures et relief, brancher une version lointaine (chateau_loin.glb n'est chargé par rien).", "membres": ["Château du Sommet"], "titre": "Château du Sommet", "nombre": 1, "preuves": {"forme": "sculpte", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/env/chateau.js", "src/models/monuments/chateau-sommet/index.js"], "fichiers": ["chateau.glb"], "blender": ["scripts/modeles/chateau/blender"], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "personnages", "niveau": 4, "prochain": "Rendus de présentation, puis validation en jeu par Hugo.", "membres": ["Golem de pierre"], "titre": "Golem de pierre", "nombre": 1, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/entities/golem/Golem.js", "src/world/depart.js"], "fichiers": ["golem.glb"], "blender": ["scripts/modeles/golem/blender"], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "animaux", "niveau": 3, "prochain": "Le refaire sous Blender avec la méthode de la vache : aujourd'hui modèle d'essai externe, couleurs par sommet, sans texture.", "membres": ["Cheval d'essai"], "titre": "Cheval d'essai", "nombre": 1, "preuves": {"forme": "sculpte", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/entities/cheval/Cheval.js"], "fichiers": ["cheval.glb"], "blender": ["scripts/modeles/cheval"], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "bateaux", "niveau": 5, "prochain": "Tenir le niveau ; ne reprendre que sur un défaut vu en jeu.", "membres": ["Navires médiévaux, voiles gonflées", "Navires médiévaux, voiles à demi roulées", "Navires médiévaux, voiles serrées, au mouillage"], "titre": "Navires médiévaux", "nombre": 48, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": "23/12/2026 : « parfait, remplace tous les navires »", "code": ["src/world/fleuve/FlotteFleuve.js", "src/world/fleuve/NaviresMedievaux.js", "src/world/fleuve/navires.js"], "fichiers": ["navire/navire.glb"], "blender": ["scripts/modeles/navire/blender"], "lieux": ["Mer et fleuve : 48"], "depart": false}, {"famille": "batiments", "niveau": 1, "prochain": "La refaire avec les pièces communes et les matières du catalogue : première construction vue au départ.", "membres": ["Échoppe"], "titre": "Échoppe", "nombre": 1, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/PlaceDepart.js", "src/models/batiments/echoppe/index.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "animaux", "niveau": 1, "prochain": "Le sculpter sous Blender (plumes, regard) avec les outils communs des animaux : premier personnage rencontré.", "membres": ["Hibou cartographe et son pupitre"], "titre": "Hibou cartographe et son pupitre", "nombre": 1, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/PlaceDepart.js", "src/models/animaux/hibou/index.js", "src/models/ouvrages/mobilier-depart/index.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "ouvrages", "niveau": 1, "prochain": "Refaire le mobilier du départ avec le chêne et le fer du catalogue de matières.", "membres": ["Miroir sur pied", "Lanternes du départ et du port", "Bancs de bois", "Panneaux de bois"], "titre": "Miroir sur pied, lanternes du départ et du port, bancs de bois, panneaux de bois", "nombre": 19, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/PlaceDepart.js", "src/models/ouvrages/mobilier-depart/index.js", "src/world/chemins/Balises.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 14", "Terres ajoutées : 5"], "depart": false}, {"famille": "ouvrages", "niveau": 1, "prochain": "Reprendre les pierres sculptées des rochers au lieu de formes simples.", "membres": ["Cairns des sentiers"], "titre": "Cairns des sentiers", "nombre": 192, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/chemins/Balises.js", "src/world/chemins/sentiers.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 110", "Terres ajoutées : 82"], "depart": false}, {"famille": "ouvrages", "niveau": 1, "prochain": "Le refaire en planches et pilotis de chêne, avec usure et trace de l'eau.", "membres": ["Ponton du port"], "titre": "Ponton du port", "nombre": 1, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/PlaceDepart.js", "src/models/ouvrages/ponton/index.js"], "fichiers": [], "blender": [], "lieux": ["La Grande Île : 1"], "depart": false}, {"famille": "bateaux", "niveau": 1, "prochain": "Refaire les quatre bateaux avec les matières et la méthode des navires médiévaux : Hugo les voit de tout près.", "membres": ["Bateau du joueur (radeau, barque, voilier, goélette)"], "titre": "Bateau du joueur (radeau, barque, voilier, goélette)", "nombre": null, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/entities/Sailing.js", "src/models/bateaux/index.js", "src/models/bateaux/radeau/index.js", "src/models/bateaux/barque/index.js", "src/models/bateaux/voilier/index.js", "src/models/bateaux/goelette/index.js"], "fichiers": [], "blender": [], "lieux": ["un seul à la fois, au port"], "depart": false}, {"famille": "bateaux", "niveau": 2, "prochain": "Leur donner toile, bois et cordage en matières avec relief : encore en couleurs unies.", "membres": ["Dirigeables"], "titre": "Dirigeables", "nombre": 2, "preuves": {"forme": "detail", "matiere": false, "relief": false, "loin": true}, "valide": null, "code": ["src/world/ciel/Dirigeables.js", "src/models/bateaux/dirigeable/index.js"], "fichiers": [], "blender": [], "lieux": ["Ciel : 2"], "depart": false}, {"famille": "monuments", "niveau": 1, "prochain": "Donner à la roche suspendue la matière et le relief des falaises.", "membres": ["Îles du ciel"], "titre": "Îles du ciel", "nombre": 10, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/ciel/IlesCelestes.js", "src/world/ciel/IlesPosees.js", "src/world/ciel/posees.js", "src/world/archipel.js"], "fichiers": [], "blender": [], "lieux": ["Ciel : 10"], "depart": false}, {"famille": "monuments", "niveau": 2, "prochain": "Reprendre l'eau des rivières refaites (écume, transparence, soleil).", "membres": ["Cascades des îles du ciel"], "titre": "Cascades des îles du ciel", "nombre": 7, "preuves": {"forme": "detail", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/world/ciel/cascade.js", "src/world/ciel/IlesPosees.js", "src/world/ciel/IlesCelestes.js"], "fichiers": [], "blender": [], "lieux": ["Ciel : 7"], "depart": false}, {"famille": "personnages", "niveau": 4, "prochain": "Validation en jeu par Hugo du visage de près (peau, lèvres, yeux).", "membres": ["L'enfant (joueur)"], "titre": "L'enfant (joueur)", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/entities/character/persoModele.js", "src/entities/character/Character.js"], "fichiers": ["perso.glb", "perso_loin.glb"], "blender": ["scripts/modeles/personnage/blender"], "lieux": ["mené par le joueur"], "depart": false}, {"famille": "personnages", "niveau": 3, "prochain": "Refaire la hache au niveau de l'épée et du bouclier : elle n'a aucune texture.", "membres": ["Épée, hache et bouclier"], "titre": "Épée, hache et bouclier", "nombre": null, "preuves": {"forme": "sculpte", "matiere": false, "relief": false, "loin": true}, "valide": null, "code": ["src/entities/character/epeeModele.js", "src/entities/character/hacheModele.js"], "fichiers": ["epee.glb", "epee_loin.glb", "hache.glb", "bouclier.glb"], "blender": ["scripts/modeles/epee/blender"], "lieux": ["portés par le joueur"], "depart": false}, {"famille": "animaux", "niveau": 4, "prochain": "Validation en jeu par Hugo : ailes, assise, battements, piqué.", "membres": ["Aigle géant"], "titre": "Aigle géant", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/entities/aigle/Aigle.js"], "fichiers": ["aigle/aigle.glb"], "blender": ["scripts/modeles/aigle/blender"], "lieux": ["vient à l’appel du joueur"], "depart": false}, {"famille": "ouvrages", "niveau": 3, "prochain": "Sculpter pots et jardinières sous Blender ; varier les feuilles du lierre.", "membres": ["Lierre, jardinières et cordes à fanions"], "titre": "Lierre, jardinières et cordes à fanions", "nombre": null, "preuves": {"forme": "detail", "matiere": true, "relief": false, "loin": false}, "valide": null, "code": ["src/world/decor/Habillage.js", "src/models/kit/lierre.js"], "fichiers": [], "blender": [], "lieux": ["sur les bâtiments proches du joueur"], "depart": false}, {"famille": "objets", "niveau": 1, "prochain": "Sculpter coquillage, étoile de mer et perle : on les ramasse de tout près.", "membres": ["Trésors de la plage et pêches du jour"], "titre": "Trésors de la plage et pêches du jour", "nombre": null, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/gameplay/collectibles.js", "src/models/objets/tresors/index.js"], "fichiers": [], "blender": [], "lieux": ["places tirées chaque jour"], "depart": false}, {"famille": "animaux", "niveau": 1, "prochain": "Donner plumes et matière au passereau ; peu visible, à faire en dernier.", "membres": ["Sauterelles, passereaux et moucherons"], "titre": "Sauterelles, passereaux et moucherons", "nombre": null, "preuves": {"forme": "simple", "matiere": false, "relief": false, "loin": false}, "valide": null, "code": ["src/entities/fauna/PetiteFaune.js", "src/entities/fauna/petiteFauneModeles.js"], "fichiers": [], "blender": [], "lieux": ["autour du joueur, dans les prés"], "depart": false}, {"famille": "paysage", "niveau": 4, "prochain": "Avis de Hugo sur les rivières, puis étape 5 (version allégée, cadence).", "membres": ["Mer, fleuve et rivières"], "titre": "Mer, fleuve et rivières", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/world/env/water.js"], "fichiers": [], "blender": [], "lieux": ["partout dans la carte"], "depart": false}, {"famille": "paysage", "niveau": 3, "prochain": "Pics lointains un peu mous : leur donner une silhouette nette et de la matière au loin.", "membres": ["Montagnes et parois"], "titre": "Montagnes et parois", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": false}, "valide": null, "code": ["src/render/shaders/roche.js"], "fichiers": [], "blender": [], "lieux": ["partout dans la carte"], "depart": false}, {"famille": "paysage", "niveau": 4, "prochain": "Validation en jeu par Hugo.", "membres": ["Terre des sentiers"], "titre": "Terre des sentiers", "nombre": null, "preuves": {"forme": "sculpte", "matiere": true, "relief": true, "loin": true}, "valide": null, "code": ["src/render/shaders/terre.js"], "fichiers": [], "blender": [], "lieux": ["partout dans la carte"], "depart": false}], "hors": ["Arche fleurie", "Banc rond", "Bout de clôture", "Chantier naval", "Coque et berceau du navire-forteresse", "Flotteur de pêche", "Fontaine", "Four", "Guirlande de fanions", "Hamac", "Lampe champignon", "Lanterne en papier", "Moulin à eau", "Moulin à vent", "Moulin à vent", "Muret effondré", "Mât et voile du navire-forteresse", "Nichoir", "Pierres de chemin", "Pot de fleurs", "Ruines", "Ruines ensablées", "Statue du hibou", "Table de couture", "Télescope", "Établi"], "date": "23/12/2026"}</script>
+<script>
+const D = JSON.parse(document.getElementById('donnees').textContent);
+const el = (nom, classe, texte) => { const e = document.createElement(nom); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; };
+const nb = (n) => n.toLocaleString('fr-FR');
+const couleur = (e, n) => { e.style.setProperty('--c', `var(--n${n})`); return e; };
+const total = (n) => D.groupes.filter((g) => g.niveau === n).reduce((s, g) => s + g.membres.length, 0);
+const suivis = [1, 2, 3, 4, 5].reduce((s, n) => s + total(n), 0);
+
+const intro = document.getElementById('intro');
+intro.append(el('b', '', `${suivis} éléments en place`), `, rangés par famille et par niveau graphique. ${total(1) + total(2)} sont encore aux niveaux 1 et 2 : `,
+  'ce sont les premiers à reprendre. Choisis un élément pour voir d’où il vient, du script Blender jusqu’à sa place dans la carte.');
+
+const schema = document.getElementById('schema');
+const tete = el('div', 'tete'); tete.append(el('div'));
+for (const n of [1, 2, 3, 4, 5]) {
+  const m = couleur(el('div', 'marche'), n); m.style.setProperty('--n', n);
+  const h = el('div', 'haut'); h.append(el('b', '', n), el('span', '', `${total(n)} élément${total(n) > 1 ? 's' : ''}`));
+  m.append(h, el('p', '', D.echelle[n]), el('i')); tete.append(m);
+}
+schema.append(tete);
+
+let ouvert = null;
+function fermer() { if (ouvert) { ouvert.fiche.remove(); ouvert.bouton.setAttribute('aria-expanded', 'false'); ouvert = null; } }
+function maillon(titre, lignes) {
+  const m = el('div', 'maillon'), ul = el('ul'); m.append(el('h4', '', titre), ul);
+  for (const l of lignes) ul.append(el('li', '', l.replaceAll('/', '/\u200b')));
+  return m;
+}
+function ouvrir(bouton, rang, g) {
+  const meme = ouvert?.bouton === bouton; fermer(); if (meme) return;
+  const f = el('div', 'fiche'), pas = el('p', 'pas'), ch = el('div', 'chaine'), pr = el('ul', 'preuves');
+  pas.append(el('b', '', `Niveau ${g.niveau}. `), 'Prochain pas : ' + g.prochain);
+  ch.append(maillon('Script Blender', g.blender.length ? g.blender : ['Aucun : modelé dans le code']),
+    maillon('Fichier 3D', g.fichiers.length ? g.fichiers : ['Aucun : dessiné par le code']),
+    maillon('Code du jeu', g.code), maillon('Dans la carte', g.lieux));
+  for (const [cle, nom] of [['forme', { simple: 'Formes simples', detail: 'Détail construit pièce par pièce', sculpte: 'Forme sculptée' }[g.preuves.forme]],
+    ['matiere', 'matières'], ['relief', 'relief'], ['loin', 'version lointaine']]) {
+    const oui = cle === 'forme' ? g.preuves.forme !== 'simple' : g.preuves[cle];
+    pr.append(el('li', oui ? 'oui' : '', cle === 'forme' ? nom : `${oui ? '✓ Avec' : '✕ Sans'} ${nom}`));
+  }
+  pr.append(el('li', g.valide ? 'oui' : '', g.valide ? `✓ Validé par Hugo, ${g.valide}` : '✕ Pas encore validé en jeu'));
+  f.append(el('h3', '', g.titre), pas, ch, pr); rang.append(f);
+  bouton.setAttribute('aria-expanded', 'true'); ouvert = { fiche: f, bouton };
+}
+for (const [cle, nom] of D.familles) {
+  const du = D.groupes.filter((g) => g.famille === cle); if (!du.length) continue;
+  const rang = el('div', 'rang'), qui = el('div', 'famille', nom), k = du.reduce((s, g) => s + g.membres.length, 0);
+  qui.append(el('small', '', `${k} élément${k > 1 ? 's' : ''}`)); rang.append(qui);
+  for (const n of [1, 2, 3, 4, 5]) {
+    const c = el('div', 'case'); c.dataset.n = n;
+    for (const g of du.filter((x) => x.niveau === n)) {
+      const b = couleur(el('button', 'asset'), n); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+      b.append(el('span', '', g.titre), el('em', '', g.nombre == null ? '' : nb(g.nombre)));
+      b.addEventListener('click', () => ouvrir(b, rang, g)); c.append(b);
+      if (g.depart) queueMicrotask(() => ouvrir(b, rang, g));
+    }
+    rang.append(c);
+  }
+  schema.append(rang);
+}
+for (const g of [...D.groupes].sort((a, b) => a.niveau - b.niveau)) {
+  const tr = el('tr'), td = el('td'); td.append(couleur(el('span', 'puce'), g.niveau), String(g.niveau));
+  tr.append(td, el('td', '', g.titre), el('td', '', g.prochain)); document.getElementById('pas').append(tr);
+}
+document.getElementById('hors-texte').textContent = `${D.hors.length} modèles gardés en réserve.`;
+for (const h of D.hors) document.getElementById('hors').append(el('li', '', h));
+document.getElementById('date').textContent = D.date;
+</script>
+</body>
+</html>

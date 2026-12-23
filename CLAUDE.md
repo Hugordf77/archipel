@@ -10,8 +10,8 @@ documents sont en français.
    audio), où ça vit, comment le vérifier, et l'état courant (travail non commité, tests en échec).
 2. `graphify-out/GRAPH_REPORT.md` : carte du code (communautés, nœuds centraux, liens inattendus).
    Pour une question d'architecture (« qu'est-ce qui appelle X ? », « comment Y rejoint Z ? »), interroger
-   le graphe avant de parcourir les fichiers : `graphify query "<question>"`. Après de gros changements :
-   `/graphify src --update`.
+   le graphe avant de parcourir les fichiers : `graphify query "<question>"`. Après un changement :
+   `python3 scripts/monde/graphe.py` (code, assets en place dans la carte et niveaux graphiques).
 3. Selon la tâche : `README.md` (commandes, déplacements, sauvegarde, arborescence), `docs/DA.md` (règles
    des modèles 3D), `docs/modeles-arborescence.md`, `.claude/agents/equipe-production.md` (équipe
    d’agents : Evis, Evis-critique, archipel-calibrateur, archipel-critique, locomotion-physique,
@@ -23,6 +23,23 @@ documents sont en français.
    créateurs reconnus traduites en critères, ordre de priorité, fiche de brief type) ; pour un bâtiment, une rue,
    une place ou un intérieur, `docs/direction/DETAILS-ENVIRONNEMENT.md` (sept couches de détail, grille de revue,
    références dans `docs/direction/references/`).
+
+## Toujours monter en qualité graphique (demande de l'utilisateur, 23/12/2026)
+
+Le graphe est la mémoire graphique du projet : chaque asset en place y porte son niveau (1 à 5) et son prochain pas.
+Pour tout travail qui se voit à l'écran :
+
+1. **Avant** : lire le niveau et le prochain pas de l'asset, en tête de `graphify-out/GRAPH_REPORT.md` ou par
+   `graphify query "prochain pas graphique <asset>"`. Les écrire dans le plan.
+2. **Pendant** : faire monter l'asset travaillé, jamais le laisser redescendre. Un nouvel asset entre dans la carte au
+   niveau 3 au moins. Monter, c'est rendre plus crédible (forme, matière, relief, lumière, vue de loin), pas ajouter des
+   triangles : le design voulu par l'utilisateur, `docs/DA.md` et la fluidité passent avant.
+3. **Juger** sur des images avant et après au même cadrage, à côté de la référence, en cherchant ce qui cloche. Le niveau 5
+   demande la validation de l'utilisateur en jeu : ne jamais l'écrire à sa place.
+4. **Après** : écrire le nouveau prochain pas (et les preuves) dans `scripts/monde/niveaux.json`, puis lancer
+   `python3 scripts/monde/graphe.py`. Le script calcule le niveau et s'arrête s'il baisse.
+5. **Limite** : ne travailler que l'asset demandé ; proposer en fin de livraison un seul autre asset, le plus visible
+   parmi les plus bas, sans le commencer.
 
 ## Règles essentielles
 
