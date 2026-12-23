@@ -31,7 +31,8 @@ export function orner(P, A, tons) {
   // mur d'un pan : pierres et mortier, de y0 à y1, sur w
   const mur = (F, w, y0, y1, blocs = GROS, T = murs) => {
     for (const [q] of assises(-w / 2, w / 2, y0, y1, blocs, rnd)) pierre(F[0][0], q, F, tirer(T), 0.05);
-    fond(F[0][0], [[[-w / 2, y0], [w / 2, y0], [w / 2, y1], [-w / 2, y1]]], 0.012, F);
+    const m = w / 2 + 0.012; // un peu plus large que le pan : aucun jour à l'angle
+    fond(F[0][0], [[[-m, y0], [m, y0], [m, y1], [-m, y1]]], 0.012, F);
   };
   // moulure couchée sur un pan : h de haut, d de saillie, centrée à y
   const moulure = (F, w, y, h, d, c = 0.04, vu = 2) => {

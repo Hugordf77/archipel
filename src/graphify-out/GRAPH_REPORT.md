@@ -27,7 +27,7 @@
 | 3 | Coquelicots, Bleuets, Marguerites, Lupins, Boutons d'or | Pétales délavés au soleil : leur donner matière, transparence et relief. |
 | 3 | Château du Sommet | Étape 7 de docs/chateau/PLAN.md : cuire textures et relief, brancher une version lointaine (chateau_loin.glb n'est chargé par rien). |
 | 3 | Cheval d'essai | Le refaire sous Blender avec la méthode de la vache : aujourd'hui modèle d'essai externe, couleurs par sommet, sans texture. |
-| 3 | Grand Pont du fleuve | Avis de Hugo en jeu, puis pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières. |
+| 3 | Grand Pont du fleuve | Pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières ; garder la silhouette, validée. |
 | 3 | Pont de pierre de la rivière | Sculpter sous Blender les pierres des piles et des arches (éclats, coulures, algues à la ligne d'eau) : murs encore réguliers de près. |
 | 3 | Passerelle de chêne | Sculpter sous Blender les poteaux et les planches (fentes, bords usés, mousse) : pièces encore trop droites. |
 | 3 | Épée, hache et bouclier | Refaire la hache au niveau de l'épée et du bouclier : elle n'a aucune texture. |
@@ -51,7 +51,7 @@
 - Large corpus: 468 files · ~933,361 words. Semantic extraction will be expensive (many Claude tokens). Consider running on a subfolder.
 
 ## Summary
-- 6053 nodes · 16041 edges · 247 communities (219 shown, 28 thin omitted)
+- 6053 nodes · 16041 edges · 248 communities (220 shown, 28 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 507 edges (avg confidence: 0.76)
 - Token cost: 0 input · 0 output
 
@@ -65,26 +65,26 @@
 - vache/index.js
 - mulberry32()
 - OutilMonde.js
+- IslandManager.js
 - mer.js
 - IslandManager
 - AirRide.js
 - corps/index.js
-- persoModele.js
 - etat.js
-- IslandManager.js
 - builder.js
 - coupes/index.js
 - .x()
 - PlaceDepart.js
 - Game.js
 - pose.js
+- AudioEngine
 - globals.js
 - rig.js
-- Creation
 - jardin/index.js
-- AudioEngine
+- Creation
 - Character.js
 - pierre.js
+- persoModele.js
 - epeeEnMain.js
 - manoir-tourelles/index.js
 - moulin-tour/index.js
@@ -92,17 +92,17 @@
 - ruines-alternative/index.js
 - inventoryScreen.js
 - GamepadInput
+- motor.js
 - p()
 - sifflet.js
 - maison.js
-- motor.js
 - avatar.js
 - yeuxVolume.js
 - Rochers (30 424)
-- stateStep()
 - Chemins
 - Carte3D.js
 - Player.js
+- stateStep()
 - appareils.js
 - Chenes.js
 - HerbeSystem.js
@@ -126,13 +126,14 @@
 - h()
 - PetiteFaune.js
 - Sailing.js
+- edition/formes.js
 - faces.js
 - Game
 - rouletteArmes.js
 - Character
 - OutilCiel
+- AudioEngine.js
 - Gather.js
-- edition/formes.js
 - chateau-sommet/index.js
 - echarpeTissu.js
 - Cheval.js
@@ -144,9 +145,8 @@
 - nappes.js
 - herbeLoin.js
 - state.js
+- accessoires/casquette.js
 - Habillage.js
-- worldWorker.js
-- AudioEngine.js
 - boucles.js
 - PnjSculpte.js
 - tshirtAmple.js
@@ -155,11 +155,11 @@
 - jupeTissu.js
 - MiniMap
 - expressions.js
+- climbStep()
 - repos.js
 - Pipeline.js
 - entre()
 - Golem
-- climbStep()
 - maison/pieces.js
 - Habitants.js
 - CameraRig
@@ -215,22 +215,23 @@
 - navires.js
 - Épée, hache et bouclier (portés par le joueur)
 - Navires médiévaux, voiles gonflées (20)
-- voixEffort.js
 - .u()
 - .add()
 - Nuages
 - vagues.js
 - sonSifflet.js
+- Creation.js
 - Habillage
 - FlotteFleuve.js
+- Chaleur.js
 - .handleKey()
 - Input
 - salto.js
-- Creation.js
 - EffetsCoup
 - appareil.js
 - SousBois
 - traceur.js
+- SonsForet
 - FaceAtlas
 - .a()
 - Coque et berceau du navire-forteresse — BAT-014
@@ -245,6 +246,7 @@
 - Moulin-tour du plateau — BAT-013
 - Mât et voile du navire-forteresse — BAT-018
 - Tour-moulin centrale du navire-forteresse — BAT-017
+- partModel()
 - Nef effondrée du plateau — MON-014
 - Four
 - titrePlan.js
@@ -332,12 +334,12 @@
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/epeeEnMain.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/jupeTissu.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 4-file cycle: `src/entities/character/Character.js -> src/entities/character/visageMobile.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
-- 5-file cycle: `src/entities/character/Character.js -> src/entities/character/visageMobile.js -> src/entities/character/yeuxVolume.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
+- 5-file cycle: `src/entities/character/Character.js -> src/entities/character/cheveuxVivants.js -> src/entities/character/filaments.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 5-file cycle: `src/entities/character/Character.js -> src/entities/character/chevelureModele.js -> src/entities/character/cheveuxVivants.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 - 5-file cycle: `src/entities/character/Character.js -> src/entities/character/chevelureModele.js -> src/entities/character/filaments.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
-- 5-file cycle: `src/entities/character/Character.js -> src/entities/character/cheveuxVivants.js -> src/entities/character/filaments.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
+- 5-file cycle: `src/entities/character/Character.js -> src/entities/character/visageMobile.js -> src/entities/character/yeuxVolume.js -> src/models/personnage/index.js -> src/models/personnage/corps/index.js -> src/entities/character/Character.js`
 
-## Communities (247 total, 28 thin omitted)
+## Communities (248 total, 28 thin omitted)
 
 ### Community 0 - "navire-coque/index.js"
 Cohesion: 0.05
@@ -355,57 +357,57 @@ Nodes (88): mulberry32(), weighted(), masqueSentiers(), sentiersDuPlan(), tracer
 Cohesion: 0.06
 Nodes (55): borner(), el(), fmt(), FORCE, OutilMonde, RAYON, RAYON_TERRE, RELIEFS (+47 more)
 
-### Community 4 - "mer.js"
-Cohesion: 0.06
-Nodes (73): ApercuTerre, PALETTES, ZONE_BY_ID, bosquets, chenesDeSection(), PART, decalage(), biomeDe() (+65 more)
+### Community 4 - "IslandManager.js"
+Cohesion: 0.04
+Nodes (68): ENCOMBREMENT, GRIMPE, CAP_COLORS, sansArbres(), BIOMES, PALETTES_HERBE, REBOND_PAVE, buildFarVeg() (+60 more)
 
-### Community 5 - "IslandManager"
+### Community 5 - "mer.js"
+Cohesion: 0.06
+Nodes (69): ApercuTerre, PALETTES, ZONE_BY_ID, bosquets, chenesDeSection(), PART, decalage(), biomeDe() (+61 more)
+
+### Community 6 - "IslandManager"
 Cohesion: 0.05
 Nodes (19): recolorPart(), cleCellule(), decouper(), decouperMaillage(), majCellule(), trierParCellule(), cleLieu(), composeItem() (+11 more)
 
-### Community 6 - "AirRide.js"
+### Community 7 - "AirRide.js"
 Cohesion: 0.06
 Nodes (41): Aigle, angleVrille(), clamp(), creerElan(), ELAN, pasElan(), redresseSeul(), VRILLE (+33 more)
 
-### Community 7 - "corps/index.js"
+### Community 8 - "corps/index.js"
 Cohesion: 0.06
 Nodes (73): CHAR_IDS, HAIR_COLORS, SKINS, grilleZones(), limb(), ANNEAU, anneauGeometry(), bracelet() (+65 more)
-
-### Community 8 - "persoModele.js"
-Cohesion: 0.05
-Nodes (51): L'enfant (joueur) (mené par le joueur), scripts/modeles/personnage/blender, Casquette, CHARNIERE, _m, SAUT, _v, CheveuxModele (+43 more)
 
 ### Community 9 - "etat.js"
 Cohesion: 0.05
 Nodes (71): def(), itemId(), itemsDeZone(), MODELE, MODELE_CHECKLIST, MODELE_PAR_CLE, SECTIONS, actives (+63 more)
 
-### Community 10 - "IslandManager.js"
-Cohesion: 0.04
-Nodes (59): partModel(), ENCOMBREMENT, GRIMPE, CAP_COLORS, cap(), Dirigeables, placer(), BIOMES (+51 more)
-
-### Community 11 - "builder.js"
+### Community 10 - "builder.js"
 Cohesion: 0.07
 Nodes (44): Bateau du joueur (radeau, barque, voilier, goélette) (un seul à la fois, au port), Mât et voile du navire-forteresse (BAT-018, pas dans la carte), Prochain pas graphique, Bateau du joueur (radeau, barque, voilier, goélette) (niveau 1 sur 5) : Refaire les quatre bateaux avec les matières et la méthode des navires médiévaux : Hugo les voit de tout près., caracteristiques, dessin(), boat(), construire(), hull() (+36 more)
 
-### Community 12 - "coupes/index.js"
+### Community 11 - "coupes/index.js"
 Cohesion: 0.05
 Nodes (60): HAIRS, AXES, ChevelureSimulee, CheveuxVivants, CORPS, _mI, _mT, _p (+52 more)
 
-### Community 13 - ".x()"
+### Community 12 - ".x()"
 Cohesion: 0.08
 Nodes (41): borner(), coursRelies(), fmt(), hasard(), OutilEaux, REFUS, refusEau(), poserEau() (+33 more)
 
-### Community 14 - "PlaceDepart.js"
+### Community 13 - "PlaceDepart.js"
 Cohesion: 0.05
 Nodes (61): Aigle géant (vient à l’appel du joueur), Bancs de bois (5), Cochons (34), Moutons (12), Vaches (46), Cairns des sentiers (193), Assets en place dans la carte, Cheval d'essai (1) (+53 more)
 
-### Community 15 - "Game.js"
+### Community 14 - "Game.js"
 Cohesion: 0.05
 Nodes (55): JOURS, MOIS, BrumeCarte, ORIGIN, KINDS, species(), v3(), CARNET (+47 more)
 
-### Community 16 - "pose.js"
+### Community 15 - "pose.js"
 Cohesion: 0.06
 Nodes (67): damp(), enfoncement(), airPose(), APPUI, appuiMarche(), ARM_DYN, _ax, axisPoint() (+59 more)
+
+### Community 16 - "AudioEngine"
+Cohesion: 0.08
+Nodes (3): AudioEngine, midiToHz(), rand()
 
 ### Community 17 - "globals.js"
 Cohesion: 0.05
@@ -415,25 +417,25 @@ Nodes (28): U, AXE, _e, _d, _sens, CATALOGUE, LOD_ARBRES, AUCUN (+20 more)
 Cohesion: 0.05
 Nodes (59): _but, cavalierOs(), cavalierPose(), CHEVILLE, clamp(), MAIN, SELLE, adosseOs() (+51 more)
 
-### Community 19 - "Creation"
-Cohesion: 0.08
-Nodes (3): Creation, casesLigne(), casesPinceau()
-
-### Community 20 - "jardin/index.js"
+### Community 19 - "jardin/index.js"
 Cohesion: 0.06
 Nodes (51): Moulin à vent (BAT-004, pas dans la carte), Moulin à eau (BAT-005, pas dans la carte), Coque et berceau du navire-forteresse (BAT-014, pas dans la carte), Pierres de chemin (DEC-001, pas dans la carte), Pot de fleurs (DEC-002, pas dans la carte), Bout de clôture (DEC-003, pas dans la carte), Lanterne en papier (DEC-004, pas dans la carte), Lampe champignon (DEC-005, pas dans la carte) (+43 more)
 
-### Community 21 - "AudioEngine"
-Cohesion: 0.09
-Nodes (3): AudioEngine, midiToHz(), rand()
+### Community 20 - "Creation"
+Cohesion: 0.08
+Nodes (5): Creation, PERMISES, paramsDeLieu(), casesLigne(), casesPinceau()
 
-### Community 22 - "Character.js"
+### Community 21 - "Character.js"
 Cohesion: 0.06
 Nodes (45): ARM_BONES, BASE, buildDust(), CLOTH_POINT, _crown, DOS_ARMES, DOS_ARMES_SAC, HAUT (+37 more)
 
-### Community 23 - "pierre.js"
+### Community 22 - "pierre.js"
 Cohesion: 0.10
-Nodes (52): Grand Pont du fleuve (1), Prochain pas graphique, Grand Pont du fleuve (niveau 3 sur 5) : Avis de Hugo en jeu, puis pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières., aplat(), nuance(), calculer(), GRIS, HUMIDE, PLANS (+44 more)
+Nodes (52): Grand Pont du fleuve (1), Prochain pas graphique, Grand Pont du fleuve (niveau 3 sur 5) : Pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières ; garder la silhouette, validée., aplat(), nuance(), calculer(), GRIS, HUMIDE, PLANS (+44 more)
+
+### Community 23 - "persoModele.js"
+Cohesion: 0.06
+Nodes (28): L'enfant (joueur) (mené par le joueur), scripts/modeles/personnage/blender, Casquette, CHARNIERE, _m, SAUT, _v, CheveuxModele (+20 more)
 
 ### Community 24 - "epeeEnMain.js"
 Cohesion: 0.06
@@ -463,21 +465,21 @@ Nodes (40): BUGS, FISH, FLOWER_COLORS, itemIcon(), ITEMS, SHAPES, STATION_NAMES,
 Cohesion: 0.08
 Nodes (13): _aim, BTN, center(), GamepadInput, identifyController(), PAD_DEFAULTS, padName(), pickFocus() (+5 more)
 
-### Community 31 - "p()"
+### Community 31 - "motor.js"
+Cohesion: 0.07
+Nodes (49): AIR, backOrSide(), BANKING, bankStep(), BASE, canJump(), CLIMBING, coupDe() (+41 more)
+
+### Community 32 - "p()"
 Cohesion: 0.09
 Nodes (18): uid(), reporterFaces(), cleReglage(), escaladeDePose(), estMur(), lireFichier(), obstaclesDePose(), obstaclesLocaux() (+10 more)
 
-### Community 32 - "sifflet.js"
+### Community 33 - "sifflet.js"
 Cohesion: 0.05
 Nodes (40): evasement(), FIN, lireMain(), MainSifflet, POING, ROSE, TENDU, AXE (+32 more)
 
-### Community 33 - "maison.js"
+### Community 34 - "maison.js"
 Cohesion: 0.09
 Nodes (45): construire(), tris(), ANNEAU, CHEVILLE, chevron(), CLOU, CYC, DESSOUS() (+37 more)
-
-### Community 34 - "motor.js"
-Cohesion: 0.07
-Nodes (47): AIR, backOrSide(), BANKING, bankStep(), BASE, canJump(), CLIMBING, coupDe() (+39 more)
 
 ### Community 35 - "avatar.js"
 Cohesion: 0.10
@@ -491,21 +493,21 @@ Nodes (38): BLINKABLE, cellUV(), CHEEK, EXPRESSIONS, EYE, FACE, faceGeometry(), 
 Cohesion: 0.08
 Nodes (43): Rochers (30 424), Rochers moussus (19 503), Île : Banc des os [banc-des-os-1], Île : Banc des os [banc-des-os-2], Île : Banc des os [banc-des-os-3], Île : Les Cascades sacrées, Île : La Grande Falaise, Île : Falaise oubliée [falaise-oubliee-2] (+35 more)
 
-### Community 38 - "stateStep()"
-Cohesion: 0.16
-Nodes (44): advance(), airStep(), bonk(), bonkStep(), clamp(), dodgeAdvance(), dodgeStep(), emit() (+36 more)
-
-### Community 39 - "Chemins"
+### Community 38 - "Chemins"
 Cohesion: 0.11
 Nodes (11): aplanir(), cle(), coeurDeCases(), planLocal(), bitsVoisins(), cleCase(), Chemins, cleCalque() (+3 more)
 
-### Community 40 - "Carte3D.js"
+### Community 39 - "Carte3D.js"
 Cohesion: 0.11
 Nodes (19): Carte3D, damp(), nuit(), ZOOM_MOINS, ZOOM_PLUS, angleCourt(), borner(), CARTE (+11 more)
 
-### Community 41 - "Player.js"
+### Community 40 - "Player.js"
 Cohesion: 0.08
 Nodes (20): arriveIntent(), climbable(), COUPS, ESQUIVES, interpolate(), resetMotor(), resteCap(), stepMotor() (+12 more)
+
+### Community 41 - "stateStep()"
+Cohesion: 0.17
+Nodes (41): advance(), airStep(), bonk(), bonkStep(), clamp(), dodgeAdvance(), dodgeStep(), emit() (+33 more)
 
 ### Community 42 - "appareils.js"
 Cohesion: 0.13
@@ -595,85 +597,85 @@ Nodes (25): Sauterelles, passereaux et moucherons (autour du joueur, dans les pr
 Cohesion: 0.13
 Nodes (12): damp(), idealTrim(), lerpAngle(), pointOfSail(), Sailing, smoothDamp(), BOAT_ORDER, BOATS (+4 more)
 
-### Community 65 - "faces.js"
+### Community 65 - "edition/formes.js"
+Cohesion: 0.15
+Nodes (25): amplitude(), appliquerFormes(), champ(), champs, dunes(), fonduForme(), grouperGardes(), lire() (+17 more)
+
+### Community 66 - "faces.js"
 Cohesion: 0.12
 Nodes (25): appliquerFaces(), cache(), COS_SEED, COS_VOISIN, couleurMoyenne(), dansTriangle(), dot3(), ecart() (+17 more)
 
-### Community 67 - "rouletteArmes.js"
+### Community 68 - "rouletteArmes.js"
 Cohesion: 0.15
 Nodes (17): angleCase(), arme(), armeEnCase(), ARMES, caseVisee(), modelePorte(), MODELES, PAR_CASE (+9 more)
 
-### Community 68 - "Character"
+### Community 69 - "Character"
 Cohesion: 0.12
 Nodes (7): Character, hairSpring(), modelePerso(), teteModele(), axisInRoot(), createArmDynamics(), creerVirage()
 
-### Community 69 - "OutilCiel"
+### Community 70 - "OutilCiel"
 Cohesion: 0.18
 Nodes (9): actif(), bouton(), choix(), curseur(), deg(), el(), fmt(), ligne() (+1 more)
 
-### Community 70 - "Gather.js"
+### Community 71 - "AudioEngine.js"
+Cohesion: 0.11
+Nodes (21): CHANNEL_LABELS, CHANNELS, PENTA, allureLame(), bande(), COUPS_LAME, hasard(), MODES (+13 more)
+
+### Community 72 - "Gather.js"
 Cohesion: 0.13
 Nodes (19): flowerItemFor(), HARVEST, rollBug(), rollDrops(), rollFish(), strikeTime(), TIER_NAMES, TOOL_NAMES (+11 more)
 
-### Community 71 - "edition/formes.js"
-Cohesion: 0.16
-Nodes (23): amplitude(), appliquerFormes(), champ(), champs, dunes(), fonduForme(), grouperGardes(), lire() (+15 more)
-
-### Community 72 - "chateau-sommet/index.js"
+### Community 73 - "chateau-sommet/index.js"
 Cohesion: 0.14
 Nodes (23): Château du Sommet (1), scripts/modeles/chateau/blender, chateau.glb, Prochain pas graphique, Château du Sommet (niveau 3 sur 5) : Étape 7 de docs/chateau/PLAN.md : cuire textures et relief, brancher une version lointaine (chateau_loin.glb n'est chargé par rien)., chateauFondations(), donjon(), enceinte(), F (+15 more)
 
-### Community 73 - "echarpeTissu.js"
+### Community 74 - "echarpeTissu.js"
 Cohesion: 0.13
 Nodes (18): defaultAvatar(), drape(), EcharpeTissu, etoffe(), lisse(), pli(), profondeur(), reposPan() (+10 more)
 
-### Community 74 - "Cheval.js"
+### Community 75 - "Cheval.js"
 Cohesion: 0.15
 Nodes (11): ALLURES, angle(), _axe, Cheval, CLIPS, damp(), lecture(), NAV (+3 more)
 
-### Community 75 - "Golem.js"
+### Community 76 - "Golem.js"
 Cohesion: 0.08
 Nodes (26): AVANT, AXES, _bassin, _but, _cheville, COTES, _dir, DOIGTS (+18 more)
 
-### Community 76 - "pasPoses.js"
+### Community 77 - "pasPoses.js"
 Cohesion: 0.16
 Nodes (19): cheville(), _a, avanceCheville(), borne(), chevilleSur(), DEBOUT, DERAPE, doux() (+11 more)
 
-### Community 77 - "ciel/relief.js"
+### Community 78 - "ciel/relief.js"
 Cohesion: 0.17
 Nodes (23): buildCielMesh(), cache, cielAt(), cielContext(), DECOR, dessousAt(), dessousQ(), dessusAt() (+15 more)
 
-### Community 78 - "OutilFormes"
+### Community 79 - "OutilFormes"
 Cohesion: 0.16
 Nodes (4): fmt(), OutilFormes, tirer(), poserForme()
 
-### Community 79 - "vieux-villageois/maillage.js"
+### Community 80 - "vieux-villageois/maillage.js"
 Cohesion: 0.13
 Nodes (21): cache, geometrieGuilhem(), MASSE, RESTE, LOIN, PAUPIERE, PRES, REST (+13 more)
 
-### Community 80 - "nappes.js"
+### Community 81 - "nappes.js"
 Cohesion: 0.15
 Nodes (21): abondance(), communaute, densite(), massif(), fleur(), FLEURS_PRESETS, fleursGeometrie(), fleursMaterial() (+13 more)
 
-### Community 81 - "herbeLoin.js"
+### Community 82 - "herbeLoin.js"
 Cohesion: 0.11
 Nodes (14): BRINS, cellulesLoin(), HerbeLoin, PALIERS_LOIN, partHerbe(), patchTouffes(), smooth(), TOUFFES (+6 more)
 
-### Community 82 - "state.js"
+### Community 83 - "state.js"
 Cohesion: 0.15
 Nodes (22): exportSave(), loadSave(), openDB(), readImportFile(), writeSave(), createDefaultState(), LEGACY_KEYS, LEGACY_SETTINGS (+14 more)
 
-### Community 83 - "Habillage.js"
+### Community 84 - "accessoires/casquette.js"
+Cohesion: 0.16
+Nodes (23): DEFAUT_PERSO, PERSO, bas(), bordY(), _c, calotte(), CASQUETTE, casquetteGeometry() (+15 more)
+
+### Community 85 - "Habillage.js"
 Cohesion: 0.10
 Nodes (25): MATIERES, _c4, carteCote(), coteDansLeMonde(), _e4, FANIONS, FEUILLAGE, fini() (+17 more)
-
-### Community 84 - "worldWorker.js"
-Cohesion: 0.12
-Nodes (17): sansArbres(), buildFarVeg(), hex(), SHAPES, ILE_BY_ID, appliquerCouche(), descDe(), keyOf() (+9 more)
-
-### Community 85 - "AudioEngine.js"
-Cohesion: 0.14
-Nodes (17): CHANNEL_LABELS, CHANNELS, PENTA, forceCascade(), rand(), SonsForet, tambour(), allureLame() (+9 more)
 
 ### Community 86 - "boucles.js"
 Cohesion: 0.10
@@ -707,25 +709,25 @@ Nodes (5): el(), Reperes, MiniMap, placer(), rotationCap()
 Cohesion: 0.13
 Nodes (13): CALMES, copie(), GESTES_NUIT, GESTES_VIE, melange(), miroir(), PAIRES, REPOS (+5 more)
 
-### Community 94 - "repos.js"
+### Community 94 - "climbStep()"
+Cohesion: 0.16
+Nodes (23): abscisseMur(), approach(), bordMur(), clearClimb(), climbStep(), doux(), ecartMur(), hautMur() (+15 more)
+
+### Community 95 - "repos.js"
 Cohesion: 0.14
 Nodes (15): AVANT, BRAS, clamp(), GESTES, _h, lisse(), _m, NOMS (+7 more)
 
-### Community 95 - "Pipeline.js"
+### Community 96 - "Pipeline.js"
 Cohesion: 0.11
 Nodes (17): _c, CIEL, CIEL_ON, _dir, fsCam, fsGeo, _fwd, LUMIERE (+9 more)
 
-### Community 96 - "entre()"
+### Community 97 - "entre()"
 Cohesion: 0.22
 Nodes (7): adouci(), ecartAngle(), entre(), Essaims, placeHerbe(), Sauterelles, Volees
 
-### Community 97 - "Golem"
+### Community 98 - "Golem"
 Cohesion: 0.18
 Nodes (5): Golem, plierGenou(), rotuleGeo(), viseeGolem(), tranchant()
-
-### Community 98 - "climbStep()"
-Cohesion: 0.17
-Nodes (22): abscisseMur(), approach(), bordMur(), clearClimb(), climbStep(), doux(), ecartMur(), hautMur() (+14 more)
 
 ### Community 99 - "maison/pieces.js"
 Cohesion: 0.19
@@ -923,37 +925,37 @@ Nodes (12): Épée, hache et bouclier (portés par le joueur), Assets : Personna
 Cohesion: 0.29
 Nodes (12): Dirigeables (2), Assets : Bateaux et dirigeables, La mer et le fleuve, Navires médiévaux, voiles gonflées (20), Navires médiévaux, voiles à demi roulées (20), Navires médiévaux, voiles serrées, au mouillage (8), scripts/modeles/navire/blender, navire/navire.glb (+4 more)
 
-### Community 155 - "voixEffort.js"
-Cohesion: 0.21
-Nodes (8): crieEffort(), CRIS, CRIS_DU_COUP, hasard(), LARGEURS, lisse(), moitie(), VOYELLES
-
-### Community 156 - ".u()"
+### Community 155 - ".u()"
 Cohesion: 0.39
 Nodes (10): couNu(), ecart(), FORME, lisse(), poignetNu(), relief(), colAmple(), poser() (+2 more)
 
-### Community 157 - ".add()"
+### Community 156 - ".add()"
 Cohesion: 0.20
 Nodes (6): boiteGeo(), Cumul, GEO, NON_INDEXEES, poserCrochets(), poserRigole()
 
-### Community 159 - "vagues.js"
+### Community 158 - "vagues.js"
 Cohesion: 0.23
 Nodes (10): _amp, assiette(), FORCES, forcesOndes(), houleEn(), lisse(), LONGUEURS, LU (+2 more)
 
-### Community 160 - "sonSifflet.js"
+### Community 159 - "sonSifflet.js"
 Cohesion: 0.29
 Nodes (8): bande(), bas(), CHANTS, ECHOS, hasard(), hauteur(), lisse(), sonSifflet()
+
+### Community 160 - "Creation.js"
+Cohesion: 0.18
+Nodes (7): boiteEspece(), BOITES, COUL, faceMaillage(), memeCible(), TENUES, avecFace()
 
 ### Community 162 - "FlotteFleuve.js"
 Cohesion: 0.25
 Nodes (6): FlotteFleuve, cercles(), FLOTTE, GABARIT, naviguer(), pointA()
 
-### Community 165 - "salto.js"
+### Community 163 - "Chaleur.js"
+Cohesion: 0.29
+Nodes (6): ILE_BY_ID, ChaleurVolcan, eventsVolcan(), N_VOILE, quad(), tirage()
+
+### Community 166 - "salto.js"
 Cohesion: 0.38
 Nodes (9): angleSalto(), clamp(), finSalto(), graviteVol(), lisse(), pasSalto(), saltoPose(), V (+1 more)
-
-### Community 166 - "Creation.js"
-Cohesion: 0.20
-Nodes (9): boiteEspece(), BOITES, COUL, faceMaillage(), memeCible(), PERMISES, TENUES, avecFace() (+1 more)
 
 ### Community 168 - "appareil.js"
 Cohesion: 0.42
@@ -967,219 +969,227 @@ Nodes (3): sousboisMaterial(), regleDe(), SousBois
 Cohesion: 0.29
 Nodes (8): adoucir(), decroiser(), ecarter(), LONG, PASSES, regulier(), TOURNER, VIRAGE
 
-### Community 172 - ".a()"
+### Community 171 - "SonsForet"
+Cohesion: 0.44
+Nodes (4): forceCascade(), rand(), SonsForet, tambour()
+
+### Community 173 - ".a()"
 Cohesion: 0.28
 Nodes (3): ChoixRepliques, TABLE, ancrer()
 
-### Community 173 - "Coque et berceau du navire-forteresse — BAT-014"
+### Community 174 - "Coque et berceau du navire-forteresse — BAT-014"
 Cohesion: 0.22
 Nodes (8): Captures (27/10/2026, catalogue), Coque et berceau du navire-forteresse — BAT-014, DA retenue, Historique, Mesures, Physique (`physique.js`), Proportions face à la référence, Écarts restants
 
-### Community 174 - "inventoryPreview.js"
+### Community 175 - "inventoryPreview.js"
 Cohesion: 0.28
 Nodes (7): REALISTE, build(), characterPreview(), dessiner(), etapeFinale(), STUDIO, _taille
 
-### Community 175 - "poserFleurs()"
+### Community 176 - "poserFleurs()"
 Cohesion: 0.28
 Nodes (9): feuilleGeo(), fleurGeo(), ouvertEn(), poserFleurs(), poserLierre(), potGeo(), surMur(), touffe() (+1 more)
 
-### Community 176 - "lointain.js"
+### Community 177 - "lointain.js"
 Cohesion: 0.31
 Nodes (5): Lointain, PLANS, profil(), ruban(), VUE
 
-### Community 178 - "hacheModele.js"
+### Community 179 - "hacheModele.js"
 Cohesion: 0.36
 Nodes (7): cartesDe(), chargements, charger(), equiperHache(), equiperSimple(), HACHE, PLACEMENTS
 
-### Community 179 - ".constructor()"
+### Community 180 - ".constructor()"
 Cohesion: 0.36
 Nodes (6): reglerPerso(), bande(), ordreOpaque(), perce(), rang(), rangs
 
-### Community 180 - "revers.js"
+### Community 181 - "revers.js"
 Cohesion: 0.36
 Nodes (6): ALLURES, borne(), cles(), NEUTRE, poseRevers(), REVERS
 
-### Community 181 - "virage.js"
+### Community 182 - "virage.js"
 Cohesion: 0.46
 Nodes (7): borne(), doux(), fouleeVirage(), pasVirage(), ressort(), serrage(), VIRAGE
 
-### Community 182 - "Owl.js"
+### Community 183 - "Owl.js"
 Cohesion: 0.32
 Nodes (4): damp(), Owl, build(), buildHibou()
 
-### Community 183 - "Moulin-tour du plateau — BAT-013"
+### Community 184 - "Moulin-tour du plateau — BAT-013"
 Cohesion: 0.25
 Nodes (7): Captures (26/10/2026, catalogue, rendu « jeu »), DA retenue, Historique, Mesures (26/10/2026, après la revue d'Evis-critique), Moulin-tour du plateau — BAT-013, Proportions face à la référence, Écarts restants
 
-### Community 184 - "Mât et voile du navire-forteresse — BAT-018"
+### Community 185 - "Mât et voile du navire-forteresse — BAT-018"
 Cohesion: 0.25
 Nodes (7): Captures (31/10/2026, catalogue), DA retenue, Historique, Mesures, Mât et voile du navire-forteresse — BAT-018, Physique (`physique.js`), Écarts restants et notes pour la pose (E8)
 
-### Community 185 - "Tour-moulin centrale du navire-forteresse — BAT-017"
+### Community 186 - "Tour-moulin centrale du navire-forteresse — BAT-017"
 Cohesion: 0.25
 Nodes (7): Captures (27/10/2026, catalogue), DA retenue, Historique, Mesures, Physique (`physique.js`), Tour-moulin centrale du navire-forteresse — BAT-017, Écarts restants et notes pour la pose (E8)
 
-### Community 186 - "Nef effondrée du plateau — MON-014"
+### Community 187 - "partModel()"
+Cohesion: 0.39
+Nodes (4): partModel(), cap(), Dirigeables, placer()
+
+### Community 188 - "Nef effondrée du plateau — MON-014"
 Cohesion: 0.25
 Nodes (7): Captures (26/10/2026, catalogue, rendu « jeu »), DA retenue, Historique, Mesures (26/10/2026, après le 1er tour de revue), Nef effondrée du plateau — MON-014, Physique, Écarts restants
 
-### Community 188 - "titrePlan.js"
+### Community 190 - "titrePlan.js"
 Cohesion: 0.43
 Nodes (7): ASSIS, clamp(), JEU, noterVue(), planTitre(), souple(), viser()
 
-### Community 190 - "NaviresMedievaux"
+### Community 192 - "NaviresMedievaux"
 Cohesion: 0.32
 Nodes (3): geometrie(), NaviresMedievaux, niveauA()
 
-### Community 191 - "cacherChargement()"
+### Community 193 - "cacherChargement()"
 Cohesion: 0.43
 Nodes (4): game, cacherChargement(), ecran(), montrerChargement()
 
-### Community 192 - "Assets : Paysage"
+### Community 194 - "Assets : Paysage"
 Cohesion: 0.29
 Nodes (7): Assets : Paysage, Mer, fleuve et rivières, Montagnes et parois, Terre des sentiers, Prochain pas graphique, Mer, fleuve et rivières (niveau 4 sur 5) : Avis de Hugo sur les rivières, puis étape 5 (version allégée, cadence)., Prochain pas graphique, Montagnes et parois (niveau 3 sur 5) : Pics lointains un peu mous : leur donner une silhouette nette et de la matière au loin., Prochain pas graphique, Terre des sentiers (niveau 4 sur 5) : Validation en jeu par Hugo.
 
-### Community 198 - "epeeModele.js"
+### Community 200 - "epeeModele.js"
 Cohesion: 0.47
 Nodes (5): charger(), EPEE, finesse(), hauteurEpee(), placerEpee()
 
-### Community 201 - "Dirigeable — NAV-012"
+### Community 203 - "Dirigeable — NAV-012"
 Cohesion: 0.33
 Nodes (5): DA retenue, Dirigeable — NAV-012, Historique, Mesures (`node scripts/modeles/mesure.mjs NAV-012 --json`), Écarts restants
 
-### Community 202 - "Manoir au beffroi — BAT-025"
+### Community 204 - "Manoir au beffroi — BAT-025"
 Cohesion: 0.33
 Nodes (5): DA retenue, Historique, Manoir au beffroi — BAT-025, Mesures (`node scripts/modeles/mesure.mjs BAT-025 --json`, 29/11/2026), Écarts restants
 
-### Community 203 - "Moulin à vent — BAT-004"
+### Community 205 - "Moulin à vent — BAT-004"
 Cohesion: 0.33
 Nodes (5): DA retenue, Historique, Mesures (25/10/2026), Moulin à vent — BAT-004, Écarts restants
 
-### Community 204 - "Château du Sommet givré — MON-015"
+### Community 206 - "Château du Sommet givré — MON-015"
 Cohesion: 0.33
 Nodes (5): Château du Sommet givré — MON-015, DA retenue, Historique, Pose et rendu, Écarts restants
 
-### Community 205 - "Muret effondré — MON-010"
+### Community 207 - "Muret effondré — MON-010"
 Cohesion: 0.33
 Nodes (5): DA retenue, Historique, Mesures (25/10/2026), Muret effondré — MON-010, Écarts restants
 
-### Community 206 - "nommes.js"
+### Community 208 - "nommes.js"
 Cohesion: 0.40
 Nodes (4): C, genomeNomme(), GENOMES_NOMMES, PNJ_NOMMES
 
-### Community 209 - "Nef effondrée du plateau (2)"
+### Community 211 - "Nef effondrée du plateau (2)"
 Cohesion: 0.40
 Nodes (5): Tour-moulin centrale du navire-forteresse (1), Nef effondrée du plateau (2), Niveau graphique 2 sur 5 : détail construit pièce par pièce, encore en couleurs unies, Prochain pas graphique, Tour-moulin centrale du navire-forteresse (niveau 2 sur 5) : Même reprise que le moulin-tour : pièces communes et matières du catalogue, aujourd'hui en couleurs unies., Prochain pas graphique, Nef effondrée du plateau (niveau 2 sur 5) : Pierres sculptées et matière de pierre avec relief : la nef est encore en couleurs unies.
 
-### Community 210 - "Cochon — ANI-029"
+### Community 212 - "Cochon — ANI-029"
 Cohesion: 0.40
 Nodes (4): Cochon — ANI-029, DA retenue, Historique, Écarts restants
 
-### Community 211 - "Hibou cartographe — ANI-027"
+### Community 213 - "Hibou cartographe — ANI-027"
 Cohesion: 0.40
 Nodes (4): DA retenue, Hibou cartographe — ANI-027, Historique, Écarts restants
 
-### Community 212 - "Mouton — ANI-001"
+### Community 214 - "Mouton — ANI-001"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Mouton — ANI-001, Écarts restants
 
-### Community 213 - "Vache — ANI-003"
+### Community 215 - "Vache — ANI-003"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Vache — ANI-003, Écarts restants
 
-### Community 214 - "Barque — NAV-002"
+### Community 216 - "Barque — NAV-002"
 Cohesion: 0.40
 Nodes (4): Barque — NAV-002, DA retenue, Historique, Écarts restants
 
-### Community 215 - "Goélette — NAV-004"
+### Community 217 - "Goélette — NAV-004"
 Cohesion: 0.40
 Nodes (4): DA retenue, Goélette — NAV-004, Historique, Écarts restants
 
-### Community 216 - "Radeau — NAV-001"
+### Community 218 - "Radeau — NAV-001"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Radeau — NAV-001, Écarts restants
 
-### Community 217 - "Voilier — NAV-003"
+### Community 219 - "Voilier — NAV-003"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Voilier — NAV-003, Écarts restants
 
-### Community 218 - "Échoppe — BAT-012"
+### Community 220 - "Échoppe — BAT-012"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Écarts restants, Échoppe — BAT-012
 
-### Community 219 - "Manoir aux tourelles — BAT-024"
+### Community 221 - "Manoir aux tourelles — BAT-024"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Manoir aux tourelles — BAT-024, Écarts restants
 
-### Community 220 - "Moulin à eau — BAT-005"
+### Community 222 - "Moulin à eau — BAT-005"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Moulin à eau — BAT-005, Écarts restants
 
-### Community 221 - "Ateliers — DEC-014 à DEC-017"
+### Community 223 - "Ateliers — DEC-014 à DEC-017"
 Cohesion: 0.40
 Nodes (4): Ateliers — DEC-014 à DEC-017, DA retenue, Historique, Écarts restants
 
-### Community 222 - "Curiosites — DEC-010 à DEC-018"
+### Community 224 - "Curiosites — DEC-010 à DEC-018"
 Cohesion: 0.40
 Nodes (4): Curiosites — DEC-010 à DEC-018, DA retenue, Historique, Écarts restants
 
-### Community 223 - "Jardin — DEC-001 à DEC-009"
+### Community 225 - "Jardin — DEC-001 à DEC-009"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Jardin — DEC-001 à DEC-009, Écarts restants
 
-### Community 224 - "Ruines — MON-001 à MON-002"
+### Community 226 - "Ruines — MON-001 à MON-002"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Ruines — MON-001 à MON-002, Écarts restants
 
-### Community 225 - "Flotteur de pêche — OBJ-020"
+### Community 227 - "Flotteur de pêche — OBJ-020"
 Cohesion: 0.40
 Nodes (4): DA retenue, Flotteur de pêche — OBJ-020, Historique, Écarts restants
 
-### Community 226 - "Tresors — OBJ-012 à OBJ-016"
+### Community 228 - "Tresors — OBJ-012 à OBJ-016"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Tresors — OBJ-012 à OBJ-016, Écarts restants
 
-### Community 227 - "Mobilier depart — STR-020 à STR-026"
+### Community 229 - "Mobilier depart — STR-020 à STR-026"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Mobilier depart — STR-020 à STR-026, Écarts restants
 
-### Community 228 - "Ponton — STR-002"
+### Community 230 - "Ponton — STR-002"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Ponton — STR-002, Écarts restants
 
-### Community 229 - "Accessoires — PER-020 à PER-023, PER-028 à PER-031"
+### Community 231 - "Accessoires — PER-020 à PER-023, PER-028 à PER-031"
 Cohesion: 0.40
 Nodes (4): Accessoires — PER-020 à PER-023, PER-028 à PER-031, DA retenue, Historique, Écarts restants
 
-### Community 230 - "Corps et visage — PER-001"
+### Community 232 - "Corps et visage — PER-001"
 Cohesion: 0.40
 Nodes (4): Corps et visage — PER-001, DA retenue, Historique, Écarts restants
 
-### Community 231 - "Coupes — PER-026 (PER-002 à PER-007 retirées)"
+### Community 233 - "Coupes — PER-026 (PER-002 à PER-007 retirées)"
 Cohesion: 0.40
 Nodes (4): Coupes — PER-026 (PER-002 à PER-007 retirées), DA retenue, Historique, Écarts restants
 
-### Community 232 - "Crayon d'étude — PER-024"
+### Community 234 - "Crayon d'étude — PER-024"
 Cohesion: 0.40
 Nodes (4): Crayon d'étude — PER-024, DA retenue, Historique, Écarts restants
 
-### Community 233 - "Outils — PER-025"
+### Community 235 - "Outils — PER-025"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Outils — PER-025, Écarts restants
 
-### Community 234 - "Tenues — PER-008 à PER-019, PER-027"
+### Community 236 - "Tenues — PER-008 à PER-019, PER-027"
 Cohesion: 0.40
 Nodes (4): DA retenue, Historique, Tenues — PER-008 à PER-019, PER-027, Écarts restants
 
-### Community 235 - "Herbe — PLA-016"
+### Community 237 - "Herbe — PLA-016"
 Cohesion: 0.40
 Nodes (4): DA retenue, Herbe — PLA-016, Historique, Écarts restants
 
-### Community 236 - "Blocs — ROC-001 à ROC-002"
+### Community 238 - "Blocs — ROC-001 à ROC-002"
 Cohesion: 0.40
 Nodes (4): Blocs — ROC-001 à ROC-002, DA retenue, Historique, Écarts restants
 
-### Community 238 - "matrices.js"
+### Community 240 - "matrices.js"
 Cohesion: 0.60
 Nodes (4): _e, etat(), majMatrices(), monde()
 
@@ -1191,11 +1201,11 @@ Nodes (4): _e, etat(), majMatrices(), monde()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `mulberry32()` connect `mulberry32()` to `navire-coque/index.js`, `PontsEnJeu.js`, `mer.js`, `IslandManager.js`, `IslandFauna`, `builder.js`, `PlaceDepart.js`, `Game.js`, `lierre.js`, `pierre.js`, `navires.js`, `manoir-tourelles/index.js`, `zones.js`, `ruines-alternative/index.js`, `.add()`, `maison.js`, `Habillage`, `poserFleurs()`, `falaises.js`, `pnj/genome.js`, `manoir-beffroi/index.js`, `toonMaterial()`, `Habitants`, `models/lieux.js`, `manoirBeffroi()`, `chateau-sommet/index.js`, `ciel/relief.js`, `Habillage.js`, `PnjSculpte.js`, `maison/pieces.js`, `Habitants.js`, `.init()`, `m()`?**
+- **Why does `mulberry32()` connect `mulberry32()` to `navire-coque/index.js`, `PontsEnJeu.js`, `IslandManager.js`, `mer.js`, `builder.js`, `IslandFauna`, `PlaceDepart.js`, `Game.js`, `lierre.js`, `pierre.js`, `navires.js`, `manoir-tourelles/index.js`, `zones.js`, `ruines-alternative/index.js`, `.add()`, `Habillage`, `maison.js`, `falaises.js`, `poserFleurs()`, `pnj/genome.js`, `manoir-beffroi/index.js`, `toonMaterial()`, `Habitants`, `models/lieux.js`, `partModel()`, `manoirBeffroi()`, `chateau-sommet/index.js`, `ciel/relief.js`, `Habillage.js`, `PnjSculpte.js`, `maison/pieces.js`, `Habitants.js`, `.init()`, `m()`?**
   _High betweenness centrality (0.048) - this node is a cross-community bridge._
-- **Why does `toonMaterial()` connect `toonMaterial()` to `navire-coque/index.js`, `VisageMobile`, `IslandManager`, `AirRide.js`, `NaviresMedievaux.js`, `persoModele.js`, `IslandManager.js`, `IslandFauna`, `coupes/index.js`, `builder.js`, `PlaceDepart.js`, `globals.js`, `visageMobile.js`, `jardin/index.js`, `IlesCelestes.js`, `Character.js`, `Habillage`, `yeuxVolume.js`, `Chemins`, `Chenes.js`, `hacheModele.js`, `BetesModeles.js`, `Owl.js`, `Gather`, `PetiteFaune.js`, `Character`, `epeeModele.js`, `Gather.js`, `echarpeTissu.js`, `Cheval.js`, `Golem.js`, `Habillage.js`, `boucles.js`, `PnjSculpte.js`, `Golem`, `YeuxVolume`, `grab()`?**
+- **Why does `toonMaterial()` connect `toonMaterial()` to `navire-coque/index.js`, `VisageMobile`, `IslandManager.js`, `IslandManager`, `AirRide.js`, `NaviresMedievaux.js`, `builder.js`, `coupes/index.js`, `IslandFauna`, `PlaceDepart.js`, `globals.js`, `visageMobile.js`, `jardin/index.js`, `Character.js`, `IlesCelestes.js`, `persoModele.js`, `Habillage`, `yeuxVolume.js`, `Chemins`, `Chenes.js`, `hacheModele.js`, `BetesModeles.js`, `Owl.js`, `Gather`, `PetiteFaune.js`, `Character`, `epeeModele.js`, `Gather.js`, `echarpeTissu.js`, `Cheval.js`, `Golem.js`, `Habillage.js`, `boucles.js`, `PnjSculpte.js`, `Golem`, `YeuxVolume`, `grab()`?**
   _High betweenness centrality (0.036) - this node is a cross-community bridge._
-- **Why does `AudioEngine` connect `AudioEngine` to `sonSifflet.js`, `.applyVolumes()`, `.bell()`, `Game.js`, `.epee()`, `AudioEngine.js`, `voixEffort.js`?**
+- **Why does `AudioEngine` connect `AudioEngine` to `AudioEngine.js`, `.applyVolumes()`, `Game.js`, `.epee()`, `sonSifflet.js`?**
   _High betweenness centrality (0.035) - this node is a cross-community bridge._
 - **What connects `DISTANCES`, `JOURS`, `MOIS` to the rest of the system?**
   _1181 weakly-connected nodes found - possible documentation gaps or missing edges._

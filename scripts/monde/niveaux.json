@@ -309,13 +309,14 @@
    }
   },
   "pont-grand-pont": {
-   "prochain": "Avis de Hugo en jeu, puis pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières.",
+   "prochain": "Pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières ; garder la silhouette, validée.",
    "preuves": {
     "forme": "detail",
     "matiere": true,
     "loin": true,
     "source": "src/world/ponts/ornements.js"
-   }
+   },
+   "valide": "23/12/2026 : « Il me plaît »"
   },
   "pont-pont-de-pierre": {
    "prochain": "Sculpter sous Blender les pierres des piles et des arches (éclats, coulures, algues à la ligne d'eau) : murs encore réguliers de près.",

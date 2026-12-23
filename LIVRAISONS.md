@@ -1287,7 +1287,7 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
 
 ## État courant (30/11/2026)
 
-- **Ponts** (23/12/2026, avis de Hugo attendu sur le nouveau Grand Pont) : trois ponts et deux chemins, voir « Ponts ». Fichiers : `src/world/ponts/`,
+- **Ponts** (23/12/2026, nouveau Grand Pont validé par Hugo : « Il me plaît ») : trois ponts et deux chemins, voir « Ponts ». Fichiers : `src/world/ponts/`,
   `tests/ponts.test.js`, `scripts/rendu/ponts.js` (nouveaux), `navigation.js`, `Player.js`, `tuning.js`, `matieres.js`, `AudioEngine.js`,
   `AirRide.js`, `Sailing.js`, `fleuve/navires.js`, `IslandManager.js`, `chemins/sentiers.js`, `chemins/Balises.js`. Le bandeau des touches affiché en
   vol est retiré (`Game.js`), puis, à la demande de Hugo, celui de la chute libre et le message affiché au départ du saut (`AirRide.js`).
