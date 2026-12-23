@@ -773,6 +773,32 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - Vérifier : `npx vitest run tests/zones/navires-fleuve.test.js` ; banc `scripts/rendu/navires.js` (captures, coût, comparaison) ;
   mesures dans `docs/navires-medievaux/MESURES.md`.
 
+### Ponts (23/12/2026)
+
+- **Trois ponts** (demande : « créer des ponts en plus, au moins gros selon la taille des navires, ou même de simple passage ») :
+  - `grand-pont` : 238 m en travers du fleuve, de (-75 ; -160) à (-93 ; 77), tablier à 28,5 m au sommet ; la flotte passe sous la
+    grande arche, voiles comprises, avec plus d'un mètre au-dessus des mâts. Refait le jour même (« refait le gros pont il est pas
+    beau ») dans l'esprit du château : pierre claire, neuf arches, deux portes entre des tourelles à toit d'ardoise bleue, échauguettes,
+    parapet crénelé sur consoles, bannières, fenêtres et lanternes éclairées ;
+  - `pont-de-pierre` : 49 m, sur la rivière, de (361 ; -502) à (409 ; -513) ;
+  - `passerelle` : 31 m de chêne, au bois de sapins, de (78 ; 263) à (102 ; 282).
+- **Chemins** : `src/world/ponts/chemins.js` relie les deux bouts du Grand Pont au sentier du Passeur (nord) et à la Route de la
+  Grande Chaîne (sud), avec la terre des sentiers. Lu par `chemins/sentiers.js` avec `sentiers.json`, que la fabrique du terrain réécrit.
+- **Où** : `ponts.js` (données et calculs purs : ajouter un pont se fait dans `PONTS`), `pierre.js` et `bois.js` (dessin),
+  `ornements.js` (tourelles, portes, créneaux du Grand Pont : champ `royal`),
+  `PontsEnJeu.js` (construction par tronçons d'environ 8 m, 3 ms par image, trois niveaux de détail). Attention : ce disque ne
+  distingue pas majuscules et minuscules, d'où ce nom.
+- **Marcher dessus, passer dessous** : `navigation.js` ne compte le tablier que pour qui est à sa hauteur ; parapets et piles
+  arrêtent le joueur, `Sailing.js` arrête son bateau aux piles. Pas de pierre : surface `stone`.
+- **Route des navires** resserrée près du pont (`ROUTE` dans `fleuve/navires.js`). Si on la change, relancer les deux tests.
+- **Triangles** (tout le pont, près / moyen / loin) : grand pont 536 000 / 59 000 / 15 000
+  (relief à moins de 55 m seulement ; tronçon le plus lourd, une porte : 66 000), pierre 69 000 / 6 300 / 1 400, passerelle
+  19 000 / 12 000 / 1 300 ; seuls les tronçons à moins de 70 m sont au niveau proche.
+  Le pont entier paraît d'abord au niveau lointain, puis se précise du plus proche au plus loin.
+- **Limites** : l'aigle traverse les murs (aucun obstacle en vol, comme ailleurs) ; les hauteurs des chemins sont celles du
+  relief du 23/12 : à refaire si le terrain change là.
+- Vérifier : `npx vitest run tests/ponts.test.js tests/zones/navires-fleuve.test.js` ; banc `scripts/rendu/ponts.js` (15 vues).
+
 ### Graphe et assets en place dans la carte (23/12/2026)
 
 - **Une commande** : `python3 scripts/monde/graphe.py` (≈ 30 s) relit le code de `src`, compte ce qui est vraiment posé dans la
@@ -939,7 +965,7 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   `AirRide` avec le vrai fichier : appel, virage, piqué, vrille, cadrage par la vraie
   caméra, relief, atterrissage, départ).
 
-### Appel de l'oiseau (22/12/2026, non commité)
+### Appel de l'oiseau (22/12/2026)
 
 Demande : « quand t'appelle l'oiseau pour voler je veux que ça soit spectaculaire, le personnage tombe en chute libre et il
 siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récupère d'un coup sec ».
@@ -958,8 +984,21 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
 - **Corrigé au passage** : l'oiseau piquait du nez selon l'axe du monde et non selon son cap (`rotation.order = 'YXZ'`) ;
   après une chute libre jusqu'au sol, le personnage restait plié en courant ; la caméra de chute libre le laissait
   sortir du cadre.
-- **Tests** : `tests/appel-oiseau.test.js` (11). Images : `captures/oiseau-avant-*.png`, `oiseau-apres-sol.png`,
-  `oiseau-essai-*.png`.
+- **Sifflet entre deux doigts** (23/12/2026). Demande : « refaire la position de sifflement avec les doigts et bruit
+  quand il appelle l'oiseau ». Avant, un poing d'un seul bloc posé à côté de la bouche ; et avec G deux fois, le son partait
+  pendant qu'il riait, main baissée.
+  - Geste : l'index et le majeur se tendent en montant et se glissent entre les lèvres, coude dehors, épaule haussée, tête vers
+    la main, joues gonflées ; puis la main s'en va sans saut. Le même dans tous les cas (sol, chute haute ou basse, G deux fois).
+  - Son : souffle, attaque qui glisse, deux notes montantes et un coup de langue, trois échos lointains ; une version courte pour G deux
+    fois. Il part quand les doigts sont en place (`A.main` à 1) et dure le temps qu'ils y restent (`A.tenue`).
+  - Où : `appelOiseau.js` (`pasMain`, durées `APPEL.geste`, `sifflet`, `retour`), `locomotion/chutePose.js` (`gesteSifflet`), `locomotion/sifflet.js`
+    (bras, réglages `SIFFLE`), `character/mainSifflet.js` (la main, à la place du poing le temps du geste ; bras nu, l'avant-bras
+    s'affine autour), `character/expressions.js` (`siffle`), `audio/sonSifflet.js` (synthèse, réglages `CHANTS`). Main sculptée par
+    `scripts/modeles/personnage/blender/main_sifflet.py` (5 007 triangles, dessinée seulement pendant le geste).
+  - Vérifier : `scripts/rendu/sifflet.js` dans `/catalogue.html`. Images `captures/sifflet-avant-*.png`, `sifflet-apres-*.png`,
+    `sifflet-tshirt-vues.png` ; sons `captures/sifflet-son-avant.wav`, `sifflet-son-apres.wav`, `sifflet-son-apres-court.wav`.
+- **Tests** : `tests/appel-oiseau.test.js` (19), `tests/son-sifflet.test.js` (4). Images : `captures/oiseau-avant-*.png`,
+  `oiseau-apres-sol.png`, `oiseau-essai-*.png`.
 
 ### Écran-titre (menu de démarrage)
 
@@ -1248,6 +1287,18 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
 
 ## État courant (30/11/2026)
 
+- **Ponts** (23/12/2026, avis de Hugo attendu sur le nouveau Grand Pont) : trois ponts et deux chemins, voir « Ponts ». Fichiers : `src/world/ponts/`,
+  `tests/ponts.test.js`, `scripts/rendu/ponts.js` (nouveaux), `navigation.js`, `Player.js`, `tuning.js`, `matieres.js`, `AudioEngine.js`,
+  `AirRide.js`, `Sailing.js`, `fleuve/navires.js`, `IslandManager.js`, `chemins/sentiers.js`, `chemins/Balises.js`. Le bandeau des touches affiché en
+  vol est retiré (`Game.js`), puis, à la demande de Hugo, celui de la chute libre et le message affiché au départ du saut (`AirRide.js`).
+  `npm test`, en deux parts : les 10 échecs déjà connus, plus `grimpe-pose` (seuil de 0,2 dépassé de 0,001 au plus), qui échoue aussi au
+  hasard, environ une fois sur trois, sur la version précédente (7ab4424).
+- **Sifflet entre deux doigts** (23/12/2026, avis de Hugo attendu, à voir et à écouter en jeu) : voir « Appel de l'oiseau ».
+  Fichiers : `mainSifflet.js`, `mainSifflet.gen.js`, `locomotion/sifflet.js`, `sonSifflet.js`, `main_sifflet.py`, `scripts/rendu/sifflet.js`,
+  `tests/son-sifflet.test.js` (nouveaux), `appelOiseau.js`, `chutePose.js`, `expressions.js`, `face.js`, `persoModele.js`, `Character.js`,
+  `peauNue.js`, `AudioEngine.js`, `AirRide.js` (ces deux derniers partagés avec les ponts). `npm test`, Mac très chargé :
+  les 10 échecs connus des mondes, modèles, empreintes, herbe-champ et BAT-025, plus deux tests sensibles à la lenteur : `lod1` (passe seul) et
+  `herbe` (« une mise à jour coûte peu », chronométré : 2 à 3 ms au lieu de 1, à relancer au calme).
 - **Visage du joueur de près** (23/12/2026, non commité, avis de Hugo attendu) : peau, lèvres et yeux refaits en lumière et en matière ;
   voir « Peau, lèvres et yeux du joueur de près ». Fichiers : `peau.js` et `scripts/rendu/visage.js` (nouveaux), `materials.js`, `oeil.js`,
   `Pipeline.js`, `globals.js`, `reglagesPerso.js`, `visageMobile.js`, `tests/visage.test.js`. `npm test`, en

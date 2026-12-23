@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BOATS, buildBoat } from '../models/bateaux/index.js';
 import { groundAt, waterDepth, waterLevelAt, canStand, blockedByObstacle } from '../world/navigation.js';
 import { dansNavire, ecarter } from '../world/fleuve/navires.js';
+import { dansPile } from '../world/ponts/ponts.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { PORT, distancePort } from '../world/depart.js';
 import { setSeaConditions, waterSurfaceAt } from '../world/env/water.js';
@@ -284,7 +285,7 @@ export class Sailing {
     const niveau = waterLevelAt(this.pos.x, this.pos.z);
     const clearWater = [
       [bowX, bowZ], [sternX, sternZ], [nx, nz], [portX, portZ], [starX, starZ],
-    ].every(([x, z]) => waterDepth(x, z) > 0.45 && Math.abs(waterLevelAt(x, z) - niveau) < 0.6 && (pris || !dansNavire(x, z)));
+    ].every(([x, z]) => waterDepth(x, z) > 0.45 && Math.abs(waterLevelAt(x, z) - niveau) < 0.6 && (pris || !dansNavire(x, z)) && !dansPile(x, z));
     if (clearWater) {
       this.pos.x = nx;
       this.pos.z = nz;

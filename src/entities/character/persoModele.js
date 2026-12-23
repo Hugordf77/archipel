@@ -106,6 +106,10 @@ export function corpsModele(modele, liste, defauts, niveau) {
     n += sommets.length;
     t += tri.length;
   }
+  // la main droite en dernier : la main du sifflet prend sa place (mainSifflet.js)
+  const droite = (m) => m.q.nom === 'Mains' && m.q.poids.nom === `rigide${B.HAND_R}`;
+  morceaux.sort((a, b) => droite(a) - droite(b));
+  const sansMain = t - morceaux.filter(droite).reduce((s, m) => s + m.tri.length, 0);
   const A = { position: 3, normal: 3, color: 3, aSeconde: 3, aCarte: 2, aId: 1, aSway: 1, aMetal: 1, skinWeight: 4 };
   const T = Object.fromEntries(Object.entries(A).map(([nom, k]) => [nom, new Float32Array(n * k)]));
   const si = new Uint16Array(n * 4);
@@ -145,6 +149,7 @@ export function corpsModele(modele, liste, defauts, niveau) {
   for (const [nom, k] of Object.entries(A)) geo.setAttribute(nom, new THREE.BufferAttribute(T[nom], k));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.userData.sansMain = sansMain;
   return geo;
 }
 

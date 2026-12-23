@@ -15,8 +15,10 @@ export const APPEL = {
   sommet: 75, // m au-dessus du sol
   plafond: 8, // m gardés sous une île du ciel
   chute: 1.35, // s : la caméra tourne autour de lui
-  siffle: 0.75, // s : gros plan, main à la bouche
-  sifflet: 0.2, // s après le début de « siffle » : le son part
+  siffle: 0.8, // s : gros plan, deux doigts entre les lèvres
+  sifflet: 0.18, // s après le début de « siffle » : les doigts sont en place, le son part
+  geste: 0.32, // s : la main monte à la bouche (elle part à la fin de « chute »)
+  retour: 0.17, // s : elle redescend
   plonge: 0.72, // s : l'oiseau arrive
   plongeCourt: 0.42, // s : appel abrégé
   choc: 0.14, // s : l'image retenue au contact
@@ -36,6 +38,8 @@ const PAS = 1 / 240;
  */
 export function creerAppel({ hauteur = 0, vy = 0, auSol = true, tombe = false, ciel = Infinity, libre = false } = {}) {
   const A = { phase: 'elan', t: 0, total: 0, vy: auSol ? 0 : vy, u: 0, libre, court: false, sifflet: false, presse: false, serre: false, marge: APPEL.marge, duree: { ...APPEL } };
+  // geste du sifflet : main (0 : bras libre, 1 : doigts entre les lèvres), depuis (s après le départ du son), tenue (s)
+  Object.assign(A, { main: 0, depuis: 0, montee: APPEL.geste, tenue: APPEL.siffle - APPEL.sifflet + 0.06 });
   if (tombe) {
     // déjà en chute : assez de temps pour le plan complet, ou plans raccourcis pour tenir dans la hauteur
     const reste = Math.max(0, hauteur - APPEL.marge) / Math.max(APPEL.vmax, -vy);
@@ -43,11 +47,13 @@ export function creerAppel({ hauteur = 0, vy = 0, auSol = true, tombe = false, c
     const k = clamp(reste / besoin, 0.3, 1);
     A.duree.chute = 0.8 * k;
     A.duree.siffle = APPEL.siffle * k;
-    A.duree.sifflet = Math.min(APPEL.sifflet, A.duree.siffle * 0.4);
     A.duree.plonge = Math.max(APPEL.plongeCourt * 0.8, APPEL.plonge * k);
     // peu de hauteur : pas de tour complet, la caméra reste de côté
     A.serre = k < 0.7;
     A.phase = A.serre ? 'siffle' : 'chute';
+    // sans chute avant, tout le geste tient dans « siffle »
+    if (A.serre) A.montee = Math.min(APPEL.geste, A.duree.siffle * 0.55);
+    A.tenue = clamp(A.duree.siffle - (A.serre ? A.montee : APPEL.sifflet) + 0.06, 0.28, 0.7);
     A.marge = margeDe(hauteur);
     return A;
   }
@@ -73,12 +79,33 @@ function passer(A, phase, ev) {
   A.phase = phase;
   A.t = 0;
   if (phase === 'plonge') {
-    if (!A.sifflet) { A.sifflet = true; ev.push('siffle'); }
+    if (!A.court) siffler(A, ev);
+    else if (A.sifflet) A.tenue = Math.min(A.tenue, A.depuis);
+    // appel abrégé : un coup de sifflet bref pendant que l'oiseau arrive
+    else Object.assign(A, { montee: 0.17, tenue: 0.15 });
     ev.push('oiseau');
   } else if (phase === 'bond') ev.push('saut');
   else if (phase === 'chute') ev.push('sommet');
-  else if (phase === 'choc') ev.push('choc');
-  else if (phase === 'fini') ev.push(A.libre ? 'libre' : 'vol');
+  else if (phase === 'choc') {
+    siffler(A, ev);
+    ev.push('choc');
+  } else if (phase === 'fini') ev.push(A.libre ? 'libre' : 'vol');
+}
+
+function siffler(A, ev) {
+  if (A.sifflet) return;
+  A.sifflet = true;
+  ev.push('siffle');
+}
+
+// La main monte à la bouche ; le son part quand les doigts y sont, puis elle redescend.
+function pasMain(A, h, ev) {
+  const { phase, duree: D } = A;
+  if (A.sifflet) A.depuis += h;
+  const appelle = phase === 'siffle' || (phase === 'plonge' && A.court) || (phase === 'chute' && D.chute - A.t < APPEL.geste - APPEL.sifflet);
+  const monte = A.sifflet ? A.depuis < A.tenue : appelle;
+  A.main = clamp(A.main + (monte ? h / A.montee : -h / APPEL.retour), 0, 1);
+  if (A.main >= 1 && phase !== 'chute') siffler(A, ev);
 }
 
 /**
@@ -94,6 +121,7 @@ export function pasAppel(A, dt, hauteur) {
     reste -= h;
     A.t += h;
     A.total += h;
+    pasMain(A, h, ev);
     const y = hauteur + dy;
     const D = A.duree;
     if (A.presse && y > 8 && A.phase !== 'elan') {
@@ -122,7 +150,6 @@ export function pasAppel(A, dt, hauteur) {
       // jamais sous la hauteur du choc, même si le terrain remonte : la chute se règle sur le temps qui reste
       const avant = tempsAvantChoc(A);
       A.vy = Math.max(A.vy, Math.min(12, (A.marge - y) / Math.max(avant, 0.05)));
-      if (A.phase === 'siffle' && !A.sifflet && A.t >= D.sifflet) { A.sifflet = true; ev.push('siffle'); }
       if (A.t >= D[A.phase]) passer(A, ORDRE[ORDRE.indexOf(A.phase) + 1], ev);
     }
     dy += A.vy * h;

@@ -34,6 +34,8 @@ export const VISAGES = {
   baillement: E({ inter: deux(0.0085), exter: deux(-0.001), fronce: 0.25, machoire: 1, haut: 0.0065, bas: 0.02, demi: 0.78, large: -0.006, narine: 0.7, leve: 0.3, c: 1 }),
   effort: E({ inter: deux(-0.0115), exter: deux(0.004), fronce: 1, haut: 0.0032, bas: 0.0048, large: 0.006, coin: deux(-0.002), dents: 1, leve: 0.5, narine: 1, c: 0.3, pince: 0.007, pbas: 0.2, rouge: 0.95 }),
   effortSouffle: E({ inter: deux(-0.0065), exter: deux(0.001), fronce: 0.75, machoire: 0.3, haut: 0.0026, bas: 0.0065, demi: 0.55, large: -0.009, avance: 0.004, gonfle: 0.25, narine: 0.5, c: 0.28, pince: 0.005, pbas: 0.15, rouge: 0.95 }),
+  // deux doigts entre les lèvres : elles se serrent autour, les joues se tendent, le souffle est poussé d'un coup
+  siffle: E({ inter: deux(-0.0055), exter: deux(0.003), fronce: 0.55, machoire: 0.3, haut: 0.0034, bas: 0.0105, demi: 0.8, large: -0.002, avance: 0.003, gonfle: 1.4, narine: 0.6, c: 0.16, pince: 0.005, pbas: 0.16, rouge: 1 }),
   essouffle: E({ inter: deux(0.004), exter: deux(-0.002), fronce: 0.2, machoire: 0.5, haut: 0.003, bas: 0.0105, demi: 0.78, coin: deux(-0.002), narine: 0.7, c: 0.28, rouge: 1.1 }),
   // propres au visage mobile
   cri: E({ inter: deux(-0.0115), exter: deux(0.0065), fronce: 1, machoire: 1, haut: 0.0055, bas: 0.0205, demi: 0.95, large: 0.001, coin: deux(0.0015), leve: 0.7, narine: 1, c: 0.2, pince: 0.008, pbas: 0.22, rouge: 1 }),

@@ -453,7 +453,7 @@ export class Player {
 
     // environnement de l'image : surface et pente sous les pieds
     const E = this.env;
-    E.surface = g.deck ? 'wood' : depth > 0.05 && depth <= SWIM_OUT ? 'shallow' : g.surface === 'sand' ? 'sand' : 'grass';
+    E.surface = g.deck ? g.surface : depth > 0.05 && depth <= SWIM_OUT ? 'shallow' : g.surface === 'sand' ? 'sand' : 'grass';
     if (g.toit && m.grounded) {
       // toit : sa pente freine la montée, sans jamais faire glisser (45° au plus pour le moteur)
       const k = 1 / Math.max(1, Math.hypot(g.gx, g.gz));

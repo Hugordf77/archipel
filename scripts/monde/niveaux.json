@@ -278,7 +278,7 @@
    }
   },
   "joueur": {
-   "prochain": "Validation en jeu par Hugo du visage de près (peau, lèvres, yeux)."
+   "prochain": "Validation en jeu par Hugo du visage de près (peau, lèvres, yeux) et du sifflet entre deux doigts (G)."
   },
   "armes": {
    "prochain": "Refaire la hache au niveau de l'épée et du bouclier : elle n'a aucune texture."
@@ -306,6 +306,33 @@
    "preuves": {
     "forme": "simple",
     "source": "src/entities/fauna/petiteFauneModeles.js"
+   }
+  },
+  "pont-grand-pont": {
+   "prochain": "Avis de Hugo en jeu, puis pierres des tourelles et des arches sculptées sous Blender (éclats, coulures) et un lion brodé sur les bannières.",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "loin": true,
+    "source": "src/world/ponts/ornements.js"
+   }
+  },
+  "pont-pont-de-pierre": {
+   "prochain": "Sculpter sous Blender les pierres des piles et des arches (éclats, coulures, algues à la ligne d'eau) : murs encore réguliers de près.",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "loin": true,
+    "source": "src/world/ponts/pierre.js"
+   }
+  },
+  "pont-passerelle": {
+   "prochain": "Sculpter sous Blender les poteaux et les planches (fentes, bords usés, mousse) : pièces encore trop droites.",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "loin": true,
+    "source": "src/world/ponts/bois.js"
    }
   }
  },

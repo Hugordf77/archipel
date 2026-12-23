@@ -1,8 +1,10 @@
 // Pose de la scène d'appel de l'oiseau et de la chute libre (pur : écrit dans T, les articulations de Character.js).
 // Corps à plat ventre sur l'air, bras et jambes écartés que le vent pousse vers le haut ; piqué tête la première ;
-// main droite à la bouche pour siffler (la main est amenée par cinématique inverse, Character.js).
+// deux doigts entre les lèvres pour siffler (bras et main : sifflet.js).
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// sifflet (rad) : le buste avance l'épaule droite, la tête garde le cap et se penche vers la main
+const SIFFLET = { buste: -0.34, cou: 0.16, tete: 0.3, penche: 0.06 };
 const lisse = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 
 /** scene : { phase, u } de appelOiseau.js, ou null (chute libre pilotée). Rend l'expression du visage. */
@@ -80,15 +82,7 @@ export function chutePose(T, { t = 0, vy = -30, bank = 0, pique = false, scene =
   T.headX = -0.72;
   T.neckX = -0.22;
   T.headZ = -bank * 0.35;
-  if (phase === 'siffle') {
-    // l'épaule vient vers la bouche ; le bras gauche garde l'équilibre
-    T.lean = 1.25;
-    T.torsoY = -0.12;
-    T.armRX = -1.7;
-    T.armRZ = 0.5;
-    T.foreR = -2;
-    return u > 0.25 ? 'effortSouffle' : 'determine';
-  }
+  let expr = vy < -18 ? 'joie' : 'content';
   if (phase === 'plonge') {
     // il se redresse et présente ses pieds à l'oiseau
     const k = lisse((u - 0.35) / 0.65);
@@ -101,9 +95,42 @@ export function chutePose(T, { t = 0, vy = -30, bank = 0, pique = false, scene =
     T.ecart = lerp(0.46, 0.2, k);
     T.headX = lerp(-0.7, 0.25, k);
     T.neckX = lerp(-0.22, 0, k);
-    return 'joie';
+    expr = 'joie';
   }
-  return vy < -18 ? 'joie' : 'content';
+  return sifflePose(T, scene) || expr;
+}
+
+/** Geste du sifflet (0 à 1) : bras (monte à la bouche), doigts (index et majeur s'ouvrent), entre (glissent entre les lèvres). */
+export function gesteSifflet(scene, out = {}) {
+  const m = scene?.main ?? 0;
+  out.bras = lisse(m / 0.85);
+  out.doigts = lisse((m - 0.28) / 0.42);
+  out.entre = lisse((m - 0.66) / 0.34);
+  return out;
+}
+
+// Le corps accompagne le sifflet : l'épaule et la tête vont à la rencontre de la main, la poitrine se remplit, puis
+// pousse l'air. Ajouté à la pose en cours ; rend l'expression, ou null.
+const _g = {};
+function sifflePose(T, scene) {
+  const k = gesteSifflet(scene, _g).bras;
+  if (k <= 0) return null;
+  const m = (cle, v) => { T[cle] = lerp(T[cle] ?? 0, v, k); };
+  const souffle = scene.sifflet ? Math.min(1, scene.depuis / 0.1) : 0;
+  m('lean', T.lean > 1 ? 1.12 : T.lean);
+  m('torsoX', lerp(-0.3, -0.1, souffle));
+  m('torsoY', SIFFLET.buste);
+  m('headX', -0.46 + 0.06 * souffle);
+  m('neckX', -0.12);
+  m('neckY', SIFFLET.cou);
+  m('headY', SIFFLET.tete);
+  m('headZ', SIFFLET.penche);
+  // chemin de la main : devant la poitrine, coude dehors
+  m('armRX', -1.35);
+  m('armRZ', 0.75);
+  m('foreR', -1.7);
+  if (scene.sifflet && scene.depuis > scene.tenue && scene.main < 0.75) return null;
+  return scene.main > 0.45 ? 'siffle' : 'inspire';
 }
 
 /** Choc sur le dos de l'oiseau : genoux pliés à fond, mains au cou ; k de 1 (contact) à 0. */
@@ -123,12 +150,4 @@ export function chocPose(T, k) {
   m('armLZ', -0.25);
   m('armRZ', 0.25);
   m('headX', -0.6);
-}
-
-/** Poids de la main à la bouche pendant la scène (0 à 1). */
-export function mainBouche(scene) {
-  if (!scene) return 0;
-  if (scene.phase === 'siffle') return lisse(scene.u / 0.24);
-  if (scene.phase === 'plonge' && !scene.court) return 1 - lisse(scene.u / 0.3);
-  return 0;
 }

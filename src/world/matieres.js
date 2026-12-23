@@ -34,6 +34,7 @@ const CHEMINS = { planches: 'bois', plancher: 'bois', gravier: 'terre', chevrons
 export function matiereDuSol(surface, { chemin = null, eau = 0, pente = 0 } = {}) {
   if (eau > 0.03 || surface === 'water') return 'eau';
   if (surface === 'wood') return 'bois';
+  if (surface === 'stone') return 'pierre';
   if (chemin) return CHEMINS[chemin] ?? 'pierre';
   if (pente > 1.2) return 'pierre';
   return surface === 'sand' ? 'sable' : 'herbe';

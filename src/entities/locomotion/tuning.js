@@ -346,6 +346,7 @@ export const SURFACES = {
   grass: { speed: 1, accel: 1, grip: 1, skid: 1 },
   sand: { speed: 0.85, accel: 0.7, grip: 0.6, skid: 0.75 },
   wood: { speed: 1.05, accel: 1, grip: 1, skid: 1 },
+  stone: { speed: 1.05, accel: 1, grip: 1, skid: 1 }, // pavage des ponts
   shallow: { speed: 0.6, accel: 1, grip: 1, skid: 0.9 },
 };
 

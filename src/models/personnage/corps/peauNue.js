@@ -41,7 +41,7 @@ export function couNu(P, peau, { os, id, mat, poids }) {
 
 // Poignet : la main du modèle s'arrête à un bord effrangé, que cachait le revers du pull ; l'avant-bras s'évase pour le
 // recouvrir et rentre dans la paume. [y, demi-largeur, demi-profondeur, centre en z]
-const POIGNET = [
+export const POIGNET = [
   [0.715, 0.0335, 0.0335, 0.002], [0.69, 0.0345, 0.0355, 0.003], [0.665, 0.0365, 0.0405, 0.005], [0.645, 0.0395, 0.0465, 0.0075],
   [0.63, 0.0395, 0.0465, 0.009], [0.612, 0.034, 0.037, 0.01], [0.6, 0.022, 0.024, 0.01],
 ];

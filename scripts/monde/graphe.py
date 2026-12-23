@@ -170,7 +170,7 @@ def couche(inv, fichiers):
     return list(noeuds.values()), liens
 
 
-GROUPES = {"sousbois": "Sous-bois des sapins", "fleur": "Fleurs des prés", "navire": "Navires médiévaux", "espece": "Rochers et rochers moussus"}
+GROUPES = {"sousbois": "Sous-bois des sapins", "fleur": "Fleurs des prés", "navire": "Navires médiévaux", "pont": "Ponts de pierre", "espece": "Rochers et rochers moussus"}
 
 
 def schema(inv, noms_iles):

@@ -9,6 +9,7 @@
 import { MusiqueJeu } from './musique.js';
 import { PianoTitre } from './pianoTitre.js';
 import { COUPS_LAME, sonLame } from './sonLame.js';
+import { sonSifflet } from './sonSifflet.js';
 import { CRIS, CRIS_DU_COUP, crieEffort } from './voixEffort.js';
 import { VOIX_PLACE, ecouteVoix } from './voixPlace.js';
 import { SonsForet } from './foret.js';
@@ -107,6 +108,7 @@ export class AudioEngine {
     Object.keys(CRIS).forEach((nom, i) => [1, 2].forEach((g) => setTimeout(() => this.cri(nom, g), 4000 + (i * 2 + g) * 120)));
     // sons de l'épée prêts avant le premier coup, un par un pour ne pas retenir l'image
     for (let i = 0; i < 20; i++) setTimeout(() => this.priseDe(1 + (i % 5), Math.floor(i / 5)), 1500 + i * 120);
+    [0.7, 0.2, 0.3].forEach((d, i) => [0, 1].forEach((k) => setTimeout(() => this.priseSifflet(d, k), 7000 + (i * 2 + k) * 150)));
   }
 
   async loadJumpSound() {
@@ -1122,19 +1124,34 @@ export class AudioEngine {
     V.siffle.f.frequency.setTargetAtTime(900 + 1300 * k + 250 * Math.sin(t * 6), t, 0.05);
   }
 
-  // sifflet à deux doigts : deux notes qui montent, soufflées, avec leur écho dans la vallée
-  sifflet() {
+  // sifflet entre deux doigts (sonSifflet.js) ; tenue : s pendant lesquelles les doigts restent à la bouche (appelOiseau.js)
+  sifflet(tenue = 0.68) {
     if (!this.ready) return;
-    const t0 = this.ctx.currentTime;
-    const note = (dt, f0, f1, decay, peak) => {
-      this.tone(f0, { t0: t0 + dt, peak, attack: 0.018, decay, glide: f1, send: 0.7 });
-      this.tone(f0 * 2.01, { t0: t0 + dt, peak: peak * 0.16, attack: 0.02, decay: decay * 0.8, glide: f1 * 2.01, send: 0.4 });
-      this.noiseBurst({ t0: t0 + dt, freq: f0 * 1.1, sweep: f1 * 1.1, q: 9, peak: peak * 0.55, attack: 0.012, decay });
-    };
-    note(0, 1650, 2350, 0.16, 0.13);
-    note(0.2, 1900, 3250, 0.4, 0.17);
-    // écho
-    note(0.62, 1900, 3250, 0.3, 0.028);
+    const c = this.ctx;
+    const s = c.createBufferSource();
+    this.tourSifflet = ((this.tourSifflet ?? -1) + 1) % 2;
+    s.buffer = this.priseSifflet(tenue, this.tourSifflet);
+    s.connect(this.bus.sfx);
+    const g = c.createGain();
+    g.gain.value = 0.22;
+    s.connect(g).connect(this.sendFx);
+    s.start();
+  }
+
+  // deux prises par durée, au dixième de seconde
+  priseSifflet(tenue, k) {
+    const d = Math.min(0.7, Math.max(0.2, Math.round(tenue * 10) / 10));
+    const cle = `${d}|${k}`;
+    this.sifflets ??= new Map();
+    let b = this.sifflets.get(cle);
+    if (!b) {
+      const { gauche, droite } = sonSifflet(d, k + 1, this.ctx.sampleRate);
+      b = this.ctx.createBuffer(2, gauche.length, this.ctx.sampleRate);
+      b.copyToChannel(gauche, 0);
+      b.copyToChannel(droite, 1);
+      this.sifflets.set(cle, b);
+    }
+    return b;
   }
 
   // élan vers le ciel : souffle qui explose sous les pieds et file vers l'aigu
@@ -1263,6 +1280,10 @@ export class AudioEngine {
     if (surface === 'wood') {
       this.tone(rand(150, 190), { t0, peak: 0.06 * v, attack: 0.002, decay: 0.08, pan });
       this.noiseBurst({ t0, freq: 900, q: 1.2, peak: 0.02 * v, decay: 0.05, pan });
+    } else if (surface === 'stone') {
+      // pavé : un choc sec et court, à peine de grave
+      this.tone(rand(230, 290), { t0, type: 'triangle', peak: 0.03 * v, attack: 0.001, decay: 0.045, pan });
+      this.noiseBurst({ t0, freq: rand(1700, 2300), q: 1.6, peak: 0.028 * v, attack: 0.002, decay: 0.045, pan });
     } else if (surface === 'sand') {
       this.noiseBurst({ t0, type: 'lowpass', freq: 1100, q: 0.5, peak: 0.035 * v, attack: 0.01, decay: 0.09, kind: 'pink', pan });
     } else {

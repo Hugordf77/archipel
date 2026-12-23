@@ -8,8 +8,9 @@
 // GLISSE, même en poussant vers le haut. Le sentier devient le seul moyen d'atteindre les cols et les cimes.
 import DONNEES from '../sentiers.json';
 import { valeur } from '../edition/couche.js';
+import { CHEMINS } from '../ponts/chemins.js';
 
-export const SENTIERS = DONNEES.sentiers;
+export const SENTIERS = [...DONNEES.sentiers, ...CHEMINS]; // et les chemins du Grand Pont
 export const MASSIFS = DONNEES.massifs;
 export const REPLAT = 4.6; // demi-largeur (m) du replat taillé dans la pente (traceur.js, entailler)
 export const MONTEE = 0.75; // pente (m/m) la plus raide que l'on monte hors sentier

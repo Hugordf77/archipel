@@ -9,6 +9,7 @@ import { MAT } from '../../models/kit/materials.js';
 import { panneauPlace, bancBois } from '../../models/ouvrages/mobilier-depart/index.js';
 import { groundAt, solCharge, addObstacles } from '../navigation.js';
 import { SENTIERS, sentierPres } from './sentiers.js';
+import { surPont } from '../ponts/ponts.js';
 
 const PAS = 32; // m entre deux cairns
 const VUE_CAIRN = 190;
@@ -31,6 +32,7 @@ export function placesCairns(s, pas = PAS) {
   const out = [];
   const p = s.pts;
   for (let k = Math.round(pas / 8); k < p.length / 3 - 2; k += Math.round(pas / 4)) {
+    if (surPont(p[k * 3], p[k * 3 + 1], 4)) continue;
     const dx = p[k * 3 + 3] - p[k * 3 - 3];
     const dz = p[k * 3 + 4] - p[k * 3 - 2];
     const l = Math.hypot(dx, dz) || 1;
@@ -61,6 +63,7 @@ export class Balises {
     const panneau = forme((b) => panneauPlace(b, 0, 0, 0));
     const banc = forme((b) => bancBois(b, 0, 0, 0));
     for (const s of SENTIERS) {
+      if (s.relie) continue;
       const [x, z, , x2, z2] = s.pts;
       const l = Math.hypot(x2 - x, z2 - z) || 1;
       this.meuble(panneau, mat, x - ((z2 - z) / l) * (s.l / 2 + 0.8), z + ((x2 - x) / l) * (s.l / 2 + 0.8), Math.atan2(x2 - x, z2 - z), 0.25);

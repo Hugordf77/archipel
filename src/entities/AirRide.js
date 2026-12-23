@@ -19,7 +19,7 @@ const smoothstep = THREE.MathUtils.smoothstep;
 // surface sous un point : sol, ou eau quand il y en a
 const DEBOUT = 1.27 + SELLE.y; // m : la selle au-dessus du sol quand l'aigle est posé sur ses pattes
 const _selle = new THREE.Vector3();
-const surfaceAt = (x, z) => groundAt(x, z).y + waterDepth(x, z);
+const surfaceAt = (x, z) => { const g = groundAt(x, z); return g.deck ? g.y : g.y + waterDepth(x, z); };
 
 // Grande monture de voyage, construite une seule fois et animée par frame.
 export class AirRide {
@@ -184,7 +184,6 @@ export class AirRide {
 
   // Sauter en chute libre depuis l'oiseau (ou bond géant depuis le sol)
   freeFall() {
-    const { ui } = this.game;
     if (this.appel) return abreger(this.appel);
     if (!this.riding) {
       if (this.disponible(`Impossible de sauter pour le moment.`)) this.partir(true);
@@ -199,12 +198,6 @@ export class AirRide {
     this.finReprise();
     this.commencerChute();
     this.game.pad?.hapticDive?.();
-    const padMsg = this.game.pad?.isPlayStation
-      ? "Chute libre ! Stick gauche pour planer · R2/L3 pour piquer · □ ou ↑ pour rappeler l'aigle"
-      : "Chute libre ! Stick gauche pour planer · L3 pour piquer · ↑ pour rappeler l'aigle";
-    ui.toast(this.game.pad?.recent
-      ? padMsg
-      : "Chute libre ! ZQSD pour planer · Maj pour piquer · G pour rappeler l'aigle", { icon: 'bird', duration: 5200 });
   }
 
   commencerChute() {
@@ -347,7 +340,7 @@ export class AirRide {
           const o = { vx: Math.sin(a) * 5, vz: Math.cos(a) * 5, vy: 0.9, size: 0.3, life: 0.75, grow: 0.9, drag: 3.5 };
           locoFx?.[waterDepth(p.x, p.z) > 0.3 ? 'foam' : 'dust'](p.x + Math.sin(a) * 0.3, sol + 0.1, p.z + Math.cos(a) * 0.3, o);
         }
-      } else if (e === 'siffle') audio?.sifflet();
+      } else if (e === 'siffle') audio?.sifflet(A.tenue);
       else if (e === 'oiseau') {
         audio?.arriveeOiseau(A.duree.plonge);
         g.pad?.hapticFlap?.();
@@ -1023,8 +1016,9 @@ export class AirRide {
     p.y += this.velocity.y * dt;
 
     // 5. Collision avec le sol ou l'eau
-    const floor = groundAt(p.x, p.z).y;
-    const depth = waterDepth(p.x, p.z);
+    const sol = groundAt(p.x, p.z);
+    const floor = sol.y;
+    const depth = sol.deck ? 0 : waterDepth(p.x, p.z); // un pont n'est pas l'eau qu'il franchit
     const isWater = floor < 0.35 || depth > 0.35;
 
     // Atterrissage au contact de la surface

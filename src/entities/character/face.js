@@ -53,6 +53,8 @@ export const EXPRESSIONS = {
   // sprint : yeux plissés, on serre les dents puis on souffle ; après : essoufflé
   effort: [EYE.effort, MOUTH.plate],
   effortSouffle: [EYE.effort, MOUTH.souffle],
+  inspire: [EYE.ouverts, MOUTH.petite],
+  siffle: [EYE.effort, MOUTH.souffle],
   essouffle: [EYE.micl, MOUTH.souffle],
 };
 

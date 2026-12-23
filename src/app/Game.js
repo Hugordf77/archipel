@@ -645,25 +645,8 @@ export class Game {
     if (this.airRide?.riding) {
       this.nearItem = null;
       this.nearAnimal = null;
-      // scène de l'oiseau : l'image reste nue
-      if (this.airRide.flightPhase === 'appel') {
-        this.ui.hidePrompt();
-        return;
-      }
-      const p = projectCurved(this._v2.set(this.player.pos.x, this.player.pos.y + 1.8, this.player.pos.z), this.camera, window.innerWidth, window.innerHeight, this._v);
-      if (p.visible) {
-        if (this.airRide.flightPhase === 'freefall') {
-          const padPrompt = this.pad.isPlayStation
-            ? "Chute libre : stick planer · R2/L3 piqué · □ / ↑ rappeler l'aigle"
-            : "Chute libre : stick planer · L3 piqué · ↑ rappeler l'aigle";
-          this.ui.showPrompt(this.pad.recent ? padPrompt : "Chute libre : ZQSD planer · Maj piqué · G rappeler l'aigle", p.x, p.y - 10);
-        } else {
-          const padPrompt = this.pad.isPlayStation
-            ? 'Vol : stick · R2/L2 altitude · R2 turbo · △ chute libre · ✕ atterrir'
-            : 'Vol : stick · R2/L2 altitude · L3 turbo · ↑ chute libre · ✕ atterrir';
-          this.ui.showPrompt(this.pad.recent ? padPrompt : 'Vol : ZQSD · Espace/Ctrl altitude · Maj turbo · F chute libre · E atterrir', p.x, p.y - 10);
-        }
-      } else this.ui.hidePrompt();
+      // en vol, en chute libre et dans la scène de l'oiseau : l'image reste nue (les touches sont dites en montant, AirRide.js)
+      this.ui.hidePrompt();
       return;
     }
     if (this.sailing.aboard) {

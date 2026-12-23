@@ -40,11 +40,14 @@ export const solCharge = (x, z) => !provider || provider(x, z) != null;
 
 // Planchers posés (bâtiments visitables posés en mode Création, gameplay/poses.js ; ponton du port, PlaceDepart) : segments de largeur w,
 // hauteurs y0, y1 aux deux bouts, en coordonnées absolues (format des decks des lieux) ; un plancher
-// l'emporte sur le relief s'il n'est pas plus de 0,4 m dessous (comme IslandManager.heightAt)
+// l'emporte sur le relief s'il n'est pas plus de 0,4 m dessous (comme IslandManager.heightAt).
+// Pont (passage : true) : il ne compte que pour qui est à sa hauteur ; plus bas, on passe dessous. profil(t) donne alors sa
+// hauteur de bout en bout, surface la matière des pas
 const planchers = new Set();
 // Pans de toit marchables (plancher marqué toit : true) : seulement pour qui donne la hauteur de ses pieds à
 // groundAt (le joueur) ; pour tous les autres appels (habitants, caméra, pose d'objets), ils n'existent pas
 const toits = new Set();
+const SOUS_PONT = [0.9, 1.2]; // m sous le tablier où l'on est encore dessus : depuis ses pieds, depuis la hauteur de référence
 const MARCHE_TOIT = 0.4; // m : un pan jusqu'à cette hauteur au-dessus des pieds est atteignable (stepUp)
 export function addPlanchers(list) {
   for (const d of list) {
@@ -67,17 +70,22 @@ function surPlancher(d, x, z) {
   const ex = x - d.x0 - dx * t;
   const ez = z - d.z0 - dz * t;
   if (ex * ex + ez * ez > (d.w / 2) * (d.w / 2)) return null;
+  if (d.profil) return d.profil(t);
   let y = d.y0 + (d.y1 - d.y0) * t - Math.sin(t * Math.PI) * (d.sag || 0);
   // toit retroussé : les bouts du faîtage se relèvent (models/kit/escalade.js)
   const C = d.courbe;
   if (C) y += C.k * (1 - t) * (((x - C.c[0]) * dz - (z - C.c[1]) * dx) ** 2 / ((dx * dx + dz * dz) * C.demi * C.demi));
   return y;
 }
-function plancherY(x, z, h) {
+let _surface = 'wood'; // matière du plancher trouvé par plancherY
+function plancherY(x, z, h, pieds) {
   let best = null;
   for (const d of planchers) {
     const y = surPlancher(d, x, z);
-    if (y !== null && y > h - 0.4 && (best === null || y > best)) best = y;
+    if (y === null || y <= h - 0.4 || (best !== null && y <= best)) continue;
+    if (d.passage && y > (pieds === undefined ? groundRef + SOUS_PONT[1] : pieds + SOUS_PONT[0])) continue;
+    best = y;
+    _surface = d.surface || 'wood';
   }
   return best;
 }
@@ -95,7 +103,7 @@ export function toitDevant(x, z, pieds, corps) {
 // comptent : le sol est la plus haute surface atteignable depuis là (dans la maison, le plancher ; sur le
 // toit, le toit, avec toit : true et sa pente gx, gz). Sans pieds, jamais de toit.
 export function groundAt(x, z, pieds) {
-  const g = solAt(x, z);
+  const g = solAt(x, z, pieds);
   if (pieds === undefined || !toits.size) return g;
   let best = g.y;
   let pan = null;
@@ -112,11 +120,11 @@ export function groundAt(x, z, pieds) {
   const k = (pan.y1 - pan.y0) / (dx * dx + dz * dz || 1e-9);
   return { y: best, surface: 'wood', deck: true, toit: true, gx: dx * k, gz: dz * k };
 }
-function solAt(x, z) {
+function solAt(x, z, pieds) {
   const h = terrainY(x, z);
   if (planchers.size) {
-    const y = plancherY(x, z, h);
-    if (y !== null) return { y: Math.max(y, h), surface: 'wood', deck: true };
+    const y = plancherY(x, z, h, pieds);
+    if (y !== null) return { y: Math.max(y, h), surface: _surface, deck: true };
   }
   return { y: h, surface: h < 0.75 ? (h < -0.3 ? 'water' : 'sand') : 'grass', deck: false };
 }

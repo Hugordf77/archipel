@@ -9,7 +9,9 @@ import { creerVirage, pasVirage } from '../locomotion/virage.js';
 import { PasPoses } from '../locomotion/pasPoses.js';
 import { locomotionPose, LOCO_FAMILY, GRIMPE_FAMILIES, murHandTarget, FAMILY_HALFLIFE, COMBAT_FAMILIES, createArmDynamics, stepArmDynamics, handWeightTarget, BANK_MAX, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
 import { H as MOTOR_STEP } from '../locomotion/motor.js';
-import { chutePose, chocPose, mainBouche } from '../locomotion/chutePose.js';
+import { chutePose, chocPose, gesteSifflet } from '../locomotion/chutePose.js';
+import { siffler, lacher } from '../locomotion/sifflet.js';
+import { MainSifflet } from './mainSifflet.js';
 import { adosseOs, adossePose } from '../locomotion/adosse.js';
 import { cavalierPose, cavalierOs } from '../aigle/cavalier.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
@@ -174,8 +176,6 @@ const PLI_JOINTURES = [
   [B.SHIN_L, B.THIGH_L, B.FOOT_L, -1],
   [B.SHIN_R, B.THIGH_R, B.FOOT_R, -1],
 ];
-// main qui siffle (repère de l'os de la tête) : juste devant les lèvres
-const BOUCHE = new THREE.Vector3(0.055, GABARIT.HC - REST[B.HEAD][1] - 0.8 * GABARIT.FACE.R, GABARIT.FACE.R * 1.02);
 const _pliAxe = new THREE.Vector3();
 const OS_CHEVEUX = [B.HAIR_A, B.HAIR_B, B.HAIR_C, B.HAIR_D];
 // point du torse où l'écharpe et le sac mesurent l'accélération (repère de l'os du torse : entre le nœud
@@ -330,7 +330,7 @@ export class Character {
     this.handGap = 0;
     this._rig = { spin: this.spin, body: this.body, mesh: this.mesh, bones: this.bones };
     this._mBouche = new THREE.Matrix4();
-    this._pBouche = new THREE.Vector3();
+    this._sifflet = { bras: 0, doigts: 0, entre: 0, ecart: 0, poignet: 0 }; // geste du sifflet (chutePose.js, sifflet.js)
     // pose de repos : appui, respiration, regard, gestes (locomotion/repos.js)
     // course et virages : le corps se tourne en chaîne (virage.js), les pieds se plantent (pasPoses.js)
     this.virage = creerVirage();
@@ -435,6 +435,12 @@ export class Character {
     }
     this.corps.visible = true;
     this.corps.geometry = this.corpsGeo[0];
+    const mains = this.mesh.geometry.userData.pieces.filter((q) => q.nom === 'Mains').pop();
+    if (mains) {
+      this.mainSifflet ??= new MainSifflet(this, modele);
+      this.mainSifflet.habiller(mains, this.defauts.get('Mains') ?? mains);
+      this.mainSifflet.cacherPoing();
+    }
     // une pièce du look par défaut manque : ce qu'elle cachait est rendu à la lumière
     const portees = new Set(this.mesh.geometry.userData.pieces.map((q) => q.nom));
     this.corps.material.uniforms.uJour.value = [...this.defauts.keys()].every((nom) => portees.has(nom)) ? 0 : 0.45;
@@ -557,6 +563,7 @@ export class Character {
     });
     this.mesh.bind(this.skeleton);
     this.corps?.bind(this.skeleton, this.mesh.bindMatrix);
+    this.mainSifflet?.lier(this.mesh.bindMatrix);
     this.bones.forEach((b, i) => {
       b.quaternion.copy(saved[i][0]);
       b.scale.copy(saved[i][1]);
@@ -664,6 +671,19 @@ export class Character {
   placeOs(os, cap, out) {
     boneToRoot(this._rig, os, this._mBouche);
     return out.setFromMatrixPosition(this._mBouche).applyAxisAngle(HAUT, cap);
+  }
+
+  // deux doigts à la bouche pour appeler l'aigle ; scene : appelOiseau.js, ou null
+  siffler(scene) {
+    const S = gesteSifflet(scene, this._sifflet);
+    if (S.bras > 0) {
+      siffler(this._rig, S, S);
+      this.blinkT = Math.max(this.blinkT, 0.3); // pas de clignement en plein sifflet
+    } else if (this._siffle) lacher(this._rig);
+    this._siffle = S.bras > 0;
+    // le poing s'ouvre en route : les deux mains se ressemblent quand l'une prend la place de l'autre
+    this.mainSifflet?.montrer(S.bras > 0.2 && !!this.corps?.visible);
+    if (this.mainSifflet?.mesh.visible) this.mainSifflet.plier(S.doigts);
   }
 
   // petit rebond squash & stretch (interactions, joie)
@@ -1215,12 +1235,8 @@ export class Character {
     this.pas.os(dt, useLoco ? L : null, motion?.pos || this.root.position, motion?.facing ?? this.root.rotation.y, j, this.virage);
     // mains, lame et pieds des coups et des esquives
     this.epee.update(dt, useLoco ? L : null, X, motion?.pos || this.root.position, motion?.facing ?? this.root.rotation.y);
-    // sifflet : la main droite va à la bouche (scène de l'oiseau, chutePose.js)
-    const siffle = this.pose === 'freefall' ? mainBouche(motion?.airRide?.appel) : 0;
-    if (siffle > 0) {
-      boneToRoot(this._rig, B.HEAD, this._mBouche);
-      reachHand(this._rig, j, 1, this._pBouche.copy(BOUCHE).applyMatrix4(this._mBouche), siffle);
-    }
+    // sifflet : deux doigts entre les lèvres (scène de l'oiseau, chutePose.js)
+    this.siffler(this.pose === 'freefall' ? motion?.airRide?.appel : null);
     if (this.pose === 'adosse') adosseOs(this._rig, j, this.adosse);
     // en selle : jambes de part et d'autre du cou, mains dans les plumes (il s'assied après le choc)
     if (this.pose === 'glide' && motion?.airRide) cavalierOs(this._rig, j, 1 - THREE.MathUtils.smoothstep(motion.airRide.impact, 0.1, 0.75));

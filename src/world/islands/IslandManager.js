@@ -22,6 +22,7 @@ import { FleursLoin } from '../../render/herbe/fleursLoin.js';
 import { partModel, rotY, recolorPart } from '../../models/lieux.js';
 import { FlotteFleuve } from '../fleuve/FlotteFleuve.js';
 import { FLOTTE } from '../fleuve/navires.js';
+import { PontsEnJeu } from '../ponts/PontsEnJeu.js';
 import { Dirigeables } from '../ciel/Dirigeables.js';
 import { MAT } from '../../models/kit/materials.js';
 import { trierParCellule, decouper, majCellule, decouperMaillage } from './cellules.js';
@@ -274,6 +275,8 @@ export class IslandManager {
     this.anims = []; // ailes de moulin, roues à aubes
     // les navires médiévaux du fleuve (réglages : fleuve/navires.js)
     this.flotte = FLOTTE.active ? new FlotteFleuve({ root }) : null;
+    // les ponts (places : ponts/ponts.js)
+    this.ponts = new PontsEnJeu({ root, material: this.mats.struct });
     // les dirigeables qui croisent vers 400 m au-dessus de l'archipel (décor)
     this.dirigeables = new Dirigeables({ root, material: this.mats.struct });
 
@@ -335,6 +338,7 @@ export class IslandManager {
       a.obj.rotation[a.axis] += dt * a.speed * (a.wind ? 0.4 + wind * 0.7 : 1);
     }
     this.flotte?.update(dt, px, pz);
+    this.ponts.update(px, pz);
     this.dirigeables.update(dt, px, pz);
     const fm = performance.now() - t0;
     this.stats.maxFrameMs = Math.max(this.stats.maxFrameMs, fm);

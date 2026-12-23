@@ -1,7 +1,10 @@
 // Appel de l'oiseau : déroulé, hauteurs, cadence, abrègement, caméra et trajectoire (calculs purs)
 import { describe, it, expect } from 'vitest';
 import { APPEL, SOUS_LES_PIEDS, abreger, creerAppel, pasAppel, pasRessort, placeOiseau, planCamera } from '../src/entities/appelOiseau.js';
-import { chutePose, chocPose, mainBouche } from '../src/entities/locomotion/chutePose.js';
+import { MainSifflet, evasement } from '../src/entities/character/mainSifflet.js';
+import { buildAvatarGeometry } from '../src/models/personnage/index.js';
+import { defaultAvatar } from '../src/entities/character/avatar.js';
+import { chutePose, chocPose, gesteSifflet } from '../src/entities/locomotion/chutePose.js';
 
 // joue la scène ; sol(t) : hauteur du terrain au fil du temps
 function jouer(opts, { dt = 1 / 60, sol = () => 0, appui = null, h0 = opts.hauteur || 0 } = {}) {
@@ -127,10 +130,74 @@ describe('pose', () => {
     expect(T.shinL).toBeGreaterThan(1.8);
   });
 
-  it('la main va à la bouche pour siffler, puis la quitte', () => {
-    expect(mainBouche(null)).toBe(0);
-    expect(mainBouche({ phase: 'chute', u: 0.9 })).toBe(0);
-    expect(mainBouche({ phase: 'siffle', u: 0.5 })).toBe(1);
-    expect(mainBouche({ phase: 'plonge', u: 0.4 })).toBe(0);
+  it('les doigts n’entrent entre les lèvres qu’une fois ouverts, la main presque arrivée', () => {
+    expect(gesteSifflet(null)).toEqual({ bras: 0, doigts: 0, entre: 0 });
+    expect(gesteSifflet({ main: 1 })).toEqual({ bras: 1, doigts: 1, entre: 1 });
+    for (let m = 0; m <= 1; m += 0.02) {
+      const g = gesteSifflet({ main: m });
+      if (g.doigts > 0) expect(g.bras).toBeGreaterThan(0.2);
+      if (g.entre > 0) {
+        expect(g.bras).toBeGreaterThan(0.8);
+        expect(g.doigts).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
+  // le son part une seule fois, doigts à la bouche, qui y restent le temps de la note ; la main s'en va sans saut
+  const cas = {
+    'depuis le sol': [{ hauteur: 0, auSol: true }],
+    'chute de très haut': [{ hauteur: 200, vy: -30, auSol: false, tombe: true }],
+    'chute de 40 m': [{ hauteur: 40, vy: -45, auSol: false, tombe: true }],
+    'chute de 15 m': [{ hauteur: 15, vy: -45, auSol: false, tombe: true }],
+    'G en montant': [{ hauteur: 0, auSol: true }, 1],
+    'G en chute': [{ hauteur: 0, auSol: true }, 2.6],
+  };
+  for (const [nom, [opts, appui = null]] of Object.entries(cas)) {
+    it(`sifflet calé sur les doigts : ${nom}`, () => {
+      const A = creerAppel(opts);
+      let [y, avant, sons, tenu, depuisSon, reste] = [opts.hauteur, 0, 0, 0, 0, appui];
+      const dt = 1 / 60;
+      for (let t = 0; t < 12 && A.phase !== 'fini'; t += dt) {
+        if (reste !== null && t >= reste) { abreger(A); reste = null; }
+        const p = pasAppel(A, dt, y);
+        y += p.dy;
+        if (p.ev.includes('siffle')) { sons++; expect(A.main).toBe(1); }
+        if (sons && A.main === 1) tenu += dt;
+        if (sons) depuisSon += dt;
+        expect(Math.abs(A.main - avant)).toBeLessThan(0.16);
+        avant = A.main;
+      }
+      expect(sons).toBe(1);
+      expect(tenu).toBeGreaterThan(A.tenue - 2 * dt);
+      expect(depuisSon).toBeGreaterThan(A.tenue);
+      expect(A.main).toBe(0);
+    });
+  }
+});
+
+describe('main du sifflet, bras nu', () => {
+  it('l’avant-bras s’affine autour d’elle le temps du geste, puis retrouve sa forme exacte', () => {
+    const geometry = buildAvatarGeometry({ ...defaultAvatar(), top: 'tshirt' }, true);
+    const pos = geometry.attributes.position;
+    const avant = Float32Array.from(pos.array);
+    const evase = evasement(pos);
+    expect(evase.length).toBeGreaterThan(200);
+    const corps = { drawRange: Infinity, userData: { sansMain: 12 }, setDrawRange(a, b) { this.drawRange = b; } };
+    const main = Object.assign(Object.create(MainSifflet.prototype), { mesh: { visible: false }, p: { mesh: { geometry }, corpsGeo: [corps] }, evase, evaseDans: geometry });
+    main.montrer(true);
+    expect(corps.drawRange).toBe(12);
+    for (const { i } of evase) {
+      const r = (t) => Math.hypot(t[i * 3] - 0.157, t[i * 3 + 2] - 0.006);
+      expect(r(pos.array)).toBeLessThan(r(avant) + 0.0015);
+    }
+    main.montrer(false);
+    expect(corps.drawRange).toBe(Infinity);
+    let ecart = 0;
+    for (let i = 0; i < avant.length; i++) ecart = Math.max(ecart, Math.abs(avant[i] - pos.array[i]));
+    expect(ecart).toBeLessThan(1e-6);
+  });
+
+  it('sous le pull, rien à affiner : le revers cache le poignet', () => {
+    expect(evasement(buildAvatarGeometry(defaultAvatar(), true).attributes.position).length).toBeLessThan(30);
   });
 });
