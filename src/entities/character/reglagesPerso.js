@@ -7,7 +7,8 @@
 //   fils    : 0 coupé (les lames seules), 1 filaments de cheveux sur la coupe (filaments.js ; demande meches)
 //   modele  : 0 version de secours (sculpte.gen.js, coupe dessinée), 1 modèle renforcé (persoModele.js) ; pris en compte au
 //             prochain setAvatar
-export const DEFAUT_PERSO = { cheveux: 2, tissus: 1, meches: 1, fils: 1, modele: 1 };
+//   visage  : 0 coupé (peau et yeux d'avant le 23/12/2026), 1 peau, lèvres et yeux détaillés (render/shaders/peau.js)
+export const DEFAUT_PERSO = { cheveux: 2, tissus: 1, meches: 1, fils: 1, modele: 1, visage: 1 };
 export const PERSO = { ...DEFAUT_PERSO };
 
 // null (ou rien) : la valeur par défaut

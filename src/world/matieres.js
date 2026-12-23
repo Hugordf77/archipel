@@ -4,8 +4,8 @@
 export const MATIERES_COUP = ['pierre', 'metal', 'bois', 'enduit', 'brique', 'vegetal', 'herbe', 'terre', 'sable', 'eau'];
 
 // MATIERES : pierre 2, enduit 3, bois 4, ardoise 5, fer 6, mousse 7, boisH 8, laiton 9, brique 10, puis les
-// matières cuites 11 à 16 ; la partie décimale porte la mousse
-const CODES = { 2: 'pierre', 3: 'enduit', 4: 'bois', 5: 'pierre', 6: 'metal', 7: 'vegetal', 8: 'bois', 9: 'metal', 10: 'brique', 11: 'pierre', 12: 'pierre', 13: 'enduit', 14: 'bois', 15: 'pierre', 16: 'metal' };
+// matières cuites 11 à 17 (17 : mortier) ; la partie décimale porte la mousse
+const CODES = { 2: 'pierre', 3: 'enduit', 4: 'bois', 5: 'pierre', 6: 'metal', 7: 'vegetal', 8: 'bois', 9: 'metal', 10: 'brique', 11: 'pierre', 12: 'pierre', 13: 'enduit', 14: 'bois', 15: 'pierre', 16: 'metal', 17: 'enduit' };
 export const matiereDeCode = (code) => CODES[Math.floor(code + 1e-3)] ?? null;
 
 const PIERRES = new Set(['rocher', 'rocher_mousse', 'cristal', 'corail', 'filon_cuivre', 'filon_fer', 'obsidienne']);

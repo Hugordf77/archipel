@@ -11,6 +11,7 @@ import {
 import { OCCLUSION_FRAG, OCCLUSION_FLOU_FRAG, LISSAGE_FRAG, NETTETE_FRAG } from './shaders/contact.js';
 import { FLOU_PRE_FRAG, FLOU_BAS_FRAG } from './shaders/flouLointain.js';
 import { VOLUME_FRAG, REBOND_FRAG, REBOND_FLOU_FRAG } from './shaders/lumiere.js';
+import { AIR_U } from '../world/sapins/airBois.js';
 import { VUE } from '../world/env/portee.js';
 import { PERSO, reglerPerso } from '../entities/character/reglagesPerso.js';
 import { EAU, reglerEau } from '../world/env/reglagesEau.js';
@@ -346,13 +347,14 @@ export class Pipeline {
       tissus: null,
       meches: null,
       fils: null,
+      visage: null,
       // eau : accesseur posé juste après (world/env/reglagesEau.js) ; 0 = ancienne eau
       eau: null,
     };
     // personnage (chantier « cheveux et vêtements vivants ») : cheveux 0 coupé, 1 frange, 2 toute la coupe ;
     // tissus 0 coupé, 1 jupe et robe simulées ; meches 0 coupé, 1 mèches simulées ;
-    // fils 0 coupé, 1 filaments ; lus par le personnage à chaque image (reglagesPerso.js)
-    for (const cle of ['cheveux', 'tissus', 'meches', 'fils']) {
+    // fils 0 coupé, 1 filaments ; visage 0 coupé, 1 peau et yeux détaillés ; lus par le personnage à chaque image (reglagesPerso.js)
+    for (const cle of ['cheveux', 'tissus', 'meches', 'fils', 'visage']) {
       Object.defineProperty(this.settings, cle, { enumerable: true, get: () => PERSO[cle], set: (v) => reglerPerso(cle, v) });
     }
     Object.defineProperty(this.settings, 'eau', { enumerable: true, get: () => (EAU.nouvelle ? 1 : 0), set: reglerEau });
@@ -364,6 +366,7 @@ export class Pipeline {
     this.solCible = 0;
     this.focusDim = 0;
     this.dynScale = 1; // résolution adaptative (0.7 à 1 ; réaliste lissé : dès ECHELLE_MIN_LISSE)
+    this.bois = 0; // part de bois de sapins autour du joueur (Game, 0 à 1)
     this.adaptation = new Adaptation();
     this.renderer.setOpaqueSort(ordreOpaque);
     this.shadow = new SunShadow(2048);
@@ -466,6 +469,7 @@ export class Pipeline {
       tRebond: { value: null },
       uQuart: { value: new THREE.Vector2() },
       uVolumeCol: { value: new THREE.Vector3() },
+      uBrumeCol: { value: new THREE.Vector3() },
       uRebond: { value: 0 },
       uEclats: { value: 0 },
       uTourne: { value: 0 },
@@ -477,6 +481,11 @@ export class Pipeline {
       uVueInv: { value: new THREE.Matrix4() },
       uSunDir: U.uSunDir,
       uSolRef: U.uSolRef,
+      uBoisSol: AIR_U.uBoisSol,
+      uBoisBoite: AIR_U.uBoisBoite,
+      uBoisAir: AIR_U.uBoisAir,
+      uWorldOffset: U.uWorldOffset,
+      uTime: U.uTime,
       uShadowMap: U.uShadowMap,
       uShadowMatrix: U.uShadowMatrix,
       uShadowOn: U.uShadowOn,
@@ -651,7 +660,8 @@ export class Pipeline {
     cu.uSoleil.value.copy(uv);
     cu.uAstreCol.value.copy(U.uSunColor.value).lerp(U.uSunGlow.value, 0.35 + bas * 0.4);
     // voile : faible soleil haut (il blanchissait toute l'image face au soleil le matin), entier au coucher
-    cu.uAstre.value.set(force * (0.7 + bas * 0.4), force * (0.1 + bas * 0.26));
+    // sous les sapins (bois, posé par Game) : l'œil est à l'ombre, le soleil perce entre les branches en gerbes plus franches
+    cu.uAstre.value.set(force * (0.7 + bas * 0.4) * (1 + 0.6 * this.bois), force * (0.1 + bas * 0.26) * (1 + 0.5 * this.bois));
     this.astrePass.u.uSoleil.value.copy(uv);
     this.astrePass.u.uRayon.value = 0.3 + bas * 0.2;
     return true;
@@ -708,6 +718,7 @@ export class Pipeline {
     const reel = this.realiste;
     if (reel !== this.hdr || this.lisse !== (reel && this.settings.lissage !== 0)) this.setSize(this.width, this.height);
     U.uStyle.value = reel ? 1 : 0;
+    U.uVisageFin.value = PERSO.visage;
     U.uFleurs.value = this.settings.fleurs === 0 ? 0 : 1;
     if (!reel) return;
     // this.R : constantes du rendu réaliste, remplaçables à chaud pour l'étalonnage au banc (copie de REALISTE)
@@ -817,6 +828,9 @@ export class Pipeline {
     const fv = nV && U.uShadowOn.value ? force('faisceaux') * THREE.MathUtils.lerp(R.faisceaux[0], R.faisceaux[1], bas) * (1 - 0.65 * U.uNight.value) * (1 - 0.8 * U.uRain.value) * THREE.MathUtils.smoothstep(el, 0, 0.06) : 0;
     const fr = nR ? force('renvoi') * R.renvoi[0] : 0;
     cr.uVolumeCol.value.set(lin(c.r), lin(c.g), lin(c.b)).multiplyScalar(fv * U.uSunI.value);
+    // brume du bois : le ciel de l'horizon, tamisé par les branches
+    const b = U.uSkyHorizon.value;
+    cr.uBrumeCol.value.set(lin(b.r), lin(b.g), lin(b.b)).multiplyScalar(U.uHdrCiel.value * 0.48);
     cr.uRebond.value = fr;
     cr.tVolume.value = this.volRT.texture;
     cr.tRebond.value = this.rebRT.texture;

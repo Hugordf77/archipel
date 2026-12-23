@@ -1,4 +1,4 @@
-// PNJ sculpté (PNJ-051 Vieux villageois, PNJ-052 Guilhem) : même interface que Pnj (root, prop, regarder, update, figer,
+// PNJ sculpté (PNJ-051 Vieux villageois, PNJ-052 Guilhem ; interface : root, prop, regarder, update, figer,
 // dispose), mêmes os et mêmes poses que le héros, mais un corps, un visage et des vêtements d'un seul maillage venu de
 // Blender (models/pnj/vieux-villageois, models/pnj/guilhem ; genome.modele dit lequel, MODELES). Les paupières et les yeux sont des os : clignements sans texture, et les yeux
 // partent vers le joueur avant la tête. lod : 0 détaillé, 1 au loin.
@@ -12,7 +12,7 @@ import * as GUILHEM from '../../models/pnj/guilhem/maillage.js';
 import { applyJoints } from '../locomotion/rig.js';
 import { locomotionPose, strideLength, advanceGaitPhase } from '../locomotion/pose.js';
 import { mulberry32 } from '../../core/random.js';
-import { BASE, Pnj, REGARD } from './Pnj.js';
+import { BASE, REGARD, viser } from './Pnj.js';
 
 // Réglages du Vieux villageois : écart des bras en plus de la pose du héros (ventre rond, mains hors de la tunique et
 // de la sacoche), part des mouvements gardée (jambes courtes), butée de la tête (la barbe ne passe pas dans la cape),
@@ -134,9 +134,9 @@ export class PnjSculpte {
     return T;
   }
 
-  // Regarde un point du monde, ou plus rien (null) : mêmes règles que Pnj, aux butées de ce corps
+  // Regarde un point du monde, ou plus rien (null) : règles de viser (Pnj.js), aux butées de ce corps
   regarder(cible) {
-    const lacet = Pnj.prototype.regarder.call(this, cible);
+    const lacet = viser(this, cible);
     const v = this.regardVoulu;
     const A = this.modele.allure;
     v.vise = cible ? v.lacet : 0;

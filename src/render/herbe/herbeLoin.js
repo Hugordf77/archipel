@@ -6,6 +6,7 @@
 // mêmes triangles que le relief à 4 m (texture des hauteurs et des couleurs d'une île ou section). Le relief est lu dans
 // les maillages déjà chargés (IslandManager, lod1.geo) : un relief remplacé ou retouché par l'Atelier est relu tout seul.
 import { sentierPres } from '../../world/chemins/sentiers.js';
+import { herbeSousCouvert } from '../../world/sapins/couvert.js';
 import * as THREE from 'three';
 import { ORIGIN, U } from '../../core/globals.js';
 import { eauSous, toucheEaux } from '../../world/edition/eaux.js';
@@ -267,6 +268,7 @@ export function partHerbe(plan, geo, desc, { eaux = [], masque = null } = {}) {
   }
   // sentiers de montagne : pas de touffes sur la terre battue
   for (let k = 0; k < n * n; k++) if (out[k] && sentierPres(desc.x - ext + (k % n) * s, desc.z - ext + Math.floor(k / n) * s)?.d < 3.4) out[k] = 0;
+  for (let k = 0; k < n * n; k++) if (out[k]) out[k] *= herbeSousCouvert(desc.x - ext + (k % n) * s, desc.z - ext + Math.floor(k / n) * s);
   const mouille = eaux.length > 0 && toucheEaux(eaux, desc.x - ext, desc.z - ext, desc.x + ext, desc.z + ext);
   if (mouille || masque) {
     for (let k = 0; k < n * n; k++) {

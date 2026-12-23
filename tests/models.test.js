@@ -29,7 +29,7 @@ function measure(object3d) {
 }
 
 describe('registre des modèles', () => {
-  it('a des identifiants uniques, au préfixe de leur catégorie, numérotés sans trou', () => {
+  it('a des identifiants uniques, au préfixe de leur catégorie, numérotés dans l’ordre', () => {
     const ids = R.MODELS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(R.MODELS.map((m) => m.slug)).size).toBe(ids.length);
@@ -38,9 +38,8 @@ describe('registre des modèles', () => {
         expect(m.id).toMatch(new RegExp(`^${c.prefix}-\\d{3}$`));
         return Number(m.id.slice(4));
       });
-      expect(nums.length, c.id).toBeGreaterThan(0);
-      // numérotation continue : un modèle retiré garde sa place, au statut « retire »
-      expect(nums).toEqual(nums.map((_, i) => i + 1));
+      // un numéro retiré n'est jamais réattribué (ménage du 23/12/2026, docs/menage-catalogue) : trous et catégories vides admis
+      expect(nums).toEqual([...nums].sort((a, b) => a - b));
     }
     for (const m of R.MODELS) {
       expect(Object.keys(R.STATUTS)).toContain(m.status);
@@ -116,8 +115,6 @@ describe('dossiers de modèle', () => {
       return text.split('\n')[ligneSource(m, text) - 1].trim();
     };
     expect(ligne('ANI-001')).toMatch(/^function mouton\(/);
-    expect(ligne('BAT-001')).toMatch(/^export function maison\(/);
-    expect(ligne('STR-018')).toMatch(/^export function banc\(/);
     expect(ligne('NAV-002')).toMatch(/^export function dessin\(/);
     expect(ligne('DEC-011')).toMatch(/^export const moulin = \{/);
   });
@@ -168,46 +165,43 @@ describe('budgets de triangles (docs/DA.md)', () => {
 describe('usage des modèles', () => {
   const refs = () => new Set(R.MODELS.map((m) => m.ref));
 
-  it('recense tout ce que construisent les îles de l’archipel et l’île d’essai (végétation, lieux, curiosités, chemins, faune)', async () => {
+  it('recense tout ce que construisent les îles de l’archipel (végétation, lieux, faune)', async () => {
     const { ILES } = await import('../src/world/islands/regions.js');
-    const { ILE_ESSAI } = await import('./fixtures/ile-essai.js');
     const { buildPlan } = await import('../src/world/islands/gen/plan.js');
-    const { KINDS, STRIDE } = await import('../src/world/islands/gen/kinds.js');
+    const { KINDS, STRIDE, SANS_MODELE } = await import('../src/world/islands/gen/kinds.js');
     const used = new Set();
-    for (const d of [...ILES, ILE_ESSAI]) {
+    for (const d of ILES) {
       const p = buildPlan(d);
-      for (let k = 0; k < p.items.length; k += STRIDE) used.add(`kind:${KINDS[p.items[k]]}`);
+      for (let k = 0; k < p.items.length; k += STRIDE) if (!(KINDS[p.items[k]] in SANS_MODELE)) used.add(`kind:${KINDS[p.items[k]]}`);
       for (const poi of p.pois) for (const q of poi.parts || []) used.add(`part:${q.t}`);
       for (const q of p.micro) used.add(`part:${q.t}`);
       for (const q of p.pathParts) used.add(`part:${q.t}`);
       for (const s of p.spawners) used.add(`species:${s.sp}`);
     }
-    expect(used.size).toBeGreaterThan(40);
+    expect(used.size).toBeGreaterThanOrEqual(8);
     const known = refs();
     const missing = [...used].filter((r) => !known.has(r));
     expect(missing).toEqual([]);
   });
 
   it('couvre les tables du jeu : espèces, bateaux, décor, trésors, mer, faune, coupes, tenues, outils', async () => {
-    const { KINDS } = await import('../src/world/islands/gen/kinds.js');
+    const { KINDS, SANS_MODELE } = await import('../src/world/islands/gen/kinds.js');
     const { SPECIES } = await import('../src/models/animaux/index.js');
     const { BOATS } = await import('../src/models/bateaux/index.js');
     const { CATALOG } = await import('../src/models/decor/index.js');
     const { KINDS: TREASURES } = await import('../src/gameplay/collectibles.js');
-    const { MARINE_TYPES } = await import('../src/models/objets/index.js');
     const { HAIRS, PIECES } = await import('../src/entities/character/avatar.js');
     const { OUTILS } = await import('../src/models/personnage/index.js');
     const need = [
-      ...KINDS.map((k) => `kind:${k}`),
+      ...KINDS.filter((k) => !(k in SANS_MODELE)).map((k) => `kind:${k}`),
       ...Object.keys(SPECIES).map((k) => `species:${k}`),
       ...Object.keys(BOATS).map((k) => `boat:${k}`),
       ...Object.keys(CATALOG).map((k) => `decor:${k}`),
       ...Object.keys(TREASURES).map((k) => `collect:${k}`),
-      ...MARINE_TYPES.map((k) => `marine:${k}`),
       ...Object.keys(HAIRS).map((k) => `hair:${k}`),
       ...Object.keys(PIECES).map((k) => `piece:${k}`),
-      'faune:mouette', 'faune:crabe', 'faune:papillon', 'hibou', 'albatros', 'avatar', 'crayon', 'flotteur',
-      ...['chaumiere', 'bibliotheque', 'bureauEtude', 'grandArbre', 'ponton', 'pontRiviere', 'echoppe', 'parasol', 'panneauPlace', 'bancBois', 'lanterneJardin', 'pupitreHibou', 'lavandeGeante', 'archeGlycine'].map((k) => `ile:${k}`),
+      'hibou', 'avatar', 'crayon', 'flotteur',
+      ...['ponton', 'echoppe', 'panneauPlace', 'bancBois', 'lanterneJardin', 'pupitreHibou'].map((k) => `ile:${k}`),
     ];
     const known = refs();
     expect(need.filter((r) => !known.has(r))).toEqual([]);
@@ -218,22 +212,15 @@ describe('usage des modèles', () => {
 
   it('couvre chaque élément de lieu que sait construire le jeu', async () => {
     const { TYPES_DE_LIEUX } = await import('../src/models/lieux.js');
-    // 71 depuis le château du Sommet (chateau_fondations, MON-015, 24/11/2026) ; 72 depuis la maison à
-    // colombages (maison_colombages, BAT-022, 28/11/2026) ; 73 depuis le banc de falaise (banc_falaise,
-    // ROC-011, 28/11/2026) ; 74 depuis la maison au balcon (maison_balcon, BAT-023, 29/11/2026) ; 75 depuis
-    // le manoir aux tourelles (manoir_tourelles, BAT-024, en cours) ; 76 depuis le manoir au beffroi
-    // (manoir_beffroi, BAT-025, 29/11/2026) ; 79 depuis le lampadaire, la fontaine de la place et l'étal du
-    // primeur (lampadaire, fontaine_place, etal_primeur : STR-028, STR-029, BAT-026, 29/11/2026) ; 87 depuis
-    // le kit de murs (mur_pan, mur_angle, mur_bout, mur_fenetre, mur_porte, muret, mur_chaperon, pilier :
-    // STR-030 à STR-037, 30/11/2026) ; 90 depuis les remparts (rempart_courtine, rempart_tour, rempart_porte :
-    // STR-038 à STR-040, 30/11/2026)
-    expect(TYPES_DE_LIEUX).toHaveLength(90);
+    // 13 depuis le ménage du 23/12/2026 (docs/menage-catalogue) : manoirs, moulins, ruines, navires du fleuve,
+    // fondations du château et dirigeable
+    expect(TYPES_DE_LIEUX).toHaveLength(13);
     const known = refs();
     expect(TYPES_DE_LIEUX.map((t) => `part:${t}`).filter((r) => !known.has(r))).toEqual([]);
   });
 });
 
-describe('ongulés refaits (mouton, chèvre, vache, cerf)', () => {
+describe('ongulés refaits (mouton, vache)', () => {
   // gabarit visé (L × H × P, m, échelle comprise), entrée du registre, hauteur maximale du museau en
   // broutant, budget de triangles (mouton et vache, refaits d'après leur planche, ont droit à 10 000 :
   // boucles de laine, peaux d'un seul tenant vues de près ; le cerf, repris d'après sa description, à 6 000 ;
@@ -241,9 +228,7 @@ describe('ongulés refaits (mouton, chèvre, vache, cerf)', () => {
   // nombre de triangles figé (géométrie inchangée)
   const ONGULES = {
     mouton: { size: [0.5, 0.9, 1.12], id: 'ANI-001', graze: 0.12, tris: 10000 },
-    chevre: { size: [0.6, 1.05, 1.2], id: 'ANI-002', graze: 0.12, tris: 1500, exact: 1488 },
     vache: { size: [0.9, 1.6, 1.85], id: 'ANI-003', graze: 0.12, tris: 10000 },
-    cerf: { size: [0.8, 2.0, 1.7], id: 'ANI-004', graze: 0.12, tris: 6000 },
   };
   // matrices des pièces pour une part de broutage k (0 : tête portée, 1 : museau dans l'herbe), comme
   // le jeu : la tête (ou le cou) plie jusqu'à graze, la tête portée par un cou jusqu'à nod

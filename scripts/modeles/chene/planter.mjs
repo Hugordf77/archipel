@@ -6,10 +6,9 @@ import { ILE_BY_ID } from '../../../src/world/islands/regions.js';
 import { buildPlan } from '../../../src/world/islands/gen/plan.js';
 import { Surface } from '../../../src/world/islands/gen/surface.js';
 import { Z } from '../../../src/world/islands/gen/zones.js';
-import { KINDS, KIND_RADIUS, STRIDE } from '../../../src/world/islands/gen/kinds.js';
+import { KINDS, KIND_RADIUS, STRIDE, SANS_MODELE } from '../../../src/world/islands/gen/kinds.js';
 import { DEPART, VILLE, MOBILIER, GOLEM, RONDE_GOLEM } from '../../../src/world/depart.js';
 import { Ronde } from '../../../src/entities/golem/marche.js';
-import { ESPECES_ARBRES } from '../../../src/world/arbres.js';
 
 const RAYON = 420; // m autour du départ
 const ECART = 33; // m entre deux troncs
@@ -57,7 +56,7 @@ for (let k = 0; k < P.items.length; k += STRIDE) {
   const nom = KINDS[P.items[k]];
   const x = ile.x + P.items[k + 1];
   const z = ile.z + P.items[k + 3];
-  if (!ESPECES_ARBRES.has(nom) && KIND_RADIUS[nom] && Math.hypot(x - DEPART.x, z - DEPART.z) < RAYON + 10) gene.push([x, z, KIND_RADIUS[nom] + 2]);
+  if (!(nom in SANS_MODELE) && KIND_RADIUS[nom] && Math.hypot(x - DEPART.x, z - DEPART.z) < RAYON + 10) gene.push([x, z, KIND_RADIUS[nom] + 2]);
 }
 
 const refus = {};

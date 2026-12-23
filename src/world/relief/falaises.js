@@ -8,8 +8,6 @@
 //    45° ; chaque ligne devient un ruban : dessus (herbe ou neige, couleur de la zone), arête émoussée, front,
 //    dessous en surplomb qui rentre dans la paroi. Largeur par blocs de 2,5 à 6 m (diaclases), effilée aux
 //    bouts. Saillie limitée sur les pentes encore praticables (moins de 55°) : 0,3 m au plus.
-//  - Blocs ROC-011 (models/rochers/falaises, Evis) posés sur les corniches larges, au-dessus des pentes non
-//    praticables seulement ; version simplifiée au-delà de LOD_DISTANCE.
 //  - Plancher de la caméra : surélévation (m) au-dessus du relief, au mètre, là où une corniche dépasse ;
 //    lue par Game (rig.groundFn) : la caméra ne rentre jamais dans une corniche.
 // Dessiné avec le matériau du terrain (même roche, même identifiant : pas d'encre entre paroi et corniche).
@@ -18,19 +16,14 @@ import { ORIGIN, LAYER_SHADOW } from '../../core/globals.js';
 import { FAL, FAL_U, falWarp, falStrate, falStrateInv } from '../../render/shaders/roche.js';
 import { mulberry32 } from '../../core/random.js';
 import { Z } from '../islands/gen/zones.js';
-import { bancFalaiseGeo, LOD_DISTANCE } from '../../models/rochers/falaises/index.js';
 
 // parois traitées (coordonnées absolues, m) ; r : rayon de la zone, fondu : bord de la matière
 export const PAROIS = [{ id: 'sommet-sud', x: -300, z: -1700, r: 110, fondu: 30 }];
 
 // réglages du chantier (mesures couche par couche)
-// corniches et blocs coupés le 17/12/2026 : calés sur les bancs de l'ancien grès, ils font des bourrelets sur la roche
+// corniches coupées le 17/12/2026 : calées sur les bancs de l'ancien grès, elles font des bourrelets sur la roche
 // éclatée (shaders/roche.js) ; la matière suffit. Les rallumer : __ile.game.falaises.reglages.corniches = true
-export const REGLAGES = { matiere: true, corniches: false, blocs: false };
-
-// blocs de falaise ROC-011 posés sur les corniches (prototype : au plus BLOCS_MAX par paroi)
-const BLOCS_MAX = 10;
-const BLOCS_ECART = 12;
+export const REGLAGES = { matiere: true, corniches: false };
 
 const PENTE_MIN = 1.0; // 45°
 const PENTE_LIBRE = 1.43; // 55° : au-delà, le joueur glisse (tuning.slideAngle) ; la corniche peut saillir
@@ -98,12 +91,6 @@ export class Falaises {
       if (on && REGLAGES.corniches && P.etat === 'attente' && d < DIST_CHARGE && performance.now() > (P.reprise || 0)) this.commencer(P);
       if (P.etat === 'echantillons') this.echantillonner(P, 3);
       if (P.mesh) P.mesh.visible = d < DIST_VUE;
-      if (P.blocs) {
-        // version fine en deçà de LOD_DISTANCE (+ le rayon de la paroi), simplifiée au-delà
-        const proche = Math.max(0, d - P.r) < LOD_DISTANCE;
-        for (const m of P.blocs.fin) m.visible = REGLAGES.blocs && proche && d < DIST_VUE;
-        for (const m of P.blocs.lod) m.visible = REGLAGES.blocs && !proche && d < DIST_VUE;
-      }
     }
     this.appliquer(reglage);
   }
@@ -177,7 +164,6 @@ export class Falaises {
     const k0 = Math.ceil(smin / FAL.banc);
     const k1 = Math.floor(smax / FAL.banc);
     const champ = { N, H, S, GX, GZ, x0, z0 };
-    P.spots = [];
     let prev = false;
     for (let k = k0; k <= k1; k++) {
       // une corniche tous les deux ou trois bancs (jamais deux joints de suite)
@@ -187,7 +173,7 @@ export class Falaises {
       const L = k * FAL.banc;
       for (const ligne of lignesNiveau(champ, L, P)) {
         if (ligne.length < 7) continue;
-        this.ruban(geo, champ, ligne, falStrateInv(L), rng, P.spots);
+        this.ruban(geo, champ, ligne, falStrateInv(L), rng);
       }
     }
     if (!geo.n) return;
@@ -198,65 +184,11 @@ export class Falaises {
     this.group.add(mesh);
     P.mesh = mesh;
     this.stats.triangles += g.index.count / 3;
-    this.poserBlocs(P, champ, rng);
-  }
-
-  // blocs ROC-011 sur les corniches larges, au-dessus des pentes non praticables : dos (z = −1) dans la
-  // paroi, +Z vers le vide ; trois variantes, une InstancedMesh par variante et par niveau de détail
-  poserBlocs(P, champ, rng) {
-    const choisis = [];
-    const spots = P.spots.sort(() => rng() - 0.5);
-    for (const sp of spots) {
-      if (choisis.length >= BLOCS_MAX) break;
-      if (choisis.some((c) => Math.hypot(c.x - sp.x, c.z - sp.z) < BLOCS_ECART)) continue;
-      choisis.push(sp);
-    }
-    if (!choisis.length) return;
-    const fin = [];
-    const lod = [];
-    const m4 = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    for (let v = 0; v < 3; v++) {
-      const liste = choisis.filter((c, i) => i % 3 === v);
-      if (!liste.length) continue;
-      for (const [geo, out] of [[bancFalaiseGeo(v), fin], [bancFalaiseGeo(v, { lod: true }), lod]]) {
-        const im = new THREE.InstancedMesh(geo, this.islands.mats.tile, liste.length);
-        im.matrixAutoUpdate = false; // fixe : positions dans instanceMatrix
-        liste.forEach((c, i) => {
-          q.setFromAxisAngle(up, Math.atan2(c.dx, c.dz));
-          // enfoncé de 0,8 m (à l'échelle) dans la paroi : le bloc ressort d'environ 1,2 × e
-          m4.compose(new THREE.Vector3(c.x - c.dx * 0.8 * c.e, c.y - 0.05, c.z - c.dz * 0.8 * c.e), q, new THREE.Vector3(c.e, c.e, c.e));
-          im.setMatrixAt(i, m4);
-        });
-        im.computeBoundingSphere();
-        im.name = `falaises-blocs-${P.id}`;
-        im.layers.enable(LAYER_SHADOW);
-        this.group.add(im);
-        out.push(im);
-        this.stats.triangles += (geo.attributes.position.count / 3) * liste.length * (out === fin ? 1 : 0);
-      }
-    }
-    // plancher de la caméra : dessus des blocs au-dessus du relief
-    for (const c of choisis) {
-      const haut = c.y + 3.6 * c.e;
-      for (let o = -0.5; o <= 1.4 * c.e; o += 0.5) {
-        for (let l = -2.7 * c.e; l <= 2.7 * c.e; l += 0.5) {
-          const px = c.x + c.dx * o + c.dz * l;
-          const pz = c.z + c.dz * o - c.dx * l;
-          const s = haut - hauteur(champ, px, pz);
-          const kk = cle(Math.floor(px), Math.floor(pz));
-          if (s > (this.sur.get(kk) || 0)) this.sur.set(kk, s);
-        }
-      }
-    }
-    P.blocs = { fin, lod, n: choisis.length };
-    this.stats.blocs = choisis.length;
   }
 
   // un ruban le long d'une ligne de niveau (points {x, z} absolus, espacés d'environ 0,8 m) ; sL : strate
   // non remappée du joint (y = sL − gauchissement)
-  ruban(geo, champ, pts, sL, rng, spots) {
+  ruban(geo, champ, pts, sL, rng) {
     const n = pts.length;
     // abscisse, direction de la pente (vers le bas) lissée, pente
     const arc = new Float32Array(n);
@@ -320,10 +252,6 @@ export class Falaises {
       const z = pts[q].z;
       const y = sL - falWarp(x, z);
       lignes.push({ x, z, y, dx: dx[q], dz: dz[q], w, t, h: B.h });
-      // emplacement de bloc : milieu d'un bloc de corniche large, au-dessus d'une pente non praticable
-      if (spots && Math.abs(arc[q] - (B.a0 + B.a1) / 2) < 0.4 && w > 1.1 && pente[q] > PENTE_LIBRE + 0.1 && bout > 0.99) {
-        spots.push({ x, y, z, dx: dx[q], dz: dz[q], e: 1.5 + rng() * 0.7 });
-      }
       // plancher de la caméra : dessus de la corniche au-dessus du relief
       for (let o = 0; o <= w + 0.3; o += 0.5) {
         const px = x + dx[q] * o;
@@ -371,12 +299,9 @@ export class Falaises {
     for (const P of this.parois) {
       const R = P.r + 6;
       if (P.etat === 'attente' || P.x + R < x0 || P.x - R > x1 || P.z + R < z0 || P.z - R > z1) continue;
-      for (const m of [P.mesh, ...(P.blocs?.fin || []), ...(P.blocs?.lod || [])]) {
-        if (!m) continue;
-        m.geometry.dispose();
-        m.removeFromParent();
-      }
-      P.mesh = P.blocs = P.H = null;
+      P.mesh?.geometry.dispose();
+      P.mesh?.removeFromParent();
+      P.mesh = P.H = null;
       P.etat = 'attente';
       P.reprise = 0;
       for (let z = Math.floor(P.z - R); z <= P.z + R; z++) for (let x = Math.floor(P.x - R); x <= P.x + R; x++) this.sur.delete(cle(x, z));
@@ -384,10 +309,7 @@ export class Falaises {
   }
 
   dispose() {
-    for (const P of this.parois) {
-      P.mesh?.geometry.dispose();
-      for (const m of [...(P.blocs?.fin || []), ...(P.blocs?.lod || [])]) m.geometry.dispose();
-    }
+    for (const P of this.parois) P.mesh?.geometry.dispose();
     this.scene.remove(this.group);
   }
 }

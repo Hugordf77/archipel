@@ -37,6 +37,12 @@ ${SHADOW}
 uniform mat4 uVueInv;   // vue → scène
 uniform vec3 uSunDir;
 uniform float uSolRef;  // hauteur du sol sous le joueur
+// bois de sapins (world/sapins/airBois.js) : hauteur du sol et couvert ; brume et renfort des rayons
+uniform sampler2D uBoisSol;
+uniform vec4 uBoisBoite;
+uniform vec3 uBoisAir;
+uniform vec3 uWorldOffset;
+uniform float uTime;
 varying vec2 vUv;
 float ombreAir(vec3 p) {
   vec3 c = (uShadowMatrix * vec4(p, 1.0)).xyz;
@@ -62,6 +68,11 @@ void main() {
   float s = 0.0;
   float plein = 0.0;
   float avant = 0.0;
+  float brume = 0.0;
+  float rais = 0.0;
+  float dore = 0.0;
+  vec3 oB = vec3((o.xz + uWorldOffset.xz - uBoisBoite.xy) * uBoisBoite.zw, o.y + uWorldOffset.y);
+  vec3 dB = vec3(d.xz * uBoisBoite.zw, d.y);
   for (int i = 0; i < N_VOL; i++) {
     // pas de plus en plus longs : le détail des faisceaux est près de la caméra
     float k = (float(i) + 1.0) / float(N_VOL);
@@ -69,8 +80,27 @@ void main() {
     vec3 p = o + d * mix(avant, t1, g);
     float densite = exp(-max(p.y - uSolRef - 4.0, 0.0) / 22.0);
     float q = (t1 - avant) * densite * exp(-avant * 0.006);
+    float jour = ombreAir(p);
+    if (uBoisAir.y > 0.0) {
+      // sous les sapins : air plus chargé, où les rayons se découpent, et brume couchée au sol, par bancs lents
+      vec3 b = oB + dB * mix(avant, t1, g);
+      if (min(b.x, b.y) > 0.0 && max(b.x, b.y) < 1.0) {
+        vec2 sol = textureLod(uBoisSol, b.xy, 0.0).rg;
+        float h = max(b.z - sol.r, 0.0);
+        // rayons et or du soleil s'éteignent passé 20 m : sur une longue vue ils s'ajoutaient et effaçaient la montagne
+        // et rien dans les premiers mètres : le joueur prenait un voile orange
+        float proche = exp(-max(mix(avant, t1, g) - 20.0, 0.0) / 30.0) * smoothstep(5.0, 14.0, mix(avant, t1, g));
+        rais += q * jour * sol.g * exp(-h / 14.0) * proche;
+        float banc = 0.62 + 0.38 * sin(b.x * 17.0 + uTime * 0.05 + 2.0 * sin(b.y * 13.0 - uTime * 0.037));
+        // les premiers mètres restent nets : le joueur et ce qu'il touche ne sont pas voilés
+        // nappe au sol, et un voile fin jusqu'aux premières branches : les troncs s'étagent
+        float k = (t1 - avant) * uBoisAir.x * sol.g * (exp(-h / 2.4) * banc + 0.16 * exp(-h / 9.0)) * smoothstep(3.5, 13.0, mix(avant, t1, g));
+        brume += k;
+        dore += k * jour * proche;
+      }
+    }
     plein += q;
-    s += q * ombreAir(p);
+    s += q * jour;
     avant = t1;
   }
   // l'air renvoie surtout la lumière vers l'avant : fort face à l'astre, faible dos à lui
@@ -79,6 +109,11 @@ void main() {
   // sans la brume uniforme, déjà posée par applyFog : les faisceaux se détachent, le paysage n'est pas voilé de blanc
   // (négatif dans l'air à l'ombre, qui s'assombrit un peu)
   float air = clamp((s - 0.86 * plein) / 60.0 * phase, -0.2, 4.0);
+  // la brume a la couleur du ciel (composition, uBrumeCol) ; le soleil n'y ajoute qu'un peu d'or
+  // soleil bas : les faisceaux sont déjà plus forts et très orangés, le bois en prend moins et garde ses verts
+  float bas = mix(0.45, 1.0, smoothstep(0.2, 0.6, uSunDir.y));
+  float or = rais / 60.0 * (0.8 + 1.6 * c * c) * phase + (1.0 - exp(-dore * 0.05)) * (0.05 + 0.25 * c * c);
+  air += bas * 0.38 * (1.0 - exp(-or / 0.38)); // plafonné : des rayons, jamais un voile
   if (uNuageSol.w > 0.0) {
     float loin = min(l, ${RAYONS.loin.toFixed(1)});
     float pas = loin / ${RAYONS.pas.toFixed(1)};
@@ -93,7 +128,7 @@ void main() {
     // la composition atténue les faisceaux sur le ciel (× 0,35) : ceux-ci y vivent
     air += clamp(r * pas / 300.0, -0.1, 1.2) * vers * ${RAYONS.force.toFixed(2)} * (l > ${RAYONS.loin.toFixed(1)} ? 1.9 : 1.0) * (uNuageSol.w / 0.55);
   }
-  gl_FragColor = vec4(air, z, 0.0, 1.0);
+  gl_FragColor = vec4(air, z, N_VOL > 1 ? 0.42 * (1.0 - exp(-brume * 0.085)) : 0.0, 1.0); // un seul pas : faisceaux coupés
 }
 `;
 
@@ -166,12 +201,14 @@ uniform sampler2D tVolume;
 uniform sampler2D tRebond;
 uniform vec2 uQuart;     // texel du quart de résolution
 uniform vec3 uVolumeCol; // couleur et force des faisceaux (0 : coupés)
+uniform vec3 uBrumeCol;  // couleur de la brume du bois de sapins (lumière du ciel)
 uniform float uRebond;   // force de la lumière renvoyée (0 : coupée)
 uniform float uEclats;   // force des éclats (0 : coupés, soleil hors de vue)
 uniform float uTourne;   // rotation lente de l'étoile quand la caméra tourne (rad)
 // les quatre texels voisins, pesés par leur profondeur : rien ne déborde d'un objet proche sur le fond
-void lireLumiere(vec2 uv, out float volume, out vec3 rebond) {
+void lireLumiere(vec2 uv, out float volume, out vec3 rebond, out float brume) {
   volume = 0.0;
+  brume = 0.0;
   rebond = vec3(0.0);
   float z = zVue(uv);
   vec2 p = uv / uQuart - 0.5;
@@ -184,15 +221,17 @@ void lireLumiere(vec2 uv, out float volume, out vec3 rebond) {
       vec2 o = vec2(float(i), float(j));
       vec2 q = (b + o + 0.5) * uQuart;
       vec2 m = mix(1.0 - f, f, o);
-      vec2 v = texture2D(tVolume, q).rg;
+      vec3 v = texture2D(tVolume, q).rgb;
       float d = (v.g - z) * tol;
       float k = (m.x * m.y + 0.001) / (0.05 + d * d);
       volume += v.r * k;
+      brume += v.b * k;
       if (uRebond > 0.0) rebond += texture2D(tRebond, q).rgb * k;
       w += k;
     }
   }
   volume /= w;
+  brume /= w;
   rebond /= w;
 }
 // part visible du disque : cinq lectures autour de lui ; une feuille qui passe devant fait scintiller l'étoile

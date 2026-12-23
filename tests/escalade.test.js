@@ -1,13 +1,12 @@
-// Escalader les bâtiments (BAT-022 en détail, puis chaque pan de mur de BAT-022 à BAT-025) : sol et obstacles selon la hauteur (navigation.js),
+// Escalader les bâtiments (une maison d'essai en détail, puis chaque pan de mur de BAT-024 et BAT-025) : sol et obstacles selon la hauteur (navigation.js),
 // cotes de physique.js contre le vrai maillage, puis le vrai Player sur la maison posée et tournée.
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { setObstacles, addObstacles, setGroundProvider, addPlanchers, removePlanchers, addMurs, removeMurs, mursProches, groundAt, obstacleAt, pushOut } from '../src/world/navigation.js';
 import { obstaclesDePose, escaladeDePose } from '../src/gameplay/poses.js';
-import physiqueBalcon from '../src/models/batiments/maison-balcon/physique.js';
 import physiqueTourelles from '../src/models/batiments/manoir-tourelles/physique.js';
 import physiqueBeffroi from '../src/models/batiments/manoir-beffroi/physique.js';
-import physique, { ESCALADE } from '../src/models/batiments/maison-colombages/physique.js';
+import physique, { ESCALADE } from './fixtures/maison-essai.js';
 import { partModel } from '../src/models/lieux.js';
 import { Player } from '../src/entities/Player.js';
 import { installCanvasStub } from './helpers/canvas.js';
@@ -125,9 +124,7 @@ function maillage(t) {
 }
 // points des toits à comparer au maillage : chaque pan principal, pignons, lucarnes, appentis, planchers
 const BATIMENTS = [
-  ['BAT-022', 'maison_colombages', physique, [[1, -0.9], [-2.5, -2], [2.6, 1.5], [-2.7, 0.8], [0.6, 1.6], [-1.2, 2], [-3.9, -1.2], [3.7, -1.6], [0.5, 3.05]]],
-  ['BAT-023', 'maison_balcon', physiqueBalcon, [[1, -0.9], [-2.6, -2], [3.1, -1.4], [-2.7, 1], [2.4, 1.7], [0.7, 1.4], [-2, 3.2], [0.8, 3.6], [-3.8, -1.2]]],
-  ['BAT-024', 'manoir_tourelles', physiqueTourelles, [[-1.3, -2], [0.6, 1], [0.6, 3.8], [3, -2.5], [4.6, -0.8], [4.4, 1], [-3.2, -1.5], [-4.6, 2], [2.8, 1.8], [-5, 0.3], [5.5, -1.4]]],
+  ['BAT-024', 'manoir_tourelles', physiqueTourelles, [[-1.3, -2], [0.6, 1], [0.6, 3.8], [3, -2.5], [4.6, -0.8], [4.4, 1], [-3.2, -1.5], [-4.6, 2], [2.8, 1.8], [-5, 0.3], [5.5, -1.4], [-4.8, 3.8], [2.6, 3.8]]],
   ['BAT-025', 'manoir_beffroi', physiqueBeffroi, [[4.6, -2], [1, -1.5], [-5.2, 1.2], [4.8, 1], [-3.6, 2.6], [3.4, 2.5], [-2, -2.8], [-1, -2.4]]],
 ];
 describe.each(BATIMENTS)('%s : cotes contre le maillage, et chaque pan de mur', (id, t, ph, points) => {

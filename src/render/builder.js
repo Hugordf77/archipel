@@ -49,10 +49,11 @@ export const G = {
 // sont des métaux (reflets du ciel, éclat du soleil).
 // Codes 11 à 16 (06/12/2026) : matières procédurales cuites dans Blender (manoir BAT-024, scripts/modeles/manoir),
 // posées dans le repère de chaque pièce : elles demandent l'attribut aLoc (xyz : place dans la pièce en mètres, y le
-// long du fil ou de la pente ; w : occlusion de la pièce), que pose models/batiments/manoir-tourelles/pieces.js.
+// long du fil ou de la pente ; w : occlusion de la pièce), que pose models/kit/maison/pieces.js.
+// Depuis le 22/12/2026, leurs images viennent du catalogue (scripts/matieres), avec le code 17 : mortier.
 // aMat = code + 0,9 × mousse (0 à 1 : part de mousse posée sur la matière). Seules les géométries qui
 // déclarent une matière portent l'attribut : les autres modèles (et leurs empreintes) ne changent pas.
-export const MATIERES = Object.freeze({ pierre: 2, enduit: 3, bois: 4, ardoise: 5, fer: 6, mousse: 7, boisH: 8, laiton: 9, brique: 10, rocheP: 11, tailleP: 12, enduitP: 13, cheneP: 14, ardoiseP: 15, ferP: 16 });
+export const MATIERES = Object.freeze({ pierre: 2, enduit: 3, bois: 4, ardoise: 5, fer: 6, mousse: 7, boisH: 8, laiton: 9, brique: 10, rocheP: 11, tailleP: 12, enduitP: 13, cheneP: 14, ardoiseP: 15, ferP: 16, mortierP: 17 });
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();

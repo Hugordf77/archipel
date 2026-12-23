@@ -10,6 +10,7 @@ import { PasPoses } from '../locomotion/pasPoses.js';
 import { locomotionPose, LOCO_FAMILY, GRIMPE_FAMILIES, murHandTarget, FAMILY_HALFLIFE, COMBAT_FAMILIES, createArmDynamics, stepArmDynamics, handWeightTarget, BANK_MAX, climbRootFrame, axisInRoot, climbHandTarget, perchHandTarget, trunkChord, CLIMB, CLIMB_GAP, climbRenderFrame } from '../locomotion/pose.js';
 import { H as MOTOR_STEP } from '../locomotion/motor.js';
 import { chutePose, chocPose, mainBouche } from '../locomotion/chutePose.js';
+import { adosseOs, adossePose } from '../locomotion/adosse.js';
 import { cavalierPose, cavalierOs } from '../aigle/cavalier.js';
 import { applyJoints, reachHand, shoulderInRoot, handInRoot, boneToRoot, HAND_RADIUS, HAND_BRUSH_GAP } from '../locomotion/rig.js';
 import { RESSORT, PAN, SAC, JUPE, VENT, GROUPES, hairSpring, stepHair, hairAngles, stepRebond } from './cheveux.js';
@@ -207,6 +208,7 @@ export class Character {
     this.backSword.position.set(...GABARIT.epee.p);
     this.backSword.rotation.z = GABARIT.epee.rz;
     // une arme par groupe, une seule visible (porterArme, choix de la roulette : gameplay/armes.js) ; l'épée par défaut
+    this.adosse = { u: 0, pente: 0.35, assise: 0 }; // pose « adosse » (écran-titre)
     this.armes = { epee: new THREE.Group(), hache: new THREE.Group(), bouclier: new THREE.Group() };
     this.armes.hache.visible = false;
     this.armes.bouclier.visible = false;
@@ -899,6 +901,11 @@ export class Character {
         T.sy = 1 + breathe * 0.012;
         break;
       }
+      case 'adosse': {
+        // écran-titre : assis contre un arbre, puis il se relève (locomotion/adosse.js)
+        expr = adossePose(T, this.adosse, t);
+        break;
+      }
       case 'water': {
         expr = 'content';
         T.lean = 0.1;
@@ -1214,6 +1221,7 @@ export class Character {
       boneToRoot(this._rig, B.HEAD, this._mBouche);
       reachHand(this._rig, j, 1, this._pBouche.copy(BOUCHE).applyMatrix4(this._mBouche), siffle);
     }
+    if (this.pose === 'adosse') adosseOs(this._rig, j, this.adosse);
     // en selle : jambes de part et d'autre du cou, mains dans les plumes (il s'assied après le choc)
     if (this.pose === 'glide' && motion?.airRide) cavalierOs(this._rig, j, 1 - THREE.MathUtils.smoothstep(motion.airRide.impact, 0.1, 0.75));
     // main au sol : le bras intérieur va chercher le sol sous l'épaule (cinématique inverse) ;

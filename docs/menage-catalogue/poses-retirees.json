@@ -1,0 +1,211 @@
+{
+  "note": "Poses du mode Création retirées le 23/12/2026 avec leurs modèles ; pour les remettre (une fois les modèles revenus), recopier « poses » dans src/world/poses.json",
+  "poses": [
+    {
+      "id": "pose_mx22476mvt040",
+      "modele": "PLA-001",
+      "params": {
+        "v": 0.095135897397995
+      },
+      "x": 17.53,
+      "y": 21.67,
+      "z": -800.15,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v54mgfcup",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 531.49,
+      "y": 24.41,
+      "z": -845.1,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v5s57iw1x",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 533.3,
+      "y": 24.82,
+      "z": -844.98,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v7cfa2t7t",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 475.9,
+      "y": 19.58,
+      "z": -816.11,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v7tgodaed",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 468.35,
+      "y": 19.57,
+      "z": -816.95,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx26v83arrv9d",
+      "modele": "ROC-003",
+      "params": {},
+      "x": 460.9,
+      "y": 19.58,
+      "z": -815.88,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2e0u632jy2g",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -2.49,
+      "y": 21.94,
+      "z": -810.22,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2e1gqcp9kiw",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -7.78,
+      "y": 21.95,
+      "z": -799.71,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2ek11leswf3",
+      "modele": "ARB-001",
+      "params": {
+        "v": 0.3302976191043854
+      },
+      "x": 57.83,
+      "y": 24.89,
+      "z": -749.73,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx2ek3r3d77ic",
+      "modele": "ARB-001",
+      "params": {
+        "v": 0.3302976191043854
+      },
+      "x": 53.22,
+      "y": 23.76,
+      "z": -754.41,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34jpwkbrokz",
+      "modele": "STR-039",
+      "params": {},
+      "x": -155,
+      "y": 22.4,
+      "z": -646,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34jrepmfu0y",
+      "modele": "STR-039",
+      "params": {},
+      "x": -120,
+      "y": 20.61,
+      "z": -619,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34jv8olggvd",
+      "modele": "STR-038",
+      "params": {},
+      "x": -122,
+      "y": 20.32,
+      "z": -619,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34k0f993ptl",
+      "modele": "STR-038",
+      "params": {
+        "v": 1,
+        "cj": "#d8ccba"
+      },
+      "x": -118,
+      "y": 20.27,
+      "z": -619,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34k275ykpw3",
+      "modele": "STR-038",
+      "params": {
+        "v": 1,
+        "cj": "#d8ccba"
+      },
+      "x": -113,
+      "y": 19.94,
+      "z": -621,
+      "rot": 0
+    },
+    {
+      "id": "pose_mx34k2i97vvrd",
+      "modele": "STR-038",
+      "params": {
+        "v": 1,
+        "cj": "#d8ccba"
+      },
+      "x": -103,
+      "y": 19.76,
+      "z": -621,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafcsgjpzvgp",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -20.54,
+      "y": 7.96,
+      "z": -222.64,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafcssum638j",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -29.75,
+      "y": 6.81,
+      "z": -216.31,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafct37epl1y",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -14.21,
+      "y": 7.46,
+      "z": -212.09,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxafctoysb5pj",
+      "modele": "ARB-001",
+      "params": {},
+      "x": -23.63,
+      "y": 8.85,
+      "z": -233.34,
+      "rot": 0
+    },
+    {
+      "id": "pose_mxaw9d6db016v",
+      "modele": "ARB-001",
+      "params": {
+        "v": 0.8332328200340271
+      },
+      "x": 10.77,
+      "y": 21.66,
+      "z": -912.56,
+      "rot": 0
+    }
+  ]
+}

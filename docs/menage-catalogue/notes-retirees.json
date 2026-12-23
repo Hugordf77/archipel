@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "notes": {
+    "ANI-002": {
+      "status": "a-retravailler",
+      "note": "Refonte du 19/10/2026 après contrôle visuel : corps remplacé par un volume unique arrondi à dos droit (suppression de la double masse), cornes espacées et courbées, barbichette affinée, queue réancrée dans la croupe. Pattes 29 % du garrot, sabots à 0 cm, facettes conformes. 1 488 triangles / budget 1 500. Gabarit 0,57 × 0,96 × 1,20 m. Aucune référence visuelle locale.",
+      "updatedAt": "2026-10-19T12:45:09.396Z"
+    },
+    "ANI-004": {
+      "status": "a-retravailler",
+      "note": "Reprise du 19/10/2026, tour 1, d'après la description (pas de planche ; en attente du verdict d'Evis-critique). Corps d'un seul tenant (union lisse, grille à zones du kit) : poitrail profond, taille qui remonte, croupe ronde ; ventre et intérieur des cuisses crème, miroir blanc, quatorze taches claires sur le dos. Cou articulé (neck) qui porte la tête : museau à 5 cm du sol en broutant. Tête d'un seul tenant : front large, museau court à bout crème, truffe brune bombée, yeux en amande, grandes oreilles creusées. Bois en limb à 8 côtés, trois andouillers et meule. Pattes fines à 42 % du garrot (exception 40 à 45 % accordée, écrite dans la fiche et lue par mesure.mjs), sorties du dessous, onglons sombres fendus. Queue blanche dessous. 5 909 triangles (budget 6 000), allégé 2 184 au-delà de 20 m (budget 2 500) ; mesure.mjs tout en ✓. Reste : taches encore visibles sur la robe d'hiver (robes = teinte par instance), gorge en tache sous la mâchoire, gabarit un peu court (1,51 m), entrejambe comblé par l'union.",
+      "updatedAt": "2026-10-19T10:43:10.790Z"
+    },
+    "ANI-005": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:13.301Z"
+    },
+    "ANI-006": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:17.485Z"
+    },
+    "ANI-007": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:20.902Z"
+    },
+    "ANI-008": {
+      "status": "a-retravailler",
+      "note": "Trois boules sans pattes ni visage : illisible.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "ANI-009": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:44.292Z"
+    },
+    "ANI-010": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:52.072Z"
+    },
+    "ANI-011": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:55.117Z"
+    },
+    "ANI-012": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:23:59.684Z"
+    },
+    "ANI-013": {
+      "status": "a-retravailler",
+      "note": "Patte en croix : une patte droite et une patte repliée.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "ANI-014": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:24:06.923Z"
+    },
+    "ANI-015": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:24:12.837Z"
+    },
+    "ANI-016": {
+      "status": "a-retravailler",
+      "note": "Simple ovale orange : ajouter nageoire caudale et œil.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "ANI-017": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:25:01.591Z"
+    },
+    "ANI-018": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:25:04.819Z"
+    },
+    "ANI-019": {
+      "note": "Halo seul, voulu : la luciole est un point lumineux de nuit.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "ANI-021": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:24:44.748Z"
+    },
+    "ANI-022": {
+      "status": "a-retravailler",
+      "updatedAt": "2026-10-19T09:24:47.637Z"
+    },
+    "ARB-004": {
+      "status": "a-retravailler",
+      "note": "Silhouette ronde : les touffes en billboard effacent la forme conique. Étager 3 ou 4 couronnes décroissantes.",
+      "updatedAt": "2026-10-17T20:53:39.259Z"
+    },
+    "ARB-005": {
+      "status": "a-retravailler",
+      "note": "Silhouette ronde : les touffes en billboard effacent la forme conique. Étager 3 ou 4 couronnes décroissantes. Le givre, trop pâle, se lit comme un nuage.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "ARB-006": {
+      "status": "a-retravailler",
+      "note": "Silhouette ronde : les touffes en billboard effacent la forme conique. Étager 3 ou 4 couronnes décroissantes. Neige à poser sur le dessus des couronnes.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "ARB-011": {
+      "status": "a-retravailler",
+      "note": "Feuillage en boule détaché des cannes : des touffes allongées le long des tiges.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "BAT-009": {
+      "status": "a-retravailler",
+      "note": "Toit détaché et de travers au-dessus de la cabane : le poser sur les murs, ajouter un auvent.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "BAT-010": {
+      "status": "a-retravailler",
+      "note": "Portes en triangles sombres, coupole sans fente d'observation ni socle : à redessiner.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "MON-003": {
+      "status": "a-retravailler",
+      "note": "Entrée presque invisible sous les rochers : creuser une ouverture lisible.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "MON-005": {
+      "status": "a-retravailler",
+      "note": "Bonhomme de blocs sans caractère ; c'est un repère d'île, il mérite une vraie sculpture.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "NAV-005": {
+      "status": "a-retravailler",
+      "note": "Coque plate sans bordage ni bancs, différente de la barque du joueur : unifier sur NAV-002.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "NAV-006": {
+      "status": "a-retravailler",
+      "note": "Même coque plate que NAV-005 : unifier sur NAV-002, retournée et ensablée.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "NAV-009": {
+      "status": "a-retravailler",
+      "note": "Ancre peu lisible (tige courbée) : marquer le jas, la verge et les pattes.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "OBJ-019": {
+      "status": "a-retravailler",
+      "note": "Tiges droites et raides : onduler les frondes.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "PLA-008": {
+      "status": "a-retravailler",
+      "note": "Tige trop épaisse pour la fleur, cœur brun en disque plat : affiner la tige, bomber le capitule.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "PLA-009": {
+      "status": "a-retravailler",
+      "note": "Épis en cônes isolés, se lit mal : grouper en gerbe, épis plus fournis.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "PLA-015": {
+      "note": "Champ de fleurs des îles renforcé le 19/10/2026 : densité mesurée de 2,94 fleurs/m² en zones florales, tailles variées et bandes ondulées en cinq teintes plus vives. Génération déterministe ; modèle unitaire inchangé.",
+      "updatedAt": "2026-10-19T14:26:02.000Z"
+    },
+    "ROC-011": {
+      "status": "brouillon",
+      "note": "Créé le 28/11/2026 (chantier falaises) : morceau de paroi de grès stratifié à instancier contre les falaises (world/relief/falaises.js). Trois bancs horizontaux de 1 à 1,36 m, fronts décalés de 0,22 à 0,38 m d’un banc à l’autre, banc du haut en léger surplomb, diaclases un peu obliques qui fendent les bancs en blocs, arêtes du front biseautées (0,08 à 0,2 m), dos à coins vifs caché dans la paroi. Grès #d8c6ae (±3,5 % de valeur par banc), dessus au ciel en vert pré #8fae6a. Variantes : trois bancs (280 triangles), bancs épais (304), banc supérieur rompu (252) ; version simplifiée de 48 triangles par variante (paramètre lod), pour la distance au-delà de 120 m. Encombrement 5,03 × 3,52 × 3,01 m (z de −1 à +2). Sans collision. En attente de la revue d'Evis-critique et de la capture en jeu (session principale).",
+      "updatedAt": "2026-11-28T12:00:00.000Z"
+    },
+    "STR-018": {
+      "status": "a-retravailler",
+      "note": "Même modèle que STR-017 (banc) : prévoir une variante « vue » (banc plus bas, longue-vue ou panneau d'orientation).",
+      "updatedAt": "2026-10-17T20:49:31.295Z"
+    },
+    "STR-027": {
+      "status": "brouillon",
+      "note": "Seuls les galets du bassin : l'eau vient du système des rivières. Prévoir un aperçu avec la chute.",
+      "updatedAt": "2026-10-17T20:53:39.260Z"
+    },
+    "BAT-022": {
+      "status": "brouillon",
+      "note": "Créé le 28/11/2026 d'après la planche quatre vues fournie (reference.png) : auberge à colombages sur soubassement de pierre, toit de tuiles rouges à 45° coupé d'un grand pignon sur rue en encorbellement, porte cintrée ferrée sous auvent, perron, lanternes, enseigne en écu, cheminée de pierre au pignon est, porche et bûcher en appentis, tonneaux, caisses, clôtures. 6 986 triangles (budget 7 000 accordé), version allégée 2 252 (au loin). Physique : enceinte de cercles, 91 % de l'emprise, débord 0,39 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée). 30/11/2026 : intérieur visitable (salle du rez, porte qui s'ouvre, planchers et collisions), budget porté à 8 000 (7 752 triangles).",
+      "updatedAt": "2026-11-30T14:30:00.000Z"
+    },
+    "BAT-023": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 d'après la planche quatre vues fournie (reference.png) : maison à colombages au toit de tuiles creusé (bouts du faîtage relevés), lucarne au-dessus de la porte, porche en appentis coupé d'un petit pignon à ferme apparente, porte cintrée dans un encadrement de pierre (piédroits harpés, claveaux, clé), perron de trois marches entre deux joues, fenêtres à volets, lanternes, grande cheminée de pierre et balcon à balustres au pignon est, rez en moellons à l'arrière, appentis à l'ouest, décharges courbes aux pignons, tonneaux et seau. 6 996 triangles (budget 7 000 accordé), version allégée 2 482 (au loin). Physique : enceinte de cercles, 89 % de l'emprise, débord 0,39 m. Reste à faire : validation par l'utilisateur ; pose sur une île (non demandée). 30/11/2026 : intérieur visitable (salle du rez, porte qui s'ouvre, planchers et collisions), budget porté à 8 000 (7 648 triangles).",
+      "updatedAt": "2026-11-30T14:30:00.000Z"
+    },
+    "STR-028": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 (demande : lampadaire avec effet de lumière) : socle de pierre octogonal à quatre panneaux, pied de fonte tourné vert sauge à bagues de laiton, colonne, chapiteau et quatre volutes, lanterne hexagonale évasée (verre lumineux la nuit, toit à six pans, épi de laiton), bras en crosse et suspension de fleurs. Lumière : verre dans le maillage lumineux (structGlow, s'allume à la nuit tombée) et halo chaud de 1,9 m (glowMaterial) réglé à chaque image sur la nuit du jeu, ajouté par la fiche (catalogue et poses du mode Création ; pas sur les îles générées). 2 874 triangles (budget 3 000). Physique : un cercle de 0,42 m au socle, débord 0,16 m. Reste à faire : validation par l'utilisateur ; pose dans le monde (mode Création).",
+      "updatedAt": "2026-11-29T21:00:00.000Z"
+    },
+    "STR-029": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 (demande : fontaine très travaillée) : marche et bassin octogonal de pierre à margelle moulurée, huit panneaux de pierre rose à rosette, pommes de pin à quatre angles ; pied central à quatre mascarons et becs de laiton ; grande vasque et petite coupe festonnées qui débordent en six filets chacune ; épi en bouton et jet. Le 29/11 (demande : « une vraie animation avec l'eau ») : écume qui descend les seize filets, rides qui s'élargissent et se fondent sur les trois plans d'eau, jet qui pulse, huit gouttes en parabole ; budget porté à 4 000 avec l'accord de l'utilisateur : 3 790 triangles, pas de version allégée. Physique : un cercle de 1,52 m sur le bassin (93 % de l'emprise, débord 0,12 m). Reste à faire : validation par l'utilisateur ; pose dans le monde (mode Création) ; sur une île générée, l'eau ne coule pas.",
+      "updatedAt": "2026-11-29T22:30:00.000Z"
+    },
+    "BAT-026": {
+      "status": "brouillon",
+      "note": "Créé le 29/11/2026 (demande : stand de marché) : comptoir de planches à enseigne peinte (pomme, poire), quatre cagettes inclinées (pommes, oranges, poires, prunes), gradin arrière (carottes, salade, balance de laiton), quatre poteaux et auvent rayé creusé à festons devant et sur les côtés (corail, menthe ou lilas selon la variante), lanterne lumineuse et tresse d'ail sous la poutre, cagettes de potirons, sac de pommes de terre, ardoise sur chevalet. 3 944 triangles (budget 4 000, pas de version allégée nécessaire). Physique : enceinte de 11 cercles (88 % de l'emprise, débord 0,22 m). Reste à faire : validation par l'utilisateur ; pose dans le monde (mode Création).",
+      "updatedAt": "2026-11-29T21:00:00.000Z"
+    },
+    "STR-030": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 (demande : bibliothèque de matériaux de murs en relief) : pan droit de 1 ou 2 m, hauteur 2, 2,5 ou 3 m ; 2 336 triangles (brique 2 × 2,5 m), pire cas 2 720 (brique, 3 m) ; physique : cercles le long du pan (100 % de l'emprise, débord 0,21 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-031": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pilastre d'angle centré sur le nœud, 10 cm plus large que le mur, assises harpées d'une face à l'autre (chaînage de pierres pour les moellons, poteau cornier pour les colombages et les planches), chapeau ; 1 254 triangles (pire 1 464) ; physique : quatre cercles (100 %, débord 0,14 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-032": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : bout de mur (pilastre de 30 cm qui finit un mur) ; 1 074 triangles (pire 1 264) ; physique : quatre cercles (100 %, débord 0,13 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-033": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pan de 2 m à fenêtre (baie 0,8 m, plus haute sur un mur de 3 m, plus basse sur un mur de 2 m), embrasures, appui, encadrement selon le matériau (linteau de briques sur chant, monolithe à clé, poutre, huisserie de colombage, chambranle de planches, encadrement à la chaux), dormant, croisillon, vitre, volets ouverts ; 2 592 triangles (pire 2 868 : brique, 3 m) ; physique : mur plein (100 %, débord 0,21 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-034": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pan de 2 m à porte (passage ouvert de 1 × 2,1 m, seuil, linteau ou encadrement selon le matériau) ; 1 782 triangles (pire 2 190) ; physique : de part et d'autre du passage (100 %, débord 0,21 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-035": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : muret de 1 ou 2 m, 0,6 à 1,2 m de haut, chaperon (les colombages n'en gardent que le soubassement de moellons) ; 824 triangles (pire 1 076) ; physique : 100 %, débord 0,22 m. Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-036": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : chaperon seul (tuiles canal, dalles de pierre, planche, enduit arrondi), porté à la hauteur h, pour coiffer un pan posé au même nœud ; 188 triangles au plus ; sans obstacle. Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-037": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : pilier de 50 cm, 1 à 3 m de haut, chapeau et boule ; 1 294 triangles (pire 1 840) ; physique : quatre cercles (100 %, débord 0,2 m). Kit de murs modulaires (src/models/ouvrages/murs/) : relief en vraie géométrie (chaque brique, pierre, poutre ou lame est un bloc chanfreiné sur une âme de mortier), six matériaux (v : brique, pierre de taille, moellons, colombages sur soubassement, planches, pisé enduit), chaperon au choix (c), couleurs personnalisables (cb blocs, cj joints / torchis, cc chaperon, cv volets ; adoucies, jamais sous #3d3049), version allégée lod 1 montrée au-delà de 40 m en mode Création. Grille de 1 m, quarts de tour. Reste à faire : validation par l'utilisateur ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    },
+    "STR-038": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 (demande : « un moteur pour construire des murs de château, rempart pour les villes, régler la taille et la hauteur ») : courtine de 1 ou 2 m, hauteur 4 à 12 m, épaisseur 1,2 à 2,4 m, sommet en parapet plein, créneaux ou créneaux sur mâchicoulis ; 1 760 triangles au plus (240 combinaisons) ; physique : petits cercles le long des faces et des bouts (100 %, débord 0,37 m). Remparts de ville (src/models/ouvrages/remparts/) : grand appareil en vraie géométrie (pierre de taille en blocs de 1 m × 50 cm, ou moellons), chemin de ronde, parapet crénelé (merlons tous les mètres), mâchicoulis, cordon ; couleurs cb, cj, cc ; version allégée au-delà de 40 m ; grille de 1 m et outil « Ligne de rempart » du mode Création (tours aux coins, aux bouts et tous les N m). Reste à faire : validation par l'utilisateur ; chemin de ronde décoratif (pas encore marchable) ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T15:00:00.000Z"
+    },
+    "STR-039": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : tour ronde (dix pans) ou carrée, diamètre 3 à 6 m, hauteur 6 à 12 m, assises de 80 cm décalées, archères, terrasse crénelée (mâchicoulis au choix) ou toit en poivrière avec épi ; 2 824 triangles au plus (384 combinaisons) ; physique : un cercle (ronde, 100 %, débord 0,25 m) ou des cercles le long des faces (carrée). Remparts de ville (src/models/ouvrages/remparts/) : grand appareil en vraie géométrie (pierre de taille en blocs de 1 m × 50 cm, ou moellons), chemin de ronde, parapet crénelé (merlons tous les mètres), mâchicoulis, cordon ; couleurs cb, cj, cc ; version allégée au-delà de 40 m ; grille de 1 m et outil « Ligne de rempart » du mode Création (tours aux coins, aux bouts et tous les N m). Reste à faire : validation par l'utilisateur ; chemin de ronde décoratif (pas encore marchable) ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T15:00:00.000Z"
+    },
+    "STR-040": {
+      "status": "brouillon",
+      "note": "Créé le 30/11/2026 : porte de rempart de 4 m, passage voûté en plein cintre de 2,4 m (claveaux en éventail, intrados, seuil pavé, vantaux ouverts), hauteur 6 à 10 m ; 2 842 triangles au plus (72 combinaisons) ; physique : de part et d'autre du passage (100 %, débord 0,37 m). Remparts de ville (src/models/ouvrages/remparts/) : grand appareil en vraie géométrie (pierre de taille en blocs de 1 m × 50 cm, ou moellons), chemin de ronde, parapet crénelé (merlons tous les mètres), mâchicoulis, cordon ; couleurs cb, cj, cc ; version allégée au-delà de 40 m ; grille de 1 m et outil « Ligne de rempart » du mode Création (tours aux coins, aux bouts et tous les N m). Reste à faire : validation par l'utilisateur ; chemin de ronde décoratif (pas encore marchable) ; pas de revue Evis-critique.",
+      "updatedAt": "2026-11-30T15:00:00.000Z"
+    }
+  }
+}

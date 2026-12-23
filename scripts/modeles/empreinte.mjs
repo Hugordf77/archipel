@@ -176,20 +176,17 @@ async function tables() {
   }
   const B = await charge('src/models/bateaux/index.js', 'src/models/boats/bateaux.js');
   const D = await charge('src/models/decor/index.js', 'src/models/decor/catalogue.js');
-  const O = await charge('src/models/objets/index.js', 'src/models/props/objets.js');
   const T = await charge('src/models/personnage/index.js', 'src/models/props/outils.js');
   const P = await charge('src/models/personnage/index.js', 'src/models/character/personnage.js');
   const V = await charge('src/models/vegetation.js', 'src/models/vegetation/especes.js');
-  const F = await charge('src/models/animaux/index.js', 'src/models/animals/ileDepart.js');
   const { KIND_RADIUS } = await charge('src/world/islands/gen/kinds.js');
   return net({
     especes,
     bateaux: { BOATS: B.BOATS, BOAT_ORDER: B.BOAT_ORDER },
     decor: { CATALOG: D.CATALOG, CATALOG_ORDER: D.CATALOG_ORDER },
-    objets: { MARINE_TYPES: O.MARINE_TYPES, OUTILS: T.OUTILS },
+    objets: { OUTILS: T.OUTILS },
     personnage: { HC: P.HC, B: P.B, PARENT: P.PARENT, REST: P.REST, ID: P.ID, RIBBON: P.RIBBON, coupes: Object.keys(P.HAIR_STYLES), tint: P.tint('#80a0c0', 0.8) },
     vegetation: { ROCKY: [...V.ROCKY].sort(), CAP_COLORS: V.CAP_COLORS, KIND_RADIUS },
-    fauneDepart: { GULL_PIVOTS: F.GULL_PIVOTS, BUTTERFLY_PIVOTS: F.BUTTERFLY_PIVOTS, CRAB_LEG_PIVOTS: F.CRAB_LEG_PIVOTS },
   });
 }
 

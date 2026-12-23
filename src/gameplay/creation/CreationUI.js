@@ -1,10 +1,9 @@
 // Interface du mode Création (Creation.js) : bandeau du mode en haut de l'écran, panneau à droite
 // (outils, vol, sélection, catalogue, palette des chemins, périmètres des PNJ, historique). DOM simple, styles en ligne.
 import { STYLES, STYLE_IDS } from '../../world/chemins/autotile.js';
-import { MATERIAUX, TUILES, PIERRE_CH, PLANCHE_CH, adoucir } from '../../models/ouvrages/murs/appareils.js';
+import { MATERIAUX, TUILES, PIERRE_CH, PLANCHE_CH, adoucir } from '../../models/kit/murs/appareils.js';
 import { estMur } from '../poses.js';
 import { ETENDUES } from '../faces.js';
-import { HAUTEURS as H_REMPART, EPAISSEURS, DIAMETRES } from '../../models/ouvrages/remparts/physique.js';
 
 const FOND = 'rgba(40,36,34,.88)';
 const TEXTE = '#f4ecdc';
@@ -33,6 +32,8 @@ const actif = (b, on) => {
 const fmt = (v) => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
 
 // --- réglages d'une pièce de mur (STR-030 à STR-037) : matériau, longueur, hauteur, chaperon, couleurs ---
+// Murs et remparts retirés du catalogue le 23/12/2026 (docs/menage-catalogue) : ces réglages et la « ligne de mur »
+// (Creation.js) dorment en attendant un nouveau kit (étiquette « grille » de la fiche, estMur de poses.js).
 const CHAPERONS = [[-1, 'Celui du matériau'], [0, 'Aucun'], [1, 'Tuiles'], [2, 'Dalles de pierre'], [3, 'Planche'], [4, 'Enduit arrondi']];
 const HAUTEURS = { muret: [0.6, 0.8, 1, 1.2], pilier: [1, 1.5, 2, 2.5, 3], autre: [2, 2.5, 3] };
 // couleurs réglables : paramètre, nom, couleur d'origine (selon le matériau et le chaperon)
@@ -88,7 +89,10 @@ function ajouterCouleurs(box, liste, q, changer) {
   }
 }
 
-// réglages d'une pièce de rempart (STR-038 courtine, STR-039 tour, STR-040 porte)
+// réglages d'une pièce de rempart (STR-038 courtine, STR-039 tour, STR-040 porte) ; cotes proposées (m)
+const H_REMPART = { courtine: [4, 6, 8, 10, 12], tour: [6, 8, 10, 12], porte: [6, 8, 10] };
+const EPAISSEURS = [1.2, 1.6, 2, 2.4];
+const DIAMETRES = [3, 4, 5, 6];
 function reglagesRempart(m, q, changer) {
   const t = m.ref.slice(13);
   const box = el('div', 'margin:6px 0;padding:6px 8px;border-radius:8px;background:rgba(159,220,200,.1);border:1px solid rgba(159,220,200,.35)');

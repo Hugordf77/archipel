@@ -8,7 +8,7 @@ import { islandContext, islandHeight } from '../world/islands/islandgen.js';
 import { formeZone, snowLine } from '../world/islands/gen/forme.js';
 import { bilinear } from '../world/islands/gen/grid.js';
 import { BIOMES } from '../world/islands/biomes.js';
-import { CHENES } from '../world/arbres.js';
+import { CHENES, SAPINS } from '../world/arbres.js';
 import { PORT } from '../world/depart.js';
 import { COUCHE } from '../world/edition/terrain.js';
 import { solEaux, natureEaux, toucheEaux, traceCours } from '../world/edition/eaux.js';
@@ -88,6 +88,7 @@ export class CarteFond {
     this.empreinte = '';
     this.arbres = new Map();
     for (const a of CHENES) this.ranger(this.arbres, a.x, a.z, 8, a);
+    for (const a of SAPINS) this.ranger(this.arbres, a.x, a.z, 6, { ...a, sapin: true });
     this.relever();
   }
 
@@ -440,14 +441,17 @@ export class CarteFond {
       g.fill();
     };
     g.fillStyle = 'rgba(48, 56, 84, 0.28)';
-    for (const a of arbres) rond(a.x + 1.5, a.z + 1.7, 5 * a.sc);
+    // sapins : plus étroits et plus sombres que les chênes
+    const rayon = (a) => (a.sapin ? 3.7 : 5) * a.sc;
+    for (const a of arbres) rond(a.x + 1.5, a.z + 1.7, rayon(a));
     for (const a of arbres) {
-      const r = 5 * a.sc;
-      g.fillStyle = '#3f7350';
+      const r = rayon(a);
+      const teintes = a.sapin ? ['#234a3c', '#356350', '#54856a'] : ['#3f7350', '#5b9a61', '#8cc47c'];
+      g.fillStyle = teintes[0];
       rond(a.x, a.z, r);
-      g.fillStyle = '#5b9a61';
+      g.fillStyle = teintes[1];
       rond(a.x - r * 0.12, a.z - r * 0.14, r * 0.78);
-      g.fillStyle = '#8cc47c';
+      g.fillStyle = teintes[2];
       rond(a.x - r * 0.3, a.z - r * 0.32, r * 0.4);
     }
   }

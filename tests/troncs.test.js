@@ -1,95 +1,29 @@
-// Troncs grimpables : la polyligne grimpe des physique.js (et celle des palmiers de l'île de départ)
-// face au maillage réel, la table GRIMPE, et le raccord aux obstacles des îles (un tronc disparaît
-// avec son obstacle).
+// Troncs grimpables : la table GRIMPE et le raccord aux obstacles des îles (un tronc disparaît avec son
+// obstacle). Le palmier, seule espèce grimpable, a été retiré le 23/12/2026 : le raccord s'essaie avec son
+// ancien stipe (fixtures/palmier.js), prêté au rocher.
 import * as THREE from 'three';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { installCanvasStub } from './helpers/canvas.js';
+import { PALMIER } from './fixtures/palmier.js';
 
 installCanvasStub();
 
-// point de la polyligne [x, y, z, r] le plus proche de (px, py, pz) : distance à l'axe, rayon interpolé
-function surAxe(pts, px, py, pz) {
-  let best = { d: Infinity, r: 0 };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, ay, az, ar] = pts[i];
-    const [bx, by, bz, br] = pts[i + 1];
-    const ux = bx - ax;
-    const uy = by - ay;
-    const uz = bz - az;
-    const t = Math.min(1, Math.max(0, ((px - ax) * ux + (py - ay) * uy + (pz - az) * uz) / (ux * ux + uy * uy + uz * uz)));
-    const d = Math.hypot(px - ax - ux * t, py - ay - uy * t, pz - az - uz * t);
-    if (d < best.d) best = { d, r: ar + (br - ar) * t };
-  }
-  return best;
-}
-
-// sommets d'une géométrie (Builder : couleur par sommet) de l'une des couleurs données, passés par m
-function sommets(geo, couleurs, m = null) {
-  const pos = geo.attributes.position;
-  const col = geo.attributes.color;
-  const cs = couleurs.map((c) => new THREE.Color(c));
-  const v = new THREE.Vector3();
-  const out = [];
-  for (let i = 0; i < pos.count; i++) {
-    const ok = cs.some((c) => Math.abs(col.getX(i) - c.r) < 1e-4 && Math.abs(col.getY(i) - c.g) < 1e-4 && Math.abs(col.getZ(i) - c.b) < 1e-4);
-    if (!ok) continue;
-    v.fromBufferAttribute(pos, i);
-    if (m) v.applyMatrix4(m);
-    out.push([v.x, v.y, v.z]);
-  }
-  return out;
-}
-
-// écarts au maillage : centres des disques de chaque tronçon sur l'axe, cercles d'écorce au rayon r
-function ecarts(pts, verts) {
-  let axe = 0;
-  let ecorce = 0;
-  let n = 0;
-  for (const [x, y, z] of verts) {
-    const { d, r } = surAxe(pts, x, y, z);
-    if (d < 0.05) axe = Math.max(axe, d);
-    else {
-      ecorce = Math.max(ecorce, Math.abs(d - r));
-      n++;
-    }
-  }
-  return { axe, ecorce, n };
-}
+const prete = vi.hoisted(() => ({ rocher: null }));
+vi.mock('../src/models/physique.gen.js', async (original) => {
+  const m = await original();
+  return { ...m, VRAIE_GRIMPE: m.GRIMPE, GRIMPE: new Proxy(m.GRIMPE, { get: (t, k) => (k === 'rocher' ? prete.rocher : t[k]) }) };
+});
 
 let GRIMPE;
 let KINDS;
 beforeAll(async () => {
-  ({ GRIMPE } = await import('../src/models/physique.gen.js'));
+  ({ VRAIE_GRIMPE: GRIMPE } = await import('../src/models/physique.gen.js'));
+  prete.rocher = PALMIER;
   ({ KINDS } = await import('../src/world/islands/gen/kinds.js'));
 });
 
-describe('troncs grimpables : données face au maillage', () => {
-  it('le stipe du palmier reprend la courbe de palmier() et suit son maillage à 1 cm près', async () => {
-    const { palmier } = await import('../src/models/arbres/palmier/index.js');
-    const { grimpe } = (await import('../src/models/arbres/palmier/physique.js')).default;
-    expect(grimpe.tronc).toHaveLength(7);
-    grimpe.tronc.forEach(([x, y, z], i) => {
-      const t = i / 6;
-      expect(x).toBeCloseTo(Math.pow(t, 1.6) * 0.75, 3);
-      expect(y).toBeCloseTo(4.2 * t, 3);
-      expect(z).toBe(0);
-    });
-    expect(grimpe.sommet).toEqual({ y: 4.2, pose: 'poirier' });
-    const verts = sommets(palmier().solid, ['#d8b58b', '#cfa77c']);
-    const e = ecarts(grimpe.tronc, verts);
-    expect(e.n).toBeGreaterThan(300);
-    expect(e.axe).toBeLessThanOrEqual(0.01);
-    expect(e.ecorce).toBeLessThanOrEqual(0.01);
-    // le stipe couvre toute la hauteur du maillage, du pied au sommet (le cercle du haut, incliné
-    // avec le stipe, dépasse 4,2 m d'au plus son rayon)
-    const ys = verts.map((v) => v[1]);
-    expect(Math.min(...ys)).toBeGreaterThan(-0.02);
-    expect(Math.max(...ys)).toBeLessThan(4.2 + 0.118);
-    expect(Math.max(...ys)).toBeGreaterThan(4.2);
-  });
-
+describe('troncs grimpables : table des espèces', () => {
   it('GRIMPE ne donne un tronc qu’à des espèces d’arbre à tronc dégagé, au format attendu', () => {
-    expect(GRIMPE.palmier).toBeTruthy();
     const permis = new Set(['palmier', 'pin', 'pin_givre', 'sapin_neige', 'bouleau', 'erable', 'arbre_cerisier', 'arbre_fruitier', 'arbre_pompon', 'bambou', 'fougere_arbo']);
     for (const [k, g] of Object.entries(GRIMPE)) {
       expect(KINDS, k).toContain(k);
@@ -110,14 +44,14 @@ describe('troncs grimpables : données face au maillage', () => {
 });
 
 describe('troncs grimpables : raccord aux obstacles des îles', () => {
-  // une île réduite à un palmier, posé par buildKind comme en jeu
+  // une île réduite à un tronc grimpable (rocher à stipe de palmier), posé par buildKind comme en jeu
   async function ileAUnPalmier({ x = 12, y = 3.5, z = -7, rot = 0.8, sc = 1.2 } = {}) {
     const { IslandManager } = await import('../src/world/islands/IslandManager.js');
     const { KIND_INDEX, STRIDE } = await import('../src/world/islands/gen/kinds.js');
     const nav = await import('../src/world/navigation.js');
     nav.setObstacles([]);
     const items = new Float32Array(STRIDE);
-    items.set([KIND_INDEX.palmier, x, y, z, rot, sc, 0.5]);
+    items.set([KIND_INDEX.rocher, x, y, z, rot, sc, 0.5]);
     const mat = new THREE.MeshBasicMaterial();
     const man = Object.create(IslandManager.prototype);
     man.entries = new Map([['ile-test', {}]]);
@@ -125,7 +59,7 @@ describe('troncs grimpables : raccord aux obstacles des îles', () => {
     const e = { desc: { id: 'ile-test', x: 300, z: -200, biome: 'tropical' }, plan: { items }, hidden: new Set() };
     const ctx = { kinds: new Map(), slotOf: new Map(), obstacles: [], crowns: [], proxyOf: new Map(), idx: new Map([[0, 0]]) };
     const near = new THREE.Group();
-    while (man.buildKind(e, near, e.plan, KIND_INDEX.palmier, [0], ctx, { i: 0 }));
+    while (man.buildKind(e, near, e.plan, KIND_INDEX.rocher, [0], ctx, { i: 0 }));
     e.items = ctx;
     e.obstacles = ctx.obstacles;
     nav.addObstacles(e.obstacles);
@@ -135,24 +69,24 @@ describe('troncs grimpables : raccord aux obstacles des îles', () => {
   it('l’obstacle d’un palmier d’île porte son tronc, placé comme l’instance dessinée', async () => {
     const { ctx, near, nav } = await ileAUnPalmier();
     const o = ctx.obstacles[0];
-    expect(o.grimpe).toMatchObject({ kind: 'palmier', x: 312, z: -207 });
+    expect(o.grimpe).toMatchObject({ kind: 'rocher', x: 312, z: -207 });
     expect(o.grimpe.rot).toBeCloseTo(0.8, 6);
     expect(o.grimpe.sc).toBeCloseTo(1.2, 6);
     expect(o.grimpe.y).toBeCloseTo(3.5 - 0.04, 6);
-    expect(o.grimpe.def).toBe(GRIMPE.palmier);
-    // le tronc monde suit le maillage de l'instance (matrice d'instance, île en (300, 0, -200))
-    const im = near.children.find((c) => c.isInstancedMesh && c.name === 'palmier');
+    expect(o.grimpe.def).toBe(PALMIER);
+    // le tronc monde suit la matrice de l'instance (île en (300, 0, -200))
+    const im = near.children.find((c) => c.isInstancedMesh && c.name === 'rocher');
     const m = new THREE.Matrix4();
     im.getMatrixAt(0, m);
     m.premultiply(new THREE.Matrix4().makeTranslation(300, 0, -200));
-    const verts = sommets(im.geometry, ['#d8b58b', '#cfa77c'], m);
-    const e = ecarts(nav.troncMonde(o.grimpe).pts, verts);
-    expect(e.n).toBeGreaterThan(300);
-    expect(e.axe).toBeLessThanOrEqual(0.01 * 1.2);
-    expect(e.ecorce).toBeLessThanOrEqual(0.01 * 1.2);
+    nav.troncMonde(o.grimpe).pts.forEach(([x, y, z, r], i) => {
+      const [px, py, pz, pr] = PALMIER.tronc[i];
+      expect(new THREE.Vector3(px, py, pz).applyMatrix4(m).distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(0.05);
+      expect(r).toBeCloseTo(pr * 1.2, 4);
+    });
   });
 
-  it('le tronc disparaît avec son obstacle quand l’arbre est coupé, et revient à la repousse', async () => {
+  it('le tronc disparaît avec son obstacle quand l’élément est retiré, et revient avec lui', async () => {
     const { man, e, ctx, nav } = await ileAUnPalmier();
     const o = ctx.obstacles[0];
     expect(nav.obstacleAt(o.x, o.z, 0.1)?.grimpe).toBe(o.grimpe);

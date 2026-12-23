@@ -6,7 +6,7 @@ import { createMotor, stepMotor, resetMotor, interpolate, trunkLimits, wrapAngle
 import { tuningFor } from '../src/entities/locomotion/tuning.js';
 import { trunkFrame, trunkClosest, trunkLength, trunkSAtY } from '../src/entities/locomotion/trunk.js';
 import { troncMonde, troncsProches, setObstacles, addObstacle, removeObstacle, setGroundProvider, obstacleAt, pushOut } from '../src/world/navigation.js';
-import { GRIMPE } from '../src/models/physique.gen.js';
+import { PALMIER } from './fixtures/palmier.js';
 import { Player } from '../src/entities/Player.js';
 import { CLIMB } from '../src/entities/locomotion/pose.js';
 
@@ -16,7 +16,7 @@ const DEG = Math.PI / 180;
 // palmier d'île (format grimpe passé au monde par troncMonde), pied en (x, y, z), penché vers +x à rot = 0 ;
 // obstacle de rayon 0,4 · sc (encombrement du palmier), comme IslandManager
 const palmier = ({ x = 0, y = 0, z = 0, rot = 0, sc = 1 } = {}) => {
-  const t = troncMonde({ kind: 'palmier', x, y, z, rot, sc, def: GRIMPE.palmier });
+  const t = troncMonde({ kind: 'palmier', x, y, z, rot, sc, def: PALMIER });
   t.encombrement = 0.4 * sc;
   return t;
 };
@@ -617,7 +617,7 @@ describe('Player : raccord au vrai obstacle grimpe', () => {
     setObstacles([]);
     setGroundProvider(() => BASE);
     const sc = 1.1;
-    const o = { x: X0, z: Z0, r: 0.4 * sc, low: false, grimpe: { kind: 'palmier', x: X0, y: BASE - 0.04, z: Z0, rot: 0.8, sc, def: GRIMPE.palmier } };
+    const o = { x: X0, z: Z0, r: 0.4 * sc, low: false, grimpe: { kind: 'palmier', x: X0, y: BASE - 0.04, z: Z0, rot: 0.8, sc, def: PALMIER } };
     addObstacle(o);
     const p = new Player(stubCharacter());
     p.place(X0, Z0 - 2.5, 0);

@@ -1,6 +1,6 @@
 """Pièces sculptées du manoir BAT-024 : moellons, pierres de taille, ardoises et bois équarris à la main. Chacune est
 sculptée en haute définition (boîte arrondie, cassures planes, bruit), allégée, puis reçoit les normales de la version
-fine et son occlusion. Le constructeur (src/models/batiments/manoir-tourelles/pieces.js) les étire aux cotes voulues.
+fine et son occlusion. Le constructeur (src/models/kit/maison/pieces.js) les étire aux cotes voulues.
 Repères : moellon et taille : x le long du mur, y en haut, z vers le dehors (mur en z = 0) ; ardoise : x le long du
 rang, y sort du toit, z descend la pente ; bois : y le long du fil, dos en z = 0 (plaque) ou plein (barre).
     sculpte()          toutes les pièces, dans la collection « Pieces »

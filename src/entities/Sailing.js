@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { BOATS, buildBoat } from '../models/bateaux/index.js';
 import { groundAt, waterDepth, waterLevelAt, canStand, blockedByObstacle } from '../world/navigation.js';
-import { dansNavire } from '../world/fleuve/navires.js';
+import { dansNavire, ecarter } from '../world/fleuve/navires.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { PORT, distancePort } from '../world/depart.js';
 import { setSeaConditions, waterSurfaceAt } from '../world/env/water.js';
@@ -254,6 +254,14 @@ export class Sailing {
       pz = lim.uz * lim.pull * 2.4;
     }
 
+    // un navire du fleuve arrive sur le bateau : il le pousse sur le côté
+    const pousse = ecarter(this.pos.x, this.pos.z, this.model.len * 0.45);
+    if (pousse) {
+      px += pousse[0] * 4.5;
+      pz += pousse[1] * 4.5;
+      if ((hx * pousse[0] + hz * pousse[1]) * this.speed < 0) this.speed *= Math.exp(-3 * dt);
+    }
+
     // déplacement, en butant doucement contre les hauts-fonds
     const vx = hx * this.speed + px;
     const vz = hz * this.speed + pz;
@@ -269,8 +277,9 @@ export class Sailing {
     const portZ = nz + hx * side;
     const starX = nx + hz * side;
     const starZ = nz - hx * side;
-    // navires du fleuve (essai, world/fleuve/navires.js) : leur coque arrête le bateau, sauf s'il s'y trouve déjà
-    const pris = dansNavire(this.pos.x, this.pos.z);
+    // navires du fleuve (world/fleuve/navires.js) : leur coque arrête le bateau, sauf si elle est déjà venue le toucher
+    const [ox, oz] = [this.pos.x - nx, this.pos.z - nz];
+    const pris = [[nx, nz], [bowX, bowZ], [sternX, sternZ], [portX, portZ], [starX, starZ]].some(([x, z]) => dansNavire(x + ox, z + oz));
     // une chute d'eau ou un rapide arrête le bateau
     const niveau = waterLevelAt(this.pos.x, this.pos.z);
     const clearWater = [

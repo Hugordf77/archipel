@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { groundAt, getGroundRef, setGroundRef, pickGround } from '../../world/navigation.js';
 import { cielContext, rayonAt } from '../../world/ciel/relief.js';
 import { FORMES, DESSOUS, RELIEFS, BAS, VEGETATIONS, PALETTES, ILE_DEFAUT, CASCADE_DEFAUT, BORNES, descripteur, nouvelId, angle as angleNorm } from '../../world/ciel/posees.js';
-import { adoucir } from '../../models/ouvrages/murs/appareils.js';
+import { adoucir } from '../../models/kit/murs/appareils.js';
 
 const TEXTE = '#f4ecdc';
 const MENTHE = '#9fdcc8';

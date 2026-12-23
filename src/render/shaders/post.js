@@ -604,9 +604,10 @@ void main() {
   }
   // lumière renvoyée par les surfaces voisines, sur la matière du point (sa teinte), surtout à l'ombre
   float volume = 0.0;
+  float brume = 0.0;
   if (uRebond + uVolumeCol.r > 0.0) {
     vec3 rebond;
-    lireLumiere(vUv, volume, rebond);
+    lireLumiere(vUv, volume, rebond, brume);
     vec3 matiere = col / max(max(col.r, max(col.g, col.b)), 1e-4);
     if (sc.a < 0.999) col += rebond * (0.25 + 0.75 * matiere) * uRebond * (1.15 - sc.a);
   }
@@ -623,6 +624,7 @@ void main() {
   }
   // faisceaux de l'air ; discrets sur le ciel, qui a déjà sa lumière
   bool auCiel = zVue(vUv) > uPlans.y * 0.985;
+  col = mix(col, uBrumeCol, brume);
   col = max(col + uVolumeCol * volume * (auCiel ? 0.35 : 1.0), col * 0.55);
   if (uEclats > 0.0) {
     float vu = soleilVisible(uSoleil, uAspect);

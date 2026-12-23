@@ -296,16 +296,9 @@ describe('île d’essai (passe des lieux)', () => {
     expect(p.spawners.filter((s) => s.sp !== 'vache')).toEqual(sans.spawners);
   });
 
-  it('place les éléments de la mer (s’il y en a) en eau libre, à positions fixes et identifiants uniques', async () => {
+  it('ne pose plus rien en mer (modèles retirés le 23/12/2026)', async () => {
     const { ARCHIPEL } = await import('../src/world/archipel.js');
-    const { MARINE_TYPES } = await import('../src/models/objets/index.js');
-    const ids = new Set();
-    for (const m of ARCHIPEL.marine) {
-      expect(ids.has(m.id)).toBe(false);
-      ids.add(m.id);
-      expect(MARINE_TYPES).toContain(m.type);
-      for (const isl of ARCHIPEL.islands) expect(Math.hypot(m.x - isl.x, m.z - isl.z), `${m.id} près de ${isl.id}`).toBeGreaterThan(isl.r * 1.3);
-    }
+    expect(ARCHIPEL.marine).toEqual([]);
   });
 });
 
@@ -594,56 +587,22 @@ describe('identifiants', () => {
 });
 
 describe('champs de fleurs', () => {
-  it('forme des nappes denses, colorées et stables, plus étendues dans les prés fleuris', async () => {
+  it('prés fleuris : zones plus étendues ; aucune touffe d’une espèce sans modèle dans les tuiles', async () => {
     const { ILE_ESSAI } = await import('./fixtures/ile-essai.js');
     const { buildPlan } = await import('../src/world/islands/gen/plan.js');
-    const { Surface, buildTile, TILE } = await import('../src/world/islands/gen/surface.js');
-    const { KINDS, STRIDE } = await import('../src/world/islands/gen/kinds.js');
+    const { Surface, buildTile } = await import('../src/world/islands/gen/surface.js');
+    const { KINDS, STRIDE, SANS_MODELE } = await import('../src/world/islands/gen/kinds.js');
     const { Z } = await import('../src/world/islands/gen/zones.js');
-    const { fieldFlowerGeometry } = await import('../src/models/plantes/fleurs/index.js');
     const plan = buildPlan(ILE_ESSAI);
     const surf = new Surface(plan);
-    const flowerKind = KINDS.indexOf('fleur_champ');
-    const nt = Math.ceil(plan.ext / TILE);
-    const hues = new Set();
-    let flowerCount = 0;
-    let flowerArea = 0;
-    const flowersPerTile = [];
-    const fieldShares = [];
-    for (const zone of plan.Z) if (zone === Z.FLEURS) flowerArea += plan.s * plan.s;
-    const center = buildTile(plan, surf, 0, 0);
-    const repeated = buildTile(plan, surf, 0, 0);
-    expect(hash(repeated.items)).toBe(hash(center.items));
-    expect(hash(repeated.ids)).toBe(hash(center.ids));
-    const tileCoords = [];
-    for (let tz = -nt; tz < nt; tz++) for (let tx = -nt; tx < nt; tx++) tileCoords.push([tx, tz]);
-    for (const [tx, tz] of tileCoords) buildTile(plan, surf, tx, tz);
-    const flowerGeometry = fieldFlowerGeometry();
-    const trianglesPerTuft = Math.round((flowerGeometry.index ? flowerGeometry.index.count : flowerGeometry.attributes.position.count) / 3);
-    for (const [tx, tz] of tileCoords) {
+    for (const [tx, tz] of [[0, 0], [-1, 0], [1, -1], [-2, 2]]) {
       const tile = buildTile(plan, surf, tx, tz);
-      let flowersInTile = 0;
-      for (let k = 0; k < tile.items.length; k += STRIDE) {
-        if (tile.items[k] !== flowerKind) continue;
-        flowersInTile++;
-        const x = Math.floor(tile.items[k + 1]);
-        const z = Math.floor(tile.items[k + 3]);
-        const zi = Math.max(0, Math.min(plan.n - 1, Math.round((z + plan.ext) / plan.s)));
-        const xi = Math.max(0, Math.min(plan.n - 1, Math.round((x + plan.ext) / plan.s)));
-        if (plan.Z[zi * plan.n + xi] === Z.FLEURS) flowerCount++;
-      }
-      flowersPerTile.push(flowersInTile);
-      for (const group of tile.groups) {
-        if (group.ki !== flowerKind) continue;
-        for (let k = 0; k < group.cols.length; k += 3) hues.add(`${group.cols[k].toFixed(2)},${group.cols[k + 1].toFixed(2)},${group.cols[k + 2].toFixed(2)}`);
-      }
+      expect(hash(buildTile(plan, surf, tx, tz).items)).toBe(hash(tile.items));
+      expect(tile.ids.length).toBe(tile.items.length / STRIDE);
+      for (let k = 0; k < tile.items.length; k += STRIDE) expect(SANS_MODELE[KINDS[tile.items[k]]]).toBeUndefined();
+      for (const g of tile.groups) expect(SANS_MODELE[KINDS[g.ki]]).toBeUndefined();
     }
-    // 3,2 fleurs par m² visées (surface.js), moins les chemins et l'eau
-    expect(flowerCount / flowerArea).toBeGreaterThan(2.7);
-    expect(flowerCount / flowerArea).toBeLessThan(3.3);
-    expect(hues.size).toBeGreaterThanOrEqual(4);
-    expect(Math.max(...flowersPerTile) * trianglesPerTuft).toBeLessThan(800_000);
-
+    const fieldShares = [];
     // part des prés en fleurs selon la zone de l'île (fleurs de archipel.js) : prés fleuris > côte
     for (let zi = 0; zi < plan.zones.length; zi++) {
       let open = 0;

@@ -296,8 +296,9 @@ export function hipInBody(rig, side, out) {
 }
 
 // Amène la cheville en `ankle`, genou vers le cap `yaw`, pied tourné de `footYaw` et penché de `pitch` (talon levé
-// > 0) et roulé de `roll` ; mélangé à la pose des os par w. Rend ce qui manque pour atteindre la cible (m).
-export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w, roll = 0) {
+// > 0) et roulé de `roll` ; kneeUp : genou visé au-dessus de l'horizontale (rad ; assis, jambes devant soi) ; mélangé à la
+// pose des os par w. Rend ce qui manque pour atteindre la cible (m).
+export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w, roll = 0, kneeUp = 0) {
   if (w <= 1e-4) return 0;
   const L = LEG[side];
   const bones = rig.bones;
@@ -315,7 +316,7 @@ export function solveLeg(rig, side, ankle, kneeYaw, footYaw, pitch, w, roll = 0)
   const s = Math.sin(knee);
   const e = _v2.set(A.x + E.x, A.y + E.y * c - E.z * s, A.z + E.y * s + E.z * c).normalize();
   d.normalize();
-  const fwd = _v3.set(Math.sin(kneeYaw), 0, Math.cos(kneeYaw)).transformDirection(_m1);
+  const fwd = _v3.set(Math.sin(kneeYaw) * Math.cos(kneeUp), Math.sin(kneeUp), Math.cos(kneeYaw) * Math.cos(kneeUp)).transformDirection(_m1);
   const h = _v4.crossVectors(fwd, d);
   if (h.lengthSq() < 1e-6) h.set(1, 0, 0);
   h.normalize();

@@ -67,7 +67,7 @@ export class CameraRig {
     // cadrage demandé par l'action, à redire à chaque image : 'menace' (géant qui arme son coup) ou 'envol'
     this.cadre = null;
     // plan de cinéma (scène de l'oiseau, AirRide.js), à garder tant qu'il dure : { yaw, pitch, dist, roulis, champ, vif,
-    // point, vel, sol } ; yaw continu, point visé en coordonnées absolues ; mélange 0 → 1
+    // point, vel, sol, leve (regard au-dessus du point, m) } ; yaw continu, point visé en coordonnées absolues ; mélange 0 → 1
     this.scene = null;
     this.sceneK = 0;
     this.sceneRoulis = 0;
@@ -371,7 +371,7 @@ export class CameraRig {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
-    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + (this.lookOffset.y + climbLook + up * distance * 0.12) * nk + this.menaceK * 3.5, fz + this.lookOffset.z);
+    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + (this.lookOffset.y + climbLook + up * distance * 0.12) * nk + (S?.leve || 0) * this.sceneK + this.menaceK * 3.5, fz + this.lookOffset.z);
     const roulis = this.tilt + this.ventRoulis + this.sceneRoulis;
     if (roulis) this.camera.rotation.z += roulis;
     this.camera.updateMatrixWorld();

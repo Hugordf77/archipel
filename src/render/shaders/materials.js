@@ -3,10 +3,13 @@ import { U, nextId } from '../../core/globals.js';
 import { NOISE, PAINT, HERBE, FAMILLE, CURVE, WIND, SHADOW, TOON, MRT_OUT, STYLE } from './chunks.js';
 import { ROCHE_FALAISE } from './roche.js';
 import { TERRE } from './terre.js';
+import { LITIERE } from './litiere.js';
 import { CHEVEUX_VERT, CHEVEUX_FRAG, CHEVEUX_LUMIERE } from './cheveux.js';
 import { OEIL_GLSL } from './oeil.js';
 import { VISAGE_GLSL, VISAGE_SOMMET, BOUCHE_GLSL } from './visage.js';
+import { PEAU_GLSL } from './peau.js';
 import { matieresTextures } from '../textures.js';
+import { CATALOGUE } from '../catalogueMatieres.gen.js';
 
 // ---------------------------------------------------------------------------
 // Matériau toon générique (décors, terrain, personnages)
@@ -443,6 +446,9 @@ vec3 vitreReel(vec3 piece, vec3 Po, vec3 No, vec3 N, vec3 V, float sh, float nui
   j += vec2(sin(f.y * 6.3 + j.x * 9.0), sin(f.x * 6.3 + j.y * 9.0)) * 0.18;
   vec3 tw = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-5, 0.0, 0.0));
   vec3 bw = cross(N, tw);
+  #ifdef CATALOGUE
+  if (vVitre < -1.5) j *= 0.0; // le vitrage au plomb porte ses propres ondes
+  #endif
   vec3 Nv = normalize(N + (tw * j.x + bw * j.y) * 0.06);
   float NoV = clamp(dot(Nv, V), 1e-3, 1.0);
   float F = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
@@ -573,6 +579,10 @@ varying vec2 vUv;
 #elif defined(OEIL)
 varying vec2 vUv;
 #endif
+#if defined(CHARACTER) && (defined(OEIL) || defined(CHAIR) || defined(FENTES) || (defined(CARTES_PERSO) && defined(PLIS)))
+#define PEAU_FINE // le joueur : peau, lèvres et yeux de près (shaders/peau.js)
+uniform float uVisageFin;
+#endif
 #if defined(FENTES) || defined(OEIL)
 ${OEIL_GLSL}
 #endif
@@ -587,6 +597,7 @@ uniform float uWindStrength;
 ${HERBE}
 ${ROCHE_FALAISE}
 ${TERRE}
+${LITIERE}
 #endif
 #ifdef TERRAIN_HOLE
 // rectangle (local) où les tuiles au mètre remplacent ce relief simplifié
@@ -608,9 +619,12 @@ float eclatGGX(float NoH, float rugosite) {
   float d = NoH * NoH * (a2 - 1.0) + 1.0;
   return a2 / (3.14159 * d * d);
 }
+float gVisageFin = 0.0; // 1 : peau et œil laissés à shaders/peau.js
 vec3 personnageReel(vec3 albedoAff, vec3 N, vec3 Ng, vec3 V, float sh, float peau, float oeil, float fibre, float poil) {
   vec3 a = albedoReel(versLin(albedoAff));
   vec3 soleil = versLin(uSunColor) * uSunI;
+  // éclats et lumière diffusée de la peau : moins orangés que le soleil lui-même
+  soleil = mix(soleil, vec3(dot(soleil, vec3(0.2126, 0.7152, 0.0722))), 0.5 * peau * (1.0 - uNight));
   vec3 cielH = versLin(uSkyHorizon) * uSkyI;
   vec3 L = uSunDir;
   vec3 H = normalize(L + V);
@@ -626,16 +640,17 @@ vec3 personnageReel(vec3 albedoAff, vec3 N, vec3 Ng, vec3 V, float sh, float pea
   // 1. peau : la lumière entre, se diffuse et ressort plus loin, le rouge le plus : l'ombre commence en douceur, rosée
   vec3 large = vec3(0.42, 0.22, 0.17);
   vec3 diffuse = max((vec3(ndlG) + large) / (1.0 + large), 0.0) - max(ndl, 0.0);
-  col += a * soleil * diffuse * jour * peau * 0.65 * (1.0 - 0.6 * uNight);
+  float base = 1.0 - gVisageFin;
+  col += a * soleil * diffuse * jour * peau * base * 0.65 * (1.0 - 0.6 * uNight);
   //    au travers (oreilles, nez, doigts) quand l'astre est derrière
-  col += a * vec3(1.0, 0.36, 0.2) * soleil * contre * pow(fres, 1.5) * 0.35 * jour * peau * (1.0 - 0.6 * uNight);
+  col += a * vec3(1.0, 0.36, 0.2) * soleil * contre * pow(fres, 1.5) * 0.35 * jour * peau * base * (1.0 - 0.6 * uNight);
   // 2. film gras de la peau : un éclat large et un plus serré (front, nez, pommettes, lèvres)
   float fr = 0.028 + 0.972 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
-  col += soleil * sh * max(ndl, 0.0) * fr * (eclatGGX(NoH, 0.5) * 0.35 + eclatGGX(NoH, 0.33) * 0.26) * peau * 2.6;
+  col += soleil * sh * max(ndl, 0.0) * fr * (eclatGGX(NoH, 0.5) * 0.35 + eclatGGX(NoH, 0.33) * 0.26) * peau * base * 2.6;
   // 3. œil mouillé : le soleil en point net, le ciel en voile sur le haut du globe
   vec3 R = reflect(-V, Ng);
-  col += soleil * sh * eclatGGX(max(dot(Ng, H), 0.0), 0.2) * 0.06 * oeil;
-  col += cielH * (0.09 + 0.6 * pow(fres, 3.0)) * smoothstep(-0.1, 0.7, R.y) * oeil;
+  col += soleil * sh * eclatGGX(max(dot(Ng, H), 0.0), 0.2) * 0.06 * oeil * base;
+  col += cielH * (0.09 + 0.6 * pow(fres, 3.0)) * smoothstep(-0.1, 0.7, R.y) * oeil * base;
   // 4. duvet des étoffes et de la peau : les bords s'éclaircissent, teintés par la matière
   vec3 duvet = mix(a, vec3(dot(a, vec3(0.333))), 0.25) + 0.02;
   col += duvet * (soleil * max(ndlG * 0.6 + 0.4, 0.0) * jour + cielH) * pow(fres, 2.5) * (0.5 * fibre + 0.25 * peau);
@@ -651,6 +666,16 @@ vec3 personnageReel(vec3 albedoAff, vec3 N, vec3 Ng, vec3 V, float sh, float pea
   col += cielH * bord * bord * (0.12 + 0.3 * clamp(Ng.y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - oeil) * (1.0 - 0.9 * poil);
   return col * uJoueur;
 }
+#ifdef PEAU_FINE
+#ifdef FENTES
+uniform vec3 uTeteEchelle;
+uniform vec3 uTeteOrigine;
+#endif
+#ifdef LEVRES
+uniform vec3 uPeau;
+#endif
+${PEAU_GLSL}
+#endif
 #endif
 #ifdef DUVET
 varying vec3 vRuban;
@@ -910,9 +935,19 @@ vec3 matNormale(vec3 N, vec3 w, vec4 rx, vec4 ry, vec4 rz, float k) {
 }
 // MATIÈRES PROCÉDURALES (06/12/2026, manoir BAT-024) : couches 6 à 11 des mêmes piles (roche, pierre de taille,
 // enduit, chêne, ardoise, fer), cuites dans Blender ; alpha : hauteur (couleur) et occlusion (relief)
+#ifdef CATALOGUE
+// CATALOGUE (22/12/2026, scripts/matieres) : couches 6 à 13 (les mêmes, puis mortier et verre au plomb) ; tuiles
+// (mètres) plus longues dans le fil du bois ; toute la couleur cuite
+const vec2 MATP_TUILE[8] = vec2[8](${CATALOGUE.map((m) => `vec2(${m.tuile.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});
+const float MATP_REL[8] = float[8](1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+const float MATP_COUL[8] = float[8](1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+#define MATP_P(cp) (vLoc.xyz / MATP_TUILE[cp].xyx)
+#else
+#define MATP_P(cp) (vLoc.xyz / MATP_ECH[cp])
 const float MATP_ECH[6] = float[6](1.2, 1.0, 2.4, 1.4, 0.8, 0.5);
 const float MATP_REL[6] = float[6](1.0, 1.0, 0.8, 0.8, 1.0, 0.8);
 const float MATP_COUL[6] = float[6](1.0, 1.0, 0.6, 0.62, 1.0, 1.0); // contraste de la couleur
+#endif
 #endif
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
@@ -1005,7 +1040,8 @@ void main() {
   #if defined(FACE)
   float creuxP = pow(masqueP.r, 0.8);
   #elif defined(PLIS)
-  float creuxP = pow(masqueP.r, vMatP > 5.5 && vMatP < 6.5 ? 0.8 : 1.5);
+  // peau : le cou, sous le menton, tournait au brun
+  float creuxP = pow(masqueP.r, vMatP > 5.5 && vMatP < 6.5 ? mix(0.8, 0.5, uVisageFin * uStyle) : 1.5);
   #else
   float creuxP = pow(masqueP.r, 1.5);
   #endif
@@ -1173,6 +1209,24 @@ void main() {
   float matRoughP = -1.0;
   float matMetalP = -1.0;
   #endif
+  #if defined(CATALOGUE) && defined(VITRES)
+  // vitrage au plomb : la résille de plomb est éclairée comme un métal terne, le verre plus bas (vitreReel)
+  vec4 verreC = vec4(0.0);
+  vec3 verreN = N;
+  if (vVitre < -1.5) {
+    vec3 nV = normalize(vec3(vNorO.x, 0.0, vNorO.z) + vec3(1e-5, 0.0, 0.0));
+    vec3 uvV = vec3(vec2(dot(vPosO, vec3(-nV.z, 0.0, nV.x)), vPosO.y) / MATP_TUILE[7], 13.0);
+    verreC = texture(uMatCouleur, uvV);
+    vec4 verreR = texture(uMatRelief, uvV);
+    vec3 tV = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-5, 0.0, 0.0));
+    vec2 pV2 = (verreR.xy * 2.0 - 1.0) * mix(0.2, 1.0, verreC.a);
+    verreN = normalize(N + tV * pV2.x + cross(N, tV) * pV2.y);
+    N = mix(N, verreN, verreC.a);
+    albedo = verreC.rgb * mix(1.0, verreR.a, 0.7);
+    matRoughP = clamp(verreR.b, 0.3, 1.0);
+    matMetalP = 0.5;
+  }
+  #endif
   #ifdef MATIERES
   float codeM = floor(vMat + 0.02);
   if (codeM > 10.5 && uMatieres > 0.0) {
@@ -1192,7 +1246,17 @@ void main() {
     vec3 w = pow(abs(normalize(NL * 0.4 + nL * (dot(nL, NL) < 0.0 ? -1.0 : 1.0))), vec3(6.0));
     w /= w.x + w.y + w.z;
     vec4 cx; vec4 cy; vec4 cz; vec4 rx; vec4 ry; vec4 rz;
-    matTri(float(cp) + 6.0, vLoc.xyz / MATP_ECH[cp], false, cx, cy, cz, rx, ry, rz);
+    matTri(float(cp) + 6.0, MATP_P(cp), false, cx, cy, cz, rx, ry, rz);
+    #ifdef CATALOGUE
+    if (cp == 2 || cp == 6) {
+      // enduit et mortier, d'un seul tenant : deux endroits de la tuile mêlés par plages, la répétition disparaît
+      vec4 ex; vec4 ey; vec4 ez; vec4 sx; vec4 sy; vec4 sz;
+      matTri(float(cp) + 6.0, MATP_P(cp) + vec3(0.37, 0.61, 0.23), false, ex, ey, ez, sx, sy, sz);
+      float me = smoothstep(0.42, 0.58, vnoise(wA.xz * 1.3 + wA.y * vec2(1.1, 0.9)) + (ex.a * w.x + ey.a * w.y + ez.a * w.z - 0.5) * 0.25);
+      cx = mix(cx, ex, me); cy = mix(cy, ey, me); cz = mix(cz, ez, me);
+      rx = mix(rx, sx, me); ry = mix(ry, sy, me); rz = mix(rz, sz, me);
+    }
+    #endif
     vec4 cM = cx * w.x + cy * w.y + cz * w.z;
     float rgM = rx.b * w.x + ry.b * w.y + rz.b * w.z;
     float aoM = rx.a * w.x + ry.a * w.y + rz.a * w.z;
@@ -1222,6 +1286,9 @@ void main() {
     Nm = normalize(mix(Nm, matNormale(N, wm, nx, ny, nz, MAT_REL[5]), couvre * 0.8));
     rM = mix(rM, 0.95, couvre);
     // ombre des creux : celle de la matière, puis celle de la pièce (joints, dessous d'ardoise)
+    #ifdef CATALOGUE
+    rM = mix(1.0, rM, smoothstep(0.35, 0.9, aoM)); // un creux ne brille pas
+    #endif
     albM *= mix(1.0, aoM, 0.75 * (1.0 - couvre * 0.6)) * mix(0.5, 1.0, clamp(vLoc.w, 0.0, 1.0));
     if (cp == 5) {
       // fer forgé : métal, sauf la rouille (plus rugueuse)
@@ -1501,11 +1568,13 @@ void main() {
   // ROCHE DES MONTAGNES : sur les parois raides, elle remplace les retouches ci-dessus
   // (bascule pipeline.settings.falaises ; shaders/roche.js)
   falaiseRoche(albedo, N, albedoFal, herbeuse, wA, vViewDist, neige);
+  // sous les sapins : aiguilles et humus (shaders/litiere.js)
+  litiereBois(albedo, N, wA, vViewDist, neige);
   // sentiers de montagne : terre battue (shaders/terre.js)
   terreSentier(albedo, N, V, wA, vViewDist, neige);
-  matHerbe *= 1.0 - terreW;
-  matTerre = terreW;
-  falW *= 1.0 - terreW;
+  matHerbe *= (1.0 - terreW) * (1.0 - litW);
+  matTerre = max(terreW, litW);
+  falW *= (1.0 - terreW) * (1.0 - litW);
   // gravier et vase des rivières (brun sombre, gen/zones.js) : mouillés, la neige de la saison n'y tient pas ;
   // ni entre eux et l'herbe (mélange brun-vert), où elle faisait un liseré blanc
   float lP = dot(vColor, LT);
@@ -1685,6 +1754,7 @@ void main() {
   float sh = sampleShadow(vWorldPos, N);
   #ifdef TERRAIN
   sh *= terreOmbre;
+  sh = max(sh, 0.26 * litW); // sous-bois : le ciel perce entre les branches, l'ombre n'y est jamais pleine
   #endif
   // rendu réaliste : rugosité et métal du matériau (uRough, uMetal), puis par matière
   matMetal = uMetal;
@@ -1774,12 +1844,66 @@ void main() {
   #endif
   // carnation : la peau tirait sur le jaune sous un soleil chaud
   if (uStyle > 0.5) albedo = mix(albedo, min(albedo * vec3(1.04, 1.0, 1.2), vec3(1.0)), peauR * uJoueur);
+  // soleil chaud (23/12/2026, « la peau est trop orange l'après-midi ») : l'œil corrige une partie de la teinte du soleil sur
+  // le personnage, surtout sur la peau. Sans effet sous un soleil blanc, moins à l'ombre (le ciel y est déjà bleu) ; clarté gardée
+  if (uStyle > 0.5) {
+    vec3 poids = vec3(0.299, 0.587, 0.114);
+    vec3 teinteS = max(uSunColor, vec3(0.05)) / max(dot(uSunColor, poids), 0.05);
+    vec3 neutre = albedo * pow(teinteS, vec3(-mix(0.25, 0.5, peauR) * mix(0.35, 1.0, sh) * (1.0 - uNight)));
+    neutre *= dot(albedo, poids) / max(dot(neutre, poids), 1e-3);
+    albedo = mix(albedo, min(neutre, vec3(1.0)), uJoueur);
+  }
+  #ifdef PEAU_FINE
+  // peau, lèvres et yeux du joueur (shaders/peau.js) : zones, grain et ombres de contact, avant l'éclairage
+  float grasF = 0.25;
+  float humideF = 0.0;
+  float creuxF = 0.0;
+  float minceF = 0.0;
+  if (uStyle > 0.5 && uVisageFin > 0.0) {
+    gVisageFin = uVisageFin;
+    #ifdef OEIL
+    matSpec = 0.0; // le reflet flou du ciel grisait la pupille : la cornée a le sien (oeilFin)
+    #else
+    if (peauR > 0.0) {
+      #ifdef FENTES
+      vec3 pF = vPosP * uTeteEchelle + uTeteOrigine;
+      zonesPeau(pF, grasF, humideF, creuxF, minceF);
+      // la lèvre du bas s'arrondit : son reflet la suit
+      N = normalize(N + vHautV * clamp((pF.y - 1.1018) / 0.0045, -1.0, 1.0) * humideF * 0.3);
+      albedo = mix(albedo, albedo * vec3(1.02, 0.80, 0.80), humideF * 0.55);
+      #elif defined(LEVRES)
+      humideF = smoothstep(0.05, 0.2, distance(vColor, uPeau)) * smoothstep(0.55, 0.8, vColor.r / max(uPeau.r, 0.05)); // pas le trait sombre
+      grasF = 0.5;
+      #elif defined(CHAIR)
+      grasF = 0.45; // bord des paupières, un peu humide
+      humideF = 0.25;
+      #endif
+      #ifdef CARTES_PERSO
+      #ifdef FENTES
+      vec2 placeF = vec2(atan(pF.x, pF.z + 0.02) * 0.15, pF.y); // la peau déroulée autour de la tête : l'atlas s'étire au front
+      #else
+      vec2 placeF = placeP * 0.36;
+      #endif
+      vec3 grainF = grainPeau(placeF, peauR * uVisageFin * (1.0 - 0.6 * humideF));
+      vec3 tF = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-4, 0.0, 0.0));
+      N = normalize(N + (tF * grainF.x + cross(N, tF) * grainF.y) * mix(0.26, 0.14, uNight)); // discret : une peau d'enfant
+      albedo *= 1.0 + grainF.z * vec3(0.025, 0.055, 0.05); // marbrure : le sang affleure par endroits
+      grasF *= 1.0 + grainF.z * 0.7;
+      #endif
+      creuxF = clamp(creuxF, 0.0, 0.8) * uVisageFin;
+      albedo *= mix(vec3(1.0), pow(vec3(1.0 - creuxF), vec3(0.75, 1.0, 1.05)), peauR); // une ombre de peau reste rouge
+      matRough = mix(matRough, mix(0.62, 0.5, grasF), peauR); // eclaire : le fond mat ; les reflets viennent de peauFine
+      matSpec = mix(matSpec, 0.8 * (1.0 - creuxF), peauR);
+    }
+    #endif
+  }
+  #endif
   #endif
   gHaut = vWorldPos.y - uSolRef;
   // au loin, l'éclat des bords cernait chaque crête d'un trait blanc
   gEclat = 1.0 - 0.85 * smoothstep(250.0, 1100.0, vViewDist);
   #ifdef TERRAIN
-  gEclat *= mix(1.0, uTerreTon.z, terreW); // la terre battue ne s'allume pas à contre-jour
+  gEclat *= mix(1.0, uTerreTon.z, terreW) * (1.0 - 0.7 * litW); // ni la terre battue ni la litière ne s'allument à contre-jour
   #endif
   vec3 col = toonShade(albedo, N, V, sh, uRim);
   col += lanternLight(albedo, vWorldPos, N);
@@ -1832,7 +1956,23 @@ void main() {
   #else
   vec3 formeR = normalize(gl_FrontFacing ? vNormalW : -vNormalW);
   #endif
-  if (uStyle > 0.5) col += personnageReel(albedo, N, formeR, V, sh, peauR, oeilR, fibreR, poilR);
+  if (uStyle > 0.5) {
+    vec3 lueurR = personnageReel(albedo, N, formeR, V, sh, peauR, oeilR, fibreR, poilR);
+    #if defined(PEAU_FINE) && defined(CARTES_PERSO)
+    // sous les cheveux, pas de liseré : il dentelait la tempe de blanc
+    lueurR *= mix(1.0, smoothstep(0.35, 0.95, masqueP.r), gVisageFin * peauR);
+    #endif
+    col += lueurR;
+    #ifdef PEAU_FINE
+    if (gVisageFin > 0.0) {
+      #ifdef OEIL
+      col += oeilFin(N, V, sh, gCornee, gPaupiere, gLarme) * gVisageFin;
+      #else
+      if (peauR > 0.0) col += peauFine(albedo, N, formeR, V, vWorldPos, sh, grasF, humideF, creuxF, minceF) * peauR * gVisageFin;
+      #endif
+    }
+    #endif
+  }
   #ifdef CHEVEUX
   // rendu réaliste : reflets R et TRT le long des brins, transmission en contre-jour (shaders/cheveux.js)
   if (cheveuDetail > 0.0 && uStyle > 0.5) col += cheveuxReel(albedo, N, V, normalize(vBrinT), brins, vMeche.y, sh);
@@ -1866,8 +2006,19 @@ void main() {
   // monte en incidence rasante
   if (vVitre < -0.5) {
     vec3 piece;
+    vec3 colPlomb = col;
     col = vitre(vPosO, vNorO, vCamO, N, V, uNight, piece);
     // réaliste : verre ancien, reflets de Fresnel, éclat du soleil (vitreReel)
+    #ifdef CATALOGUE
+    if (vVitre < -1.5) {
+    // une lampe brûle derrière, même le jour : le verre épais diffuse sa lueur, inégale d'un losange à l'autre
+    vec2 lo = vec2(dot(vPosO, normalize(vec3(-vNorO.z, 0.0, vNorO.x) + 1e-5)), vPosO.y) / MATP_TUILE[7] * 4.0;
+    float feu = (0.55 + 0.6 * vnoise(vPosO.xz * 1.9 + vPosO.y * 1.6)) * (0.72 + 0.56 * hashV(vec3(floor(lo.x + lo.y), floor(lo.x - lo.y), 4.7)));
+    piece *= mix(vec3(1.0), verreC.rgb, 0.85);
+    vec3 lueur = versLin(vec3(1.0, 0.72, 0.36) * verreC.rgb) * feu * mix(0.62, 0.9, uNight);
+    if (uStyle > 0.5) col = mix(vitreReel(piece, vPosO, vNorO, verreN, V, sh, uNight) + lueur, colPlomb, smoothstep(0.3, 0.7, verreC.a));
+    } else
+    #endif
     if (uStyle > 0.5) col = vitreReel(piece, vPosO, vNorO, N, V, sh, uNight);
   }
   #endif
@@ -1932,10 +2083,13 @@ export function toonMaterial(opts = {}) {
     metal = 0,
     // part de la brume et de la perspective aérienne (1 : toutes ; château du Sommet : moins, il reste lisible de loin)
     brume = 1,
-    // vitres des bâtiments (sommets marqués aTint −1, kit/interieur.js marquerVitres) : pièce simulée
+    // vitres des bâtiments (sommets marqués aTint −1, kit/interieur.js marquerVitres ; −2 : vitrage au plomb des maisons de
+    // l'atelier, kit/maison) : pièce simulée
     vitres = false,
     // matières réalistes (attribut aMat, render/builder.js MATIERES ; photos de render/textures.js)
     matieres = false,
+    // matières du catalogue (scripts/matieres), par défaut ; false : les six premières du manoir (banc des matières seulement)
+    catalogue = true,
     // modèle sculpté à textures cuites (CARTES) : { couleur, relief, masques }, textures sans espace colorimétrique ;
     // avec « lumiere » en plus (CARTES_PBR), les masques sont occlusion, rugosité et métal ; de même avec « robe » (CARTES_ROBE,
     // entities/fauna/BetesModeles.js), dont la teinte des taches est uRobe ; « laine » en plus : couches de fourrure (COQUES)
@@ -1958,6 +2112,7 @@ export function toonMaterial(opts = {}) {
   if (emissiveVColor > 0) defines.EMISSIVE_VCOLOR = '';
   if (face) defines.FACE = '';
   if (fentes) defines.FENTES = '';
+  if (chair === 'levres') defines.LEVRES = '';
   if (chair) defines.CHAIR = ''; // petites pièces posées sur la peau du visage (visageMobile.js, yeuxVolume.js)
   if (oeil) defines.OEIL = '';
   if (character) defines.CHARACTER = '';
@@ -1969,13 +2124,14 @@ export function toonMaterial(opts = {}) {
   if (roche === 'mousse') defines.MOUSSU = '';
   if (vitres) defines.VITRES = '';
   if (matieres) defines.MATIERES = '';
+  if (catalogue && matieres) defines.CATALOGUE = '';
   if (cartes) defines.CARTES = '';
   if (cartes?.lumiere) defines.CARTES_PBR = '';
   if (cartes?.robe) defines.CARTES_ROBE = '';
   if (cartes?.laine) defines.COQUES = '';
   if (cartesPerso) defines.CARTES_PERSO = '';
   if (brins) defines.BRINS_CUITS = '';
-  const texM = matieres ? matieresTextures() : null;
+  const texM = matieres ? matieresTextures(catalogue) : null;
   const mat = new THREE.ShaderMaterial({
     name: 'toon',
     glslVersion: THREE.GLSL3,
@@ -2346,6 +2502,20 @@ void main() {
 }
 `;
 
+// opacité d'une carte de feuilles ou d'aiguilles : la même pour le dessin et pour sa prépasse
+const DECOUPE_FEUILLE = /* glsl */ `  vec4 t = texture(uLeafTex, vUv);
+  #ifdef PHOTO
+  // aiguilles plus fines qu'un pixel : la moyenne de la photo les efface au loin, la découpe est regonflée d'autant
+  vec2 px = vUv * vec2(textureSize(uLeafTex, 0));
+  float niv = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
+  #ifdef PHOTO_ARBRE
+  t.a *= 1.0 + niv * 0.06;
+  #else
+  t.a *= 1.0 + niv * 0.42;
+  #endif
+  #endif
+`;
+
 const feuilleFrag = /* glsl */ `
 ${NOISE}
 ${FAMILLE}
@@ -2364,8 +2534,10 @@ varying vec3 vColor;
 varying float vViewDist;
 varying vec2 vArbre;
 void main() {
-  vec4 t = texture(uLeafTex, vUv);
+${DECOUPE_FEUILLE}  // après une prépasse, la profondeur a déjà fait le tri (prepasseFeuille)
+  #ifndef PREPASSE
   if (t.a < 0.5) discard;
+  #endif
   vec3 N = normalize(vNormalW);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(cameraPosition - vWorldPos);
@@ -2374,6 +2546,10 @@ void main() {
   // valeur peinte de la feuille ; ses clairs (liseré, nervures) un peu dorés
   float val = t.r;
   vec3 albedo = vColor * (0.6 + 0.8 * val);
+  #ifdef PHOTO
+  albedo = vColor * 2.0 * t.rgb;
+  val = clamp(dot(t.rgb, vec3(0.5, 0.9, 0.4)), 0.0, 0.7);
+  #endif
   // famille de couleur de l'arbre, la même que sa version forêt (FAMILLE) ; feuille qui tombe : celle de
   // son arbre (iSol.zw), sans accent de couronne
   #ifdef CHUTE
@@ -2383,10 +2559,31 @@ void main() {
   #endif
   albedo = mix(albedo, albedo * vec3(1.08, 1.04, 0.86), smoothstep(0.7, 0.92, val));
   // ombre lue un peu en avant de la couronne (voir foliageFrag) : pas d'ombre de son propre volume
+  #ifdef PHOTO
+  vec3 rond = normalize(vNorC);
+  #ifdef PHOTO_ARBRE
+  // photo de l'arbre entier, vue de dos : le demi-cylindre se retourne avec elle
+  if (!gl_FrontFacing) rond = reflect(rond, normalize(vNormalW));
+  #endif
+  #endif
+  #ifdef PHOTO_ARBRE
+  // hors des cônes de sa propre ombre (Sapins.js, etages)
+  float sh = sampleShadow(vWorldPos + rond * 3.2, rond);
+  #elif defined(PHOTO)
+  float sh = sampleShadow(vWorldPos + rond * 1.2, rond);
+  #else
   float sh = sampleShadow(vWorldPos + normalize(vNorC) * 0.6, Nl);
+  #endif
   // rendu réaliste : feuille cireuse, un peu brillante
   matRough = 0.55;
   matSpec = 0.7;
+  #ifdef PHOTO
+  // une carte porte des centaines d'aiguilles : ni brillant d'ensemble, ni envers éclairé comme une feuille retournée
+  Nl = normalize(mix(N, rond, 0.8));
+  Nl = normalize(vec3(Nl.x, min(Nl.y, 0.5), Nl.z)); // la neige ne tient pas sur une carte entière
+  matRough = 0.9;
+  matSpec = 0.12;
+  #endif
   gHaut = vWorldPos.y - uSolRef;
   vec3 col = toonShade(albedo, Nl, V, sh, uRim);
   // translucidité : l'œil regarde le soleil à travers la feuille (N * 0,32 : les feuilles ne s'allument
@@ -2412,11 +2609,15 @@ void main() {
 
 // leafTex : atlas des feuilles (textures.js, feuillesAtlas) ; wind : balancement de la ramure (celui du
 // bois, MAT.solid) ; flutter : frémissement des feuilles ; chute : feuilles qui tombent ; famille : couleurs de
-// saison par arbre (non : la teinte du modèle, world/chenes/Chenes.js) ; lod : null, ni bascule ni effacement
-export function feuilleMaterial({ leafTex, wind = 0.06, flutter = 0.22, vitrail = 1, rim = 0.6, id = nextId(), lod = 'proche', chute = false, famille = true } = {}) {
+// saison par arbre (non : la teinte du modèle, world/chenes/Chenes.js) ; lod : null, ni bascule ni effacement ;
+// photo : atlas en couleurs (rameaux de sapin), que la teinte nuance (0,5 : la photo telle quelle) ;
+// 'arbre' : photo plane d'un arbre entier
+export function feuilleMaterial({ leafTex, wind = 0.06, flutter = 0.22, vitrail = 1, rim = 0.6, id = nextId(), lod = 'proche', chute = false, famille = true, photo = false } = {}) {
   // feuilles des arbres : teinte par sommet ; feuilles qui tombent : teinte par instance seulement
   const defines = chute ? { CHUTE: '' } : { USE_COLOR: '' };
   if (!famille) defines.SANS_FAMILLE = '';
+  if (photo) defines.PHOTO = '';
+  if (photo === 'arbre') defines.PHOTO_ARBRE = '';
   if (lod === 'loin') defines.LOD_LOIN = '';
   if (lod === 'proche') defines.LOD_PROCHE = '';
   return new THREE.ShaderMaterial({
@@ -2437,6 +2638,36 @@ export function feuilleMaterial({ leafTex, wind = 0.06, flutter = 0.22, vitrail 
     fragmentShader: feuilleFrag,
     side: THREE.DoubleSide,
   });
+}
+
+// Prépasse de profondeur (22/12/2026, cadence du bois de sapins) : les branches se superposent à l'écran, et
+// chacune était entièrement éclairée. Ce matériau n'écrit que la profondeur des aiguilles ; `mat`, dessiné ensuite à
+// profondeur égale, n'éclaire plus que celle que l'on voit. L'image est la même.
+export function prepasseFeuille(mat) {
+  // les deux programmes doivent placer les sommets au bit près
+  mat.vertexShader = `invariant gl_Position;\n${mat.vertexShader}`;
+  const pre = new THREE.ShaderMaterial({
+    name: 'feuille-prepasse',
+    glslVersion: THREE.GLSL3,
+    defines: { ...mat.defines },
+    uniforms: mat.uniforms,
+    vertexShader: mat.vertexShader,
+    fragmentShader: /* glsl */ `
+uniform sampler2D uLeafTex;
+varying vec2 vUv;
+layout(location = 0) out vec4 rien;
+void main() {
+${DECOUPE_FEUILLE}  if (t.a < 0.5) discard;
+  rien = vec4(0.0);
+}
+`,
+    side: mat.side,
+    colorWrite: false,
+  });
+  mat.defines.PREPASSE = '';
+  mat.depthFunc = THREE.EqualDepth;
+  mat.depthWrite = false;
+  return pre;
 }
 
 // ---------------------------------------------------------------------------

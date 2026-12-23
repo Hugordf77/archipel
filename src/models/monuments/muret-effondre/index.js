@@ -5,7 +5,7 @@ import { Builder } from '../../../render/builder.js';
 import { surface, patch } from '../../kit/formes.js';
 import { STONE, STONE_D, MOSS, lire } from '../../kit/lieux.js';
 import { fiche, part } from '../../kit/fiches.js';
-import { moellon } from '../menhir/forme.js';
+import { moellon } from './forme.js';
 import physique, { troncons, eboulis } from './physique.js';
 
 const EP = 0.72; // épaisseur du mur

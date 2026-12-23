@@ -1,6 +1,7 @@
 // Place des nappes de fleurs blanches (fleurs.js, fleursLoin.js) : miroir JavaScript de fleursNappe (shaders/chunks.js,
 // HERBE). Module pur (ni THREE ni DOM) : lu aussi par le Worker de génération.
 import { sentierPres } from '../../world/chemins/sentiers.js';
+import { herbeSousCouvert } from '../../world/sapins/couvert.js';
 import { CELL, hash12 } from './placement.js';
 import { eauSous } from '../../world/edition/eaux.js';
 
@@ -58,6 +59,7 @@ export function semerLoin(plan, mesh, x0, z0, eaux = []) {
     const g = colors[k * 3 + 1] - Math.max(colors[k * 3], colors[k * 3 + 2]);
     pre[k] = positions[k * 3 + 1] < 1.1 ? -9 : smooth(0.005, 0.05, g) * smooth(0.75, 0.9, normals[k * 3 + 1]);
     if (pre[k] > 0 && sentierPres(x0 + positions[k * 3], z0 + positions[k * 3 + 2])?.d < 3.6) pre[k] = -9;
+    if (pre[k] > 0 && herbeSousCouvert(x0 + positions[k * 3], z0 + positions[k * 3 + 2]) < 0.6) pre[k] = -9;
   }
   for (const L of plan.lakes || []) for (const c of L.cells) pre[c] = -9;
   // tronçons de rivière par sommet voisin : la fleur est écartée selon sa distance réelle à l'eau

@@ -1,5 +1,5 @@
 // Habitants (PNJ dans le monde) : déambulation sur la terre ferme autour du bourg, arrêt et regard vers le
-// joueur quand il est dans leur champ de vision, rien quand il est dans leur dos ; tête du PNJ (Pnj.regarder).
+// joueur quand il est dans leur champ de vision, rien quand il est dans leur dos ; tête du PNJ (PnjSculpte.regarder).
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { installCanvasStub } from './helpers/canvas.js';
@@ -9,8 +9,8 @@ installCanvasStub();
 const { Habitants, VUE, BOURGS, PAROLE, RAYON, FOULE } = await import('../src/world/pnj/Habitants.js');
 const { repliques, nomsVillageois, PRENOMS } = await import('../src/world/pnj/dialogues.js');
 const { PNJ_NOMMES } = await import('../src/world/pnj/nommes.js');
-const { Pnj, REGARD } = await import('../src/entities/pnj/Pnj.js');
-const { genererGenome } = await import('../src/entities/pnj/genome.js');
+const { PnjSculpte, ALLURE } = await import('../src/entities/pnj/PnjSculpte.js');
+const { GENOME: VIEUX } = await import('../src/models/pnj/vieux-villageois/genome.js');
 const { waterDepth, groundAt, setGroundProvider } = await import('../src/world/navigation.js');
 
 // un bourg d'essai, à la place de celui du Sommet givré, sur un pré rond de 34 m au relief doux, la mer autour ; les vrais bourgs attendent leur sol
@@ -20,22 +20,30 @@ const sol = (x, z) => (Math.hypot(x, z) < PRE + 20 ? Math.min(1.4 + Math.sin(x *
 setGroundProvider(sol);
 const monde = () => ({ root: new THREE.Group(), islands: { heightAt: sol }, world: { dayCycle: { hour: 9 } } });
 // périmètres par défaut (sans src/world/bourgs.json)
-const habitants = () => new Habitants(monde(), { bourgs: [ESSAI, ...BOURGS.filter((b) => b.ile !== ESSAI.ile)], reglages: null });
+const habitants = () => {
+  const H = new Habitants(monde(), { bourgs: [ESSAI, ...BOURGS.filter((b) => b.ile !== ESSAI.ile)], reglages: null });
+  // seuls les habitants sculptés ont un corps : ceux du bourg d'essai empruntent celui du Vieux villageois
+  const incarner = () => H.bourg('essai').genomes.forEach((g) => { g.modele = 'vieux-villageois'; });
+  const regler = H.reglerDensite.bind(H);
+  H.reglerDensite = (k) => { regler(k); incarner(); };
+  incarner();
+  return H;
+};
 const simuler = (H, player, secondes, dt = 1 / 30) => { for (let t = 0; t < secondes; t += dt) H.update(dt, player); };
 
-describe('PNJ : regard (Pnj.regarder)', () => {
+describe('PNJ : regard (PnjSculpte.regarder)', () => {
   it('tourne la tête vers la cible, dans ses butées', () => {
-    const p = new Pnj(genererGenome(5, { age: 'adulte' }));
+    const p = new PnjSculpte(VIEUX);
     p.root.updateMatrixWorld(true);
-    const l = p.regarder(new THREE.Vector3(2, 1.3, 2));
-    expect(l).toBeCloseTo(Math.atan2(2, 2), 1);
+    const l = p.regarder(new THREE.Vector3(1, 1.3, 2));
+    expect(l).toBeCloseTo(Math.atan2(1, 2), 1);
     for (let i = 0; i < 60; i++) p.update(1 / 30, 0);
     expect(p.regard.lacet).toBeCloseTo(l, 2);
     // derrière lui : la tête s'arrête à sa butée, le lacet renvoyé dit de tourner le corps
     p.root.updateMatrixWorld(true);
     const derriere = p.regarder(new THREE.Vector3(-0.5, 1.3, -3));
     expect(Math.abs(derriere)).toBeGreaterThan(2.5);
-    expect(Math.abs(p.regardVoulu.lacet)).toBeCloseTo(REGARD.lacet, 5);
+    expect(Math.abs(p.regardVoulu.lacet)).toBeCloseTo(ALLURE.lacet, 5);
     // plus rien à regarder : la tête revient devant
     p.regarder(null);
     for (let i = 0; i < 90; i++) p.update(1 / 30, 0);

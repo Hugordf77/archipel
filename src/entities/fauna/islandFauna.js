@@ -1,4 +1,4 @@
-// Faune des îles générées : 24 espèces dessinées par pièces instanciées (une
+// Faune des îles générées : espèces dessinées par pièces instanciées (une
 // géométrie par pièce, un appel de dessin par pièce et par espèce). Comportements
 // simples et paisibles : errer, brouter, s'écarter du joueur, dormir, voler, nager.
 // Coordonnées absolues (les maillages vivent dans le groupe racine du monde).
@@ -22,7 +22,7 @@ export class IslandFauna {
     this.game = game;
     this.root = game.world.root;
     this.mat = toonMaterial({ ...MAT.fauna });
-    this.glow = glowMaterial(...SPECIES.luciole.glow);
+    this.glow = null; // matériau des insectes lumineux, à la première espèce qui en a un
     this.kinds = new Map(); // espèce → { def, meshes, count, capacity }
     this.animals = [];
     this.byIsland = new Map();
@@ -51,7 +51,7 @@ export class IslandFauna {
     // robes : couleur du pelage par animal (sommets teintés seulement)
     if (def.coats) k.coats = def.coats.map(([, c]) => new THREE.Color(c));
     if (def.insect === 'glow') {
-      const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.glow, capacity);
+      const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.glow ||= glowMaterial(...def.glow), capacity);
       im.frustumCulled = false;
       im.count = 0;
       im.renderOrder = 10;

@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 
 // modèle construit et triangle mural le plus grand de son premier maillage
-function maison(id = 'BAT-023') {
+function maison(id = 'BAT-025') {
   const m = R.BY_ID.get(id);
   const obj = m.build(R.defaultParams(m)).object3d;
   const geo = F.maillages(obj)[0].geometry;

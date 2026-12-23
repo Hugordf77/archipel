@@ -3,18 +3,21 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { installCanvasStub } from './helpers/canvas.js';
 import { GESTES_NUIT, GESTES_VIE, REPOS, VISAGES, VisageVivant } from '../src/entities/character/expressions.js';
 import { BOUCHE_GLSL, VISAGE_GLSL } from '../src/render/shaders/visage.js';
+import { PEAU_GLSL } from '../src/render/shaders/peau.js';
 
 installCanvasStub();
 
 let V;
 let EXPRESSIONS;
 let visage;
+let tete;
 
 beforeAll(async () => {
   V = await import('../src/entities/character/visageMobile.js');
   ({ EXPRESSIONS } = await import('../src/entities/character/face.js'));
   const { teteGeometry } = await import('../src/models/personnage/corps/sculpte.js');
-  visage = new V.VisageMobile(teteGeometry());
+  tete = teteGeometry();
+  visage = new V.VisageMobile(tete);
 }, 60000);
 
 const suite = (graine) => {
@@ -143,5 +146,25 @@ describe('vie du visage', () => {
     expect(max).toBeGreaterThan(0.012);
     for (let t = 0; t < 0.6; t += 1 / 60) v.update(1 / 60, 'determine');
     expect(v.etat.bas).toBeLessThan(0.0015);
+  });
+});
+
+describe('peau détaillée (render/shaders/peau.js)', () => {
+  it('les zones de peau tombent sur le visage sculpté : bout du nez, front, menton, oreilles', () => {
+    const { uTeteEchelle: e, uTeteOrigine: o } = visage.uniforms;
+    const pos = tete.attributes.position;
+    const pts = Array.from({ length: pos.count }, (_, i) => [0, 1, 2].map((k) => pos.getComponent(i, k) * e.value.getComponent(k) + o.value.getComponent(k)));
+    const nez = pts.reduce((a, b) => (b[2] > a[2] ? b : a));
+    const c = PEAU_GLSL.match(/float nez = tachePeau\(q, vec2\(([\d.]+), ([\d.]+)\), vec2\(([\d.]+), ([\d.]+)\)\)/).slice(1).map(Number);
+    expect(Math.hypot((Math.abs(nez[0]) - c[0]) / c[2], (nez[1] - c[1]) / c[3])).toBeLessThan(1);
+    expect(Math.max(...pts.map((p) => Math.abs(p[0])))).toBeGreaterThan(0.17); // oreilles : à partir de 0,146
+  });
+
+  it('seul le joueur la porte, et le réglage « visage » la coupe', async () => {
+    const { toonMaterial } = await import('../src/render/shaders/materials.js');
+    expect(toonMaterial({ chair: 'levres' }).defines).toMatchObject({ LEVRES: '', CHAIR: '' });
+    expect(toonMaterial({ chair: true }).defines.LEVRES).toBeUndefined();
+    const { DEFAUT_PERSO } = await import('../src/entities/character/reglagesPerso.js');
+    expect(DEFAUT_PERSO.visage).toBe(1);
   });
 });

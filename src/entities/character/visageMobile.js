@@ -119,7 +119,7 @@ export class VisageMobile {
     this.group = new THREE.Group();
     this.group.name = 'visage';
     this.group.add(this.yeux.group);
-    for (const [g, o] of [[this.sourcils, {}], [this.levres, { rough: 0.4, chair: true }], [this.dedans, { rough: 0.35, rim: 0 }]]) {
+    for (const [g, o] of [[this.sourcils, {}], [this.levres, { rough: 0.4, chair: 'levres' }], [this.dedans, { rough: 0.35, rim: 0 }]]) {
       const m = new THREE.Mesh(g.geo, mat(o));
       m.frustumCulled = false;
       g.maille = m;
@@ -142,6 +142,7 @@ export class VisageMobile {
 
   regler({ forme, peau = null, poil = null } = {}) {
     if (peau !== null) this.chair.set(peau);
+    this.levres.maille.material.uniforms.uPeau.value.copy(this.chair); // ce qui est lèvre, ce qui est déjà peau
     if (poil !== null) this.poil.set(poil);
     this.yeux.regler({ forme, peau });
     this.cles = ['', ''];

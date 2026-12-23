@@ -354,6 +354,23 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   `.visage.figer('cri')` en pause. Coût mesuré sur le Mac : 0,07 ms par image au repos, 0,3 ms quand l'expression change.
 - **Limites** : la bouche n'articule pas les dialogues ; pli de la paupière un peu irrégulier de très près ; non essayé sur téléphone.
 
+### Peau, lèvres et yeux du joueur de près (23/12/2026, non commité)
+
+- **But** : « augmenter les shaders du visage avec reflets etc. pour le réalisme ». Matière et lumière seulement : ni la forme, ni les
+  expressions ne changent. Style réaliste seulement ; les habitants gardent l'ancien rendu.
+- **Où** : `src/render/shaders/peau.js` (peau et reflets de l'œil), `oeil.js` (iris, blanc veiné, coin rose), bloc `PEAU_FINE` de
+  `materials.js`. Peau : `zonesPeau` dit où elle brille (nez, pommettes, front, menton), où elle se creuse (ailes du nez, coin de l'œil) et où
+  la lumière la traverse (oreilles) ; `grainPeau` ajoute des pores, effacés dès qu'ils sont plus fins qu'un pixel. Yeux : l'éclat suit
+  l'astre (coin de ciel à l'ombre), au lieu de points peints fixes. Lèvres un peu humides (`chair: 'levres'`).
+- **Teinte de peau** : le rouge et les reflets sont dosés selon la carnation (`clair`), sinon une peau foncée rougit sous un chapeau.
+- **Si la tête change de forme** : les zones sont en mètres, à recaler dans `zonesPeau` (`tests/visage.test.js` surveille nez et oreilles).
+- **Couper ou comparer** : `__ile.game.pipeline.settings.visage = 0` (avant), `null` (après). Banc : `scripts/rendu/visage.js` (cinq
+  lumières, cinq vues, avant en haut et après en bas) ; planches `captures/visage-final-*.png`, tenues `captures/visage-tenue-*.png`.
+- **Coût** (Mac, images alternées) : visage plein cadre 22,2 → 23,1 ms ; à distance de jeu, pas d'écart mesurable (25,5 et 25,2 ms). Mesuré
+  juste avant les derniers réglages, qui ne changent que des dosages. Scintillement à 4 m, caméra glissante : inchangé (0,66 et 0,66).
+- **Limites** : non essayé sur téléphone ; à l'ombre, un léger moucheté et une tache sous la lèvre viennent de l'ombre de contact de
+  l'écran et existaient déjà ; seules quelques tenues ont été vues, et les peaux foncées en plein soleil seulement.
+
 ### Cheval d'essai (modèle Meshy, rig repris)
 
 - **But** : essayer un modèle externe animé (FBX auto-riggé de Meshy, « Golden Prairie Steed ») dans le jeu,
@@ -453,6 +470,10 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   24 m, aucune au-delà (laine peinte).
 - **Fichiers du jeu** : `public/modeles/mouton/` (4,8 Mo) et `public/modeles/cochon/` (2 Mo).
 - **Troupeau** : cinq cochons sur un pré plat à 143 m du départ (`faune` et `pres` de la Grande Île, `archipel.js`).
+- **Plus de vaches et de cochons** (23/12/2026, demande de l'utilisateur, non commité) : 13 troupeaux de plus dans les prés plats, du
+  départ au Lac céleste. En tout 42 vaches (10 troupeaux) et 34 cochons (7 troupeaux). Les plus proches : vaches à 66 m du départ
+  (`__ile.tp(50, -700)`), cochons à 184 m (`__ile.tp(145, -808)`). Au moins 140 m entre deux nouveaux troupeaux et leurs voisins, pour rester sous les
+  12 bêtes à squelette affichées à la fois.
 - **Limites** : quand le mouton broute, la laine de la nuque s'étire et paraît peignée ; pas essayé sur téléphone.
 - **Vérifier** : `tests/betes.test.js`, `tests/zones/troupeaux.test.js` ; en jeu, `__ile.tp(-118, -496)` (cochons) et
   `__ile.tp(466, -773)` (moutons).
@@ -728,22 +749,47 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - Vérifier : `tests/sentiers.test.js` ; marche simulée en jeu sur le sentier des Aiguilles (70 points sur 70, 71 m de montée
   en 59 s, au plus 0,5 m du sentier).
 
-### Navires simples sur le fleuve (ESSAI, 22/12/2026, non commité)
+### Navires médiévaux du fleuve (23/12/2026, non commité)
 
-- **Essai « juste pour voir »** (demande : « l'ancien navire volant, je veux que ça soit des navires simples sur le fleuve,
-  enlève les bâtiments dessus et mets-en plein ») : 19 navires à flot sur le grand bras d'eau au sud du village, proue vers
-  l'ouest, coque de 29 à 40 m, trois mâts à voiles, aucun bâtiment, léger roulis. L'ancien Navire-forteresse n'est plus
-  affiché dans le ciel ; son modèle, ses fichiers et son test sont gardés.
-- **Régler** : tout est dans `FLOTTE`, `src/world/fleuve/navires.js` (`nombre`, `ecart`, `echelle`, `voies`, `flottaison`, houle) ;
-  eaux à laisser libres dans `LIBRES` (port, deux manoirs posés dans l'eau, îlot du plateau).
-- **Retirer l'essai** : dans `FLOTTE`, `active: false` ; pour revoir l'ancien navire dans le ciel, `navireVolant: true`.
-- Dessin : `FlotteFleuve.js` (créé par `IslandManager`), deux géométries partagées par tous : 10 566 triangles à moins de
-  190 m, 3 698 au-delà, rien au-delà de 2 600 m. Coque : option `simple` de `navire-coque/index.js` (bois nu, sans mousse, cuivre
-  ni nacelle), éteinte par défaut ; mâts : `navire-mat`, agrandis.
-- La coque arrête le bateau du joueur (`Sailing.js`) et les nageurs. **Limites** : on ne monte pas à bord ; un oiseau ne se pose
-  pas dessus ; deux répliques d'habitants parlent encore du navire volant (`pnj/dialogues.js`).
-- Vérifier : `npx vitest run tests/zones/navires-fleuve.test.js` (eau sous toute la coque, écarts, port libre, budget) ; en jeu,
-  au port du village (−8 ; −127) puis en bateau ; `__ile.game.islands.flotte`.
+- **Une flotte qui navigue** (prompt `docs/navires-medievaux/PROMPT.md`, étapes 0 à 6 ; remplace l'essai « navires simples » du
+  22/12) : 40 navires en route et 8 au mouillage, sculptés sous Blender d'après `reference.webp`. Trois gréements : lion et voiles
+  gonflées, fleur de lys à demi roulée, voiles serrées à l'ancre ; cinq teintes de bois. Dragon doré, flammes au vent, voiles qui
+  respirent, fenêtres et lanternes allumées la nuit.
+- **La route** (demande : « je veux voir la flotte se déplacer […] au loin, une réapparition ») : 4,4 km, du large au sud-est
+  jusqu'au nord-ouest, par l'îlot du plateau et devant le village, à 3 m/s (24 min d'un bout à l'autre). Aux deux bouts, le navire
+  devient peu à peu transparent sur 120 m, puis réapparaît à l'autre. Sillage d'écume, sauf au mouillage.
+- **Régler** : `src/world/fleuve/navires.js` : `FLOTTE` (`nombre`, `vitesse`, `voies`, `fondu`, houle), `ROUTE`, `MOUILLAGES`,
+  `LIBRES`. Pour les retirer : `active: false`. Si le relief sous la route change, le test du fleuve dit où un navire toucherait.
+- **Où** : `navires.js` (calculs purs), `FlotteFleuve.js` (marche, balancement, collisions), `NaviresMedievaux.js` (dessin en
+  instances), `Sillages.js`. Retouches de matière faites dans `NaviresMedievaux.js` : `materials.js` n'est pas modifié ; si un des
+  morceaux qu'il attend change, le test « trouvent leurs morceaux dans le shader commun » échoue.
+- **Modèle** : `scripts/modeles/navire/navire.sh jeu` écrit `public/modeles/navire/` (6,1 Mo : `navire.glb` et 6 images). Près
+  (moins de 60 m) 58 500 à 59 500 triangles, moyen (250 m) 14 500 à 15 000, loin 1 850 à 1 970 ; rien au-delà de 2 600 m.
+- **Coût**, au même endroit, en alternant avec les 19 anciens navires : 0,2 à 0,5 ms de plus par image (limite : 3 ms).
+- **Collisions** : les cercles suivent le navire à moins de 60 m du joueur ; un navire qui avance pousse le nageur et le bateau
+  (`ecarter`, `Sailing.js`) sur le côté. **Limites** : on ne monte pas à bord ; un oiseau ne se pose pas dessus ; les navires ne
+  s'arrêtent pas pour le joueur ; la flotte repart de la même place à chaque chargement.
+- `navire-coque` et `navire-mat` sont gardés (manoirs, moulin, intérieurs) ; l'ancienne flotte ne vit plus que dans le banc.
+- Vérifier : `npx vitest run tests/zones/navires-fleuve.test.js` ; banc `scripts/rendu/navires.js` (captures, coût, comparaison) ;
+  mesures dans `docs/navires-medievaux/MESURES.md`.
+
+### Graphe et assets en place dans la carte (23/12/2026)
+
+- **Une commande** : `python3 scripts/monde/graphe.py` (≈ 30 s) relit le code de `src`, compte ce qui est vraiment posé dans la
+  carte (`scripts/monde/assets.mjs` : plans des îles, terres ajoutées, tables de placement, poses du mode Création) et l'ajoute au
+  graphe : asset, nombre, lieu, code qui le pose, fichier 3D, script Blender. Écrit `graphify-out/` et `src/graphify-out/`.
+- **Où lire** : tableau « Assets en place dans la carte » à la fin de `graphify-out/GRAPH_REPORT.md` ; vue des assets seuls dans
+  `graphify-out/assets.html` ; questions par `graphify query "<question>"`.
+- À relancer à la place de `graphify update src` quand la carte change : la mise à jour simple ne recompte rien. Un nouvel asset
+  chargé par son propre code (comme le golem) s'ajoute à la main dans `assets.mjs` ; les fichiers 3D oubliés sont listés sous le tableau.
+- **Schéma trié** : `docs/carte-assets.html` (versionné, s'ouvre sans Internet) range les assets par famille et par niveau graphique ;
+  un clic montre la chaîne script Blender, fichier 3D, code, lieux. Modèle de page : `scripts/monde/schema.html`.
+- **Mémoire graphique** (demande : « il faut entrainer l'IA du projet a comprendre qu'il faut toujours level up en graphisme
+  via cet memoire graphé ») : chaque asset porte son niveau (1 à 5) et son prochain pas, en tête de `GRAPH_REPORT.md`. Le niveau est
+  calculé sur des preuves (fichier 3D, sinon `scripts/monde/niveaux.json`) ; une baisse arrête le script. Règle pour les IA :
+  `CLAUDE.md`, skill `modele-3d` ; `rendu-critique` ne traite plus le réalisme comme une régression. Au 23/12 : 12 assets au
+  niveau 1, 5 au 2, 13 au 3, 21 au 4, 3 au 5.
+- **Relevé du 23/12** : 51 assets en place ; 26 modèles du catalogue absents de la carte ; `chateau_loin.glb` n'est chargé par rien.
 
 ### Refonte de l'eau (22/12/2026, étapes 1 à 4 sur 5 : mouvement, transparence, soleil, rivières)
 
@@ -917,25 +963,31 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
 
 ### Écran-titre (menu de démarrage)
 
-- **Refait simple le 22/12/2026** (non commité) : fond noir, nom « Archipel », puis Continuer (si une partie existe),
-  Nouvelle partie (confirmation si une partie existe) et Options ; au lancement, un logo de chargement
-  (`src/ui/chargement.js`) couvre les premières images. L'ancienne scène à l'aube et ses quatre plans de caméra
-  (22/11/2026) sont retirés ; dernière version : commit 272222c. Clavier, souris et manette comme avant.
-- **Où** : scène et orchestration `src/app/Titre.js` ; logique pure (lieu, plans, menu) `src/ui/titreLogic.js` ;
-  habillage `src/ui/titreScreen.js` et styles « Écran-titre » de `src/ui/style.css` ; démarrage `Game.js`
-  (`titre`, `demarrerPartie`, boucle du titre dans `frame`, touches, clics) ; manette `Gamepad.dispatch` ;
-  `IslandManager.decouvrir` (pas de découverte d'île pendant le titre).
+- **L'enfant contre l'arbre et le nom Aurelia (22/12/2026, non commité)**. Le jeu s'appelle désormais **Aurelia** (dessin officiel
+  de l'utilisateur) ; le dépôt, l'appli Mac et l'APK portent encore « Archipel ».
+  - Scène : le vrai jeu, là où la partie s'est arrêtée. L'enfant est assis contre le chêne le plus proche (80 m au plus), du côté
+    au meilleur cadrage ; sans chêne, assis sur place ; en mer, dans une maison ou sans sol chargé : fond noir et écran de
+    chargement, comme avant. Herbe et fleurs couchées entre lui et la caméra.
+  - « Continuer l'aventure » : il se lève (1,9 s), la caméra recule derrière lui (3 s), les commandes répondent dès qu'il est
+    debout ; ni coupure ni chargement. « Nouvelle partie » garde l'écran de chargement et le départ habituel.
+  - Nom en 3D : or, bronze et feuilles d'émail, éclairé par le soleil et le ciel du moment. Les 24 feuilles arrivent au vent et se
+    posent, frémissent aux rafales et à la souris ; à chaque rafale (7 s) l'une d'elles s'envole et repousse ; au départ une
+    bourrasque les emporte et les lettres se défont en grains d'or. L'étoile du I scintille. « Mouvement réduit » : tout est fixe.
+- **Où** : orchestration `src/app/Titre.js` ; logique pure : menu `src/ui/titreLogic.js`, caméra `src/ui/titrePlan.js`, place au pied
+  du chêne `src/world/chenes/adossoir.js`, pose et relevé `src/entities/locomotion/adosse.js`, feuilles `src/ui/logoFeuilles.js` ;
+  nom en 3D `src/ui/logo3d.js` (son propre canvas, libéré au départ) ; modèle `public/modeles/logo.glb` (74 416 triangles, 2,4 Mo),
+  refait par `python3 scripts/ui/logo/sculpte.py` à partir de `scripts/ui/logo/aurelia.webp` ; habillage `src/ui/titreScreen.js` et
+  styles « Écran-titre » ; `Game.js` (`titre`, `demarrerPartie`, `frame`, `updateGrass`) ; manette `Gamepad.dispatch`.
 - **Musique** : thème original au piano « L'aube sur le plateau » (`src/audio/pianoTitre.js`), mi bémol
   majeur, 3/4, noire à 72, 32 mesures (1 min 21 s en boucle), synthèse additive en Web Audio (environ 14 % d'un
   cœur du fil audio), canal Musique. `AudioEngine` : `retenirMusique`, `jouerTheme`, `arreterTheme`,
   `libererMusique` (Illumoria attend la fin du titre puis entre en fondu de 4 s). Écoute hors jeu :
   `captures/titre-piano-ecoute.wav` (non versionné).
-- **Pendant le titre** : aucune sauvegarde de position, ni découverte, ni lancement compté ; au départ, heure,
-  météo, vent, caméra et interface reviennent, le héros retrouve sa place sous le papier (îles préchargées).
+- **Pendant le titre** : aucune sauvegarde de position, ni découverte, ni lancement compté ; commandes, golem, combat et cueillette
+  suspendus.
 - **Outils** : `?titre=0` passe le titre ; `__ile.tp`, `look`, `frame`, `settle`, `shot` le passent d'eux-mêmes
-  (`__ile.passerTitre()`), `__ile.capture` cadre le plan en cours.
-- **Vérifier** : `npx vitest run tests/titre.test.js` (20 tests) ; captures `captures/titre-final-*.jpg`, planche
-  `captures/titre-final-planche.png`, plans `captures/titre-plans4-planche.png`.
+  (`__ile.passerTitre()`).
+- **Vérifier** : `npx vitest run tests/titre.test.js tests/adosse.test.js tests/logo.test.js` (29 tests).
 
 ### Android (APK prototype)
 
@@ -962,6 +1014,8 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
   `macos/NOTES-VERSION.md`. Première version : `mac-v0.5.0-prototype`.
 - **Démarrage** : `piecesDevant` (`gameplay/faces.js`) bloquait le jeu 50 s sous WebKit (toutes les paires de pièces comparées à
   chaque passe) ; réécrite à résultat égal (300 cas comparés) : environ 10 s. Il en reste à gagner dans `habiller`.
+- **Version 0.6.0** (23/12/2026, sur le bureau seulement) : ménage du catalogue, plus de vaches et de cochons. Essai : aucune erreur ; jouable
+  vers 25 s, contre 50 s pour la 0.5.0 au même essai (Mac chargé). `essai.sh` reste bloqué si la fenêtre est cachée : WebKit suspend les images.
 - **Vérifier** : `npm run build && SANS_DMG=1 macos/construire.sh 0.5.0-prototype && macos/essai.sh` (image, erreurs, images par
   seconde dans `macos/sortie/`). Vu le 22/12 : écran-titre et Côte aux villages, aucune erreur, 20 images par seconde en 2352 ×
   1476. **Pas encore vu** : son, manette, sauvegarde au moment de quitter, Mac Intel.
@@ -1194,6 +1248,93 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
 
 ## État courant (30/11/2026)
 
+- **Visage du joueur de près** (23/12/2026, non commité, avis de Hugo attendu) : peau, lèvres et yeux refaits en lumière et en matière ;
+  voir « Peau, lèvres et yeux du joueur de près ». Fichiers : `peau.js` et `scripts/rendu/visage.js` (nouveaux), `materials.js`, `oeil.js`,
+  `Pipeline.js`, `globals.js`, `reglagesPerso.js`, `visageMobile.js`, `tests/visage.test.js`. `npm test`, en
+  quatre parts : les 10 échecs déjà connus, plus `atelier-eaux-outil` (« étang, lac, puis fleuve »), qui échoue environ une fois sur deux
+  à cause de la forme aléatoire du lac, sans lien avec le visage.
+- **Ménage du catalogue** (23/12/2026, non commité) : 207 anciens modèles non réalistes retirés du catalogue, du jeu et du code
+  (100 dossiers) ; 82 restent, à l'identique. Liste, conséquences en jeu et récupération : `docs/menage-catalogue/README.md`.
+  `SANS_MODELE` (`gen/kinds.js`) liste les espèces qui attendent un nouveau modèle. Tests adaptés ; données d'essai dans `tests/fixtures/palmier.js` et
+  `maison-essai.js`.
+- **Appli Mac 0.6.0** (23/12/2026) : refaite sur ce poste et posée sur le bureau ; ni commitée, ni publiée sur GitHub.
+- **Sapins réalistes** (22/12, non commité, **bosquet d'essai en jeu**) : épicéa de 18 m sculpté sous Blender, 369 sapins (173 grands,
+  196 jeunes, le même modèle réduit) au pied de la montagne, autour de la cascade face à la Côte aux villages.
+  - Modèle : `scripts/modeles/sapin/blender/` (`ramure.py` : aiguilles et charpente ; `sapin.py`, `sapin.sh` : rendus de
+    présentation). Version du jeu : `jeu.sh` (photos des rameaux, écorce, puis `public/modeles/sapin.glb`, 3,5 Mo) ; `jeu.sh glb`
+    refait le fichier sans repasser par Blender. Images dans `captures/blender/sapin/`.
+  - Jeu : `src/world/sapins/Sapins.js` (quatre niveaux selon la distance au joueur, 9, 27 et 110 m, moins pour les jeunes ; deux
+    niveaux d'ombre), sur la base des chênes : `Chenes.js` prend maintenant une `espece`. Matière : option `photo` de
+    `feuilleMaterial`. Places : `node_modules/.bin/vite-node scripts/modeles/sapin/planter.mjs` écrit `places.js`. Sapins sur la carte.
+  - Piège : au loin, une carte dont la normale regarde le ciel reçoit la neige du jeu (`neigeSol`) et blanchit.
+  - **Étape 0 de la forêt** (22/12, `docs/foret-sapins/PROMPT.md`, faite). Outil : `scripts/rendu/foret.js` (quatre points de vue,
+    mesures alternées, captures, bandeau « Mesure en cours »). Au cœur du bois (186 ; 196), cap est, midi, 1270 × 1344, échelle 1, sans
+    aucun appui : avec 36,0 / 38,1 / 34,5 ms, sans 26,8 / 26,4 / 23,6 ms, soit **10,6 ms** pour un budget de 6. Depuis la rive : 0,6 ms
+    (échelle 0,65). Captures de référence : `captures/foret-e0-avant-*.png`, planche `captures/foret-e0-avant-planche.jpg`.
+  - Le coût vient des pixels, pas des triangles (quatre fois moins de pixels : 3,3 ms) : branches superposées, toutes éclairées.
+    Allègement **activé** (`PREPASSE` dans `Sapins.js`) : profondeur des aiguilles d'abord, lumière ensuite (`prepasseFeuille`,
+    `materials.js`), du plus proche au plus lointain. Vu en jeu, sans erreur : 0,04 % de pixels différents. Même série, médianes :
+    **8,3 → 6,0 ms**, juste au budget, sans marge ; série alternée à part : 5,0 ms. Captures `captures/foret-e0-apres-*.png`.
+  - Vérifier : `npx vitest run tests/sapins.test.js tests/chenes.test.js`. Suite complète : 12 échecs, dont
+    10 déjà connus (`world` 4, `models` 4, `empreintes` 1, `interieurs` BAT-025) ; `herbe` (temps de calcul) et `grimpe-pose`,
+    relancés seuls, passent.
+  - Suite : `docs/foret-sapins/PROMPT.md`, brief complet de la forêt tout en Blender (sol, bois mort, cinq sapins, faune, sapin
+    creux), en dix étapes validées une à une ; étape 0 faite.
+  - **Étape 1, carré témoin** (23/12, non commité, **Blender seulement, rien en jeu**) : `scripts/modeles/sousbois/blender/`
+    (`formes.py` géométrie, `temoin.py` scène et matières). Litière d'aiguilles une à une, mousse feuille à feuille (107 000
+    pousses), fougère deux fois divisée et crosses, racines fondues au tronc, trois cèpes, cônes, brindilles. Refaire les trois
+    vues : `sh scripts/modeles/sousbois/blender/sousbois.sh rendus` (3 min) ; images `captures/blender/sousbois/temoin-final-*.jpg`.
+    Défauts connus : dos des racines trop blanc, écailles d'écorce un peu minérales, sol vide entre les pièces à 8 m, fûts du
+    fond sans branches. Versions légères : étape 2.
+  - **Étape 2, sol du bois en jeu** (23/12, non commité, **carré d'essai de 40 × 40 m** centré en (45 ; 255), au pied de la cascade) :
+    27 pièces Blender (mousses, racines, fougères, myrtilliers, champignons, cônes, branches ; 134 à 842 triangles, portraits de 4 au loin)
+    dans `public/modeles/sousbois.glb` (2 Mo), 1 408 posées. `sousbois.sh pieces` (planches), `sousbois.sh jeu` (photos, cuissons, fichier) ;
+    places et couvert : `node_modules/.bin/vite-node scripts/modeles/sousbois/planter.mjs` écrit `src/world/sapins/sousbois.gen.js`.
+    `couvert.js` (grille unique : sol, herbe et fleurs effacées, brume, sons), `SousBois.js` (portées et tri), `shaders/litiere.js`
+    (aiguilles sur le terrain, `uLitiereTon`), `shaders/sousbois.js` (matière, vent, plantes qui s'écartent). Le détail complet des sapins
+    s'arrête à 9 m (11 avant) pour compenser.
+  - **Soleil et brume dans tout le bois** (23/12, avancés de l'étape 6 à la demande de l'utilisateur, non commité) : `sapins/airBois.js`
+    (hauteur du sol et ombrage des 369 sapins au pas de 3,2 m, relevés peu à peu ; heure de la brume), brume couchée et rayons entre les troncs dans `shaders/lumiere.js` (`VOLUME_FRAG`, canal b : brume, couleur
+    `uBrumeCol`), aiguilles qui tombent (`Aiguilles.js`), sons synthétisés (`audio/foret.js` : vent dans les aiguilles, pic le jour, chouette
+    la nuit, cascade selon la distance et le côté, `sapins/chute.js`). Brume pleine de 6 h à 9 h 30, légère à midi (0,22), 0,6 le soir et la nuit.
+    Face au soleil, les gerbes entre les branches sont renforcées sous les sapins (`Pipeline.bois`, posé par `Game`) et les aiguilles
+    laissent mieux passer la lumière (`vitrail`, `Sapins.js`).
+    À 7 h 30 la montagne cache encore le soleil : les rayons se voient vers 9 h.
+  - **Retours de l'utilisateur** (23/12) : brume allégée (opacité au plus 0,42 au lieu de 0,72) ; or du soleil éteint passé 20 m et plafonné, il
+    effaçait la montagne ; rien dans les 5 premiers mètres. Peau trop orange l'après-midi : la teinte du soleil est en partie corrigée sur
+    le personnage (`materials.js`, « soleil chaud » : peau 0,5, reste 0,25, moins à l'ombre ; `personnageReel` : éclats de la peau).
+  - Mesures (image entière, GPU comprise, avant ces retours, high, 1270 × 1344, `F.cout`) : air seul −0,95 à +0,2 ms sur six vues (dans le bruit) ; sol, plantes, air et sapins à 9 m
+    contre l'ancien état : −0,5 ms en sous-bois, +1,6 ms sur le versant. Captures : `captures/foret-e2-avant-apres.jpg`,
+    `captures/foret-e2-ambiance.jpg`, `captures/foret-soleil-brume.jpg`. Sons contrôlés par le calcul (niveaux), pas à l'oreille.
+  - Vérifier : `npx vitest run tests/sousbois.test.js tests/air-bois.test.js tests/sapins.test.js`. Reste : étape 3 (bois mort, rochers,
+    sol étendu à tout le bois), embruns au pied de la chute. Sapins au-delà de 27 m encore trop simples (étape 4).
+- **Atelier des maisons et nouveau manoir BAT-024** (22/12, non commité, **en jeu**) : pièces communes dans
+  `src/models/kit/maison/` (murs de moellons ajustés, pans de bois, fenêtres, toits creusés, galeries, lanternes, tourelle à huit
+  pans) ; manoir remonté d'après la planche (`batiments/manoir-tourelles/index.js`), 94 863 triangles (budget 95 000), allégé
+  3 494 ; vu seul sur `/atelier.html` (de près, de loin, heure). Les matériaux des lieux lisent maintenant le catalogue par défaut
+  (`toonMaterial`) ; vitrage au plomb réservé aux sommets `aTint` −2. Escalade et empreinte de BAT-024 à jour. Suite de tests : 12
+  échecs, dont 10 déjà connus (`world` 4, `models` 4, `empreintes` 1, `interieurs` BAT-025) et 2 intermittents, aléatoires
+  (`atelier-eaux-outil`, `grimpe-pose`). `npm run modeles:releve` ne démarre pas sous Node 22 (import JSON) : cote de BAT-024 mise à
+  jour à la main. Suite : BAT-025 avec les mêmes pièces.
+- **Catalogue de matières, première série** (22/12, non commité) : huit matières Blender sans photo (roche, pierre de taille,
+  mortier, enduit, chêne vieilli, ardoise, fer, verre au plomb), pour refaire le manoir BAT-024. **Le manoir et le monde n'ont pas
+  changé** : validation de l'utilisateur attendue sur les échantillons.
+  - Sources : `scripts/matieres/` (`noeuds.py` outils communs, `catalogue/<nom>.py` une matière par fichier, `matieres.sh [noms]`
+    cuit, `matieres.sh installer` empile). Images `public/textures/matieres/catalogue-*.jpg` (7,7 Mo), chargées seulement par un
+    matériau à l'option `catalogue` (`toonMaterial`, define `CATALOGUE`) ; code 17 `mortierP`.
+  - Shader : tuiles longues dans le fil du bois, enduit et mortier mêlés à deux endroits (plus de répétition), vitrage au plomb
+    avec une lampe derrière le jour comme la nuit.
+  - Voir : `/matieres.html` (dev seulement, rendu et soleil du jeu, sans charger le monde ; avant / après, heure) ; planche
+    `captures/matieres-avant-apres.jpg`. Pas encore vu dans le monde lui-même (deux jeux ouverts à la fois : trop pour 8 Go).
+  - Suite : pièces communes, puis le manoir ; à sa validation, retirer les six anciennes matières (`manoir-*.jpg`).
+  - `npm run modeles:empreinte` ne démarre plus (import de `sentiers.json` refusé par Node, antérieur) ; le test `empreintes` marche.
+
+- **Écran-titre à l'arbre et nom Aurelia en 3D** (22/12, non commité) : voir « Écran-titre ».
+  - Vu en jeu : neuf endroits du monde, jour et nuit, passage complet du titre au jeu image par image, sans message d'erreur.
+    41 images/s au titre avec la suite de tests en fond ; cadence au calme non mesurée.
+  - Non essayé : vraie manette, appli Mac (celle du Bureau n'a pas ce titre).
+  - Graphe à jour.
+  - Suite complète : 1 075 réussis, 10 échecs, tous connus (`world` 4, `models` 4, `empreintes` 1, `interieurs` BAT-025 1).
 - **Aigle géant** (22/12, non commité) : voir « Aigle géant, la monture du vol ».
   - Vu en jeu : appel, vol, virage, piqué et atterrissage, avec une première version (ailes plus étroites, cavalier debout).
   - Pas encore vu en jeu : ailes larges, assise, nouveaux battements, piqué et élan (jugés par les tests et des rendus
@@ -1201,10 +1342,13 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
   - Suite complète (22/12) : 1 042 réussis, 12 échecs, les mêmes qu'avant (liste ci-dessous). Graphe à jour.
   - Cadence avant : 41 à 50 images/s en vol. **Après : à mesurer** (`cadenceVol`, `scripts/rendu/oiseau.js`), surtout à
     pleine vitesse, où le décor doit se charger deux fois plus vite.
-- **Navires simples sur le fleuve** (ESSAI, 22/12, non commité) : voir la section du même nom. Pas encore vu en jeu, cadence
-  non mesurée, graphe non mis à jour ; avis de Hugo attendu (garder, régler ou retirer).
-  - Suite complète : aucun nouvel échec, les 12 d'avant (liste ci-dessous). Machine chargée, `herbe`, `atelier-eaux-outil`, l'île
-    d'essai de `world` et `models` ont dépassé leur temps ; relancés seuls, ils ne gardent que les échecs connus.
+- **Tout est commité** (23/12, demande de l'utilisateur) : les mentions « non commité » plus bas et plus haut datent d'avant ce
+  commit. Suite complète juste avant : 1 065 réussis, 10 échecs, tous connus. Écartées : les copies datées du graphe (`.gitignore`).
+- **Graphe et assets en place dans la carte** (23/12) : voir la section du même nom.
+- **Navires médiévaux du fleuve** (23/12, non commité) : voir la section du même nom. Vus en jeu : midi, soir, nuit, trois
+  distances, convoi, deux bouts de la route, mouillage, contact avec le nageur et le bateau. Avis de l'utilisateur attendu.
+  - Suite complète (23/12) : 1 065 réussis, 10 échecs, tous connus (`world` 4, `models` 3, `empreintes` 1, `herbe-champ` 1,
+    `interieurs` BAT-025 1). Graphe à jour.
 - **Refonte de l'eau** (22/12, étapes 1 à 4) : voir « Refonte de l'eau ». Avis de l'utilisateur attendu sur les rivières, puis
   étape 5 (version allégée, cadence, suppression de l'ancienne eau).
 - **Appli macOS 0.5.0** (22/12) : voir « macOS ». Tout le travail en attente de la copie principale est commité avec elle.
@@ -2222,4 +2366,4 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
 - Tests en jeu : `__ile.game.skipSave = true` avant toute téléportation et après chaque rechargement ;
   jamais sur le port où joue l'utilisateur.
 - Aucune nouvelle dépendance npm sans accord ; code, commentaires et documents en français.
-- À chaque livraison : mettre à jour ce fichier, puis le graphe (`/graphify src --update`).
+- À chaque livraison : mettre à jour ce fichier, puis le graphe (`python3 scripts/monde/graphe.py`).

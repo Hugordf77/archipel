@@ -16,8 +16,8 @@
 //            (faces à moins de 45° de la verticale) ; ailleurs, la couleur seule.
 // La version allégée (au loin) garde les couleurs et laisse le relief.
 import * as THREE from 'three';
-import { Maille, face, bloc, rect, teinte, matPerso, adoucir } from '../models/ouvrages/murs/appareils.js';
-import { decouper } from '../models/ouvrages/murs/polygones.js';
+import { Maille, face, bloc, rect, teinte, matPerso, adoucir } from '../models/kit/murs/appareils.js';
+import { decouper } from '../models/kit/murs/polygones.js';
 
 export const ETENDUES = ['Face', 'Pièce entière', 'Toute la couleur'];
 const COS_SEED = Math.cos((50 * Math.PI) / 180);

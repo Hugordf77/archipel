@@ -1,12 +1,11 @@
 // Aigle géant, monture du vol (ANI-028) : sculpté sous Blender (scripts/modeles/aigle/blender), articulé par 27 os. Deux maillages :
 // corps (petites plumes cuites en textures) et plumes en volume (ailes, queue, nuque, épaules), plus une version légère, seule à porter
-// l'ombre et seule dessinée de loin. Tant que le fichier n'est pas chargé, l'ancien oiseau simple tient la place.
+// l'ombre et seule dessinée de loin. Tant que le fichier n'est pas chargé, rien n'est dessiné.
 // Mouvements : poseAigle.js.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { LAYER_SHADOW } from '../../core/globals.js';
-import { buildAlbatros } from '../../models/animals/albatros.js';
 import { ETAT_VOL, clignement, poseAigle } from './poseAigle.js';
 
 export const LOIN = 75; // m de la caméra : au-delà, la version légère
@@ -18,8 +17,6 @@ export class Aigle {
   constructor() {
     this.objet = new THREE.Group();
     this.objet.name = 'grand-oiseau-monture';
-    this.simple = buildAlbatros();
-    this.objet.add(this.simple);
     this.os = null;
     this.etat = { ...ETAT_VOL };
     this.pose = {};
@@ -81,7 +78,6 @@ export class Aigle {
       ombre.boundingSphere = o.boundingSphere;
       o.parent.add(ombre);
     }
-    this.simple.removeFromParent();
     this.objet.add(modele);
     this.pret = true;
     this.niveau(0);
@@ -99,7 +95,7 @@ export class Aigle {
   poser(etat) {
     Object.assign(this.etat, etat);
     const e = this.etat;
-    if (!this.pret) return this.poserSimple(e);
+    if (!this.pret) return;
     e.cligne = clignement(e.temps);
     const pose = poseAigle(e, this.pose);
     for (const nom in pose) {
@@ -111,12 +107,5 @@ export class Aigle {
         os.quaternion.setFromAxisAngle(_axe.set(AXE[0], s * AXE[1], s * AXE[2]).normalize(), a);
       } else os.quaternion.setFromEuler(_e.set(a[0], a[1], a[2], 'YXZ'));
     }
-  }
-
-  poserSimple(e) {
-    const { wings, neck } = this.simple.userData;
-    const haut = e.leve - Math.sin(e.phase) * e.ampleur;
-    for (const [i, s] of [[0, -1], [1, 1]]) wings[i].rotation.set(0, s * 1.05 * e.repli, s * haut);
-    neck.rotation.set(-e.tangage * 0.5, e.regard, 0);
   }
 }

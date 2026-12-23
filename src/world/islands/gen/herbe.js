@@ -18,7 +18,7 @@ import { KINDS, KIND_RADIUS, STRIDE } from './kinds.js';
 import { SHAPES } from '../farveg.js';
 import { densiteHerbeBiome } from '../biomes.js';
 import { BIOME_IDS } from './forme.js';
-import { MURS } from '../../../models/batiments/maison-village/physique.js';
+import { herbeSousCouvert } from '../../sapins/couvert.js';
 
 export const HERBE_HMAX = 1.2;
 
@@ -44,9 +44,9 @@ for (const [kind, shapes] of Object.entries(SHAPES)) {
 // emprises bâties (m), comme flora.js : rien n'y pousse ; quelques pièces au sol en plus
 // (rayon d'obstacle de leur physique.js)
 const BUILT = { moulin: 4, moulin_eau: 4, phare: 3.5, tour_guet: 2.5, cabane: 2.5, temple: 4, puits: 1.2, etal: 1.8, jetee: 2, epave: 3, epave_geante: 5, observatoire: 3.5 };
-// maison : cercle de ses murs (0,62 fois le plus grand côté, selon sa taille) ; l'herbe pousse
+// maison : cercle de ses murs (0,62 fois le plus grand côté : 3,2, 3,8 ou 4,6 m selon sa taille) ; l'herbe pousse
 // jusqu'au pied des murs, autour du village
-const maisonR = (v) => Math.max(MURS.w[v || 0], MURS.d[v || 0]) * 0.62;
+const maisonR = (v) => [3.2, 3.8, 4.6][v || 0] * 0.62;
 const GROUND_PARTS = { tente: 1.3, feu_camp: 0.8, bois_pile: 0.6, rondin: 0.6, ruche: 0.45, coffre: 0.5, potager: 1.4, barque_echouee: 1.3 };
 // lieux sans piétinement : verger (règle des rangs), eau, rivage, arbre géant (ombre de couronne)
 const NO_TRAMPLE = new Set(['verger', 'recif', 'epave_immergee', 'rocher_baleine', 'oasis', 'cascade', 'arbre_geant', 'arche', 'grotte']);
@@ -706,6 +706,12 @@ export function herbeTile(plan, surf, x0, z0, T, src) {
         if (L2 > lvl) lvl = L2;
         if (L3 > lvl) lvl = L3;
         if (lvl > 0) R *= smooth(0.03, 0.15, h - lvl);
+      }
+      // sous les sapins : la litière (render/shaders/litiere.js) ; en lisière, brins plus rares et plus courts
+      const sousBois = herbeSousCouvert(x + sx, z + sz);
+      if (sousBois < 1) {
+        R *= sousBois;
+        G *= 0.55 + 0.45 * sousBois;
       }
       out[o] = Math.round(Math.max(0, Math.min(1, R)) * 255);
       out[o + 1] = Math.round(Math.max(0, Math.min(1, G / HERBE_HMAX)) * 255);

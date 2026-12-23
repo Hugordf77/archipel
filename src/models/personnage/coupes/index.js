@@ -358,10 +358,8 @@ export const HAIR_STYLES = GABARIT.nom === 'chibi' ? CHIBI.HAIR_STYLES : HERO;
 // point posé sur la calotte du gabarit (barrette, accessoires/)
 export const onCap = GABARIT.nom === 'chibi' ? CHIBI.onCap : surCalotte;
 
-// fiches du registre : l'avatar coiffé de la coupe ; les coupes retirées le 21/10/2026 gardent leur
-// numéro et montrent l'avatar d'aujourd'hui (leurs sauvegardes retombent sur la coupe en pics)
-const RETIREES = [['bol', 'Bol court'], ['carre', 'Carré frangé'], ['queue', 'Queue haute'], ['macarons', 'Deux macarons'], ['boucles', 'Boucles'], ['longs', 'Longs lisses']];
+// fiche du registre : l'avatar coiffé de la coupe (les coupes PER-002 à PER-007 ont été retirées ; leurs sauvegardes
+// retombent sur la coupe en pics)
 export default [
-  ...RETIREES.map(([k, nom], i) => fiche(`PER-${String(i + 2).padStart(3, '0')}`, `coupe-${k}`, `Coupe : ${nom}`, perso(() => Character, {}, `hair:${k}`), { status: 'retire', tags: ['coupe', 'remplacée par PER-026'] })),
   fiche('PER-026', 'coupe-pics', `Coupe : ${HAIRS.pics}`, perso(() => Character, { hair: 'pics' }, 'hair:pics'), { tags: ['coupe'] }),
 ];

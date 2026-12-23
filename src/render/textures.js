@@ -402,11 +402,14 @@ export function paperTexture() {
 // taille, enduit, chêne, ardoise, fer ; scripts/modeles/manoir), fichiers manoir-*.jpg ; l'alpha y porte la hauteur
 // (pile couleur) et l'occlusion des creux (pile relief), lues dans manoir-creux.jpg. Chaque pile : 12 × 1024² × 4
 // octets, 67 Mo avec ses réductions.
-const COUCHES = 12;
+// CATALOGUE (22/12/2026, scripts/matieres) : les mêmes piles avec les huit matières du catalogue à la place des six du
+// manoir (roche, pierre de taille, enduit, chêne, ardoise, fer, mortier, verre au plomb) ; c'est la pile du jeu (14 couches,
+// 78 Mo chacune). Les images manoir-*.jpg ne servent plus qu'à la comparaison du banc (matieres.html).
 const PHOTOS = 6;
-let _matieres = null;
-export function matieresTextures() {
-  if (_matieres) return _matieres;
+const _piles = new Map();
+export function matieresTextures(catalogue = true) {
+  if (_piles.has(catalogue)) return _piles.get(catalogue);
+  const COUCHES = PHOTOS + (catalogue ? 8 : 6);
   const pile = (neutre) => {
     const data = new Uint8Array(COUCHES * 4);
     // couches procédurales : détail centré sur 0,5 (× 2 dans le shader)
@@ -421,10 +424,11 @@ export function matieresTextures() {
     t.needsUpdate = true;
     return t;
   };
-  _matieres = { couleur: pile([186, 186, 186, 255]), relief: pile([128, 128, 200, 255]), pret: false };
+  const _matieres = { couleur: pile([186, 186, 186, 255]), relief: pile([128, 128, 200, 255]), pret: false };
+  _piles.set(catalogue, _matieres);
   if (typeof document === 'undefined' || typeof Image === 'undefined') return _matieres;
   const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
-  // pixels d'une image de six couches empilées (null si elle manque)
+  // pixels d'une image de couches empilées (null si elle manque)
   const lire = (nom) => new Promise((ok) => {
     const img = new Image();
     img.onload = () => {
@@ -441,12 +445,13 @@ export function matieresTextures() {
     if (!photo) return false;
     const { w } = photo;
     const n = w * w * 4 * PHOTOS;
+    const m = w * w * 4 * (COUCHES - PHOTOS);
     const data = new Uint8Array(w * w * 4 * COUCHES);
     data.set(photo.px);
-    const entier = proc && creux && proc.px.length === n && creux.px.length === n;
+    const entier = proc && creux && proc.px.length === m && creux.px.length === m;
     if (entier) {
       data.set(proc.px, n);
-      for (let i = 0; i < n; i += 4) data[n + i + 3] = creux.px[i + k];
+      for (let i = 0; i < m; i += 4) data[n + i + 3] = creux.px[i + k];
     } else for (let i = n; i < data.length; i += 4) data.set(k ? [128, 128, 200, 255] : [128, 128, 128, 128], i);
     // la taille change (1 px → 1024 px) : Three garde la place allouée tant que la texture n'est pas
     // libérée ; dispose() la fait réallouer à la bonne taille au prochain rendu (sinon la couche neutre
@@ -456,7 +461,8 @@ export function matieresTextures() {
     tex.needsUpdate = true;
     return !!entier;
   };
-  Promise.all(['couleur', 'relief', 'manoir-couleur', 'manoir-relief', 'manoir-creux'].map(lire)).then(([c, r, mc, mr, creux]) => {
+  const proc = (nom) => lire(`${catalogue ? 'catalogue' : 'manoir'}-${nom}`);
+  Promise.all([lire('couleur'), lire('relief'), proc('couleur'), proc('relief'), proc('creux')]).then(([c, r, mc, mr, creux]) => {
     const ok = [remplir(_matieres.couleur, c, mc, creux, 0), remplir(_matieres.relief, r, mr, creux, 1)];
     _matieres.pret = ok.every(Boolean);
   });

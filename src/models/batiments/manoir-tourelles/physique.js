@@ -48,6 +48,12 @@ export const APPENTIS = {
   arriereD: { k: 2, a: -CORPS.x1 + 0.05, b: -3.1, haut: 2.75, ext: 1.1, poteaux: [-4.55, -3.3] },
   arriereG: { k: 2, a: 2.75, b: 4.0, haut: 2.72, ext: 1.0, poteaux: [2.95, 3.8] },
 };
+// petits toits d'ardoise des deux galeries de façade (mêmes champs que les appentis), leurs poteaux sur le plancher ; pente en
+// radians
+export const AUVENTS = {
+  avantG: { k: 0, a: AILE.x0 - 0.12, b: AILE.x1, haut: 6.02, ext: 1.02, poteaux: [AILE.x0 + 0.12, AILE.x1 - 0.12], pente: 0.44 },
+  avantD: { k: 0, a: CORPS.x0, b: 3.57, haut: 6.02, ext: 1.02, poteaux: [CORPS.x0 + 0.12, 3.33], pente: 0.44 },
+};
 // plan du mur d'une face (coordonnée monde sur l'axe de sa normale), selon la face et sa position
 export function planFace(k, a) {
   if (k === 0) return a >= NEF.x0 && a <= NEF.x1 ? NEF.z1 : CORPS.z1;
@@ -128,6 +134,7 @@ const XC = CORPS.x1 + 0.35; // rive est
 const yRive = (z) => CORPS.YF - Math.abs(z - ZC) * kC + 0.85 * (1 - Math.abs(z - ZC) / dC) + 0.06 * Math.hypot(1, kC);
 const yEgoutA = AILE.YF - dA * kA + 0.06 * Math.hypot(1, kA);
 const LUC = { x: 2.62, y: 10.97, d: 0.66, z: 2.4 }; // lucarne du corps droit (relevée avec son toit)
+const CREUX = 0.07; // les pans se creusent de 0 à 13 cm entre l'égout et le faîtage (courber, kit/maison) : moyenne
 const HBAS = 1.9; // abords et poteaux : jusque sous le bas des appentis
 const hautMur = (x) => (x < NEF.x0 - 0.05 ? 6 : 7.6); // murs : jusque sous l'égout de l'aile, de la nef et du corps
 const plat = (x0, x1, z0, z1, y) => panToit((x0 + x1) / 2, z0, (x0 + x1) / 2, z1, x1 - x0, y, 0, { tuile: 0 });
@@ -141,13 +148,13 @@ export const ESCALADE = {
   ],
   toits: [
     // grand pignon, corps droit, aile, puis leurs lucarnes
-    ...deuxPans('z', XN, NEF.z0 - 0.35, NEF.z1 + 0.35, (NEF.x1 - NEF.x0) / 2 + 0.35, NEF.YF, kN, { courbe: { c: [XN, milieu(NEF)], demi: (NEF.z1 - NEF.z0) / 2 + 0.35, k: 0.95 } }),
-    ...deuxPans('x', ZC, XN, XC, dC, CORPS.YF, kC, { courbe: { c: [XN, ZC], demi: XC - XN, k: 0.85 } }),
-    ...deuxPans('z', XA, AILE.z0 - 0.3, AILE.z1 + 0.3, dA, AILE.YF, kA, { courbe: { c: [XA, milieu(AILE)], demi: (AILE.z1 - AILE.z0) / 2 + 0.3, k: 0.7 } }),
+    ...deuxPans('z', XN, NEF.z0 - 0.35, NEF.z1 + 0.35, (NEF.x1 - NEF.x0) / 2 + 0.35, NEF.YF - CREUX, kN, { courbe: { c: [XN, milieu(NEF)], demi: (NEF.z1 - NEF.z0) / 2 + 0.35, k: 0.95 } }),
+    ...deuxPans('x', ZC, XN, XC, dC, CORPS.YF - CREUX, kC, { courbe: { c: [XN, ZC], demi: XC - XN, k: 0.85 } }),
+    ...deuxPans('z', XA, AILE.z0 - 0.3, AILE.z1 + 0.3, dA, AILE.YF - CREUX, kA, { courbe: { c: [XA, milieu(AILE)], demi: (AILE.z1 - AILE.z0) / 2 + 0.3, k: 0.7 } }),
     ...deuxPans('z', LUC.x, ZC + 0.1, ZC + LUC.z + 0.22, LUC.d, LUC.y, 1),
     ...deuxPans('x', 0, AILE.x0 - 0.22, XA, 0.81, 8.9, 1),
-    // appentis, planchers des galeries et du balcon
-    ...Object.values(APPENTIS).map(({ k, a, b, haut, ext }) => panToit(...surFace(k, (a + b) / 2, 0, planFace(k, a)), ...surFace(k, (a + b) / 2, ext + 0.15, planFace(k, a)), b - a, haut, T30)),
+    // appentis, auvents et planchers des galeries, balcon
+    ...[...Object.values(APPENTIS), ...Object.values(AUVENTS)].map(({ k, a, b, haut, ext, pente }) => panToit(...surFace(k, (a + b) / 2, 0, planFace(k, (a + b) / 2)), ...surFace(k, (a + b) / 2, ext + 0.15, planFace(k, (a + b) / 2)), b - a, haut, pente ? Math.tan(pente) : T30)),
     plat(AILE.x0, AILE.x1, AILE.z1, AILE.z1 + GALERIES.avantG.ext, NIV.YR),
     plat(CORPS.x0, GALERIES.avantD.b, CORPS.z1, CORPS.z1 + GALERIES.avantD.ext, NIV.YR),
     plat(NEF.x0, NEF.x1, NEF.z1, NEF.z1 + GALERIES.balcon.ext, NIV.Y2),

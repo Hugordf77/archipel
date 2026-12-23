@@ -11,6 +11,7 @@ import { PianoTitre } from './pianoTitre.js';
 import { COUPS_LAME, sonLame } from './sonLame.js';
 import { CRIS, CRIS_DU_COUP, crieEffort } from './voixEffort.js';
 import { VOIX_PLACE, ecouteVoix } from './voixPlace.js';
+import { SonsForet } from './foret.js';
 
 export const CHANNELS = ['master', 'ambience', 'nature', 'weather', 'sfx', 'music'];
 export const CHANNEL_LABELS = {
@@ -254,6 +255,7 @@ export class AudioEngine {
     this.rainLowGain = c.createGain();
     this.rainLowGain.gain.value = 0;
     rain2.connect(rf2).connect(this.rainLowGain).connect(this.bus.weather);
+    this.foret = new SonsForet(this);
   }
 
   // ---------------------------------------------------------------------------
@@ -291,7 +293,7 @@ export class AudioEngine {
     this.wavePhase += dt / 7.5;
     const ph = this.wavePhase % 1;
     const swell = Math.pow(Math.sin(ph * Math.PI), 2);
-    const near = 0.25 + I.coast * 0.75;
+    const near = (0.25 + I.coast * 0.75) * (1 - 0.85 * (I.bois || 0)); // la houle ne porte pas sous les sapins
     this.waveGain.gain.setTargetAtTime((0.12 + swell * 0.28) * near, t, 0.25);
     // au large, la houle est plus sourde et plus ample
     const deep = I.deep || 0;
@@ -307,6 +309,8 @@ export class AudioEngine {
     this.rainLowGain.gain.setTargetAtTime(I.rain * 0.2, t, 0.6);
 
     if (!this.musiqueRetenue) this.musique.update(dt, I, this.fonduMusique || undefined);
+
+    this.foret.update(dt, I);
 
     // événements ponctuels
     const day = 1 - I.night;

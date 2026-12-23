@@ -77,6 +77,8 @@ export const U = {
   uNuagePente: { value: new THREE.Vector2() },
   // lumière détaillée du joueur (toonFrag, CHARACTER) : 0 = éclairage toon seul, 1 = complet
   uJoueur: { value: 1 },
+  // peau, lèvres et yeux du joueur de près, en réaliste (shaders/peau.js) : 0 = version d'avant, 1 = complète (réglage visage)
+  uVisageFin: { value: 1 },
   // seconde carte d'ombre, large et moins fine : prend le relais au-delà de la première (Pipeline, SunShadow)
   uShadowMap2: { value: null },
   uShadowMatrix2: { value: new THREE.Matrix4() },

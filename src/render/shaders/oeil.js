@@ -25,7 +25,12 @@ vec2 bordsOeil(float u, float cote) {
 // couleurs en lumière linéaire, reprises du dessin validé dans Blender (scripts/modeles/personnage/blender/visage.py,
 // peint_oeil) d'après la planche ; le regard, la cornée et l'astre les animent
 vec3 affOeil(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+// pour oeilFin (shaders/peau.js) : place sur la cornée, paupière au-dessus (1 : dégagé), bord humide du bas
+vec2 gCornee = vec2(0.0);
+float gPaupiere = 1.0;
+float gLarme = 0.0;
 vec3 peindreOeil(inout vec3 N) {
+  float finO = uStyle > 0.5 ? uVisageFin : 0.0;
   float cote = vUv.x > 0.0 ? 1.0 : -1.0;
   vec2 q = vec2(vUv.x - cote, vUv.y);
   vec3 vue = normalize(vVueL);
@@ -42,6 +47,15 @@ vec3 peindreOeil(inout vec3 N) {
   float u = cote * q.x / uOeil.z;
   vec3 blanc = mix(vec3(0.90, 0.86, 0.85), versLin(vec3(0.878, 0.702, 0.651)), smoothstep(0.70, 1.02, abs(u)) * 0.55);
   blanc *= 1.0 - 0.2 * (1.0 - smoothstep(1.0, 1.3, r));
+  // le globe tourne : son blanc s'éteint vers les coins, rosé au coin du nez, à peine veiné de près
+  if (finO > 0.0) {
+    float rond = clamp(length(q / vec2(uOeil.z, max(uOeil.w, 0.02))), 0.0, 1.0);
+    blanc *= mix(vec3(1.0), mix(vec3(1.04, 1.03, 1.03), vec3(0.76, 0.66, 0.64), rond * rond * rond), finO);
+    float veine = abs(vnoise(vec2(q.x * 210.0 + 3.0 * vnoise(q * 260.0), q.y * 620.0)) * 2.0 - 1.0);
+    veine = (1.0 - smoothstep(0.0, 0.14, veine)) * smoothstep(0.45, 0.95, abs(u)) * (1.0 - smoothstep(0.0004, 0.0012, fwidth(q.x)));
+    blanc = mix(blanc, blanc * vec3(0.95, 0.62, 0.58), veine * 0.35 * finO);
+    blanc = mix(blanc, vec3(0.62, 0.27, 0.23), smoothstep(-0.84, -0.99, u) * 0.6 * finO);
+  }
   // iris : brun en haut, ambre doré en bas, fibres rayonnantes, collerette claire autour de la pupille, bord sombre épais
   float rp = length(p);
   float ang = atan(p.y, p.x);
@@ -56,6 +70,11 @@ vec3 peindreOeil(inout vec3 N) {
   vec2 astre = vec2(dot(uSunDir, vDroite), dot(uSunDir, vHautV));
   float foyer = smoothstep(0.15, 0.95, dot(p, -astre)) * smoothstep(1.0, 0.75, rp);
   ambre += vec3(0.16, 0.06, 0.006) * foyer * (1.0 - 0.7 * uNight);
+  // iris en creux : l'astre éclaire le fond opposé, le bord côté lumière reste à l'ombre de la cornée ; fibres plus franches
+  if (finO > 0.0) {
+    float cote2 = dot(p, -astre / max(length(astre), 0.2));
+    ambre *= mix(1.0, (0.74 + 0.5 * smoothstep(-0.7, 0.8, cote2)) * (0.86 + 0.28 * fibre), finO * smoothstep(1.0, 0.85, rp));
+  }
   ambre = mix(ambre, vec3(0.0137, 0.0048, 0.0037), smoothstep(0.84, 0.965, max(r, rp * 0.97)));
   float rf = length((f + vec2(0.0, 0.0305)) / vec2(0.492, 0.518));
   ambre = mix(vec3(0.0040, 0.0027, 0.0037), ambre, smoothstep(0.97 - aa, 1.03 + aa, rf));
@@ -67,10 +86,16 @@ vec3 peindreOeil(inout vec3 N) {
   vec2 bord = bordsOeil(clamp(u, -1.0, 1.0), cote);
   c *= mix(vec3(0.42, 0.40, 0.40), vec3(1.0), smoothstep(-0.001, 0.0115, bord.x - q.y));
   c *= mix(vec3(0.74, 0.70, 0.69), vec3(1.0), smoothstep(0.0, 0.0055, q.y - bord.y));
+  gCornee = s;
+  gPaupiere = smoothstep(-0.001, 0.0115, bord.x - q.y);
+  // filet de larmes : une ligne claire posée au ras de la paupière du bas, plus fine vers les coins
+  float hL = (q.y - bord.y - 0.0011) / 0.0007;
+  gLarme = exp(-hL * hL) * smoothstep(1.0, 0.6, abs(u)) * smoothstep(0.004, 0.012, bord.x - bord.y) * (1.0 - smoothstep(0.0009, 0.0022, fwidth(q.y)));
   c = affOeil(c);
   // éclats : posés sur la cornée, du même côté aux deux yeux, ils glissent un peu avec le point de vue et descendent
   // avec la paupière : un grand rond blanc, un voile rosé de l'autre côté, deux étincelles en bas
   float bas = min(0.0, bord.x - 0.0285);
+  float peints = 1.0 - finO; // près et en réaliste, les éclats viennent de l'astre et du ciel (oeilFin)
   float e1 = length((g - vec2(0.0092, 0.0142 + bas)) / vec2(0.0055, 0.0059));
   float ae = max(fwidth(e1), 0.06);
   float e2 = length((g - vec2(-0.0150, 0.0085 + bas)) / vec2(0.0034, 0.0036));
@@ -78,10 +103,10 @@ vec3 peindreOeil(inout vec3 N) {
   float e3 = length(vec2(dot(d3, vec2(0.80, 0.60)) / 0.0024, dot(d3, vec2(-0.60, 0.80)) / 0.0013));
   vec2 d4 = g + vec2(-0.0140, 0.0170);
   float e4 = length(vec2(dot(d4, vec2(0.75, -0.66)) / 0.0022, dot(d4, vec2(0.66, 0.75)) / 0.0011));
-  c = mix(c, vec3(0.906, 0.718, 0.651), 0.62 * (1.0 - smoothstep(0.72, 1.28, e2)));
-  c = mix(c, vec3(1.0, 0.941, 0.847), 1.0 - smoothstep(0.75, 1.25, e3));
-  c = mix(c, vec3(1.0, 0.761, 0.478), 0.6 * (1.0 - smoothstep(0.65, 1.35, e4)));
-  c = mix(c, vec3(1.3), 1.0 - smoothstep(1.0 - ae, 1.0 + ae, e1));
+  c = mix(c, vec3(0.906, 0.718, 0.651), 0.62 * peints * (1.0 - smoothstep(0.72, 1.28, e2)));
+  c = mix(c, vec3(1.0, 0.941, 0.847), peints * (1.0 - smoothstep(0.75, 1.25, e3)));
+  c = mix(c, vec3(1.0, 0.761, 0.478), 0.6 * peints * (1.0 - smoothstep(0.65, 1.35, e4)));
+  c = mix(c, vec3(1.3), peints * (1.0 - smoothstep(1.0 - ae, 1.0 + ae, e1)));
   // bombé de la cornée
   float bombe = 1.0 - smoothstep(0.85, 1.2, r);
   N = normalize(N + (vDroite * s.x + vHautV * s.y) * 0.42 * bombe);

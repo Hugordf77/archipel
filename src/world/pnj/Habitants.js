@@ -19,7 +19,6 @@
 // src/world/bourgs.json (données du monde, POST /__bourgs en dev, vite.config.js), hors sauvegarde du joueur.
 // Pas encore d'horaires (E7).
 import * as THREE from 'three';
-import { Pnj } from '../../entities/pnj/Pnj.js';
 import { PnjSculpte } from '../../entities/pnj/PnjSculpte.js';
 import { GENOME as VIEUX_VILLAGEOIS } from '../../models/pnj/vieux-villageois/genome.js';
 import { GENOME as GUILHEM } from '../../models/pnj/guilhem/genome.js';
@@ -213,6 +212,8 @@ export class Habitants {
     let essai = 0;
     const essais = 400 + b.genomes.length * 40;
     b.genomes.forEach((g, n) => {
+      // seuls les habitants sculptés ont un corps (les autres gardent leur nom, en attendant un modèle)
+      if (!g.modele) return;
       let place = null;
       // un habitant qui a son coin : la place libre la plus proche de son centre
       for (let k = 0; g.place && k < 200 && !place; k++) {
@@ -308,7 +309,7 @@ export class Habitants {
     if (h[cle]) return h[cle];
     if (this.budget <= 0) return null;
     const t0 = performance.now();
-    const p = new (h.genome.modele ? PnjSculpte : Pnj)(h.genome, lod ? { lod: 1 } : {});
+    const p = new PnjSculpte(h.genome, lod ? { lod: 1 } : {});
     p.root.position.set(h.x, h.y, h.z);
     p.root.rotation.y = h.cap;
     this.root.add(p.root);

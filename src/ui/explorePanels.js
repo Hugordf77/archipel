@@ -3,7 +3,8 @@ import { ICON } from './icons.js';
 import { KINDS } from '../gameplay/collectibles.js';
 import { ZONE_BY_ID } from '../world/archipel.js';
 import { BIOMES } from '../world/islands/biomes.js';
-import { SPECIES, SPECIES_LABEL } from '../world/islands/gen/spawns.js';
+import { SPECIES_LABEL } from '../world/islands/gen/spawns.js';
+import { SPECIES as MODELES_ANIMAUX } from '../models/animaux/index.js';
 import { ITEMS } from '../data/items.js';
 import { ILES } from '../world/islands/regions.js';
 
@@ -70,12 +71,14 @@ export function openLogbookPanel(game) {
         h('span', {}, tot[k] ? v.name : '???'),
         h('b', {}, `×${tot[k] || 0}`)))),
     );
+    // animaux que le monde porte aujourd'hui (les autres espèces attendent leur nouveau modèle)
+    const especes = Object.keys(MODELES_ANIMAUX);
     const met = ex.animals || {};
     const cols = st.collections || { poissons: {}, insectes: {} };
     const caught = [...Object.keys(cols.poissons || {}), ...Object.keys(cols.insectes || {})];
     right.replaceChildren(
-      h('h3', {}, `Animaux rencontrés (${Object.keys(met).length}/${SPECIES.length})`),
-      h('div', { class: 'collection' }, ...SPECIES.map((sp) => h('div', { class: `treasure ${met[sp] ? '' : 'unknown'}` }, h('span', {}, met[sp] ? SPECIES_LABEL[sp] : '???')))),
+      h('h3', {}, `Animaux rencontrés (${especes.filter((sp) => met[sp]).length}/${especes.length})`),
+      h('div', { class: 'collection' }, ...especes.map((sp) => h('div', { class: `treasure ${met[sp] ? '' : 'unknown'}` }, h('span', {}, met[sp] ? SPECIES_LABEL[sp] : '???')))),
       h('h3', {}, `Pêches et insectes (${caught.length})`),
       caught.length ? h('p', { class: 'muted' }, caught.map((id) => ITEMS[id]?.name || id).join(', ')) : h('p', { class: 'muted hand' }, 'Une canne, un filet, et la collection commence.'),
     );

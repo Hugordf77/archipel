@@ -20,7 +20,6 @@
 // Faces d'un modèle posé (paramètre faces, gameplay/faces.js) : couleur ou habillage en relief d'un matériau
 // du kit, face par face ; au-delà de LOIN_MUR m, la version allégée garde les couleurs sans le relief.
 import * as THREE from 'three';
-import { arbrePoseRetire } from '../world/arbres.js';
 import { U, ORIGIN, LAYER_SHADOW } from '../core/globals.js';
 import { groundAt, addObstacles, removeObstacles, addPlanchers, removePlanchers, addMurs, removeMurs, pickGround } from '../world/navigation.js';
 import { xz, obstaclesBattant } from '../models/kit/salle.js';
@@ -189,8 +188,7 @@ export class Poses {
     }
     if (!this.poses.length) return;
     await this.registre();
-    // arbres et buissons posés à la main : gardés dans le fichier, pas montrés tant qu'ils sont retirés (world/arbres.js)
-    for (const p of this.poses) if (!arbrePoseRetire(p)) this.ajouterVue(p);
+    for (const p of this.poses) this.ajouterVue(p);
   }
 
   // identifiants retirés d'une île (rappel IslandManager.hiddenItems)

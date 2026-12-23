@@ -9,7 +9,7 @@ import { HARVEST, TOOL_NAMES, TIER_NAMES, strikeTime, rollDrops, flowerItemFor, 
 import { BIOMES } from '../world/islands/biomes.js';
 import { groundAt, waterDepth, blockedByObstacle, solCharge } from '../world/navigation.js';
 import { h, replay } from '../ui/dom.js';
-import { kindModel } from '../models/vegetation.js';
+import { aUnModele, kindModel } from '../models/vegetation.js';
 import { outilGeometry } from '../models/personnage/index.js';
 import { flotteurGeometry } from '../models/objets/flotteur-peche/index.js';
 import { MAT } from '../models/kit/materials.js';
@@ -125,7 +125,8 @@ export class Gather {
     if (sel?.plant) {
       const a = this.ahead(1.4);
       const gy = groundAt(a.x, a.z).y;
-      if (waterDepth(a.x, a.z) > 0.05 || gy < 0.9 || blockedByObstacle(a.x, a.z, 0.8)) return null;
+      // aucun jeune arbre à planter tant que les nouveaux modèles n'existent pas : la pousse reste dans le sac
+      if (!aUnModele(this.especeDePousse(a.x, a.z)) || waterDepth(a.x, a.z) > 0.05 || gy < 0.9 || blockedByObstacle(a.x, a.z, 0.8)) return null;
       return { mode: 'plant', x: a.x, z: a.z, y: gy, label: 'Planter la pousse', item: sel };
     }
     // récolte : l'élément le plus proche, de préférence devant soi
@@ -358,11 +359,15 @@ export class Gather {
 
   // ---------------------------------------------------------------------------
   // Replanter : une pousse devient un arbre en quelques minutes
+  especeDePousse(x, z) {
+    const biome = this.game.islands.entryAt(x, z)?.desc.biome;
+    return { pins: 'pin', glace: 'pin_givre', tropical: 'palmier', atoll: 'palmier', dunes: 'arbre_pompon', champignons: 'champi_geant' }[biome] || (this.rng() < 0.3 ? 'arbre_fruitier' : 'arbre_pompon');
+  }
+
   plant(t) {
     const g = this.game;
     if (!this.inv.remove('pousse', 1)) return false;
-    const biome = g.islands.entryAt(t.x, t.z)?.desc.biome;
-    const kind = { pins: 'pin', glace: 'pin_givre', tropical: 'palmier', atoll: 'palmier', dunes: 'arbre_pompon', champignons: 'champi_geant' }[biome] || (this.rng() < 0.3 ? 'arbre_fruitier' : 'arbre_pompon');
+    const kind = this.especeDePousse(t.x, t.z);
     const p = { x: t.x, z: t.z, kind, t: Date.now() };
     g.state.planted.push(p);
     this.spawnPlanted(p);
@@ -373,6 +378,8 @@ export class Gather {
   }
 
   spawnPlanted(p) {
+    // espèce sans modèle : l'arbre planté reste dans la sauvegarde, il n'est pas dessiné
+    if (!aUnModele(p.kind)) return;
     const g = this.game;
     const model = kindModel(p.kind);
     const group = new THREE.Group();

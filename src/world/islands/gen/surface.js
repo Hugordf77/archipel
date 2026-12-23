@@ -16,6 +16,7 @@ import { solEaux, niveauEaux, coupeEaux, toucheEaux } from '../../edition/eaux.j
 import { contexteMer, hauteurMerPinceau } from './mer.js';
 import { BIOME_IDS, formeZone, snowLine, laveVive } from './forme.js';
 import { BIOMES } from '../biomes.js';
+import { sansArbres } from '../../arbres.js';
 import { herbeTile, biomesTuile } from './herbe.js';
 
 export const TILE = 64;
@@ -537,7 +538,7 @@ export function buildTile(plan, surf, tx, tz) {
   const index = NV > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
   // petite végétation de la tuile
   // seulement sur une île qui décrit ses lieux (étape « bases » : ni touffes, ni fleurs, ni roseaux)
-  const small = plan.lieux ? smallVegetation(plan, surf, x0, z0, T, Hb, W, pathW, V) : { items: new Float32Array(0), ids: new Uint32Array(0) };
+  const small = plan.lieux ? sansArbres(smallVegetation(plan, surf, x0, z0, T, Hb, W, pathW, V)) : { items: new Float32Array(0), ids: new Uint32Array(0) };
   const groups = instanceGroups(small.items, colors, x0, z0, V);
   // carte d'herbe (densité, hauteur, sécheresse par sommet) : bruits propres, après le tirage
   // de la petite végétation, qu'elle ne modifie pas

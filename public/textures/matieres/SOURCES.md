@@ -15,8 +15,22 @@ de taille, enduit, chêne, ardoise, fer. Faites pour le jeu, sans photo : nœuds
 (`scripts/modeles/manoir/blender/matieres.py`), empilées par `scripts/modeles/manoir/empile.py`. Couleur et relief : même
 codage que ci-dessus, couleur lue × 2 ; creux : R = hauteur, G = occlusion.
 
+## Catalogue de matières (22/12/2026)
+
+`catalogue-couleur.jpg`, `catalogue-relief.jpg`, `catalogue-creux.jpg` : huit couches de 1024 × 1024 (de haut en bas) : roche,
+pierre de taille, enduit, chêne, ardoise, fer, mortier, verre au plomb. Faites pour le jeu, sans photo : nœuds Blender
+(`scripts/matieres/catalogue/*.py`, cuites par `scripts/matieres/matieres.sh [noms]`, empilées par `matieres.sh installer`).
+Même codage que celles du manoir ; verre : couleur vraie, masque du plomb en R de « creux », pentes × 5. Lues par les matériaux à
+l'option `catalogue`. Banc avant / après : `/matieres.html`.
+
 ## Terre des sentiers
 
 `terre-couleur.jpg` (couleur, creux assombris) et `terre-relief.jpg` (R, G : pente du relief, 128 = plat, pente vraie =
 (rg × 2 − 1) / 0,55 ; B : hauteur, de −16 à +34 mm) : 2048 × 2048 pour 2,4 m, sans raccord. Faites pour le jeu, sans photo : nœuds Blender
 (`scripts/modeles/terre/blender/terre.py`, lancé par `terre.sh`). Lues par `src/render/shaders/terre.js`.
+
+## Litière du bois de sapins
+
+`litiere-couleur-0.jpg` et `-1.jpg` (épaisse, clairsemée ; 2048 × 2048), `litiere-relief-0.jpg` et `-1.jpg` (R, G : pente du relief,
+128 = plat ; B : hauteur ; 1024 × 1024), sans raccord. Faites pour le jeu, sans photo : aiguilles, brindilles et humus modelés dans Blender
+(`scripts/modeles/sousbois/blender/jeu.py`, lancé par `sousbois.sh jeu litiere`). Lues par `src/render/shaders/litiere.js`.

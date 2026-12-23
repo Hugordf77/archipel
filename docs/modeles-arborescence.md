@@ -16,7 +16,6 @@ src/models/
     accessoires.js      collar (collier et cloche), eye, legs (sabots HOOF*)
     pieces.js           part, quad, birdParts : contrat des pièces de créature
     lieux.js            teintes des lieux (bois, pierre, mousse…), bx, seg
-    vegetal.js          segment, treeTrunk, écorce : troncs de la végétation
     fiches.js           fabriques des fiches du registre (kind, part, ile, species…)
     tables.js           relais : lieux.js et vegetation.js s'y inscrivent, l'assemblage seul les y lit
     assemble.js, materials.js, palette.js, shapes.js
@@ -42,9 +41,7 @@ Les dossiers de catégorie reprennent les identifiants du registre : `arbres`, `
 modèle doté de son propre constructeur ou d'une planche). **Famille** : un dossier pour une série
 d'objets proches (index.js exporte alors une liste de fiches ; physique.js est indexé par type).
 
-Deux anciens chemins restent, réduits à une ligne de réexport, parce que des fichiers d'un autre outil
-(non modifiables ici) les importent encore : `boats/bateaux.js` (lu par `src/app/Game.js`) et
-`animals/albatros.js` (lu par `src/entities/aigle/Aigle.js`, le temps du chargement).
+Un ancien chemin reste, réduit à une ligne de réexport : `boats/bateaux.js` (lu par `src/app/Game.js`).
 
 ## Contrat d'un dossier
 
@@ -74,6 +71,9 @@ Deux anciens chemins restent, réduits à une ligne de réexport, parce que des 
   (`npm run modeles:releve`).
 
 ## Correspondance
+
+> **23/12/2026** : 207 modèles ont été retirés (`docs/menage-catalogue/README.md`). Les tableaux ci-dessous décrivent l'état d'avant ; un dossier
+> absent de `src/models/` se retrouve dans git au commit `0df472a`.
 
 Anciens fichiers : `animals/especes.js` (23 espèces et aides), `animals/ileDepart.js`, `animals/hibou.js`,
 `animals/albatros.js`, `vegetation/especes.js` (`BUILDERS`), `structures/lieux.js` (`switch` et `MICRO`),

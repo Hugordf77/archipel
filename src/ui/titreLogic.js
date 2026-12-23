@@ -6,7 +6,7 @@ import { createDefaultState } from '../core/state.js';
 // Menu. Étapes : intro (le titre apparaît) → attente (« Appuyez sur une touche ») → menu ; confirmer
 // (nouvelle partie alors qu'une partie existe) ; options (panneau des réglages ouvert) ; depart.
 export const LIBELLES = {
-  continuer: 'Continuer',
+  continuer: 'Continuer l’aventure',
   nouvelle: 'Nouvelle partie',
   options: 'Options',
   recommencer: 'Tout effacer et recommencer',

@@ -15,7 +15,7 @@
 // raccorde sans joint. De près (lod 'relief'), les styles en relief font de chaque pierre un bloc
 // chanfreiné, joints en creux (bloc, decaler).
 
-import { hash, decouper, decaler } from '../../models/ouvrages/murs/polygones.js';
+import { hash, decouper, decaler } from '../../models/kit/murs/polygones.js';
 
 export { hash, decouper, decaler };
 

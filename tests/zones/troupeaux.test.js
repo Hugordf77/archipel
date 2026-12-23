@@ -1,6 +1,6 @@
 // Troupeaux du monde ouvert (desc.faune de la Grande Île, src/world/archipel.js ; gen/spawns.js,
-// poserTroupeaux) : moutons ANI-001 sur le haut du Plateau venté, vaches ANI-003 sur la Côte aux
-// villages et au bord du Lac céleste, cochons ANI-029 près du départ. Vrai plan (buildPlan), vraies sections (cropPlan) : chaque
+// poserTroupeaux) : moutons ANI-001 sur le haut du Plateau venté, vaches ANI-003 et cochons
+// ANI-029 dans les prés, du départ au Lac céleste (13 troupeaux de plus le 23/12/2026). Vrai plan (buildPlan), vraies sections (cropPlan) : chaque
 // troupeau est sur un pré (prairie ou fleurs, pente douce, hors de l'eau), sans arbre ni obstacle dans
 // son rayon d'errance, loin des lieux et de la corniche, dans une seule section ; le reste du plan ne
 // bouge pas.
@@ -52,13 +52,14 @@ const hash = (arr) => {
 };
 
 describe('troupeaux de vaches, de moutons et de cochons dans le monde ouvert', () => {
-  it('pose deux troupeaux de moutons, trois de vaches et un de cochons, robes mêlées, sans rien tirer', () => {
+  it('pose deux troupeaux de moutons, dix de vaches et sept de cochons, robes mêlées, sans rien tirer', () => {
     expect(P.spawners).toEqual(poserTroupeaux(d));
-    expect(P.spawners.map((t) => t.sp)).toEqual(['mouton', 'mouton', 'vache', 'vache', 'vache', 'cochon']);
+    const troupeaux = (sp) => P.spawners.filter((t) => t.sp === sp).length;
+    expect([troupeaux('mouton'), troupeaux('vache'), troupeaux('cochon')]).toEqual([2, 10, 7]);
     const betes = (sp) => P.spawners.filter((t) => t.sp === sp).reduce((a, t) => a + t.count, 0);
     expect(betes('mouton')).toBe(11);
-    expect(betes('vache')).toBe(10);
-    expect(betes('cochon')).toBe(5);
+    expect(betes('vache')).toBe(42);
+    expect(betes('cochon')).toBe(34);
     for (const t of P.spawners) {
       // le modèle du catalogue existe, avec ses robes ; une robe par bête, au moins deux robes par troupeau
       const def = SPECIES[t.sp];
@@ -79,7 +80,7 @@ describe('troupeaux de vaches, de moutons et de cochons dans le monde ouvert', (
       if (t.sp === 'mouton') {
         expect(zoneDe(t), nom).toBe('plateau-vente');
         // (jusqu'au 20/12/2026 : sur le haut du plateau, au-dessus de 50 m ; butte aplanie depuis)
-      } else expect(['cote-aux-villages', 'lac-celeste'], nom).toContain(zoneDe(t));
+      } else expect(['cote-aux-villages', 'lac-celeste', 'plateau-vente', 'foret-des-souvenirs'], nom).toContain(zoneDe(t));
       for (const [x, z] of disque(t)) {
         const k = cell(x, z);
         expect(PRE.has(P.Z[k]), `${nom} : zone ${P.Z[k]} en (${x.toFixed(0)}, ${z.toFixed(0)})`).toBe(true);

@@ -75,21 +75,21 @@ uniform sampler2D tSrc;
 uniform vec2 uDir;
 varying vec2 vUv;
 void main() {
-  vec2 c = texture2D(tSrc, vUv).rg;
-  float s = c.r * 0.28;
+  vec3 c = texture2D(tSrc, vUv).rgb; // r : à lisser, g : profondeur, b : à lisser aussi (brume du bois, 0 ailleurs)
+  vec2 s = c.rb * 0.28;
   float p = 0.28;
   // tolérance large : sur un sol vu en biais, la profondeur change d'un texel à l'autre (joints en pointillés)
   float tol = 1.0 / (0.06 + c.g * 0.028);
   for (int i = 1; i <= 3; i++) {
     float w0 = i == 1 ? 0.22 : i == 2 ? 0.11 : 0.05;
     for (int k = -1; k <= 1; k += 2) {
-      vec2 q = texture2D(tSrc, vUv + uDir * float(i * k)).rg;
+      vec3 q = texture2D(tSrc, vUv + uDir * float(i * k)).rgb;
       float w = w0 * max(0.0, 1.0 - abs(q.g - c.g) * tol);
-      s += q.r * w;
+      s += q.rb * w;
       p += w;
     }
   }
-  gl_FragColor = vec4(s / p, c.g, 0.0, 1.0);
+  gl_FragColor = vec4(s.x / p, c.g, s.y / p, 1.0);
 }
 `;
 

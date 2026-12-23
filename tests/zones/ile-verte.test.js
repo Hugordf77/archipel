@@ -536,7 +536,8 @@ describe('L’Île Verte : collecte et ressources (C04)', () => {
         const def = HARVEST[kind];
         expect(def, kind).toBeTruthy();
         expect(def.tool, kind).toBe('hache');
-        expect(def.tier, kind).toBe(1); // la hache en bois suffit
+        // la hache en bois suffit, sauf aux pins givrés de la limite des neiges
+        expect(def.tier, kind).toBe(kind === 'pin_givre' ? 2 : 1);
         expect(def.drops.some(([id, min, , pr = 1]) => id === 'bois' && min >= 1 && pr === 1), kind).toBe(true);
       }
     }

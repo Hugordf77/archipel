@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { KINDS, STRIDE } from '../src/world/islands/gen/kinds.js';
-import { CHENES, CHENES_CLAIRIERE, ESPECES_ARBRES, ESPECES_BUISSONS, sansArbres, arbrePoseRetire } from '../src/world/arbres.js';
+import { KINDS, STRIDE, SANS_MODELE } from '../src/world/islands/gen/kinds.js';
+import { CHENES, CHENES_CLAIRIERE, sansArbres } from '../src/world/arbres.js';
 import { Chenes, NIVEAUX, HAUTEUR, RAYON, cartesFeuilles, niveauPour } from '../src/world/chenes/Chenes.js';
 import { Ronde } from '../src/entities/golem/marche.js';
 import { DEPART, GOLEM, VILLE, RONDE_GOLEM } from '../src/world/depart.js';
@@ -12,7 +12,7 @@ const b = fs.readFileSync('public/modeles/chene.glb');
 const json = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
 const prim = (nom) => json.meshes[json.nodes.find((n) => n.name === nom).mesh].primitives[0];
 
-describe('anciens arbres et buissons retirés', () => {
+describe('espèces sans modèle (ménage du 23/12/2026)', () => {
   const vegetation = () => {
     const items = new Float32Array(KINDS.length * STRIDE);
     KINDS.forEach((_, i) => items.set([i, i * 10, 1, 2, 0, 1, 0], i * STRIDE));
@@ -24,18 +24,8 @@ describe('anciens arbres et buissons retirés', () => {
     const noms = [...v.ids].map((id) => KINDS[id - 100]);
     expect(v.items.length).toBe(noms.length * STRIDE);
     noms.forEach((n, j) => expect(KINDS[v.items[j * STRIDE]]).toBe(n));
-    for (const n of [...ESPECES_ARBRES, ...ESPECES_BUISSONS]) expect(noms).not.toContain(n);
-    for (const n of ['rocher', 'cactus', 'champi_geant', 'bois_mort', 'fougere']) expect(noms).toContain(n);
-  });
-
-  it('rend tout quand les deux interrupteurs sont remis', () => {
-    const v = vegetation();
-    expect(sansArbres(v, true, true).items).toBe(v.items);
-    expect(sansArbres(v, true, false).ids.length).toBe(KINDS.length - ESPECES_BUISSONS.size);
-    expect(arbrePoseRetire({ modele: 'ARB-001' })).toBe(true);
-    expect(arbrePoseRetire({ modele: 'PLA-001' })).toBe(true);
-    expect(arbrePoseRetire({ modele: 'PLA-018' })).toBe(false);
-    expect(arbrePoseRetire({ modele: 'ARB-001' }, true)).toBe(false);
+    for (const n of Object.keys(SANS_MODELE)) expect(noms).not.toContain(n);
+    expect([...noms].sort()).toEqual(['herbe', 'rocher', 'rocher_mousse']);
   });
 });
 

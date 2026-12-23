@@ -233,6 +233,21 @@ export class Player {
     this.character.bounce(0.8);
   }
 
+  // écran-titre : assis contre un arbre, les pieds en { x, z } (locomotion/adosse.js), puis debout au même endroit
+  adosser({ x, z, cap }) {
+    this.place(x, z, cap);
+    this.sitAt({ x, y: this.pos.y, z, facing: cap, pose: 'adosse' });
+    this.sync();
+  }
+
+  relever() {
+    if (this.mode !== 'seated') return;
+    this.mode = 'free';
+    this.seat = null;
+    this._resync = true;
+    this.character.setPose('idle');
+  }
+
   playAction(pose, duration, onEnd) {
     this.mode = 'action';
     this.action = { pose, t: 0, duration, onEnd };

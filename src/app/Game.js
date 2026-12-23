@@ -13,7 +13,6 @@ import { IlesCelestes } from '../world/ciel/IlesCelestes.js';
 import { IlesPosees } from '../world/ciel/IlesPosees.js';
 import { POI_LABELS } from '../world/islands/gen/pois.js';
 import { mulberry32 } from '../core/random.js';
-import { MarineManager } from '../world/marine.js';
 import { Sailing } from '../entities/Sailing.js';
 import { AirRide } from '../entities/AirRide.js';
 import { BOATS } from '../models/boats/bateaux.js';
@@ -34,8 +33,13 @@ import { affronte } from '../audio/musique.js';
 import { REVERS } from '../entities/golem/revers.js';
 import { VoixEnfant } from '../gameplay/VoixEnfant.js';
 import { Chenes } from '../world/chenes/Chenes.js';
+import { Sapins } from '../world/sapins/Sapins.js';
+import { SousBois } from '../world/sapins/SousBois.js';
+import { AirBois, boisAutour } from '../world/sapins/airBois.js';
+import { Aiguilles } from '../world/sapins/Aiguilles.js';
+import { chuteVue } from '../world/sapins/chute.js';
 import { COUCHE } from '../world/edition/terrain.js';
-import { CHENES } from '../world/arbres.js';
+import { CHENES, SAPINS } from '../world/arbres.js';
 import { Interactions } from '../gameplay/Interactions.js';
 import { Collectibles, KINDS } from '../gameplay/collectibles.js';
 import { Inventory } from '../gameplay/Inventory.js';
@@ -182,14 +186,6 @@ export class Game {
     // mobilier du départ (échoppe, hibou, miroir, banc) et port du bateau : posés quand leur île est chargée
     this.placeDepart = new PlaceDepart({ world: this.world, surVille: (r) => this.installerVille(r), surPort: (r) => this.installerPort(r) });
     this.collectibles = new Collectibles(this.scene, this.interactions, (item) => this.pickUp(item));
-    // Éléments marins : positions fixes de l'archipel, séparés du maillage des îles
-    this.state.marine ||= { taken: [] };
-    this.marine = new MarineManager({
-      root: this.world.root,
-      interactions: this.interactions,
-      taken: this.state.marine.taken,
-      onCollect: (item) => this.collectMarine(item),
-    });
 
     // --- interface ---
     this.ui = new UI(this.uiRoot, this);
@@ -227,6 +223,11 @@ export class Game {
     // vieux chênes (scripts/modeles/chene/blender), seuls arbres de la carte (world/arbres.js)
     this.chenes = new Chenes({ root: this.world.root, arbres: CHENES });
     this.chenes.semerZone(COUCHE); // terres nouvelles de l'Atelier du monde
+    // grands sapins (scripts/modeles/sapin/blender), au pied de la Grande Chaîne ; le relief retouché les repose avec les chênes
+    this.sapins = new Sapins({ root: this.world.root, arbres: SAPINS });
+    this.sousBois = new SousBois({ root: this.world.root, pousseurs: this.islands.herbe?.shared?.uPushers });
+    this.airBois = new AirBois(); // brume, rayons et sons du bois
+    this.chenes.compagnons = [this.sapins, this.sousBois, this.airBois];
     this.fade = h('div', { class: 'paper-fade' });
     document.body.append(this.fade);
     // rouge des dégâts : bords de l'écran (blessure)
@@ -254,6 +255,7 @@ export class Game {
     this.chaleurVolcan = new ChaleurVolcan({ scene: this.overlayScene, root: this.world.root });
     // poussière dorée et lucioles (par-dessus la peinture, cachées par le décor)
     this.particules = new Particules(this.overlayScene);
+    this.aiguilles = new Aiguilles(this.overlayScene);
     // sauterelles, volées de passereaux et moucherons des prés, qui réagissent au joueur
     this.petiteFaune = new PetiteFaune({ racine: this.world.root, calque: this.overlayScene, herbe: this.islands.herbe, audio: this.audio });
     // tornade noire à éclairs rouges (prototype, décor seul) : retirée le 20/12/2026 à la demande de l'utilisateur
@@ -309,7 +311,7 @@ export class Game {
     window.addEventListener('pagehide', () => this.saveNow());
     this.resize();
 
-    // écran-titre (Titre.js), sur fond noir ; la partie commence depuis son menu. ?titre=0, ou le rechargement d'une
+    // écran-titre (Titre.js) : l'enfant adossé à un chêne ; la partie commence depuis son menu. ?titre=0, ou le rechargement d'une
     // nouvelle partie, le passe.
     if (!titreAPasser()) this.titre = new Titre(this, { sauvegarde: this.saveExiste });
     this.titre?.preparer();
@@ -437,7 +439,9 @@ export class Game {
     // chargé à part, comme le cheval : sans le fichier, le jeu tourne sans lui
     this.golem.poser(GOLEM).suivre(RONDE_GOLEM);
     this.golem.charger().catch((e) => console.warn('[golem]', e));
-    this.chenes.charger().catch((e) => console.warn('[chenes]', e));
+    this.chenes.pret = this.chenes.charger().catch((e) => console.warn('[chenes]', e));
+    this.sapins.charger().catch((e) => console.warn('[sapins]', e));
+    this.sousBois.charger().catch((e) => console.warn('[sous-bois]', e));
   }
 
   // Cheval d'essai : dans le pré au sud du départ ; chargé à part, le jeu tourne sans lui si le fichier manque
@@ -478,11 +482,9 @@ export class Game {
       this.pauseFrame?.(dt);
       return;
     }
-    // écran-titre : la partie n'avance pas et rien n'est dessiné
-    if (this.titre?.actif) {
-      this.titre.frame(dt);
-      return;
-    }
+    // écran-titre : fond noir, rien à dessiner ; puis le monde tourne derrière le menu, sans que la partie avance
+    if (this.titre?.actif && !this.titre.frame(dt)) return;
+    const titre = !!this.titre?.actif;
     // carte 3D ouverte : le monde est en pause, la carte a sa caméra et son image (carte3d/Carte3D.js)
     if (this.carte3d?.actif) {
       this.pad.poll(dt);
@@ -494,16 +496,16 @@ export class Game {
     // joueur (mi-clos après 23 h)
     const hour = this.world.dayCycle.hour;
     this.character.sleepy = hour >= 23 || hour < 5;
-    this.pad.poll(dt);
+    if (!titre) this.pad.poll(dt);
     this.sailing.update(dt, this.input);
-    const intent = this.buildIntent();
+    const intent = titre ? null : this.buildIntent();
     // mode Création : vol libre à la place de la locomotion (ni gravité, ni dégâts, ni endurance)
     if (this.creation?.actif) this.creation.voler(dt);
     else if (this.airRide.riding) this.airRide.update(dt, this.input);
     else this.player.update(dt, intent);
     this.airRide.preparer(dt);
     this.consumeLocoEvents();
-    this.combat.update(dt);
+    if (!titre) this.combat.update(dt);
     this.locoFx?.update(dt);
     if (this.aPoser) this.poserJoueur();
     this.updateGrass(dt);
@@ -515,11 +517,11 @@ export class Game {
     // (sur un mur, elle reste de trois quarts derrière lui)
     const onTrunk = !this.airRide.riding && this.player.climbing;
     this.rig.climbFollow(onTrunk, L.climbTheta, L.state === 'CLIMB_TOP');
-    if (!this.creation?.actif) this.gather?.update(dt);
+    if (!titre && !this.creation?.actif) this.gather?.update(dt);
     this.islands.fauna?.update(dt, this.player);
     this.habitants?.update(dt, this.player);
     this.cheval?.update(dt, this.player);
-    this.golem?.update(this.player.pos, dt, this.touchable());
+    if (!titre) this.golem?.update(this.player.pos, dt, this.touchable());
     if (this.golem?.evenements.length) {
       for (const e of this.golem.evenements.splice(0)) {
         if (e.type === 'arme') this.golemArme = true; // musique (updateAudio)
@@ -535,10 +537,17 @@ export class Game {
       }
     }
     this.chenes?.update(this.player.pos, dt, this.camera);
+    this.sapins?.update(this.player.pos, dt, this.camera);
+    this.sousBois?.update(this.player.pos, this.camera);
+    this.bois = boisAutour(this.player.pos.x, this.player.pos.z);
+    this.pipeline.bois += (this.bois - this.pipeline.bois) * Math.min(1, dt * 1.5); // l'œil s'habitue
+    this.airBois.update(this.player.pos, this.world.dayCycle.hour, this.weather.rain);
     this.petiteFaune?.update(dt, this.player, this.camera, { pluie: this.weather.rain, aPied: !this.airRide.riding && !this.sailing.aboard && !this.creation?.actif });
     if (this.player.swimming && !this.creation?.actif) this.swimCurrent(dt);
-    this.vie?.update(dt);
-    this.voixEnfant.update(dt);
+    if (!titre) {
+      this.vie?.update(dt);
+      this.voixEnfant.update(dt);
+    }
 
     // caméra
     if (this.rig.mode === 'follow') {
@@ -567,13 +576,9 @@ export class Game {
     // archipel
     this.islands.update(dt, P.x, P.z);
     this.herbeLoin.update(this.islands.entries, P.x, P.z);
-    this.marine?.update(dt, P.x, P.z, {
-      wind: this.sailing.wind?.strength || 0,
-      storm: !!this.weather.storm,
-    });
     this.world.followOcean(lf.x, lf.z);
     this.placeDepart.update(P.x, P.z);
-    if (this.lastPos) {
+    if (this.lastPos && !titre) {
       const step = Math.hypot(P.x - this.lastPos.x, P.z - this.lastPos.z);
       if (step < 30) this.state.explorer.distance += step;
     }
@@ -585,7 +590,7 @@ export class Game {
     this.world.update(dt, this.camera);
     this.updateAudio(dt);
     this.owl?.update(dt, this.player.pos);
-    if (!this.creation?.actif) this.collectibles.update(dt);
+    if (!titre && !this.creation?.actif) this.collectibles.update(dt);
     this.decor.update(dt, this.input.pointer, this.camera);
     this.poses?.update(dt);
     this.chemins?.update(dt, this.player.pos);
@@ -596,13 +601,13 @@ export class Game {
     this.updateHooks?.forEach((fn) => fn(dt));
 
     // invite d'interaction et étiquettes du monde
-    this.updatePrompt();
+    if (!titre) this.updatePrompt();
     this.updateOwlBubble();
     // noms des habitants au-dessus de leur tête, bulle de la conversation
     this.habitants?.etiquettes(this.camera, this.ui, { masquer: this.ui.panelOpen || !!this.titre?.actif });
-    this.updateNavHud(dt);
+    if (!titre) this.updateNavHud(dt);
     // masquée (réglage), la mini-carte n'est pas redessinée
-    if (this.ui.minicarte) this.ui.minimap.update(dt);
+    if (this.ui.minicarte && !titre) this.ui.minimap.update(dt);
 
     // HUD
     this.hudTimer = (this.hudTimer || 0) - dt;
@@ -614,6 +619,7 @@ export class Game {
 
     // rendu
     this.particules?.update(this.pipeline, this.camera, this.pipeline.settings.particules ?? 1);
+    this.aiguilles.update(this.pipeline, this.bois > 0);
     this.petiteFaune?.avantRendu(this.pipeline, this.camera);
     this.tornade?.update(dt, this.camera);
     this.chateau?.update(this.islands);
@@ -622,7 +628,8 @@ export class Game {
     this.chaleurVolcan?.update(dt, this.camera, this.renderer, this.pipeline.sceneRT?.depthTexture);
     this.pipeline.render(this.world.scene, this.camera, this.overlayScene);
 
-    // sauvegarde différée
+    // sauvegarde différée (au titre, la position de la partie reste celle d'avant)
+    if (titre) return;
     // jamais une position sur un tronc : Player donne alors le pied de l'arbre
     const sp = this.player.savePosition ? this.player.savePosition(this._savePos ||= { x: 0, z: 0 }) : this.player.pos;
     st.player.x = sp.x;
@@ -997,6 +1004,8 @@ export class Game {
       const alt = P.y - groundAt(P.x, P.z).y;
       if (alt < 10) add(P.x, P.z, 3.5, 1 - alt / 10);
     } else if (!this.sailing.aboard) add(P.x, P.z, 1.0, 1);
+    // écran-titre : le pré se couche aussi entre l'enfant assis et la caméra, qui le cachait
+    this.titre?.coucher(add);
     const near = (this._nearAnimals ||= []);
     near.length = 0;
     for (const an of this.islands.fauna?.animals || []) {
@@ -1169,18 +1178,6 @@ export class Game {
         this.audio?.pop(1.4);
       }, 380);
     }
-    this.markDirty();
-  }
-
-  collectMarine(item) {
-    const rewards = { bouteille: 3, caisse: 5, bouee: 1 };
-    const value = rewards[item.type] || 1;
-    this.state.marine ||= { taken: [] };
-    this.state.marine.taken = this.marine.serializeTaken();
-    this.addShells(value, 'marin');
-    const label = item.type === 'bouteille' ? 'une bouteille échouée' : item.type === 'caisse' ? 'une caisse flottante' : 'une bouée';
-    this.ui.toast(`Tu as trouvé ${label} (+${value} coquillages).`, { icon: 'sparkle' });
-    this.audio?.splash?.(0.45);
     this.markDirty();
   }
 
@@ -1632,6 +1629,8 @@ export class Game {
       night: U.uNight.value,
       rain: this.weather.rain,
       wind: p.y > 2.5 ? 1 : 0.45,
+      bois: this.bois,
+      cascade: chuteVue(p, this.camera),
     });
   }
 

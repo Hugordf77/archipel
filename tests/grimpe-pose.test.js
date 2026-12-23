@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { installCanvasStub } from './helpers/canvas.js';
+import { PALMIER } from './fixtures/palmier.js';
 
 installCanvasStub();
 
@@ -24,13 +25,12 @@ beforeAll(async () => {
   P = await import('../src/entities/locomotion/pose.js');
   ({ B } = await import('../src/models/personnage/commun.js'));
   ({ HAND_RADIUS } = await import('../src/entities/locomotion/rig.js'));
-  const { GRIMPE } = await import('../src/models/physique.gen.js');
   // polylignes monde : modèle posé, tourné, à l'échelle (île) ; stipe court très penché
   const monde = (def, x, y, z, rot, sc) => def.tronc.map(([px, py, pz, r]) => [
     x + (px * Math.cos(rot) + pz * Math.sin(rot)) * sc, y + py * sc, z + (-px * Math.sin(rot) + pz * Math.cos(rot)) * sc, r * sc,
   ]);
   TRONCS = {
-    ile: monde(GRIMPE.palmier, 2, 0.5, -3, 0.7, 1.1),
+    ile: monde(PALMIER, 2, 0.5, -3, 0.7, 1.1),
     penche: monde(PENCHE, -20, 0.3, 11, 2.2, 1),
   };
 });
@@ -309,14 +309,13 @@ describe('grimpe aux arbres : pose sur le tronc', () => {
   it('avec le vrai moteur (Player) : accroche, montée, tour, poirier, redescente, saut arrière — continu à 240 Hz, mains sur l’écorce', async () => {
     const { Player } = await import('../src/entities/Player.js');
     const nav = await import('../src/world/navigation.js');
-    const { GRIMPE } = await import('../src/models/physique.gen.js');
-    const X0 = 300;
+      const X0 = 300;
     const Z0 = 300;
     const SOL = 5;
     nav.setObstacles([]);
     nav.setGroundProvider(() => SOL);
     const sc = 1.1;
-    nav.addObstacle({ x: X0, z: Z0, r: 0.4 * sc, low: false, grimpe: { kind: 'palmier', x: X0, y: SOL - 0.04, z: Z0, rot: 0.8, sc, def: GRIMPE.palmier } });
+    nav.addObstacle({ x: X0, z: Z0, r: 0.4 * sc, low: false, grimpe: { kind: 'palmier', x: X0, y: SOL - 0.04, z: Z0, rot: 0.8, sc, def: PALMIER } });
     const c = new Character();
     const p = new Player(c);
     p.place(X0, Z0 - 3.6, 0);

@@ -20,7 +20,6 @@ import { GRIMPE } from '../../models/physique.gen.js';
 import { HerbeSystem } from '../../render/herbe/HerbeSystem.js';
 import { FleursLoin } from '../../render/herbe/fleursLoin.js';
 import { partModel, rotY, recolorPart } from '../../models/lieux.js';
-import { NavireVolant } from '../plateau/NavireVolant.js';
 import { FlotteFleuve } from '../fleuve/FlotteFleuve.js';
 import { FLOTTE } from '../fleuve/navires.js';
 import { Dirigeables } from '../ciel/Dirigeables.js';
@@ -273,10 +272,8 @@ export class IslandManager {
     // silhouettes d'ombre des couronnes : 20 triangles (80 en détail 1), 30 000 par île proche dans les ombres
     this.proxyGeo = new THREE.IcosahedronGeometry(1, 0);
     this.anims = []; // ailes de moulin, roues à aubes
-    // le Navire-forteresse qui vole autour du Plateau venté (décor), et l'essai du 22/12/2026 qui le remplace : des navires
-    // simples à flot sur le fleuve (réglages et retour en arrière : fleuve/navires.js)
-    this.navire = FLOTTE.navireVolant ? new NavireVolant({ root, material: this.mats.struct }) : null;
-    this.flotte = FLOTTE.active ? new FlotteFleuve({ root, material: this.mats.struct }) : null;
+    // les navires médiévaux du fleuve (réglages : fleuve/navires.js)
+    this.flotte = FLOTTE.active ? new FlotteFleuve({ root }) : null;
     // les dirigeables qui croisent vers 400 m au-dessus de l'archipel (décor)
     this.dirigeables = new Dirigeables({ root, material: this.mats.struct });
 
@@ -337,7 +334,6 @@ export class IslandManager {
       if (!a.obj.parent?.visible) continue;
       a.obj.rotation[a.axis] += dt * a.speed * (a.wind ? 0.4 + wind * 0.7 : 1);
     }
-    this.navire?.update(dt, px, pz, wind);
     this.flotte?.update(dt, px, pz);
     this.dirigeables.update(dt, px, pz);
     const fm = performance.now() - t0;
@@ -2048,7 +2044,7 @@ export class IslandManager {
     let attendu = 0;
     this.player.x = px;
     this.player.z = pz;
-    // préchauffage pendant l'écran de chargement : modèles de végétation et maisons, construits une fois
+    // préchauffage pendant l'écran de chargement : modèles de végétation et lieux, construits une fois
     for (const kind of KINDS) {
       try {
         kindModel(kind);
@@ -2056,8 +2052,7 @@ export class IslandManager {
         /* espèce sans modèle */
       }
     }
-    for (let v = 0; v < 3; v++) for (const merchant of [false, true]) partGeometries({ t: 'maison', v, merchant });
-    for (const t of ['moulin', 'feu_camp', 'cairn', 'ruines', 'cabane', 'epave', 'barque_echouee', 'phare', 'ruche', 'banc_vue', 'tonneaux', 'panneau', 'potager', 'etal', 'totem', 'puits', 'arbre_geant', 'tour_guet', 'temple', 'arche']) {
+    for (const t of ['moulin', 'ruines']) {
       try {
         partGeometries({ t, x: 0, z: 0, y: 0, rot: 0 });
       } catch {
