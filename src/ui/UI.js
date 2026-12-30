@@ -2,6 +2,7 @@ import { h, replay } from './dom.js';
 import { ICON } from './icons.js';
 import { MiniMap } from './minimap.js';
 import { Coeurs } from './coeurs.js';
+import { BarreEnnemi } from './barreEnnemi.js';
 import { SousTitre } from './sousTitre.js';
 
 // Interface « objets physiques » : panneaux de bois, feuilles de papier, tampons.
@@ -46,6 +47,7 @@ export class UI {
     this.minimap = new MiniMap(game);
     // jauge de vie en cœurs : seul élément permanent de l'interface épurée (voir setHud)
     this.coeurs = new Coeurs();
+    this.ennemi = new BarreEnnemi();
     this.sousTitre = new SousTitre();
 
     this.toasts = h('div', { class: 'toasts' });
@@ -58,7 +60,7 @@ export class UI {
       if (e.target === this.panelHost && this.panel?.dismissable !== false) this.closePanel();
     });
     root.append(this.bubbleLayer, this.floatLayer, this.prompt, this.topLeft, this.topRight, this.compass, this.sailHud, this.minimap.el, this.bottom,
-      this.bottomRight, this.coeurs.el, this.sousTitre.el, this.toasts, this.zoneTitle, this.panelHost);
+      this.bottomRight, this.coeurs.el, this.ennemi.el, this.sousTitre.el, this.toasts, this.zoneTitle, this.panelHost);
   }
 
   // ---------------------------------------------------------------------------

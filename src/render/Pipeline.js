@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, HEURE, LAYER_SHADOW, CHAR_ID } from '../core/globals.js';
+import { U, HEURE, LAYER_SHADOW, CHAR_ID, ORIGIN } from '../core/globals.js';
 import { Adaptation } from './adaptation.js';
 import { ordreOpaque } from './ordre.js';
 import { majMatrices } from './matrices.js';
@@ -438,6 +438,8 @@ export class Pipeline {
     this.air = null;
     Object.assign(this.compPass.u, { tAir: { value: null }, uAir: { value: 0 } });
     this.compReelPass = new FSPass(COMPOSITE_REEL_FRAG, {
+      uTourneVue: { value: new THREE.Matrix3() },
+      uCinetique: { value: new THREE.Vector4() },
       tAir: this.compPass.u.tAir,
       uAir: this.compPass.u.uAir,
       tScene: { value: null },
@@ -465,6 +467,10 @@ export class Pipeline {
       uFlou: { value: 0 },
       uFlouPlage: { value: new THREE.Vector2(...VUE.flou) },
       uFlouTexel: { value: new THREE.Vector2() },
+      uNet: { value: new THREE.Vector4() },
+      uNet2: { value: new THREE.Vector4() },
+      uNord: { value: new THREE.Vector4(0, 0, 0, -1) },
+      uVueTan: { value: new THREE.Vector2(1, 1) },
       tVolume: { value: null },
       tRebond: { value: null },
       uQuart: { value: new THREE.Vector2() },
@@ -498,6 +504,7 @@ export class Pipeline {
     }, { N_VOL: 12 });
     this.rebondPass = new FSPass(REBOND_FRAG, { ...vue, tScene: { value: null }, tNormal: { value: null }, uRayonR: { value: 5 } }, { N_REB: 8 });
     this.rebondFlouPass = new FSPass(REBOND_FLOU_FRAG, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.netVue = new THREE.Vector3();
     this.flouPrePass = new FSPass(FLOU_PRE_FRAG, {
       tSrc: { value: null },
       tDepth: { value: null },
@@ -869,10 +876,25 @@ export class Pipeline {
 
   // flou du lointain (shaders/flouLointain.js) : la scène lointaine à la demi-résolution, puis au quart ; la
   // composition les lit. Après rendreOcclusion, qui pose la profondeur et les plans de la caméra
-  rendreFlou(r) {
+  rendreFlou(r, camera) {
     const cr = this.compReelPass.u;
     cr.uFlou.value = Math.max(0, Math.min(1, this.settings.flou ?? 1));
     if (!cr.uFlou.value) return;
+    // château du Sommet et sa montagne : gardés nets (U.uRepere, dans le repère de la caméra)
+    const { x, y, z, w } = U.uRepere.value;
+    const c = this.netVue.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+    cr.uNet.value.set(c.x, c.y, c.z, w);
+    // et la capitale céleste (U.uRepere2)
+    const r2 = U.uRepere2.value;
+    c.set(r2.x, r2.y, r2.z).applyMatrix4(camera.matrixWorldInverse);
+    cr.uNet2.value.set(c.x, c.y, c.z, r2.w);
+    // au nord-est, derrière le volcan, seules les îles de l'archipel : nettes elles aussi ((x - z) / √2 > 4 300 m, coordonnées absolues)
+    const vn = camera.matrixWorldInverse.elements;
+    const cw = camera.matrixWorld.elements;
+    const k = Math.SQRT1_2;
+    cr.uNord.value.set(k * (vn[0] - vn[8]), k * (vn[1] - vn[9]), k * (vn[2] - vn[10]), k * (cw[12] + ORIGIN.x - cw[14] - ORIGIN.z) - 4300);
+    const e = camera.projectionMatrix.elements;
+    cr.uVueTan.value.set(1 / e[0], 1 / e[5]);
     const p = this.flouPrePass;
     p.u.tSrc.value = this.sceneRT.textures[0];
     p.u.tDepth.value = this.sceneRT.depthTexture;
@@ -885,6 +907,20 @@ export class Pipeline {
     cr.uFlouTexel.value.copy(b.u.uTexel.value);
     cr.tFlou1.value = this.flouRT.texture;
     cr.tFlou2.value = this.flouRT2.texture;
+  }
+
+  // (secousse, 0 à 1 : part gardée pendant que l'image tremble, sinon tout devient illisible : Game.majBuffle)
+  // flou cinétique quand la caméra tourne (réglage settings.cinetique : 0 = coupé, sinon force) ; un saut de vue n'en fait pas
+  flouCinetique(camera) {
+    const c = (this._cin ||= { q: camera.quaternion.clone(), m: new THREE.Matrix4(), d: new THREE.Quaternion() });
+    const u = this.compReelPass.u;
+    const angle = c.q.angleTo(camera.quaternion);
+    c.d.copy(c.q).invert().multiply(camera.quaternion);
+    u.uTourneVue.value.setFromMatrix4(c.m.makeRotationFromQuaternion(c.d));
+    c.q.copy(camera.quaternion);
+    const e = camera.projectionMatrix.elements;
+    const force = angle > 0.0005 && angle < 0.5 ? 0.35 * (this.settings.cinetique ?? 1) * (this.secousse ?? 1) : 0;
+    u.uCinetique.value.set(1 / e[0], 1 / e[5], force, camera.position.distanceTo(U.uPlayerPos.value) + 1);
   }
 
   // air remué par la lame : le ruban de la traînée, en décalage (rouge, vert : −1 à 1, nul à 128)
@@ -980,7 +1016,8 @@ export class Pipeline {
       cr.tHalo.value = cr.uHalo.value > 0 ? this.rendreHalo(r) : null;
       this.rendreOcclusion(r, camera);
       this.rendreLumiere(r, camera, astre);
-      this.rendreFlou(r);
+      this.rendreFlou(r, camera);
+      this.flouCinetique(camera);
       if (this.lisse) {
         const tx = 1 / this.W;
         const ty = 1 / this.H;

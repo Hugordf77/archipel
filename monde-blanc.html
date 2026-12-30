@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="only light" />
+    <title>Aurelia : monde blanc, structure du bar</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; font: 15px/1.5 system-ui, sans-serif; color: #3c4248; }
+      canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s ease; touch-action: none; }
+      body.pret canvas { opacity: 1; }
+      #attente { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity 0.4s ease; pointer-events: none; }
+      body.pret #attente { opacity: 0; }
+      #aide { position: fixed; left: 20px; bottom: 16px; margin: 0; max-width: calc(100vw - 40px); transition: opacity 0.6s ease; pointer-events: none; }
+      #aide.efface { opacity: 0; }
+      #invite { position: fixed; left: 50%; bottom: 12%; transform: translate(-50%, 6px); margin: 0; padding: 7px 16px 7px 9px; border-radius: 10px; background: rgb(28 20 14 / 0.72); color: #fff3df; font-size: 17px; opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; }
+      #invite.vue { opacity: 1; transform: translate(-50%, 0); }
+      #dire { position: fixed; left: 50%; bottom: 9%; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100vw - 40px); padding: 9px 20px; box-sizing: border-box; border-radius: 10px; background: rgb(28 20 14 / 0.78); color: #fff3df; font-size: 21px; text-align: center; text-wrap: balance; opacity: 0; transition: opacity 0.15s ease; pointer-events: none; }
+      #dire.vue { opacity: 1; }
+      #invite kbd { display: inline-block; min-width: 26px; box-sizing: border-box; padding: 1px 7px; border-radius: 6px; background: #fff3df; color: #2a1c10; font: 600 16px/1.5 system-ui, sans-serif; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="attente" role="status">Ouverture…</div>
+    <p id="invite" role="status"><kbd>E</kbd> Enfoncer la porte</p>
+    <p id="dire" aria-live="polite"></p>
+    <p id="aide">ZQSD ou flèches : marcher · Maj : courir · Espace : sauter · C : rouler · E : enfoncer la porte · glisser : tourner la vue · molette : reculer · R : revenir devant la porte · L : rendu du jeu ou lumière blanche · T : changer l’heure · M : couper le son</p>
+    <script type="module">
+      // ?combat : l’arène du duel ; ?taverne : la taverne de la photo ; sinon, le bar d’essai
+      const page = new URLSearchParams(location.search);
+      if (page.has('combat')) import('/src/essais/arene/main.js');
+      else if (page.has('taverne')) import('/src/essais/taverne/main.js');
+      else import('/src/essais/bar/main.js');
+    </script>
+  </body>
+</html>

@@ -1,6 +1,9 @@
-// Places des chênes (src/world/chenes/places.js) : semis régulier et irrégulier à la fois (distance minimale entre deux
-// troncs) autour du départ, dans l'herbe, hors de la ville, des maisons, des chemins, de l'eau, des pentes et des rochers.
-// Usage : node scripts/modeles/chene/planter.mjs   (déterministe ; relancer après un changement du relief ou des poses)
+// Places des chênes et des buissons (src/world/chenes/places.js) autour du départ, dans l'herbe, hors de la ville, des
+// maisons, des chemins, de l'eau, des pentes et des rochers. Depuis le 23/12/2026 : des bosquets serrés, de grands prés vides
+// entre eux et quelques vieux arbres isolés, au lieu d'un arbre tous les 33 m ; buissons au pied des arbres et en fourrés.
+// La ceinture du golem et les chênes à moins de GARDE m du départ sont relus tels quels (CEINTURE=1 : ceinture refaite).
+// Usage : node_modules/.bin/vite-node scripts/modeles/chene/planter.mjs   (déterministe ; le relancer sur sa propre sortie
+// ne change rien ; à refaire après un changement du relief ou des poses)
 import fs from 'node:fs';
 import { ILE_BY_ID } from '../../../src/world/islands/regions.js';
 import { buildPlan } from '../../../src/world/islands/gen/plan.js';
@@ -9,9 +12,18 @@ import { Z } from '../../../src/world/islands/gen/zones.js';
 import { KINDS, KIND_RADIUS, STRIDE, SANS_MODELE } from '../../../src/world/islands/gen/kinds.js';
 import { DEPART, VILLE, MOBILIER, GOLEM, RONDE_GOLEM } from '../../../src/world/depart.js';
 import { Ronde } from '../../../src/entities/golem/marche.js';
+import { COUCHE } from '../../../src/world/edition/terrain.js';
+import { eauSous } from '../../../src/world/edition/eaux.js';
+import { sentierPres } from '../../../src/world/chemins/sentiers.js';
+import { SAPINS } from '../../../src/world/arbres.js';
+import { formeDe } from '../../../src/world/chenes/silhouette.js';
+import * as AVANT from '../../../src/world/chenes/places.js';
 
 const RAYON = 420; // m autour du départ
-const ECART = 33; // m entre deux troncs
+const GARDE = 130; // m : autour du départ, les arbres restent où l'utilisateur les connaît
+const BOSQUETS = 36;
+const ENTRE = 42; // m entre les lisières de deux bosquets, au moins : les prés restent ouverts
+const ISOLES = 44;
 const TAILLE = [0.6, 0.84]; // 7 à 10 m de haut
 // clairière du golem : ceinture serrée autour de sa ronde, en rangées à RANGEES m de son axe, un tronc tous les PAS m en
 // quinconce ; mêmes tailles, les houppiers se touchent et l'endroit paraît isolé
@@ -61,7 +73,9 @@ for (let k = 0; k < P.items.length; k += STRIDE) {
 
 const refus = {};
 const non = (r) => ((refus[r] = (refus[r] || 0) + 1), false);
-function convient(x, z) {
+function convient(x, z, marge = 0) {
+  if (eauSous(COUCHE.eaux, x, z, 5 + marge)) return non('eau posée');
+  if (sentierPres(x, z)?.d < 6 + marge) return non('sentier');
   if (gene.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r)) return non('gêne');
   const lx = x - ile.x;
   const lz = z - ile.z;
@@ -81,7 +95,7 @@ function convient(x, z) {
   return true;
 }
 
-const ceinture = [];
+const ceinture = process.env.CEINTURE ? [] : AVANT.CLAIRIERE.map((p) => [...p]);
 {
   // contour : la ronde, repoussée vers l'extérieur
   const tour = [];
@@ -93,7 +107,7 @@ const ceinture = [];
     tour.push([p.x, p.z, nx, nz]);
   }
   const entre = ([m, n]) => Math.round((m + alea() * (n - m)) * 100) / 100;
-  RANGEES.forEach((D, rang) => {
+  if (process.env.CEINTURE) RANGEES.forEach((D, rang) => {
     // longueur parcourue sur le contour de cette rangée ; un demi-pas de décalage d'une rangée à l'autre
     const long = [0];
     for (let i = 1; i < tour.length; i++) long.push(long[i - 1] + Math.hypot(tour[i][0] + tour[i][2] * D - tour[i - 1][0] - tour[i - 1][2] * D, tour[i][1] + tour[i][3] * D - tour[i - 1][1] - tour[i - 1][3] * D));
@@ -137,22 +151,125 @@ const ceinture = [];
   gene.push(...geneChenes);
 }
 
-const places = [];
-for (let essai = 0; essai < 30000; essai++) {
+const dixieme = (v) => Math.round(v * 10) / 10;
+const centieme = (v) => Math.round(v * 100) / 100;
+const pres = (l, x, z, d) => l.some((p) => Math.hypot(p[0] - x, p[1] - z) < d);
+const dep = (p) => Math.hypot(p[0] - DEPART.x, p[1] - DEPART.z);
+const autour = () => {
   const t = alea() * Math.PI * 2;
   const r = Math.sqrt(alea()) * RAYON;
-  const x = Math.round((DEPART.x + Math.cos(t) * r) * 10) / 10;
-  const z = Math.round((DEPART.z + Math.sin(t) * r) * 10) / 10;
-  const rot = Math.round(alea() * 628) / 100;
-  const sc = Math.round((TAILLE[0] + alea() * (TAILLE[1] - TAILLE[0])) * 100) / 100;
-  if (places.some((p) => Math.hypot(p[0] - x, p[1] - z) < ECART) || !convient(x, z)) continue;
-  places.push([x, z, rot, sc]);
+  return [dixieme(DEPART.x + Math.cos(t) * r), dixieme(DEPART.z + Math.sin(t) * r)];
+};
+g = 20261223;
+
+// [x, z, cap, échelle, silhouette, bosquet (0 : isolé)]
+const places = AVANT.PLACES.filter((p) => dep(p) < GARDE).map(([x, z, rot, sc]) => [x, z, rot, sc, formeDe(x, z), 0]);
+const lies = places.length;
+// arbres voisins d'une même silhouette : on évite
+const forme = (x, z) => {
+  const n = [0, 0, 0];
+  for (const p of places) if (Math.hypot(p[0] - x, p[1] - z) < 16) n[p[4]]++;
+  return [0, 1, 2].map((f) => [n[f] + alea() * 1.6, f]).sort((a, b) => a[0] - b[0])[0][1];
+};
+
+// bosquets : ellipse irrégulière, les plus gros arbres au milieu, de jeunes arbres en lisière
+const bosquets = [];
+for (let essai = 0; essai < 4000 && bosquets.length < BOSQUETS; essai++) {
+  const [x, z] = autour();
+  const grand = 9 + alea() ** 1.5 * 15;
+  if (bosquets.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + grand + ENTRE) || pres(places, x, z, grand + 26)) continue;
+  if (pres(ceinture, x, z, grand + 30) || dep([x, z]) < GARDE + grand * 1.4 || !convient(x, z, 3)) continue;
+  const b = { x, z, r: grand, cap: alea() * Math.PI, plat: 0.55 + alea() * 0.35, k: alea() * 6 };
+  const siens = [];
+  const voulus = Math.round(4 + (grand * grand) / 23);
+  for (let e = 0; e < 420 && siens.length < voulus; e++) {
+    const t = alea() * Math.PI * 2;
+    const q = Math.sqrt(alea());
+    const l = q * grand * (1 + 0.22 * Math.sin(2 * t + b.k) + 0.14 * Math.sin(3 * t - b.k));
+    const [u, v] = [Math.cos(t) * l, Math.sin(t) * l * b.plat];
+    const px = dixieme(x + u * Math.cos(b.cap) - v * Math.sin(b.cap));
+    const pz = dixieme(z + u * Math.sin(b.cap) + v * Math.cos(b.cap));
+    const jeune = q > 0.6 && alea() < 0.45;
+    const sc = centieme(jeune ? 0.42 + alea() * 0.14 : TAILLE[1] - q * 0.16 - alea() * 0.08);
+    const ecart = jeune ? 5 : 7.2;
+    if (siens.some((p) => Math.hypot(p[0] - px, p[1] - pz) < Math.min(ecart, p[3] < 0.57 ? 5 : 7.2)) || !convient(px, pz)) continue;
+    siens.push([px, pz, centieme(alea() * 6.28), sc]);
+  }
+  if (siens.length < 3) continue;
+  bosquets.push(b);
+  for (const [px, pz, rot, sc] of siens) places.push([px, pz, rot, sc, forme(px, pz), bosquets.length]);
 }
-places.sort((a, b) => Math.hypot(a[0] - DEPART.x, a[1] - DEPART.z) - Math.hypot(b[0] - DEPART.x, b[1] - DEPART.z));
+// vieux arbres isolés, seuls dans leur pré
+let isoles = 0;
+for (let essai = 0; essai < 9000 && isoles < ISOLES; essai++) {
+  const [x, z] = autour();
+  if (dep([x, z]) < GARDE || pres(places, x, z, 38) || !convient(x, z)) continue;
+  places.push([x, z, centieme(alea() * 6.28), centieme(0.72 + alea() * 0.12), alea() < 0.6 ? 2 : 0, 0]);
+  isoles++;
+}
+
+// buissons : au pied des arbres, côté dehors, puis en fourrés dans les prés
+const fourres = [];
+const buisson = (x, z, sc) => {
+  [x, z] = [dixieme(x), dixieme(z)];
+  if (pres(fourres, x, z, 1.5) || pres(places, x, z, 1.9) || pres(ceinture, x, z, 1.9) || SAPINS.some((a) => Math.hypot(a.x - x, a.z - z) < 4)) return false;
+  if (dep([x, z]) < 24 || !convient(x, z, -2)) return false;
+  fourres.push([x, z, centieme(alea() * 6.28), centieme(sc), alea() < 0.45 ? 1 : alea() < 0.6 ? 0 : 2]);
+  return true;
+};
+for (const p of [...places]) {
+  const b = bosquets[p[5] - 1];
+  if (alea() > (b ? 0.62 : 0.55)) continue;
+  const vers = b ? Math.atan2(p[1] - b.z, p[0] - b.x) + (alea() - 0.5) * 1.8 : alea() * 6.28;
+  const n = 1 + Math.floor(alea() * 2.6);
+  for (let k = 0; k < n; k++) {
+    const t = vers + (k - (n - 1) / 2) * 0.75;
+    const d = (2.1 + alea() * 1.8) * Math.max(0.75, p[3] / 0.7);
+    buisson(p[0] + Math.cos(t) * d, p[1] + Math.sin(t) * d, 0.55 + alea() * 0.65);
+  }
+}
+const pied = fourres.length;
+let haies = 0;
+for (let essai = 0; essai < 3000 && haies < 34; essai++) {
+  const [x, z] = autour();
+  if (dep([x, z]) < 60 || pres(places, x, z, 14) || pres(ceinture, x, z, 16) || pres(fourres, x, z, 26) || !convient(x, z)) continue;
+  const n = 3 + Math.floor(alea() * 6);
+  const cap = alea() * 6.28;
+  let [px, pz, poses] = [x, z, 0];
+  for (let k = 0; k < n; k++) {
+    if (buisson(px, pz, 0.6 + alea() * 0.75)) poses++;
+    const t = cap + (alea() - 0.5) * 2.4;
+    px += Math.cos(t) * 2.1;
+    pz += Math.sin(t) * 2.1;
+  }
+  if (poses) haies++;
+}
+
+const tri = (a, b) => dep(a) - dep(b);
+places.sort(tri);
+fourres.sort(tri);
+const table = (l) => `[\n${l.map((p) => `  [${p.join(', ')}],`).join('\n')}\n]`;
 fs.writeFileSync(
   new URL('../../../src/world/chenes/places.js', import.meta.url),
-  `// Généré par scripts/modeles/chene/planter.mjs : ne pas modifier à la main. [x, z, cap, échelle], du plus proche au plus loin du départ\nexport const PLACES = [\n${places.map((p) => `  [${p.join(', ')}],`).join('\n')}\n];\n\n// ceinture de la clairière du golem ; en dernier : rangée, 0 au bord de la clairière\nexport const CLAIRIERE = [\n${ceinture.map((p) => `  [${p.join(', ')}],`).join('\n')}\n];\n`,
+  `// Généré par scripts/modeles/chene/planter.mjs : ne pas modifier à la main. Du plus proche au plus loin du départ.
+// chênes : [x, z, cap, échelle, silhouette, bosquet (0 : isolé)]
+export const PLACES = ${table(places)};
+
+// ceinture de la clairière du golem : [x, z, cap, échelle, rangée], 0 au bord de la clairière
+export const CLAIRIERE = ${table(ceinture)};
+
+// buissons : [x, z, cap, échelle, silhouette]
+export const FOURRES = ${table(fourres)};
+`,
 );
 console.log(ceinture.length, 'chênes autour de la clairière du golem');
-console.log(places.length, 'chênes ; refus', refus);
-for (const q of [100, 200, 300, 420]) console.log(`à moins de ${q} m :`, places.filter((p) => Math.hypot(p[0] - DEPART.x, p[1] - DEPART.z) < q).length);
+console.log(places.length, 'chênes :', lies, 'gardés,', places.length - lies - isoles, 'en', bosquets.length, 'bosquets,', isoles, 'isolés ; refus', refus);
+console.log(fourres.length, 'buissons :', pied, 'au pied des arbres,', fourres.length - pied, 'en', haies, 'fourrés');
+if (process.env.CARTE) {
+  let plan = '';
+  for (let z = DEPART.z - RAYON; z <= DEPART.z + RAYON; z += 14) {
+    for (let x = DEPART.x - RAYON; x <= DEPART.x + RAYON; x += 7) plan += pres(places, x, z, 5) ? 'C' : pres(ceinture, x, z, 5) ? 'c' : pres(fourres, x, z, 4) ? '*' : ' ';
+    plan += '\n';
+  }
+  console.log(plan);
+}

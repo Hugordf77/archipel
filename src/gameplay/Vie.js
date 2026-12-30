@@ -13,6 +13,14 @@ export const VIE = {
   solSurPas: 1, // s entre deux relevés du dernier sol sûr
 };
 
+// douleur visible (0 à 1) : à vif après un coup, puis elle ne le quitte plus quand la vie est basse (locomotion/blesse.js)
+export function douleur(pv, max, depuis) {
+  const part = max > 0 ? pv / max : 1;
+  const bas = Math.min(1, Math.max(0, (0.5 - part) / 0.4));
+  const vif = depuis < 4 ? 0.8 * (1 - depuis / 4) : 0;
+  return Math.max(bas, vif);
+}
+
 // Demi-cœurs perdus pour une chute de `hauteur` mètres
 export function degatsChute(hauteur, T = VIE) {
   if (!(hauteur > T.chuteSure)) return 0;
@@ -143,6 +151,7 @@ export class Vie {
     }
     // regain lent, après quelques secondes sans coup
     this.depuisCoup += dt;
+    if (g.character) g.character.mal = this.active ? douleur(this.v.pv, this.max, this.depuisCoup) : 0;
     if (this.v.pv < this.max && this.depuisCoup > VIE.regainApres) {
       this.regain += dt;
       if (this.regain >= VIE.regainPas) {

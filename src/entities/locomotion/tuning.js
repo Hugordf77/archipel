@@ -285,14 +285,25 @@ export const BASE_TUNING = {
   // frappe. Enchaînement : diagonal, latéral, diagonal inverse, latéral ample. `ouvre` : s après la frappe
   // (le dépassement) où le coup suivant peut partir.
   coups: [
-    { nom: 'diagonal', elan: 0.12, frappe: 0.1, retour: 0.25, pas: 0.5, ouvre: 0.09 },
-    { nom: 'lateral', elan: 0.1, frappe: 0.12, retour: 0.28, pas: 0.5, ouvre: 0.1 },
-    { nom: 'inverse', elan: 0.12, frappe: 0.1, retour: 0.26, pas: 0.5, ouvre: 0.1 },
-    { nom: 'ample', elan: 0.16, frappe: 0.14, retour: 0.4, pas: 0.7, ouvre: 0.26 },
+    { nom: 'diagonal', elan: 0.09, frappe: 0.085, retour: 0.22, pas: 0.5, ouvre: 0.065 },
+    { nom: 'lateral', elan: 0.08, frappe: 0.095, retour: 0.24, pas: 0.5, ouvre: 0.07 },
+    { nom: 'inverse', elan: 0.09, frappe: 0.085, retour: 0.23, pas: 0.5, ouvre: 0.07 },
+    { nom: 'ample', elan: 0.14, frappe: 0.115, retour: 0.34, pas: 0.7, ouvre: 0.17 },
   ],
+  // Bottes : coups 6 et 7, nés d'une figure (motor.js, « Bottes »). 6, la remontée : accroupi dans son dos après la glissade, il se
+  // détend de tout son long ; 7, l'estoc : à peine reçu d'une esquive, il revient d'un trait, d'autant plus loin qu'elle l'a emmené.
+  // Elles s'enchaînent sur le coup 2.
+  bottes: [
+    { nom: 'remontee', elan: 0.08, frappe: 0.11, retour: 0.27, pas: 0.4, ouvre: 0.08 },
+    { nom: 'estoc', elan: 0.11, frappe: 0.1, retour: 0.27, pas: 0.5, ouvre: 0.09 },
+  ],
+  botteAllonge: 1.25, // m : de lui à l'ennemi au bout du pas
+  bottePas: [0.3, 2.45], // m : pas le plus court, le plus long
+  botteLoin: 4.7, // m : au-delà, pas de riposte
   coupDepart: 0.35, // le pas part à cette part de l'élan
   // s : un appui est gardé tant ; pendant un coup, ce délai ne court qu'une fois le coup suivant permis
   // (jamais d'appui perdu dans un enchaînement, même très en avance)
+  techTampon: 0.5, // … et celle de la technique pressée pendant une esquive
   coupTampon: 0.2,
   coupSuite: 0.25, // s après un retour complet où l'appui continue encore l'enchaînement
   coupVisee: 16, // rad/s : pendant l'élan, hors garde, le corps se tourne vers le stick
@@ -321,22 +332,58 @@ export const BASE_TUNING = {
 
   // --- garde (GUARD) et esquives (DODGE, FLIP) ---------------------------------------------
   gardeVitesse: 2.4, // m/s, dans toutes les directions, cap gardé
+  gardeVise: 11, // rad/s : en garde, il se tourne vers l'ennemi verrouillé
+  esquiveVise: 7, // rad/s : pendant une esquive, il tourne autour de lui
+  coupVerrou: 1.3, // rad : écart du stick au-delà duquel un coup part ailleurs que vers l'ennemi verrouillé
   gardeAccel: 24, // m/s²
   gardePas: 0.42, // m par appui
-  // Esquive de côté : distance sur esquiveTemps (accélère puis se reçoit) ; hop : hauteur du bond,
+  // Esquive de côté, acrobatique (figures.js) : distance sur esquiveTemps (accélère puis se reçoit) ; hop : hauteur du bond,
   // entre vol[0] et vol[1] (s) ; invincible entre inv[0] et inv[1] (s). Terrain suivi sous le bond.
-  esquiveDistance: 2.2,
-  esquiveTemps: 0.4,
+  esquiveDistance: 2.4,
+  esquiveTemps: 0.56,
   esquiveDepart: 0.02, // s : le corps part (la jambe d'appel pousse jusqu'à vol[0])
-  esquiveHauteur: 0.17,
-  esquiveVol: [0.06, 0.3],
-  esquiveInv: [0.03, 0.27],
+  esquiveElan: 0.3, // part de distance en plus quand il courait déjà par là (à 6 m/s)…
+  esquiveLiee: 0.14, // … et quand elle suit de près une autre figure
+  esquiveSuite: 0.55, // s après une réception : elle s'y enchaîne
+  esquiveVol: [0.08, 0.5], // l'appel (genoux, puis hanches) avant de quitter le sol
+  esquiveInv: [0.03, 0.34],
+  // … et la même, en salto, quand un gros coup arrive : plus haute et plus loin, presque dans le même temps : le coup suivant n'attend pas
+  // Un coup qui ne le jette pas à terre (motor.js, toucherMotor) : il recule, plié, puis répond ; intouchable jusqu'à ce qu'il soit d'aplomb
+  toucheTemps: 0.58, // s
+  toucheLibre: 0.32, // s : l'esquive en sort déjà
+  toucheRecul: [2.6, 6.2], // m/s, du plus léger au plus fort des coups encaissés
+  toucheFrein: 6.5, // /s
+  esquiveSalto: { distance: 2.7, temps: 0.6, depart: 0.02, vol: [0.1, 0.56], inv: [0.03, 0.5] },
   saltoDistance: 2.5,
-  saltoTemps: 0.65,
+  saltoTemps: 0.8,
   saltoDepart: 0.06,
-  saltoHauteur: 1.2,
-  saltoVol: [0.1, 0.55],
-  saltoInv: [0.05, 0.42],
+  saltoVol: [0.12, 0.7],
+  saltoInv: [0.05, 0.46],
+  // Glissade entre ses jambes (PASSE) : roulade vers un ennemi verrouillé, de face ou de dos
+  passePres: 0.75, // m
+  passeLoin: 3.3,
+  passeAxe: 0.8, // rad : au-delà, de côté, ses jambes ferment le passage
+  passeAu: 1.5, // m derrière lui
+  passeVitesse: 5.6, // m/s en moyenne…
+  passeTemps: [0.56, 0.82], // … dans ces durées (s)
+  passePivot: [0.54, 0.92], // part du temps : il se retourne vers lui sans cesser de glisser
+  passeInv: 0.6, // part du temps où aucun coup ne l'atteint : dessous, pas après
+  passeOuvre: 0.86, // part du temps : la remontée peut partir
+  passeRepos: 1, // s avant la suivante
+  // Appui sur lui (APPUI) : saut en garde vers un ennemi verrouillé ; un pied sur son poitrail, un tour en arrière, et la lame retombe
+  appuiPres: 0.75, // m
+  appuiLoin: 2.5,
+  appuiChoc: 0.24, // s : le pied touche
+  appuiCorps: 1.05, // m de son axe à l'appui
+  appuiHaut: 0.62, // m : pieds, à l'appui
+  appuiMonte: 5.2, // m/s
+  appuiPoids: 16, // m/s²
+  appuiRecul: 0.9, // m/s
+  appuiPlonge: 0.5, // s après l'appui : le tour est fini, la lame peut s'abattre
+  appuiInv: [0.12, 0.6], // s
+  plongeAllonge: 1.3, // m : de lui à l'ennemi quand la lame retombe
+  plongeVitesse: 3.4, // m/s au plus vers lui, en l'air…
+  plongeElan: 26, // m/s² … gagnés ainsi
 
   radius: 0.3,
 };

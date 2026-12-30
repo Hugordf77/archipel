@@ -1,0 +1,24 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#888"><script type="module">
+// Banc des figures du joueur : vrai Player, vrai Character, sol plat, sans le monde. planche([[cote|dos, n, sens]…], images, options)
+import * as THREE from 'three';
+import { Player } from '/src/entities/Player.js';
+import { Character } from '/src/entities/character/Character.js';
+import * as nav from '/src/world/navigation.js';
+nav.setObstacles([]);nav.setGroundProvider(()=>5);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+const c=new Character();const p=new Player(c);p.place(0,0,0);
+const s=new THREE.Scene();s.background=new THREE.Color('#9fb2ba');const gr=new THREE.GridHelper(40,40,'#667','#889');gr.position.y=5;s.add(gr);const sol=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#87977a'}));sol.rotation.x=-Math.PI/2;sol.position.y=4.995;sol.receiveShadow=true;s.add(sol);
+s.add(c.root);s.add(new THREE.HemisphereLight(0xffffff,0x777766,2));const l=new THREE.DirectionalLight(0xfff0dd,3);l.position.set(-3,12,5);s.add(l);
+await new Promise(f=>setTimeout(f,2500));
+const mats=new Map();const clair=()=>c.root.traverse(o=>{if(!o.isMesh||o.userData.k===o.material)return;const g=o.geometry;g.computeBoundingBox();const z=g.boundingBox;if((z.max.x-z.min.x>1.1&&g.attributes.position.count<200)||g.type==='PlaneGeometry'||g.attributes.position.count<=6){o.layers.disableAll();o.userData.k=o.material;return}const m=new THREE.MeshStandardMaterial({vertexColors:!!g.attributes.color,color:g.attributes.color?'#fff':'#c9a27a',roughness:.8,side:THREE.DoubleSide});o.material=m;o.userData.k=m;});
+const cam=new THREE.PerspectiveCamera(32,1,.1,100);const move=new THREE.Vector3();
+const pas=(o={})=>{move.set(o.x||0,0,o.z||0);p.update(1/60,{move,jump:!!o.saut,jumpHeld:!!o.saut,guard:true});p.events.length=0;};
+const cv=document.createElement('canvas');document.body.append(cv);const g=cv.getContext('2d');
+window.planche=(liste,n=9,{l=260,h=280,az=.35,dist=4.6,haut=1.1,fin=null,suite=false}={})=>{cv.width=l*n;cv.height=h*liste.length;r.setSize(l,h);cam.aspect=l/h;cam.updateProjectionMatrix();g.font='13px sans-serif';clair();
+ liste.forEach(([k,f,d,o={}],li)=>{p.place(0,0,0);for(let i=0;i<45;i++)pas();const m=p.motor;m[k==='cote'?'figCote':'figDos']=f-1;const D=fin||(k==='cote'?.62:.85);const x=k==='cote'?d:0,z=k==='cote'?0:-1;let t=0,saut=true;const A=k==='cote'?az:(o.az??1.25);
+  for(let i=0;i<n;i++){const but=(i+.5)/n*D;while(t<but){pas({x:saut?x:0,z:saut?z:0,saut});saut=false;t+=1/60;}clair();
+   const P=p.pos;cam.position.set(P.x+Math.sin(A)*dist,5+haut,P.z+Math.cos(A)*dist);cam.lookAt(P.x,5.75,P.z);r.render(s,cam);g.drawImage(r.domElement,i*l,li*h);g.fillStyle='#000';g.fillText(`${k} ${m.figure} ${p.loco.state} ${p.loco.t.toFixed(2)}`,i*l+6,li*h+16);}});
+ return [cv.width,cv.height];};
+window.T={p,c,THREE};window.liste=()=>{const l=[];c.root.traverse(o=>{if(o.isMesh)l.push([o.name,o.parent?.name,o.geometry.type,o.geometry.attributes.position.count,o.visible,o.isInstancedMesh?o.count:0])});return l};document.title='pret';
+window.envoyer=async(nom)=>(await fetch('/__capture?name='+nom,{method:'POST',body:cv.toDataURL('image/jpeg',.9)})).status;
+</script></body>

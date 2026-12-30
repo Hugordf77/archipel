@@ -132,8 +132,8 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - **Moteur** (`locomotion/motor.js`, pas fixe) : états `SLASH`, `LEAP` puis `SLAM`, `GUARD`, `DODGE`, `FLIP` ; durées,
   distances et fenêtres dans `tuning.js`. Quatre coups (diagonal, latéral, inverse, ample) ; appui gardé 0,2 s à partir
   du moment où le coup suivant est permis, donc jamais perdu pendant un coup ; saut, roulade et esquive coupent le
-  retour, pas la frappe. `player.invincible` (et `loco.invincible`) : 0,03 à 0,27 s de l'esquive, 0,05 à 0,42 s du
-  salto. Pendant ces gestes, `Player.update` sort des obstacles au même rayon que le balayage : contre un mur,
+  retour, pas la frappe. `player.invincible` (et `loco.invincible`) : 0,03 à 0,34 s de l'esquive, 0,05 à 0,46 s du
+  salto (depuis le 30/12/2026). Pendant ces gestes, `Player.update` sort des obstacles au même rayon que le balayage : contre un mur,
   l'arrivée ne dépend plus de la cadence d'affichage.
 - **Poses** : `locomotion/combatPose.js` (pur : poses clés, hanches puis torse puis bras, appuis des pieds) ;
   `character/epeeEnMain.js` (mains, lame et pieds par cinématique inverse, tirer et ranger l'épée) ; `rig.js` (bras,
@@ -143,7 +143,14 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   Pas d'ennemis : un futur système inscrit ses cibles par `game.combat.cibles.add({ x, y, z, r, h, onCoup })`.
 - **Retours** : `feedback.js` et `AudioEngine` (`epee(coup)`, `impactEpee`, `toucheEpee`, `esquive`) ; arrêt sur image de
   0,05 s et secousse seulement si un coup touche ou à l'impact du saut vertical, coupés par « Caméra stable ».
-- **Tests** : `tests/combat.test.js` (41 : durées, distances, enchaînement, appuis gardés, murs de face et en biais,
+- **Acrobaties de kung-fu** (30/12/2026 ; demande : « des vraies acrobaties de kung fu très stylées, inspire-toi de Wukong ») :
+  `locomotion/figures.js`, six figures inventées ici à partir du wushu. De côté : pas de flèche (bond rasant sans tour), balayage au ras du
+  sol, coup de pied de l'ouragan. En arrière : saut du nuage, flic-flac, double coup de pied en croissant. Papillon, vrille du dragon et roue
+  retirés à la demande de Hugo. Jamais deux fois
+  la même de suite. Chacune finit dans une posture (fente, accroupi du singe, grue…), tenue 0,42 s, que la marche ou toute commande
+  efface. Élan : la vitesse d'entrée allonge la figure, deux esquives liées vont plus loin, la vitesse de sortie passe dans la
+  marche ; le corps tourne plus vite groupé qu'étendu. Aucune commande ajoutée. Images : `captures/acrobaties/`.
+- **Tests** : `tests/combat.test.js` (52 : durées, distances, enchaînement, appuis gardés, murs de face et en biais,
   pentes, refus, lame hors du corps, pieds sans glisse, rangement, arc et cibles, à 30, 60 et 120 images par seconde),
   banc `tests/helpers/combat.js` ; `tests/gamepad.test.js` (L2, R2, ✕ en garde, □).
 
@@ -401,11 +408,55 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - **Modèle** : `scripts/modeles/chene/blender/` ; `jeu.sh` donne `public/modeles/chene.glb` (4,3 Mo). Branches ajoutées sur les côtés plats
   (`etoffe.py`).
 - **En jeu** : `src/world/chenes/Chenes.js` (quatre niveaux de détail, ombres, un obstacle par tronc) ; places calculées par
-  `node scripts/modeles/chene/planter.mjs` (`CARTE=1` : plan en texte) : 312 chênes de 7 à 10 m dans un rayon de 420 m autour du départ, et une
-  ceinture serrée de 144 autour de la ronde du golem, pour une clairière isolée.
+  `node_modules/.bin/vite-node scripts/modeles/chene/planter.mjs` (`CARTE=1` : plan en texte) dans un rayon de 420 m autour du départ, et une
+  ceinture serrée de 144 autour de la ronde du golem, pour une clairière isolée. Depuis le 23/12/2026 : bosquets et trois silhouettes, voir
+  « Prairies, plages et écume ».
 - **Anciens arbres et buissons** : masqués, pas effacés ; interrupteurs `ANCIENS_ARBRES` et `BUISSONS` dans `src/world/arbres.js`. Donc plus de
   bois ni de baies à récolter sur eux. Restent cactus, champignons géants, bois mort, fougères et rochers.
 - **Vérifier** : `npx vitest run tests/chenes.test.js`.
+
+### Famille de chênes : six sculptures (23/12/2026, non commité)
+
+- **Demande** : « varier la forme des chênes et que ça soit vraiment travaillé », puis « des sculptures au hasard mais extrêmement
+  esthétiques », « oui, plante-les ». Cinq arbres retenus sur 180 tirages : tors, fourche, penché, coudé, étagé.
+- **Modèles** : `scripts/modeles/chene/blender/famille/` (`CHOIX.md` : graines et façon de refaire) → `public/modeles/chenes/*.glb`, 7,6 Mo pour les
+  cinq, 11,9 Mo avec `chene.glb` (l'objectif était 10). Même atlas de feuilles ; 30 à 70 % de triangles en moins, de près, que le chêne d'origine.
+- **En jeu** : `src/world/chenes/formes.js` (la famille ; la déformation d'un même arbre a disparu), `pieds.js` (généré : tronc, racines, côtés où
+  s'adosser), `silhouette.js` (`repartir` : spectaculaires quand ils sont seuls, pleins dans les bosquets, petits en lisière, rarement deux pareils
+  côte à côte). Aucune place n'a bougé. À moins de 130 m du départ, le chêne d'origine (écran-titre) ; ailleurs l'enfant s'adosse à toutes les formes.
+- **Vérifier** : `npx vitest run tests/chenes.test.js tests/adosse.test.js` ; images `captures/chenes-apres-*`.
+- **Reste** : fluidité pas comparée avant et après dans le monde ; crépuscule et terres lointaines pas regardés.
+
+### Château lisible de loin (23/12/2026, non commité)
+
+- **Demande** : « de loin je veux voir les détails du château ».
+- **Causes** : les ombres du jeu s'arrêtent à 170 m du joueur, et les creux se fondaient dans la pierre claire. Plus de triangles n'y changeait rien.
+- **Fait** : `src/world/cite/ombre.js`, carte d'ombre propre à la cité (2048 px, retracée quand l'astre tourne de 0,35°, 1,7 ms) ; dans `Cite.js`,
+  réglages `LOIN` entre 150 et 600 m : creux, baies et vitraux plus sombres le jour, assises de pierre à la taille de quelques pixels.
+- **Mesure** au banc, le jeu tournant à côté (bruitée) : 0,4 à 2 ms de plus par image, médianes comprises.
+- **Vérifier** : `/scripts/modeles/chateau/banc_ville.html`, `__ville.vue('loin')` ; images `captures/chateau-loin-*` ; `npx vitest run tests/cite.test.js`.
+
+### Prairies, plages et écume (23/12/2026, non commité)
+
+- **Demande** : bosquets, silhouettes et buissons ; herbe qui garde relief et couleur à moyenne distance ; sable plus chaud, écume plus fine.
+  Référence de l'utilisateur pour la vue de haut : `captures/references-realisme/cible-vue-de-haut.webp`.
+- **Chênes** : 563 (au lieu de 312) : 504 en 36 bosquets, 44 vieux arbres isolés, 15 gardés à leur place près du départ (écran-titre). La
+  ceinture du golem n'a pas bougé. Trois silhouettes (rond, élancé, étalé) tirées du même fichier par une déformation douce,
+  `src/world/chenes/formes.js` ; le tronc sous 1,5 m reste intact (l'enfant s'y adosse). Dans un bosquet le détail s'arrête plus tôt (`serre`).
+- **Buissons** : 719, au pied des arbres et en fourrés (`src/world/chenes/buissons.js`, places dans `places.js`) ; feuillage calculé, posé avec
+  les feuilles du chêne et le même moteur (`Chenes`, champ `heritiers`) ; ils arrêtent le joueur ; plus rien au-delà de 480 m.
+- **Arbres enterrés** (défaut plus ancien, corrigé) : au chargement, la mer voisine répondait parfois avant l'île par son fond, et des arbres
+  restaient posés à −16 m, invisibles mais solides ; `Chenes.poser` attend maintenant un sol au-dessus de la mer.
+- **Herbe lointaine** : `herbeMasses` et `herbeMassesTeinte` (`chunks.js`), les mêmes pour le sol (`materials.js`) et les touffes
+  (`herbeLoin.js`) : houles, creux et plages de paille au-delà des brins ; un peu plus de touffes après 140 m.
+- **Sable** : `src/render/shaders/sable.js`, style réaliste seulement : teinte dorée, grain, rides, éclats de coquillages, laisse de mer, sable
+  mouillé qui suit les vagues. Glace et cendres gardent leur sable.
+- **Écume** : dentelle plus fine au bord des plages et dans les torrents (`water.js`, `coursEau.js`) ; pied des cascades en nappes de dentelle
+  au lieu de disques blancs (`rivers.js`).
+- **Vérifier** : `npx vitest run tests/chenes.test.js` ; banc `scripts/rendu/prairies.js` (12 vues), images `captures/prairies-avant-*` et
+  `captures/prairies-fin-*`.
+- **Limites** : au-delà de 420 m du départ, les terres ajoutées gardent leur ancien semis (silhouettes variées, mais pas de bosquets
+  ni de buissons) ; marguerites très blanches à contre-jour ; en vol, la brume délave le paysage dès 200 m.
 
 ### Golem de pierre (sculpté sous Blender)
 
@@ -442,6 +493,17 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   Moteur : `projeterMotor` (`motor.js`, réglages `proj…`, `sonneTime`, `peine…`) ; pose `PEINE` (`pose.js`) ; sons `golem…`, `souffleVol`, `peine`.
 - **Limites** : on ne peut pas le blesser ; on ne l'escalade pas ; couleur en 3 072 px, relief et masques en 2 048 px
   (environ 90 Mo de mémoire graphique), pas essayé sur téléphone ; rendus de présentation Blender (étape 7) non faits.
+
+### Guerrier buffle à la hache (premier ennemi, 30/12/2026)
+
+- **But** : un ennemi fluide, lisible et exigeant. Tout est dans `docs/combat-buffle.md` : intentions, tableau des coups avec leur
+  réponse, équité, mise en scène. Camp : `BUFFLE_CAMP` dans `src/world/depart.js`.
+- **Code** : `src/entities/combat/` (réutilisable : courbes, décision, lecture du joueur, sans Three.js), `src/entities/buffle/`
+  (`gestes.js` les coups, `tirs.js` ce qu'il envoie au loin et sa hache lancée, `cerveau.js` les réglages, `Buffle.js` le corps, `foulee.js` les pas), `src/gameplay/effetsBuffle.js` (monde, cinéma,
+  peur), `src/gameplay/feuHache.js`, `src/render/feuCoup.js` et `src/render/etincelles.js` (feu et étincelles).
+- **Feu** : calcul de fluide enregistré par `python3 scripts/effets/feu/cuire.py` dans `public/textures/feu-*.webp` (195 Ko).
+- **Bancs** : `/captures/blender/buffle/jeu/banc.html` (gestes, dans la console) et `feu.html` (planche du feu).
+- **Vérifier** : `npx vitest run tests/buffle.test.js tests/buffle-duel.test.js tests/buffle-apprentissage.test.js` (34 tests, environ 40 s).
 
 ### Vache (sculptée sous Blender, 22/12/2026)
 
@@ -749,6 +811,33 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
 - Vérifier : `tests/sentiers.test.js` ; marche simulée en jeu sur le sentier des Aiguilles (70 points sur 70, 71 m de montée
   en 59 s, au plus 0,5 m du sentier).
 
+### Grande Chaîne, pourtour et lointain vif (23/12/2026, non commité)
+
+- **Demandes** : « modifie drastiquement la zone de la montagne », « autour du massif, un terrain extrêmement riche », « enlever la brume et
+  mettre de la vivacité sur le lointain », « la couleur de l'herbe, et que les arbres soient plus visibles », « de loin, plus fleuri, avec des
+  fleurs jaunes, un truc vraiment vivant ». Rendu accepté par Hugo (« c'est good plus touche ») : ne plus retoucher sans demande.
+- **Relief** : `scripts/monde/massif.mjs` (formes : aiguilles, cirques, collines, deux lacs de plaine) et `poser-massif.mjs` (écrit `terrain.json` et
+  `sentiers.json` : sommet à 711 m, bassins, gorge, route de la Grande Chaîne, sentiers de la Corne, de la Grande Chute et des Lacs). Toujours relancer
+  ensuite `planter-massif.mjs` (écrit `src/world/massif/places.js` : 3 600 sapins, 156 chênes, 800 buissons, 1 501 blocs). Blocs : `src/world/massif/Blocs.js`.
+- **Revenir en arrière** : `ANNULER=1 node_modules/.bin/vite-node scripts/monde/poser-massif.mjs` ; copie de l'ancien relief dans
+  `docs/atelier-monde/sauvegardes/2026-12-23-avant-massif/`. Recharger le jeu avant d'ouvrir l'Atelier, sinon il réécrirait l'ancien relief.
+- **Lointain vif** : `applyFog` (`chunks.js`), voile d'air plus lent (1 350 m), couleur et contraste gardés au loin.
+- **Herbe et arbres** : vert plus frais, taches rousses remplacées par des points de fleurs (`fleursPres`) ; feuillages lointains plus pleins
+  et plus foncés dessous, moins mangés par l'air (`materials.js`, « ARBRES LISIBLES » ; `NIVEAUX` de `Chenes.js`).
+- **Champs de boutons d'or** : `nappeJaune` (`nappes.js`, miroir GLSL `fleursJaunes`), un cinquième du monde, hors roche, eau et chemins. Boutons d'or
+  modélisés de près (`especes.js`, plus hauts, 22 par cellule), vraies fleurs jusqu'à 750 m (`fleursLoin.js`, tirage négatif : fleur jaune), couleur
+  au sol au-delà. `OR_VIF` : même jaune partout ; trop clair, l'étalonnage le tirait vers le saumon.
+- **Coût mesuré** (995 × 840, image complète forcée, 3 alternances) : 28 à 30 ms ; toutes les fleurs lointaines, blanches et jaunes, 1,6 à 1,7 ms.
+  Bruit de la mesure : environ 0,8 ms. Cadence au cœur des nouvelles forêts non mesurée.
+- **Vérifier** : bancs `scripts/rendu/massif.js` et `etages.js` ; images `captures/massif-f-*` et `captures/or-*`.
+- **Limites** : paroi trop claire et beige en gros plan au soleil ; lupins en taches violettes sur les pentes de la gorge ; fentes blanches au sol
+  vues de haut (raccord de détail plus ancien).
+
+### Baie étagée (23/12/2026, non commité, jamais montrée à Hugo)
+
+- Première étape vers `cible-vue-de-haut.webp` : formes de la baie sud en plans successifs, `scripts/monde/scene-etagee.mjs` (annuler : d'abord la Grande
+  Chaîne, puis `ANNULER=1` ici ; copie `2026-12-23-avant-scene-etagee/`). Restent les bois, les chemins à ruines et moulins, la brume par plans.
+
 ### Navires médiévaux du fleuve (23/12/2026, non commité)
 
 - **Une flotte qui navigue** (prompt `docs/navires-medievaux/PROMPT.md`, étapes 0 à 6 ; remplace l'essai « navires simples » du
@@ -816,6 +905,104 @@ Refait le 08/12/2026 : enchaînement, saut vertical, garde et esquives, en poses
   `CLAUDE.md`, skill `modele-3d` ; `rendu-critique` ne traite plus le réalisme comme une régression. Au 23/12 : 12 assets au
   niveau 1, 5 au 2, 13 au 3, 21 au 4, 3 au 5.
 - **Relevé du 23/12** : 51 assets en place ; 26 modèles du catalogue absents de la carte ; `chateau_loin.glb` n'est chargé par rien.
+
+### Monde blanc et structure d'essai du bar (24/12/2026, non commité, ESSAI)
+
+Demande de Hugo : « faire un monde test full blanc et le perso et créer une architecture intérieure pour travailler sur un bar pour le jeu
+mais pas du tout d'objet juste une structure test ». Ce n'est ni un modèle fini, ni une pièce de la carte.
+
+- **Ouvrir** : `http://localhost:5174/monde-blanc.html` (serveur de développement seulement, absent du build) ; environ une seconde. R : revenir devant la porte.
+  Vrai joueur, vraie caméra, vraies collisions ; ni mer, ni ciel, ni île ; aucune sauvegarde lue ni écrite (`core/db.js` et `core/state.js` ne sont pas chargés).
+- **Changer les cotes** : `COTES`, en tête de `src/essais/bar/plan.js` (module pur). Volumes, collisions, caméra, plan coté et tests en découlent.
+  Salle de 15 × 11 m, entrée basse, comptoir, coin bas, mezzanine, escalier de 17 marches, arrière-salle, cour.
+- **Fichiers** (`src/essais/bar/`) : `batisse.js` (collisions, plafonds, recul de la caméra), `vue.js` (caméra du jeu dans la structure), `maquette.js` (dessin),
+  `lumiere.js`, `main.js` (page), `discussion.js` : Guilhem et Barnabé parlent devant l'entrée (demande de Hugo ; pas des objets du bar, monde blanc seulement).
+- **Partie d'échecs** (24/12/2026, demande de Hugo : « deux personne jouent aux echecs meme si les png ne sont pas modeliser ») : `echecs.js` et `partie.js`,
+  dans le coin bas, contre la fenêtre. Deux mannequins blancs articulés, provisoires, rejouent coup par coup une vraie partie (Morphy, Opéra de Paris, 1858,
+  33 demi-coups jusqu'au mat), puis recommencent. Table, tabourets, échiquier et pièces en formes simples.
+  Place et tailles : `ECHECS` dans `plan.js`. À remplacer par de vrais PNJ assis.
+- **Bar vivant** (24/12/2026, demandes de Hugo : « un bar avec un serveur (mannequin) et des gens assis sur les chaises, un mannequin en train de
+  joueur aux dart », puis « je veux vraiment une ambiance de bon vivant ») : dix-sept mannequins provisoires dans la salle, échecs compris.
+  Le serveur sert, essuie et débarrasse ; deux clients au comptoir (un tabouret libre) ; deux tables assises et une table haute où l'on parle, rit et
+  trinque ; un joueur de fléchettes (cible à 1,73 m, ligne à 2,37 m), que la salle acclame s'il vise bien ; un guitariste ; un couple qui danse. Tous se
+  retournent et font signe quand le joueur entre. `mobilier.js` (places et collisions), `mannequin.js` (corps, bras et jambes pliés par le calcul,
+  formes dessinées en un seul passage), `vie.js` (scénarios), `fete.js` (toasts, rires, danse, guitare).
+  `monde-blanc.html?vide` ouvre la structure seule.
+- **Objets du bar dans Blender** (24/12/2026, demande de Hugo : « commence a fabriquer sur blender table, chaise en bois realiste, echec, cible
+  flechette, pinte de bierre realiste, tabouret ect ») : trois tables, chaise, deux tabourets, cible, fléchette, échiquier, douze pièces d'échecs, pinte.
+  Sources `scripts/modeles/bar/blender/` ; `bar.sh rendus <objets|scene>` pour les images (`captures/blender/bar/`), `bar.sh jeu <tables|sieges|jeux|pinte>`
+  pour `public/modeles/bar/*.glb`. Chargés par `src/essais/bar/objets.js` ; un fichier illisible laisse les formes blanches.
+- **Bois creusé** (24/12/2026, Hugo : « j'aime pas les textures du bois pas de profondeur de gravure ») : bois tendre en creux entre les cernes, rainures
+  longues dans le fil, ombre au fond, rien en bout de planche (attribut `bout`). Réglages : `grave` dans `matieres.py` du bar, `veine` et `rain` dans
+  `scripts/matieres/planches.py`. La première cuisson avait gommé le creux (1,4 mm par point d'image) : `cuisson.py` donne maintenant 1,9 fois plus
+  d'image aux dessus et assises et double les pentes, et `JEU` assombrit le fond des veines.
+- **Murs et sol en planches** (24/12/2026, Hugo : « fait mur et sol avec matière procédurale de planche ect ») : plancher, lambris et poutre
+  (`scripts/matieres/catalogue/`), avec l'enduit existant ; `scripts/matieres/interieur.py` écrit `public/textures/matieres/interieur/`.
+  Branchés par `src/essais/bar/matieres.js` et `maquette.js`. `monde-blanc.html?blanc` garde la structure blanche. La pile de matières du jeu n'est pas touchée.
+- **Reflets de la pinte** (24/12/2026, Hugo : « le reflet des verres des bieres sont pas assez realiste ») : `src/essais/bar/pinte.js`. Chaque verre reflète
+  les fenêtres du plan depuis sa place, avec un second reflet pour la paroi du dedans, la salle retournée à travers la bière, buée, bulles, culot.
+- **Vu dans la page** (24/12/2026, `captures/bar-verres-3.png`) : bois, enduit, objets et verres contrôlés en image, sans erreur de console. Corrigé à cette occasion :
+  bière vert-jaune et opaque, reflets qui tombaient sur le plancher (`releveP` les redresse vers les fenêtres, choix de dessin), culot taché, enduit jauni.
+  Gros plans des verres : `scripts/rendu/bar-verres.js`. Ces objets ne sont pas dans la carte : pas de niveau graphique.
+- **Rendu du jeu dans le bar** (24/12/2026, Hugo : « met le moteur shader du jeu stp pour voir ») : `src/essais/bar/moteur.js` pose le ciel, le soleil, les ombres
+  et l'exposition du jeu ; actif à l'ouverture. **L** : rendu du jeu ou lumière blanche ; **T** : heure suivante (8,4 h, 12,5 h, 17,3 h, 19 h, 22 h) ; `?neutre` ouvre en blanc.
+- **Jour dans la salle** (24/12/2026, Hugo : « j'aimerais plus de reflet qui rentre dans la piece d'une façon très realiste ») : `src/essais/bar/jour.js`. Chaque
+  ouverture du plan éclaire la salle, de moins en moins vers le fond ; le bois ciré reflète fenêtres et porte ; les taches de soleil renvoient une lueur chaude.
+  Croisillons aux fenêtres (`croisillons` de `maquette.js`). Le tout s'ajoute aux copies des matériaux dans cette page : le rendu du jeu (`src/render`) n'est pas modifié.
+- **Halos refaits** (24/12/2026, Hugo : « les halo sont améliorable ») : les faisceaux du jeu, réglés pour 150 m, hachaient l'air de la salle et viraient au vert sur le
+  bois. Un prisme de lumière exact par ouverture (`FAISCEAUX`), bords doux, doré pâle ; éblouissement réduit dedans. Images `captures/bar-halo-*.png`, vues
+  `scripts/rendu/bar-jour.js`. Environ 1 ms par image ; 17 à 19 ms par image dans la salle (1270 × 1344, résolution interne à 90 %), un peu sous 60 images par seconde.
+  Limite : les reflets du sol ne montrent ni les gens ni les meubles.
+- **Plancher plus vivant** (24/12/2026, Hugo : « rend le plancher avec du bois plus vivant ») : `scripts/matieres/catalogue/plancher.py` refait, image de 2 048 points (2,9 Mo).
+  Chaque lame a sa teinte (miel, doré, roux, gris, brun), ses nœuds que le fil contourne, ses fentes et ses ondes. Dans la salle, `melerLames` (`matieres.js`) mélange les
+  rangs et nuance chaque lame : le dessin ne se répète plus. Sert aussi au comptoir, à l'escalier et à la mezzanine. Lambris et poutres inchangés.
+  Refaire : `scripts/matieres/matieres.sh plancher`, puis `python3 scripts/matieres/interieur.py captures/blender/matieres plancher`. Images `captures/bar-plancher-*.png`.
+- **Vieille porte** (24/12/2026, Hugo : « une veille porte en bois et en peut l'enfoncer et tout le monde nous regarde ») : `src/essais/bar/porte.js`, modèle Blender
+  `porte` et `porte_cadre` (`objets.py`, lot `porte`, `public/modeles/bar/porte.glb`). **E** (ou le bouton d'action de la manette) : au premier coup de pied elle tremble,
+  au second elle saute ; en courant dedans (Maj), un coup d'épaule suffit. Éclats, poussière, ralenti bref. Fermée, elle arrête le joueur, la caméra et le jour
+  (`ouvrir` dans `jour.js`) ; ouverte, elle reste contre le tambour. **R** la referme. Tout s'arrête (voir « La blague ») et chacun suit le joueur des
+  yeux, buste compris (`tord`, `mannequin.js`), puis reprend son geste où il l'avait laissé. Images `captures/bar-porte*.png`, vues `scripts/rendu/bar-porte.js`.
+- **Son du bar** (24/12/2026, Hugo : « met sound design de gens qui parlent musique de bar style medieval et tout les autres bruits », puis « les sons
+  font très robotique travaille a fond ») : `src/essais/bar/sons.js`. Les premiers sons, calculés, sont remplacés par de VRAIS enregistrements : 25 personnes qui parlent
+  en français, une conversation autour de chaque table, rires, applaudissements, verres, pas sur parquet, chaises, portes claquées, bois cassé (BigSoundBank, CC0), et
+  trois musiques de taverne qui s'enchaînent avec des applaudissements (RandomMind, OpenGameArt, CC0). Les répliques (santé, bonsoir, causette de Guilhem et Barnabé, blague)
+  sont des voix françaises de synthèse (Pocket TTS, Kyutai ; Qwen3-TTS pour le vieux). Seul son encore calculé : le souffle d'une fléchette. Chaque son part de sa place ; dehors, la porte fermée
+  étouffe la salle. Les gestes suivent le tempo du morceau. **M** coupe le son ; il commence au premier clic ou à la première touche. Niveaux : `NIVEAUX`.
+  Sept fichiers, 4,2 Mo (`public/audio/bar/`). Refaire, depuis `scripts/audio/bar/` : `sh sources.sh <dossier>`, `sh repliques.sh …` (voir son en-tête), puis
+  `python3 fabriquer.py <sources> <répliques>` ; `CONTEUR` y choisit la voix de la blague. Contrôlé par mesures et par l'image du son (`scripts/rendu/bar-son.js`,
+  `captures/bar-son.png`), jamais à l'oreille.
+  Rires adoucis et baissés (Hugo, 24/12 : « les rires on dirait des hurlements ») : longs « haaa » et « ouuuh » coupés, aucun rire accéléré.
+- **La taverne** (25/12/2026, Hugo : « commence à créer sur Blender tous les assets », « refasses entierement la piece selon la photo », « remet tout les pnj et la porte
+  les dialogues », « avec l'interieur déjà existant fait l'extérieur », « plus clair de fleurit et rajoute le max de détail », « les vitres effet transparent exterieur ») :
+  `http://localhost:5174/monde-blanc.html?taverne`, code `src/essais/taverne/`, commande et inventaire `docs/taverne/`. Le bar d'essai, sans `?taverne`, est inchangé.
+  Dedans, la salle de `docs/taverne/reference.webp` (cheminée, comptoir, escalier, galerie, lustre), avec les habitants, la porte, la blague et les sons du bar d'essai,
+  aux places de `plan.js`. Dehors (`maison.js`), la maison à colombages, son jardin et 2 316 plantes semées (l'arceau de roses de l'allée a été retiré, Hugo : « le portail de fleur devant enleve ») ; vitres transparentes (la pièce derrière est calculée dans le
+  carreau, ce n'est pas la vraie salle) ; fumée, papillons et pétales (`vivant.js`). Une seule des deux se dessine, sauf porte ouverte.
+  Terrasses (Hugo : « moins de fleur pres des barrières blanche et des gens sur la terasse et accès sur ») : palissade presque nue, chemin de dalles et marche
+  dégagée vers chacune ; seize mannequins (`terrasses.js`, places dans `plan.js`) boivent, trinquent, saluent l'enfant et se retournent quand on cogne la porte.
+  Matières du dehors (Hugo : « rend les textures de l'extérieur plus realiste ») : enduit à la chaux, bois battu par le temps, ardoises, pierre, pavés, peinture écaillée
+  (`scripts/matieres/catalogue/`), gazon (`gazon.py`), puis coulures, mousse et usure à l'échelle du mur (`patine.js`).
+  Devant (Hugo : « met des tables devant style un peu italien », « des tables en metal style italien parisien avec architecture belle ») : six tables et quatorze chaises de
+  fer forgé vert et or (`bistrot.py`, une pièce de chaque dans `dehors-bistrot.glb`, répétée par le jeu), galettes à carreaux (`vichy.py`), bougies, pâtes et vin, deux parasols,
+  deux citronniers (`trattoria.py`) ; six dîneurs à trois tables. L'allée et les chemins des terrasses restent libres.
+  Refaire : `scripts/modeles/taverne/blender/taverne.sh salle jeu` (41 s), `dehors jeu` (40 s) ou `dehors bistrot` (8 s, tables et chaises seules) ; `croquis` à la place de `jeu` donne des images de contrôle.
+  Fichiers `public/modeles/taverne/` : 16,5 Mo dedans, 8,97 Mo dehors (limite 9). Tests `tests/taverne.test.js`. Vues `scripts/rendu/bar-taverne.js`.
+- **La blague** (24/12/2026, Hugo : « ça dure trop longtemps […] detendre avec un mec qui dit "c'est qui ce garçon" et qu'il desamorce avec une blague », puis
+  « un vieux avec un accent bon vivant », « la voix plus pris a la gorge et vraiment joviale de grand père ») : `src/essais/bar/blague.js`. 0,4 s de silence au lieu
+  de 5,2, puis le vieux de la table haute (béret, moustache et favoris gris, bon ventre : `vieux` dans `mannequin.js`) montre l'enfant, « Eh ben ! C'est qui, ce garçon ? »,
+  se tourne vers la salle et lâche une de ses trois blagues ; tout le monde rit, la musique repart. Sous-titres (`#dire`). La scène suit la vraie longueur de la voix.
+  Voix (« la voix fait trop IA », puis « il faut encore travailler ») : Qwen3-TTS VoiceDesign (Apache 2.0), à qui l'on décrit le grand-père en mots ;
+  les quatre répliques sont jouées d'un seul souffle (`scripts/audio/bar/papi.py`, modèle et prises dans `~/.cache/aurelia-voix`, hors du dépôt), puis découpées dans
+  `fabriquer.py` (`PRISES`, `PRISE = 'b1'`, `dire()`) : pauses resserrées, à peine plus grave, rien d'ajouté. Il rit de son propre rire après la blague (`papi`).
+  Extrait des trois meilleures prises (a3, b1 en place depuis « essaie un autre papi », b4) : `captures/bar-papi-trois.m4a`. Une vraie voix enregistrée (`<répliques>/moi/question.m4a`, `chute1.m4a`…)
+  passe avant, vieillie par `gorge.py`.
+- **Page figée, corrigé** (24/12/2026) : sans moteur audio, la file des bruits du visage (`LocoFeedback.update`) ne se vidait jamais et la page se
+  bloquait au premier bâillement du joueur immobile. Le monde blanc a maintenant son propre moteur audio (`sons.js`). Le jeu a toujours le sien : non touché.
+- **Seul fichier du jeu touché** : une ligne de `src/app/CameraRig.js` (une salle peut donner son propre angle) ; sans elle, même calcul qu'avant.
+- **Plan coté** : `docs/bar/plan.svg`, refait par `node scripts/rendu/plan-bar.mjs` ; vues : `scripts/rendu/bar.js`.
+- **Limites** : dos à un mur, la caméra monte et regarde de haut ; en travers d'une porte, elle n'a plus de place et le personnage s'efface une fraction de seconde.
+  Barnabé garde ses petites taches noires aux mèches (défaut connu de PNJ-051).
+- Vérifier : `npx vitest run tests/bar-structure.test.js` (31 tests : blague, porte, son, objets de Blender, murs et sol, reflets, visite complète, vide puis meublée, escalier, murs, plafonds, garde-corps, caméra, discussion, échecs, service, fléchettes, toasts, danse, sauvegarde).
 
 ### Refonte de l'eau (22/12/2026, étapes 1 à 4 sur 5 : mouvement, transparence, soleil, rivières)
 
@@ -1017,7 +1204,8 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
   nom en 3D `src/ui/logo3d.js` (son propre canvas, libéré au départ) ; modèle `public/modeles/logo.glb` (74 416 triangles, 2,4 Mo),
   refait par `python3 scripts/ui/logo/sculpte.py` à partir de `scripts/ui/logo/aurelia.webp` ; habillage `src/ui/titreScreen.js` et
   styles « Écran-titre » ; `Game.js` (`titre`, `demarrerPartie`, `frame`, `updateGrass`) ; manette `Gamepad.dispatch`.
-- **Musique** : thème original au piano « L'aube sur le plateau » (`src/audio/pianoTitre.js`), mi bémol
+- **Musique** : depuis le 23/12/2026, le titre joue « A Kind Of Hope » (voir « Bande-son ») ; le thème au piano ci-dessous ne sert plus que si
+  ce fichier est illisible. Thème original au piano « L'aube sur le plateau » (`src/audio/pianoTitre.js`), mi bémol
   majeur, 3/4, noire à 72, 32 mesures (1 min 21 s en boucle), synthèse additive en Web Audio (environ 14 % d'un
   cœur du fil audio), canal Musique. `AudioEngine` : `retenirMusique`, `jouerTheme`, `arreterTheme`,
   `libererMusique` (Illumoria attend la fin du titre puis entre en fondu de 4 s). Écoute hors jeu :
@@ -1285,8 +1473,111 @@ siffle l'oiseau, travelling hyper stylé sur le personnage et l'oiseau le récup
   fond transparent), réduits à 256 px dans `public/textures/interface/arme-epee.png`, `arme-hache.png` et `arme-bouclier.png`.
 - **Vérifier** : `npx vitest run tests/armes.test.js tests/gamepad.test.js tests/combat.test.js` ; en jeu, Tab.
 
-## État courant (30/11/2026)
+### Bande-son
 
+Demande de Hugo (23/12/2026) : « les musiques orchestral style kingdom hearth les plus émouvantes et triste », puis « mets tout ».
+
+- **Quoi** : douze morceaux libres ajoutés aux six premiers (dix-huit en tout, 81 Mo, AAC 128 kbit/s). Auteurs, licences et mentions exigées :
+  `public/audio/CREDITS.md` ; crédits lus par le joueur dans Options, Son (`settingsPanel.js`).
+- **Quand** (`MOMENTS`, du plus fort au plus faible) :
+
+| Moment | Morceaux |
+|---|---|
+| écran-titre | A Kind Of Hope |
+| golem affronté | Pathfinder |
+| vol | Bring Me The Sky |
+| mer ; du crépuscule à l'aube | Beautiful Oblivion ; The Great Sea |
+| à moins de 330 m du château-cité ; la nuit | This Too Shall Pass ; A Dragon's Lullaby |
+| golem quitté après un vrai affrontement (il a armé un coup) | un seul, entier, chacun son tour : Echoes, La mort d'Åse, At Rest |
+| sous les sapins | Snowfall |
+| Ruines gelées, Royaume des ruines | Memories Of Stone |
+| nuit | Undertow, Adrift Among Infinite Stars |
+| de jour, à plus de 450 m de la ville | Within Our Nature, Past Tense |
+| de jour, vers la ville | Amberlight, Reawakening |
+
+- **Où** : `src/audio/musique.js` (`PISTES`, `MOMENTS`, `LIEUX` pour les distances et l'heure, `choisirMoment`), `AudioEngine.js`
+  (`jouerTheme`, `arreterTheme`), `Game.js` (`updateAudio` : heure, château, ville, zone, coup armé).
+- **Ajouter un morceau** : fichier dans `public/audio/musique/`, `gain` qui le ramène à −14 LUFS, une place dans `MOMENTS`, sa ligne dans
+  `CREDITS.md` et dans les Options ; le test vérifie les quatre.
+- **Vérifier** : `npx vitest run tests/musique.test.js tests/titre.test.js` (33 tests).
+
+## État courant (31/12/2026)
+
+- **Version stable 0.6.0, Android** (31/12/2026) : tout le travail en attente enregistré et publié sur `v3-archipel`, étiquette `v0.6.0`, APK construit par GitHub (`.github/workflows/apk.yml` :
+  une étiquette sans tiret donne une version stable). Combat et locomotion : 243 tests sur 243. Suite complète : restent les échecs déjà connus (modèles 4, empreintes, herbe-champ, BAT-025,
+  taverne (plantes), bar-structure, production-workflow). Images de référence de la taverne non publiées (droits inconnus). Reste : essai sur un vrai téléphone, clé de signature fixe.
+- **Combat : blessé debout, prise au sol, yeux en feu, course sur la hache** (31/12/2026, publié en 0.6.0, avis de Hugo attendu) : le joueur encaisse les coups moyens debout et reste marqué
+  (`locomotion/blesse.js`) ; la prise du buffle le saisit par les chevilles et le fracasse au sol trois fois avant de le jeter (`entities/combat/fracas.js`, `gameplay/moments.js`) ; ses yeux
+  brûlent, légers (`gameplay/effetsBuffle.js`, `render/feuCoup.js`) ; course sur la hache : pieds plantés sur le manche réel, caméra qui court avec lui, fer coincé 1,6 s, touche affichée.
+  La prise et le séisme ne sortaient presque jamais (séries trop longues) : l'envie monte avec le temps, et la prise peut couper une série
+  (`saisir`, `buffle/cerveau.js`). Simulateur : 23 duels gagnés sur 24 par l'expert (4,2 demi-cœurs perdus), 3 sur 24 par le joueur pressé. Vus en images : `captures/combat/fracas.jpg`, `yeux-buffle.jpg`, `course-hache.jpg`, `blesse.jpg`. Vraie manette non faite.
+  Dans la nuit, le disque externe s'est débranché quelques instants : rien de perdu, serveur relancé.
+
+- **Combat : exploits, saltos, vitesse et combos du buffle** (30/12/2026 dans la nuit, non commité, avis de Hugo attendu) : coups d'épée environ 15 à 25 % plus courts, douze combos composés
+  du buffle, saltos de côté devant les gros coups, et trois exploits sur △ quand le point devient doré (`locomotion/exploits.js`, `gameplay/moments.js`) : courir sur sa hache plantée, attraper
+  sa hache lancée et la lui renvoyer, coup final automatique. Arène d'essai : `http://localhost:5174/monde-blanc.html?combat` (`src/essais/arene/main.js`). Vus en images : `captures/combat/exploit-*.jpg`,
+  `saltos-cote.jpg`. Tests du combat et de la locomotion verts, construction réussie ; suite complète et vraie manette non faites. Règles de test changées : protection du salto 0,5 s,
+  écart du point de contact 0,30 m (lame plus rapide). Connu : brins d'herbe noirs toujours là.
+
+- **Combat : épée, combos, caméra, yeux** (30/12/2026 dans la nuit, non commité, avis de Hugo attendu, RIEN VU EN IMAGES sauf un premier film de l'épée) :
+  quatre forces d'épée (`entities/combat/choc.js`), glissade entre les jambes du buffle, appui sur son torse, estoc ; suites □ et △ (V et B au clavier) face à un ennemi
+  verrouillé (`motor.js`, « Suites » ; △ n'ouvre plus le sac à ce moment-là) ; la caméra joue les coups (`gameplay/cameraCoups.js`) ; gros plan au ralenti sur un coup
+  puissant (`gameplay/portrait.js`) ; flamme au fond de l'iris (`shaders/oeil.js`). « Caméra stable » coupe caméra et gros plan. Tests : `bottes`, `camera-coups`,
+  `portrait`, plus combat, manette, pose, verrou, buffle, duel et apprentissage, verts ; suite complète et vraie manette non faites. Construction réussie.
+  Suite faite dans l'entrée du dessus.
+- **Polissage du combat, premier tour** (30/12/2026 au soir, non commité, avis de Hugo attendu) : `docs/combat/PROMPT-WUKONG.md` et quatre skills
+  (`combat-polissage`, `combat-critique`, `combat-mouvement`, `combat-impact`), mesures `scripts/combat/mesures.mjs`, journal `docs/combat/journal.md`.
+  Joueur : roue de côté remplacée par le pas de flèche, vrai appel avant le saut, sauts moins hauts et plus longs, jambes qui cherchent le sol, réceptions qui plient.
+  Buffle : coudes et genoux qui ne claquent plus (`entities/combat/membre.js`), saltos à élan constant et moins hauts, réactions aux coups, barre de vie
+  (`ui/barreEnnemi.js`). Verrouillage automatique (`gameplay/Verrou.js`). Équité : les trois fentes de la faille ne comptent plus trois fois.
+  Durées changées : esquive 0,56 s, esquive arrière 0,8 s (mêmes invincibilités). Défaut non résolu : brins d'herbe noirs sur quelques images de combat.
+
+- **Acrobaties du joueur et buffle, second passage** (30/12/2026 au soir, non commité, avis de Hugo attendu) : huit figures de kung-fu pour les esquives (voir « Coup d'épée »),
+  vues dans le jeu ; buffle : huit coups de près acrobatiques, attaques à distance (lame de feu, faille, roc, hache lancée), presque plus de pauses. Vus en jeu : toutes les figures,
+  lame de feu, faille, roc, hache lancée (aller et retour), esquive au dernier moment. Défaut connu : quand le roc éclate en l'air, ses flammes flottent un peu.
+  Objectifs de tests changés avec les nouvelles durées : esquive 0,52 s (0,40 avant), salto 0,72 s (0,65 avant), et leurs hauteurs. Suite complète en six parts : 1 219 réussis, 11 échecs, tous dans des
+  domaines que ce chantier ne touche pas et déjà en échec avant : modèles 4, empreintes, herbe-champ, durée de `herbe`, BAT-025, taverne (plantes), bar-structure, production-workflow.
+- **Guerrier buffle** (30/12/2026, non commité, avis de Hugo attendu) : combat refait à sa demande (coups rapides et massifs, figures, hache traînée, séries de
+  7 à 10 coups, bras et corps qui vont chercher le joueur), feu et étincelles refaits à partir d'un vrai calcul de fluide. Vu dans ses propres combats : 19,4 ms par image
+  en médiane (31 ms au 95e centile, qualité moyenne, 890 × 840). Voix calculée PROVISOIRE : de vrais enregistrements demandent son accord. Vus en jeu : bouclier (arrête papillon et sillon, cède
+  aux coups lourds), rage et seconde phase, mort du joueur puis retour (le buffle regagne son camp, guéri), mort du buffle. Coût du buffle : 0 à 4 ms par image, plein feu compris (mesure bruitée).
+  Suite complète en deux parts : 1 202 réussis, 16 échecs ; 3 venaient de ce chantier (navires du fleuve, corrigés, rejoués 9 sur 9). Les autres : modèles 3 et `part:taverne`, empreintes, herbe-champ, BAT-025,
+  production-workflow, `atelier-eaux-outil`, lierre de la taverne, `bar-structure` (taverne.js), et deux mesures au seuil sur machine chargée (`grimpe-pose` réussi rejoué seul, durée de `herbe`).
+- **Taverne** (25/12/2026, non commitée, ESSAI, avis de Hugo attendu) : salle, habitants, porte, maison, jardin fleuri, matières du dehors et tables de fer forgé vus dans la page, voir « La taverne ».
+  Mesuré sur 60 images calculées à la suite (1 409 × 1 344 points) : 20 à 21 ms dehors et dedans, contre 20,9 ms dans l'ancien bar. Manquent dans la salle : bocaux, bancs à
+  dossier, billot du fond, mousse de la galerie, niches à lanterne (`docs/taverne/INVENTAIRE.md`). Les sons n'ont pas été réécoutés, ni ceux de la salle à leurs places, ni ceux des terrasses. Fluidité
+  à remesurer sur secteur avec les gens des terrasses : sur batterie, tout était trois fois plus lent, la salle comprise ; avec et sans eux, l'écart allait de 0,4 à 8 ms.
+  Matières du dehors et tables de fer (25/12 au soir), mesurées une image sur deux dans la même page, machine très chargée (100 à 165 ms par image) : tables + 1,0 à 1,2 ms (moins de 1 %),
+  matières + 3,5 à 4,4 ms (environ 3 %, soit moins de 1 ms à la cadence normale) ; temps absolu à reprendre machine au calme.
+  Suite complète du 25/12, en quatre parts : 1 167 réussis, 7 échecs, tous dans les familles déjà connues (modèles 3, empreintes, herbe-champ, BAT-025, production-workflow).
+- **Monde blanc et bar** (24/12/2026, non commité, ESSAI, avis de Hugo attendu) : bar vivant en mannequins, puis objets en bois et pinte faits dans Blender,
+  murs et sol en planches, bois creusé ; voir la section du même nom. Vu dans la page ; bois et verres VALIDÉS par Hugo le 24/12 (« Oui, c'est bon »). Suite complète en quatre parts :
+  1 135 réussis, 9 échecs : les 8 déjà connus (modèles 3, empreintes, herbe-champ, BAT-025, production-workflow, `atelier-eaux-outil` intermittent) et une
+  mesure de temps de `herbe.test.js`, prise pendant que deux parts tournaient ensemble (rejouée seule : réussie).
+
+  Puis rendu du jeu (touches L et T), jour par les fenêtres, reflets du sol, halos refaits, plancher plus vivant, vieille porte à enfoncer, son du bar refait avec de vrais enregistrements et blague du client : avis de Hugo attendu sur ces points.
+  Suite complète du 24/12 au soir (Mac bridé, batterie à 7 %) : 1 111 réussis ; échecs connus, plus `salto` et `lod1`, en dépassement de temps, réussis seuls.
+- **Bande-son** (23/12/2026, non commité, avis de Hugo attendu en jeu) : douze morceaux reliés, voir « Bande-son ». Les dix-huit fichiers sont en
+  place ; les nouveaux ont tous été joués par le vrai moteur audio dans le navigateur, sans le jeu. Reste à écouter en jeu : transitions,
+  distances, volume face au vent et aux vagues. « Echoes » reste presque muet ses douze premières secondes, c'est sa composition.
+  `npm test`, en quatre parts : 1 106 réussis, 6 échecs, tous dans les familles déjà connues (modèles, empreintes, herbe-champ, BAT-025), sans lien avec l'audio.
+
+- **Grande Chaîne, lointain vif et champs de boutons d'or** (23/12/2026, non commité ; Hugo : « c'est good ») : voir la section du même nom.
+  Tests ciblés verts (rivières, sentiers, sapins, chênes, fleurs, herbe, poses, visage, banc de rendu). Suite complète NON relancée depuis (arrêtée en cours) ;
+  graphe à régénérer.
+- **Château net de loin** (23/12/2026, non commité, vu net en jeu) : ni flou du lointain, ni plus de 45 % du voile d'air à moins de 900 m du château
+  (`uRepere` : `globals.js`, `chunks.js`, `flouLointain.js`, `Pipeline.js`, `env/chateau.js`) ; plan proche de la caméra de 0,1 à 0,5 m selon son recul
+  (`CameraRig.js`), car la profondeur n'avait que 0,9 m de précision à 1,2 km et mélangeait murs et bannières. Hugo trouve ensuite le DESSIN du château
+  « moche et pas assez convaincant » : direction « château-cité » choisie, silhouette, morceau témoin et version légère validés, cité entière assemblée et mesurée au banc (`docs/chateau/CITE.md`).
+- **Éperon du château-cité** (23/12/2026, non commité, avis de Hugo attendu) : relief creusé en jeu (`scripts/monde/eperon.mjs`, `poser-eperon.mjs`, `terrain.json`),
+  « Sentier du Château », ancien château reposé à 146 m sans accès à pied jusqu'au grand pont. Annuler : `ANNULER=1` et l'ancienne pose dans `archipel.js`.
+- **Château-cité en jeu** (23/12/2026, non commité) : remplace l'ancien château (« Oui, remplace »). `src/world/cite/` (dessin, plan, murs), `env/chateau.js`,
+  `public/modeles/cite/`, `navigation.js` (`setBati`), porte, deux ponts, deux escaliers, lanternes, deux chutes d'eau ; pierre éclaircie après l'avis de Hugo
+  (« incroyable seulement c'est sombre »), puis murs blancs, toits d'ardoise en bleu mi-marine et texture d'ardoises lisible de loin à sa demande. Test `tests/cite.test.js`. Reste à vérifier en jeu : marche, nuit, chutes, fluidité (`docs/chateau/CITE.md`, étape 5).
+  Tests touchés verts (atelier, zones, sentiers, rivières, monde, arbres, ponts, cartes) ; suite complète NON relancée.
+- **Prairies, plages et écume** (23/12/2026, non commité, avis de Hugo attendu en jeu) : voir la section du même nom. Suite complète : 1 087 réussis, 14 échecs, dont 10 déjà connus
+  et 4 instables (machine chargée), revérifiés seuls ; tests des arbres relancés après la dernière correction (79 réussis). Cadence à
+  1500 × 900 : 33 ms dans un grand bosquet, 32 ms en plaine, 17 ms à la plage ; pas de mesure de l'ancien semis au même endroit.
 - **Ponts** (23/12/2026, nouveau Grand Pont validé par Hugo : « Il me plaît ») : trois ponts et deux chemins, voir « Ponts ». Fichiers : `src/world/ponts/`,
   `tests/ponts.test.js`, `scripts/rendu/ponts.js` (nouveaux), `navigation.js`, `Player.js`, `tuning.js`, `matieres.js`, `AudioEngine.js`,
   `AirRide.js`, `Sailing.js`, `fleuve/navires.js`, `IslandManager.js`, `chemins/sentiers.js`, `chemins/Balises.js`. Le bandeau des touches affiché en

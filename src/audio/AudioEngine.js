@@ -4,7 +4,7 @@
 //   météo     : pluie
 //   effets    : « pop », coquillages, carillons, pas, arrosoir
 //   musique   : piano, violon et cordes selon le moment (musique.js ; boîte à musique de secours si aucun fichier
-//               n'est lisible) ; sur l'écran-titre, le thème au piano (pianoTitre.js), la musique du jeu attend
+//               n'est lisible) ; sur l'écran-titre, son propre morceau (à défaut, le thème de pianoTitre.js), la musique du jeu attend
 // Chaque canal a son propre volume, plus un volume général.
 import { MusiqueJeu } from './musique.js';
 import { PianoTitre } from './pianoTitre.js';
@@ -13,6 +13,9 @@ import { sonSifflet } from './sonSifflet.js';
 import { CRIS, CRIS_DU_COUP, crieEffort } from './voixEffort.js';
 import { VOIX_PLACE, ecouteVoix } from './voixPlace.js';
 import { SonsForet } from './foret.js';
+
+// chocs enregistrés dans audio/buffle/chocs.m4a : [début, durée] (s)
+const CHOCS = { coup1: [0.05, 0.9075], coup2: [1.0797, 0.8728], casse: [2.0725, 1.1872], mur: [3.3797, 1.32] };
 
 export const CHANNELS = ['master', 'ambience', 'nature', 'weather', 'sfx', 'music'];
 export const CHANNEL_LABELS = {
@@ -129,19 +132,22 @@ export class AudioEngine {
   }
 
   // ---------------------------------------------------------------------------
-  // Écran-titre : la musique du jeu attend, le thème au piano joue en boucle
+  // Écran-titre : la musique du jeu attend, le morceau du titre joue en boucle ; illisible, le thème au piano le remplace
   retenirMusique() {
     this.musiqueRetenue = true;
   }
 
   jouerTheme() {
     if (!this.ctx) this.init();
-    if (!this.ctx || this.theme) return;
-    this.theme = new PianoTitre(this);
-    this.theme.demarrer();
+    if (!this.ctx || this.theme || this.musique.moment === 'titre') return;
+    this.musique.jouerTitre(() => {
+      this.theme = new PianoTitre(this);
+      this.theme.demarrer();
+    });
   }
 
   arreterTheme(fondu = 2.5) {
+    if (this.musique?.moment === 'titre') this.musique.taire(fondu);
     this.theme?.arreter(fondu);
     this.theme = null;
   }
@@ -914,15 +920,33 @@ export class AudioEngine {
     this.noiseBurst({ t0: t0 + 0.03, type: 'bandpass', freq: 2200, q: 0.8, peak: 0.06, attack: 0.01, decay: 0.18, sweep: 900 });
   }
 
-  // un coup porte sur une cible
-  toucheEpee(coup = 1) {
+  // un coup porte sur une cible ; corps : une masse vivante (le buffle), où la lame s'enfonce. Vrais chocs enregistrés, plus graves et
+  // plus longs de coup en coup ; sans eux (pas encore chargés), l'ancien son
+  toucheEpee(coup = 1, corps = false) {
     if (!this.ready) return;
     const t0 = this.ctx.currentTime;
+    if (corps && this.chocs) {
+      const n = [0.36, 0.44, 0.56, 0.95, 1][Math.min(5, coup) - 1];
+      this.choc(coup % 2 ? CHOCS.coup1 : CHOCS.coup2, { niveau: 0.95 * n, taux: 1.35 - 0.6 * n, grave: 3 + 7 * n });
+      if (coup >= 4) this.choc(CHOCS.casse, { niveau: 0.55 * n, taux: 0.95, grave: 6 });
+      this.tone(150 - 50 * n, { t0, peak: 0.5 * n, attack: 0.002, decay: 0.1 + 0.22 * n, glide: 42 });
+      this.noiseBurst({ t0, type: 'highpass', freq: 3800, q: 0.7, peak: 0.1 + 0.1 * n, attack: 0.001, decay: 0.05 }); // le tranchant
+      return;
+    }
     this.tone(coup >= 4 ? 190 : 260, { t0, type: 'triangle', peak: 0.3, attack: 0.002, decay: 0.1, glide: 90 });
     this.noiseBurst({ t0, freq: 3000, q: 1.5, peak: 0.2, attack: 0.002, decay: 0.07 });
   }
 
   // esquive de côté (bref) ou salto arrière (souffle qui tourne)
+  // le temps se retient avant un grand coup : l'air se creuse, un grondement monte, l'acier chante
+  suspens(duree = 0.8) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(58, { t0, peak: 0.32, attack: 0.03, decay: duree * 0.9, glide: 34 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 260, q: 0.8, peak: 0.12, attack: duree * 0.7, decay: duree * 0.25, kind: 'pink', sweep: 1500 });
+    this.tone(2350, { t0: t0 + 0.05, peak: 0.018, attack: 0.02, decay: duree, send: 0.5 });
+  }
+
   esquive(salto = false) {
     if (!this.ready) return;
     const t0 = this.ctx.currentTime;
@@ -1075,6 +1099,154 @@ export class AudioEngine {
     const t0 = this.ctx.currentTime;
     this.noiseBurst({ t0, freq: 180, sweep: 760, q: 0.9, peak: 0.42 * k, attack: 0.2, decay: 0.4, kind: 'pink', pan });
     this.tone(58, { t0, peak: 0.2 * k, attack: 0.18, decay: 0.4, glide: 34, pan: pan * 0.4 });
+  }
+
+  // pas du guerrier buffle : lourd, mat, sans l'écho de la pierre
+  bufflePas(k, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(88, { t0, peak: 0.3 * k, attack: 0.004, decay: 0.16, glide: 38, pan });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 420, sweep: 110, q: 0.6, peak: 0.26 * k, attack: 0.004, decay: 0.13, kind: 'brown', pan });
+  }
+
+  // voix du buffle, provisoire en attendant de vrais enregistrements d'animaux : trois gorges criées (voixEffort.js) très ralenties,
+  // saturées ensemble, sur un grondement de poitrine ; duree : 0,2 (souffle) à 1 (grand cri) ; tombe : elle s'éteint
+  buffleVoix(k, pan = 0, duree = 1, tombe = false) {
+    if (!this.ready || k < 0.02) return;
+    const c = this.ctx;
+    const t0 = c.currentTime;
+    const d = 0.3 + 1.7 * duree;
+    if (!this.gorge) {
+      // la saturation et les résonances d'un grand mufle, une fois pour toutes
+      const e = c.createGain();
+      const w = c.createWaveShaper();
+      const x = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) x[i] = Math.tanh(((i / 511.5) - 1) * 3.2);
+      w.curve = x;
+      const f = (type, freq, gain, q) => {
+        const b = c.createBiquadFilter();
+        b.type = type;
+        b.frequency.value = freq;
+        if (gain) b.gain.value = gain;
+        if (q) b.Q.value = q;
+        return b;
+      };
+      const fin = c.createGain();
+      fin.gain.value = 0.75;
+      e.connect(w).connect(f('highpass', 45)).connect(f('peaking', 190, 7, 1.1)).connect(f('peaking', 520, 5, 1.3)).connect(f('lowpass', 1700)).connect(fin).connect(this.bus.sfx);
+      const s = c.createGain();
+      s.gain.value = 0.55;
+      fin.connect(s).connect(this.sendFx);
+      this.gorge = e;
+    }
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    p.connect(this.gorge);
+    ['haaa', 'hyaaa', 'tyaaa'].forEach((nom, i) => {
+      const s = c.createBufferSource();
+      s.buffer = this.cri(nom, 1);
+      // chaque gorge à sa hauteur, assez lente pour durer tout le cri
+      const taux = Math.min([0.3, 0.225, 0.4][i] * rand(0.95, 1.05), s.buffer.duration / d * 1.5);
+      s.playbackRate.setValueAtTime(taux * 0.8, t0);
+      s.playbackRate.linearRampToValueAtTime(taux, t0 + d * 0.25);
+      s.playbackRate.linearRampToValueAtTime(taux * (tombe ? 0.45 : 0.72), t0 + d);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime([0.75, 0.8, 0.4][i] * k, t0 + 0.05 + 0.07 * duree);
+      g.gain.setValueAtTime([0.75, 0.8, 0.4][i] * k, t0 + d * 0.6);
+      g.gain.linearRampToValueAtTime(0, t0 + d);
+      s.connect(g).connect(p);
+      s.start(t0 + i * 0.012);
+      s.stop(t0 + d + 0.05);
+    });
+    this.tone(46, { t0, type: 'triangle', peak: 0.3 * k * (0.4 + 0.6 * duree), attack: 0.08, decay: d, glide: tombe ? 27 : 36, pan: pan * 0.4 });
+    this.noiseBurst({ t0, freq: 380, sweep: 170, q: 0.9, peak: 0.3 * k, attack: 0.06 + 0.08 * duree, decay: d, kind: 'brown', pan });
+  }
+
+  // vrais chocs enregistrés (coups dans une porte, bois et mur qui cèdent : audio/buffle, CC0), chargés à l'approche du buffle et joués
+  // au ralenti : le même choc, venu d'une masse bien plus grande
+  chargerChocs() {
+    if (!this.ctx || this.chocs !== undefined) return;
+    this.chocs = null;
+    fetch(`${import.meta.env.BASE_URL}audio/buffle/chocs.m4a`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((b) => this.ctx.decodeAudioData(b))
+      .then((b) => (this.chocs = b))
+      .catch((e) => console.warn('[son] chocs', e));
+    // la bête : calculée d'avance, un cri par image au plus
+    ['haaa', 'hyaaa', 'tyaaa'].forEach((n, i) => setTimeout(() => this.cri(n, 1), 60 + i * 90));
+  }
+
+  choc([debut, duree], { niveau = 0.6, taux = 0.6, grave = 0, pan = 0, dans = 0 } = {}) {
+    if (!this.ready || !this.chocs) return;
+    const c = this.ctx;
+    const t0 = c.currentTime + dans;
+    const s = c.createBufferSource();
+    s.buffer = this.chocs;
+    s.playbackRate.value = taux * rand(0.94, 1.06);
+    const f = c.createBiquadFilter();
+    f.type = 'lowshelf';
+    f.frequency.value = 160;
+    f.gain.value = grave;
+    const g = c.createGain();
+    const d = duree / taux;
+    g.gain.setValueAtTime(niveau, t0);
+    g.gain.setValueAtTime(niveau, t0 + d * 0.6);
+    g.gain.linearRampToValueAtTime(0, t0 + d);
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    s.connect(f).connect(g).connect(p).connect(this.bus.sfx);
+    const e = c.createGain();
+    e.gain.value = 0.35;
+    p.connect(e).connect(this.sendFx);
+    s.start(t0, debut, duree);
+  }
+
+  // la hache dans la terre ; force 0 à 1
+  buffleImpact(k, pan = 0, force = 1) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(74, { t0, peak: 0.75 * k * force, attack: 0.003, decay: 0.55, glide: 26, pan: pan * 0.4, send: 0.25 });
+    this.noiseBurst({ t0, type: 'lowpass', freq: 2400, sweep: 130, q: 0.5, peak: 0.55 * k * force, attack: 0.002, decay: 0.3, kind: 'brown', pan });
+    this.choc(CHOCS.mur, { niveau: 0.9 * k * force, taux: 0.62, grave: 8, pan });
+    this.choc(Math.random() < 0.5 ? CHOCS.coup1 : CHOCS.coup2, { niveau: 0.8 * k * force, taux: 0.5, grave: 9, pan });
+    // la terre retombe
+    for (let i = 0; i < 7; i++) this.noiseBurst({ t0: t0 + 0.25 + Math.random() * 0.5, freq: rand(300, 1100), q: 2, peak: 0.05 * k * force, attack: 0.002, decay: 0.05, pan });
+  }
+
+  // le fer fend l'air : il gronde, passe et claque ; force 0 à 1
+  buffleSiffle(k, pan = 0, force = 0.6) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.noiseBurst({ t0, freq: 240, sweep: 1500, q: 0.7, peak: (0.4 + 0.35 * force) * k, attack: 0.1, decay: 0.2, kind: 'pink', pan });
+    this.noiseBurst({ t0: t0 + 0.05, freq: 900, sweep: 260, q: 0.9, peak: (0.25 + 0.25 * force) * k, attack: 0.07, decay: 0.3, kind: 'brown', pan: -pan * 0.5 });
+    this.tone(92, { t0, peak: (0.2 + 0.25 * force) * k, attack: 0.09, decay: 0.28, glide: 38, pan: pan * 0.4 });
+  }
+
+  // le fer traîné dans la terre : un grain râpeux par quart de seconde, plus aigu quand il va vite ; v en m/s
+  buffleRacle(k, pan = 0, v = 2) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    const f = Math.min(1, v / 14);
+    const h = 0.8 + Math.random() * 0.4;
+    this.noiseBurst({ t0, freq: (1500 + 1900 * f) * h, sweep: (1100 + 900 * f) * h, q: 1.6, peak: (0.05 + 0.13 * f) * k, attack: 0.07, decay: 0.26, kind: 'pink', pan });
+    this.noiseBurst({ t0, freq: 210 * h, sweep: 130, q: 0.8, peak: (0.14 + 0.16 * f) * k, attack: 0.06, decay: 0.28, kind: 'brown', pan });
+  }
+
+  // cœur qui cogne : deux coups sourds, sans la salle
+  coeur(v) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    this.tone(58, { t0, peak: 0.34 * v, attack: 0.008, decay: 0.12, glide: 40 });
+    this.tone(50, { t0: t0 + 0.17, peak: 0.24 * v, attack: 0.008, decay: 0.14, glide: 34 });
+  }
+
+  // la prise s'annonce : l'acier tinte et monte, au-dessus d'un grondement
+  buffleSigne(k, pan = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx.currentTime;
+    for (const [f, p, d] of [[1180, 0.09, 0.5], [1770, 0.06, 0.42], [2630, 0.03, 0.3]]) this.tone(f, { t0, type: 'triangle', peak: p * k, attack: 0.004, decay: d, glide: f * 1.12, pan, send: 0.4 });
+    this.tone(66, { t0, peak: 0.24 * k, attack: 0.12, decay: 0.5, glide: 48, pan: pan * 0.5 });
   }
 
   // la main de pierre frappe le corps : claquement sec, grave profond

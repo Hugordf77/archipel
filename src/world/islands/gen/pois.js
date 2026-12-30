@@ -696,10 +696,12 @@ export function poserLieux(P) {
   // rampe : arête praticable devant le portail (+Z du modèle, pièce orientée comme DIRZ de models/lieux.js :
   // angle π/2 − rot) qui descend de la plate-forme jusqu'au relief, { pas, descente, r } en m (château du Sommet,
   // 20/12/2026 : sommet escarpé, accès à pied par cette arête)
-  return desc.poses.map(({ t, at: [x, z], rot = 0, r = 4, nom, v, haut = 0, chute = 6, rampe = null }) => {
+  // y : plate-forme à cette altitude, posée sur un relief dessiné dans l'Atelier qui l'entoure à la même hauteur (éperon du
+  // château, 23/12/2026) : seul son disque est protégé, sans raccord ni marge (gen/plan.js, gen/edition.js)
+  return desc.poses.map(({ t, at: [x, z], rot = 0, r = 4, nom, v, haut = 0, chute = 6, rampe = null, y: fixe = null, emprise = null, nu = null, raccord = false }) => {
     let y = hAt(x, z);
     for (let a = 0; a < 8; a++) y += hAt(x + Math.cos(a * 0.785) * r * 0.7, z + Math.sin(a * 0.785) * r * 0.7);
-    y = y / 9 + haut;
+    y = fixe ?? y / 9 + haut;
     if (rampe) {
       const ry = Math.PI / 2 - rot;
       const dx = Math.sin(ry);
@@ -716,10 +718,11 @@ export function poserLieux(P) {
       }
       P.stamps.push(...marches.reverse());
     }
-    P.stamps.push({ x, z, r, y, fall: chute });
+    // (avec y et une chute donnée, la plate-forme garde un raccord en pente douce : taverne)
+    P.stamps.push(fixe === null || (raccord && chute > 0) ? { x, z, r, y, fall: chute } : { x, z, r, y, fall: 0.01, socle: true });
     P.placed.push({ x, z, r });
     // v : variante de la pièce (chateau_fondations : 1 = physique seule, le dessin est un repère du monde)
-    return { id: stableId(desc.seed, TYPE_ID[t] ?? 99, x, z), type: t, label: nom || POI_LABELS[t] || t, x, z, y, r, parts: [{ t, x, z, y, rot, ...(v !== undefined ? { v } : {}) }] };
+    return { id: stableId(desc.seed, TYPE_ID[t] ?? 99, x, z), type: t, label: nom || POI_LABELS[t] || t, x, z, y, r, ...(emprise ? { emprise } : {}), ...(nu ? { nu: nu.map(([dx, dz, l, p]) => [x + dx, z + dz, l, p]) } : {}), parts: [{ t, x, z, y, rot, ...(v !== undefined ? { v } : {}) }] };
   });
 }
 

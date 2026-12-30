@@ -5,6 +5,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 
+// le générateur s'éprouve sur la mer d'origine : le relief dessiné dans l'Atelier (terrain.json) change au gré de l'utilisateur,
+// et recouvrait l'île d'essai (scène étagée, 23/12/2026)
+vi.mock('../src/world/terrain.json', () => ({ default: { version: 1, relief: { carreaux: {} } } }));
+
 const BUILDINGS = new Set(['maison', 'moulin', 'moulin_eau', 'phare', 'tour_guet', 'temple', 'cabane', 'observatoire']);
 
 // module « neuf » (caches vides) : le résultat ne doit pas dépendre de l'historique
@@ -105,9 +109,11 @@ describe('archipel des souvenirs (open world)', () => {
     const { GRANDE_TOUR } = await import('../src/models/monuments/chateau-sommet/physique.js');
     expect(GRANDE_TOUR.etages.at(-1)[1] + GRANDE_TOUR.t).toBeGreaterThan(150);
     expect(top('volcan-endormi')).toBeGreaterThan(150);
-    const { ARCHIPEL } = await import('../src/world/archipel.js');
-    expect(ARCHIPEL.ciel.length).toBeGreaterThanOrEqual(5);
-    expect(Math.max(...ARCHIPEL.ciel.map((c) => c.alt))).toBeGreaterThan(200);
+    // la capitale céleste domine tout, au-delà de l'emprise, et l'on y vole sans être ramené
+    const { CAPITALE } = await import('../src/world/ciel/capitale/sol.js');
+    const { worldLimit } = await import('../src/world/archipel.js');
+    expect(CAPITALE.alt).toBeGreaterThan(700);
+    for (const [dx, dz] of [[0, 0], [350, 0], [-350, 0], [0, -300], [-150, 480]]) expect(worldLimit(CAPITALE.x + dx, CAPITALE.z + dz).mist).toBe(0);
   });
 
   it('donne du caractère au relief : massif à plusieurs sommets, forêt vallonnée, côte et plateau plus doux', async () => {

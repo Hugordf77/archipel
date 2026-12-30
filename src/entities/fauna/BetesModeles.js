@@ -166,7 +166,8 @@ export class Betes {
       const dx = joueur.x - an.x;
       const dz = joueur.z - an.z;
       avancerVue(v.etat, Math.min(dt, 0.1), {
-        vitesse: vitesse < 4 ? vitesse : 0,
+        // le cochon qui suit l'enfant galope : pattes bornées à cinq foulées par seconde
+        vitesse: an.suit ? Math.min(vitesse, 1.5) : vitesse < 4 ? vitesse : 0,
         dort: an.state === 'sleep',
         calin: an.petT > 0,
         joueur: { d: dist, lacet: ecartAngle(Math.atan2(dx, dz) - an.heading), tangage: -Math.atan2((joueur.y ?? an.y) + 1.2 - (an.y + tete), Math.max(0.6, dist)) },
@@ -177,9 +178,9 @@ export class Betes {
       const l = (essieux * echelle) / 2;
       const s = Math.sin(an.heading) * l;
       const c = Math.cos(an.heading) * l;
-      const a = this.sol(an.x + s, an.z + c);
-      const b = this.sol(an.x - s, an.z - c);
-      const pente = a !== null && b !== null ? Math.max(-0.35, Math.min(0.35, Math.atan2(b - a, 2 * l))) : 0;
+      const a = this.sol(an.x + s, an.z + c, an.y);
+      const b = this.sol(an.x - s, an.z - c, an.y);
+      const pente = !(an.suit && Math.abs((a + b) / 2 - an.y) > 0.2) && a !== null && b !== null ? Math.max(-0.35, Math.min(0.35, Math.atan2(b - a, 2 * l))) : 0;
       v.tangage += (pente - v.tangage) * (1 - Math.exp(-6 * dt));
     }
     this.poser(v, an);
@@ -189,7 +190,7 @@ export class Betes {
   poser(v, an) {
     const pose = poseBete(v.etat);
     const { echelle, oeil } = v.etat.bete;
-    v.objet.position.set(an.x, an.y + pose.dy * echelle, an.z);
+    v.objet.position.set(an.x, an.y + pose.dy * echelle + (an.bond || 0), an.z);
     v.objet.rotation.set(v.tangage, an.heading, 0, 'YXZ');
     for (const nom of ['cou2', 'tete']) v.os[nom].position.copy(v.places[nom]).multiplyScalar(pose.etire);
     for (const nom in pose) {

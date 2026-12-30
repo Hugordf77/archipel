@@ -1,7 +1,7 @@
-// La cascade entendue depuis le bois : point le plus proche du pan qui tombe (cours riv-24) et son côté à l'écran.
+// La cascade entendue depuis le bois : point le plus proche du pan qui tombe (cours riv-24 et la grande chute du lac suspendu, riv-24-chute) et son côté à l'écran.
 import { COUCHE } from '../edition/terrain.js';
 
-const cours = COUCHE.eaux.find((e) => e.id === 'riv-24')?.pts || [];
+const cours = ['riv-24-chute', 'riv-24'].flatMap((id) => COUCHE.eaux.find((e) => e.id === id)?.pts || []);
 // pan raide : plus de 40 cm de chute par mètre
 export const PAN = cours.filter(([x, z, y], i) => {
   const s = cours[i + 1];

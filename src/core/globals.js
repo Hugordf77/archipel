@@ -52,6 +52,10 @@ export const U = {
   uGradeHigh: { value: new THREE.Color(1, 1, 1) },
   uGradeLift: { value: new THREE.Color(0.06, 0.05, 0.1) },
   uGradeCS: { value: new THREE.Vector2(1, 1) },
+  // repère lointain gardé net et clair : château du Sommet et sa montagne (world/env/chateau.js) ; centre (scène), rayon
+  // (m, 0 : aucun). Moins de voile d'air (shaders/chunks.js, applyFog), pas de flou du lointain (flouLointain.js)
+  uRepere: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uRepere2: { value: new THREE.Vector4(0, 0, 0, 0) }, // second repère net (sans flou seulement) : la capitale céleste (world/ciel/capitale)
   // monde courbé
   uCurveOrigin: { value: new THREE.Vector3() },
   uCurveDir: { value: new THREE.Vector2(0, -1) },

@@ -61,15 +61,30 @@ ${PART}
 uniform sampler2D tFlou1;
 uniform sampler2D tFlou2;
 uniform float uFlou; // force (0 : coupé)
+uniform vec4 uNet; // repère gardé net (château du Sommet) : centre dans le repère de la caméra, rayon (m)
+uniform vec4 uNet2; // second repère (capitale céleste)
+uniform vec4 uNord; // large du nord-est, où il n'y a que l'archipel céleste : m au-delà de sa limite (repère de la caméra)
+uniform vec2 uVueTan; // demi-ouverture de la caméra (tangentes)
 uniform vec2 uFlouTexel; // texel de la demi-résolution
+// flou à un point de l'image : nul autour du repère, bord fondu
+float partVue(vec2 uv, float z) {
+  float p = partFlou(z);
+  if (p <= 0.0) return p;
+  vec3 v = vec3((uv * 2.0 - 1.0) * uVueTan * z, -z);
+  if (uNet2.w > 0.0) p *= smoothstep(0.6, 1.0, distance(v, uNet2.xyz) / uNet2.w);
+  p *= 1.0 - smoothstep(0.0, 200.0, dot(v, uNord.xyz) + uNord.w);
+  if (uNet.w <= 0.0) return p;
+  return p * smoothstep(0.6, 1.0, distance(v, uNet.xyz) / uNet.w);
+}
+float partVue(vec2 uv) { return partVue(uv, zVue(uv)); }
 vec3 flouLointain(vec3 col, vec2 uv) {
   float z = zVue(uv);
-  float p = partFlou(z) * uFlou;
+  float p = partVue(uv, z) * uFlou;
   if (estCiel(z)) {
     // flou du relief voisin : nul en plein ciel et au bord d'un objet proche
     vec2 o = uFlouTexel * 2.5;
-    p = partFlou(zVue(uv - vec2(0.0, o.y))) + partFlou(zVue(uv - vec2(0.0, o.y * 2.0)));
-    p += partFlou(zVue(uv - vec2(o.x, o.y * 0.5))) + partFlou(zVue(uv + vec2(o.x, -o.y * 0.5)));
+    p = partVue(uv - vec2(0.0, o.y)) + partVue(uv - vec2(0.0, o.y * 2.0));
+    p += partVue(uv - vec2(o.x, o.y * 0.5)) + partVue(uv + vec2(o.x, -o.y * 0.5));
     p *= 0.35 * uFlou;
   }
   if (p <= 0.0) return col;

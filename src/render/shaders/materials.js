@@ -4,6 +4,7 @@ import { NOISE, PAINT, HERBE, FAMILLE, CURVE, WIND, SHADOW, TOON, MRT_OUT, STYLE
 import { ROCHE_FALAISE } from './roche.js';
 import { TERRE } from './terre.js';
 import { LITIERE } from './litiere.js';
+import { GLSL_SABLE } from './sable.js';
 import { CHEVEUX_VERT, CHEVEUX_FRAG, CHEVEUX_LUMIERE } from './cheveux.js';
 import { OEIL_GLSL } from './oeil.js';
 import { VISAGE_GLSL, VISAGE_SOMMET, BOUCHE_GLSL } from './visage.js';
@@ -510,6 +511,7 @@ uniform float uJour;
 #endif
 #ifdef CARTES_PBR
 uniform sampler2D uCarteLumiere;
+uniform float uLumiereK; // force de la lueur (1 : celle de la carte)
 #endif
 #ifdef CARTES_ROBE
 // animal à robe : part de la tache, clarté du poil dans la tache, longueur du duvet
@@ -598,6 +600,7 @@ ${HERBE}
 ${ROCHE_FALAISE}
 ${TERRE}
 ${LITIERE}
+${GLSL_SABLE}
 #endif
 #ifdef TERRAIN_HOLE
 // rectangle (local) où les tuiles au mètre remplacent ce relief simplifié
@@ -1416,7 +1419,8 @@ void main() {
   // plus fins qu'un pixel (onde de vent, pinceau, rides) laissent leur valeur moyenne : ils ne scintillent plus.
   float finT = 1.0 - smoothstep(420.0, 620.0, vViewDist);
   // rides de sable sur la plage
-  float sand = smoothstep(0.78, 0.6, vWorldPos.y) * smoothstep(-0.2, 0.08, vWorldPos.y) * smoothstep(0.85, 0.95, N.y);
+  // (style peint seulement : le réaliste a sa matière, shaders/sable.js)
+  float sand = uStyle > 0.5 ? 0.0 : smoothstep(0.78, 0.6, vWorldPos.y) * smoothstep(-0.2, 0.08, vWorldPos.y) * smoothstep(0.85, 0.95, N.y);
   if (sand * finT > 0.0) {
     float ripple = sin(dot(wA.xz, vec2(0.8, 0.6)) * 6.0 + vnoise(wA.xz * 0.7) * 5.0);
     albedo *= 1.0 - sand * smoothstep(0.6, 0.95, ripple) * 0.05 * finT;
@@ -1439,6 +1443,8 @@ void main() {
   if (grassMask > 0.0) albedo = grassTouches(albedo, wA, grassMask);
   // sol herbeux (vert) : mêmes plaques et mêmes ondes de vent que les brins du tapis
   // (réaliste : seuil plus bas, les sols vert-de-gris des zones comptent aussi pour de l'herbe)
+  float kPre = 0.0; // relief de l'herbe vue de loin : part et hauteur (m)
+  float hPre = 0.0;
   float herbeuse = grassMask * smoothstep(mix(0.03, 0.005, uStyle), mix(0.1, 0.05, uStyle), albedo.g - max(albedo.r, albedo.b));
   // lisière entre herbe et pierre : découpée par touffes, au lieu d'un fondu de plusieurs mètres (un voile pâle au
   // pied des parois) ; loin du sable des plages
@@ -1481,12 +1487,27 @@ void main() {
         float g = (vnoise(wA.xz * 0.62 + 3.3) - 0.5) * 0.5 + (vnoise(wA.xz * 1.7) - 0.5) * 0.45;
         if (fin > 0.0) g += (vnoise(wA.xz * vec2(4.3, 3.7)) - 0.5) * 0.6 * fin;
         albedo *= 1.0 + g * 0.55 * grain;
-        albedo = mix(albedo, albedo * vec3(1.12, 1.03, 0.82), clamp(g, 0.0, 1.0) * grain);
+        albedo = mix(albedo, albedo * vec3(1.04, 1.03, 0.9), clamp(g, 0.0, 1.0) * grain);
+        // plus loin que les brins : masses d'herbe hautes et creux, plages de paille et de vert dense (23/12/2026)
+        kPre = grain * smoothstep(35.0, 85.0, vViewDist);
+        if (kPre > 0.0) {
+          vec3 m = herbeMasses(wA.xz);
+          hPre = m.x * 0.55 + m.y * 1.1;
+          albedo = mix(albedo, herbeMassesTeinte(albedo, m), kPre);
+        }
       }
     }
     // nappes de fleurs blanches : sous les vraies fleurs lointaines (render/herbe/fleursLoin.js), le sol ne
     // s'éclaircit qu'à moitié, pour qu'elles s'en détachent ; au-delà de 750 m il porte seul leur couleur
     float relais = smoothstep(32.0, 72.0, vViewDist) * uFleurs * herbeuse;
+    // boutons d'or : un fond doré discret sous les vraies fleurs, puis la couleur du champ au-delà de 750 m
+    if (relais > 0.0) {
+      float dore = fleursJaunes(wA.xz) * relais;
+      if (dore > 0.0) {
+        float touf = finT > 0.0 ? mix(0.7, 0.35 + 0.7 * vnoise(wA.xz / 2.3 + 1.9), finT) : 0.7;
+        albedo = mix(albedo, vec3(0.96, 0.8, 0.03), dore * touf * mix(0.42, 0.85, smoothstep(420.0, 750.0, vViewDist)));
+      }
+    }
     if (relais > 0.0) relais *= fleursNappe(wA.xz);
     if (relais > 0.0) {
       // touffes plus ou moins serrées (3 et 11 m) : le champ garde du relief à toute distance
@@ -1500,7 +1521,11 @@ void main() {
     // d'herbe), en touffes pour que le voile garde du grain
     float pres = smoothstep(46.0, 66.0, vViewDist) * herbeuse;
     if (pres > 0.0) {
-      albedo = fleursPres(albedo, wA.xz, pres);
+      // des points de couleur dans le vert, pas un mélange (rouge + vert donnait des plaques rouille, 23/12/2026) ; plus loin
+      // qu'un point par pixel, un voile léger
+      float pt = smoothstep(0.6, 0.72, vnoise(wA.xz * 1.9 + 8.3) * 0.75 + vnoise(wA.xz * 4.7) * 0.25) * 2.6;
+      float px = length(fwidth(wA.xz));
+      albedo = fleursPres(albedo, wA.xz, pres * mix(pt, 0.22, smoothstep(0.35, 1.3, px)));
     }
   }
   matHerbe = herbeuse;
@@ -1572,6 +1597,9 @@ void main() {
   litiereBois(albedo, N, wA, vViewDist, neige);
   // sentiers de montagne : terre battue (shaders/terre.js)
   terreSentier(albedo, N, V, wA, vViewDist, neige);
+  if (kPre * (1.0 - terreW) * (1.0 - litW) > 0.01) N = bosseler(N, hPre, 0.55 * kPre * (1.0 - terreW) * (1.0 - litW) * (1.0 - smoothstep(220.0, 480.0, vViewDist)), vWorldPos);
+  // plages : grain, rides, laisse de mer et sable mouillé (shaders/sable.js)
+  if (uStyle > 0.5 && wA.y < 3.4) sablePlage(albedo, N, vColor, wA, vViewDist, uTime);
   matHerbe *= (1.0 - terreW) * (1.0 - litW);
   matTerre = max(terreW, litW);
   falW *= (1.0 - terreW) * (1.0 - litW);
@@ -1767,6 +1795,7 @@ void main() {
   matRough = mix(0.92, 0.88, falW);
   matEclat = 0.55 * falW;
   matRough = mix(matRough, mix(0.94, 0.62, terreMouille), terreW);
+  matRough = mix(matRough, mix(0.93, 0.3, sableMouille), sableW);
   #endif
   #ifdef ROCHE
   matRough = 0.78;
@@ -1983,12 +2012,17 @@ void main() {
   #endif
   #endif
   col += lumiereStyle(uEmissive * mix(1.0, uNight, uEmissiveNight));
+  #ifdef OEIL
+  col += lumiereStyle(gFlamme);
+  #endif
   #ifdef CARTES_PBR
   // éclat de l'acier : large reflet qui glisse sur la lame quand elle ou la caméra bouge, plus faible à l'ombre et la nuit
   float eclatC = pow(max(dot(N, normalize(uSunDir + V * 1.3)), 0.0), 26.0) * masqueC.b * masqueC.r;
   col += lumiereStyle(uSunColor) * eclatC * 0.75 * mix(0.4, 1.0, sh) * mix(1.0, 0.35, uNight);
   // lueur propre (cœur de l'ambre), un peu plus vive la nuit
   col += lumiereStyle(texture(uCarteLumiere, vUv).rgb * mix(0.8, 1.3, uNight));
+  // surcroît (yeux du buffle) ; la ligne d'avant reste telle quelle : la cité et les navires la remplacent par la leur
+  if (uLumiereK != 1.0) col += lumiereStyle(texture(uCarteLumiere, vUv).rgb * mix(0.8, 1.3, uNight)) * (uLumiereK - 1.0);
   #elif defined(CARTES_ROBE)
   #elif defined(CARTES)
   // runes et yeux : cœur jaune, bords orange, halo sur la pierre ; respiration lente, plus vive la nuit
@@ -2184,7 +2218,10 @@ export function toonMaterial(opts = {}) {
     mat.uniforms.uCarteRelief = { value: atlas.relief };
     mat.uniforms.uCarteMasques = { value: atlas.masques };
     if (cartesPerso) mat.uniforms.uJour = { value: 0 };
-    if (cartes?.lumiere) mat.uniforms.uCarteLumiere = { value: cartes.lumiere };
+    if (cartes?.lumiere) {
+      mat.uniforms.uCarteLumiere = { value: cartes.lumiere };
+      mat.uniforms.uLumiereK = { value: 1 };
+    }
     if (cartes?.robe) {
       mat.uniforms.uCarteRobe = { value: cartes.robe };
       mat.uniforms.uRobe = { value: new THREE.Color(1, 1, 1) };
@@ -2513,6 +2550,10 @@ const DECOUPE_FEUILLE = /* glsl */ `  vec4 t = texture(uLeafTex, vUv);
   #else
   t.a *= 1.0 + niv * 0.42;
   #endif
+  #elif defined(SANS_FAMILLE)
+  // feuillage plein de loin : la moyenne des petites images trouait les houppiers (23/12/2026)
+  vec2 px = vUv * vec2(textureSize(uLeafTex, 0));
+  t.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))))) * 0.3;
   #endif
 `;
 
@@ -2526,6 +2567,7 @@ uniform sampler2D uLeafTex;
 uniform float uId;
 uniform float uVitrail;
 uniform float uRim;
+uniform float uCire;
 varying vec2 vUv;
 varying vec3 vNormalW;
 varying vec3 vNorC;
@@ -2558,6 +2600,20 @@ ${DECOUPE_FEUILLE}  // après une prépasse, la profondeur a déjà fait le tri 
   albedo = familleArbre(albedo, vArbre, normalize(vNorC));
   #endif
   albedo = mix(albedo, albedo * vec3(1.08, 1.04, 0.86), smoothstep(0.7, 0.92, val));
+  float distAir = vViewDist;
+  #if defined(SANS_FAMILLE) && !defined(PHOTO)
+  // ARBRES LISIBLES (23/12/2026, demande de l'utilisateur) : de loin, un chêne se détache du pré par un vert plus profond,
+  // une tête claire et un dessous sombre (son volume), et un peu moins d'air devant lui
+  {
+    float loinA = smoothstep(30.0, 130.0, vViewDist);
+    vec3 cN = normalize(vNorC);
+    float lF = dot(albedo, vec3(0.299, 0.587, 0.114));
+    vec3 franc = max(mix(vec3(lF), albedo, 1.22), vec3(0.0)) * vec3(0.8, 0.88, 0.74);
+    albedo = mix(albedo, franc * mix(0.58, 1.08, smoothstep(-0.55, 0.65, cN.y)), loinA);
+    Nl = normalize(mix(Nl, cN, loinA * 0.6));
+    distAir *= mix(1.0, 0.62, loinA);
+  }
+  #endif
   // ombre lue un peu en avant de la couronne (voir foliageFrag) : pas d'ombre de son propre volume
   #ifdef PHOTO
   vec3 rond = normalize(vNorC);
@@ -2575,8 +2631,10 @@ ${DECOUPE_FEUILLE}  // après une prépasse, la profondeur a déjà fait le tri 
   float sh = sampleShadow(vWorldPos + normalize(vNorC) * 0.6, Nl);
   #endif
   // rendu réaliste : feuille cireuse, un peu brillante
-  matRough = 0.55;
-  matSpec = 0.7;
+  matRough = mix(0.85, 0.55, uCire);
+  matSpec = 0.7 * uCire;
+  // houppier vu d'en haut (en vol, buissons) : les feuilles à plat renvoyaient toutes le ciel, et il blanchissait
+  if (uCire < 1.0) Nl = normalize(vec3(Nl.x, min(Nl.y, 0.6), Nl.z));
   #ifdef PHOTO
   // une carte porte des centaines d'aiguilles : ni brillant d'ensemble, ni envers éclairé comme une feuille retournée
   Nl = normalize(mix(N, rond, 0.8));
@@ -2602,7 +2660,7 @@ ${DECOUPE_FEUILLE}  // après une prépasse, la profondeur a déjà fait le tri 
   }
   col += lanternLight(albedo, vWorldPos, Nl);
   col += eclairRouge(albedo, vWorldPos, Nl);
-  col = applyFog(col, vViewDist, vWorldPos);
+  col = applyFog(col, distAir, vWorldPos);
   writeGBuffer(col, Nl, uId, 0.5);
 }
 `;
@@ -2611,8 +2669,8 @@ ${DECOUPE_FEUILLE}  // après une prépasse, la profondeur a déjà fait le tri 
 // bois, MAT.solid) ; flutter : frémissement des feuilles ; chute : feuilles qui tombent ; famille : couleurs de
 // saison par arbre (non : la teinte du modèle, world/chenes/Chenes.js) ; lod : null, ni bascule ni effacement ;
 // photo : atlas en couleurs (rameaux de sapin), que la teinte nuance (0,5 : la photo telle quelle) ;
-// 'arbre' : photo plane d'un arbre entier
-export function feuilleMaterial({ leafTex, wind = 0.06, flutter = 0.22, vitrail = 1, rim = 0.6, id = nextId(), lod = 'proche', chute = false, famille = true, photo = false } = {}) {
+// 'arbre' : photo plane d'un arbre entier ; cire : brillant des feuilles (0 : mates)
+export function feuilleMaterial({ leafTex, wind = 0.06, flutter = 0.22, vitrail = 1, rim = 0.6, id = nextId(), lod = 'proche', chute = false, famille = true, photo = false, cire = 1 } = {}) {
   // feuilles des arbres : teinte par sommet ; feuilles qui tombent : teinte par instance seulement
   const defines = chute ? { CHUTE: '' } : { USE_COLOR: '' };
   if (!famille) defines.SANS_FAMILLE = '';
@@ -2632,6 +2690,7 @@ export function feuilleMaterial({ leafTex, wind = 0.06, flutter = 0.22, vitrail 
       uFlutter: { value: flutter },
       uVitrail: { value: vitrail },
       uRim: { value: rim },
+      uCire: { value: cire },
       ...LOD_ARBRES,
     },
     vertexShader: feuilleVert,

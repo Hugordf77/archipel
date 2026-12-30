@@ -36,6 +36,7 @@ import { solEaux, niveauEaux, toucheEaux, procheEaux, coupeEaux } from '../editi
 import { EauxPosees } from '../env/eauxPosees.js';
 import { contexteMer, hauteurMer, merPorte } from './gen/mer.js';
 
+const REPERE = /^volcan-endormi(~|$)/; // silhouettes chargées d'abord
 export const LOD_DIST = [220, 1100]; // au-delà : silhouette (LOD2) ; 600 jusqu'au 17/12/2026 (lieux et rivières vus de plus loin)
 // île entière : relief au pas double (8 m) au-delà de cette distance de son bord
 const RELIEF_LOIN = 260;
@@ -381,7 +382,8 @@ export class IslandManager {
       // en mémoire (sol du joueur au retour, hauteurs des repères et des épingles, pas de rechargement en redescendant)
       if (!this.alt) {
         if (want !== 0 && e.near && e.d > 300) this.dropNear(e);
-        if (e.lod1 && want === 2 && e.d > LOD_DIST[1] + 300) this.dropLod1(e);
+        // jamais avant l'arrivée de sa silhouette : elle laisserait un trou
+        if (e.lod1 && e.lod2 && want === 2 && e.d > LOD_DIST[1] + 300) this.dropLod1(e);
       }
       this.applyVisibility(e);
       if (this.decouvrir && !desc.mer && d < 70 && !this.discovered.has(desc.id)) {
@@ -431,7 +433,8 @@ export class IslandManager {
       if (!e.lod2 && !e.pending[2] && e.want === 2) lod = 2;
       if (e.want <= 1 && !e.lod1 && !e.pending[1]) lod = 1;
       if (lod < 0) continue;
-      const score = e.d + (lod === 2 ? 60 : 0);
+      // le volcan domine l'horizon : sa silhouette passe juste après le sol du joueur (il arrivait parmi les derniers, longtemps absent)
+      const score = lod === 2 && REPERE.test(e.desc.id) ? 1 : e.d + (lod === 2 ? 60 : 0);
       if (!best || score < best.score) best = { e, lod, score };
     }
     // tuiles au mètre : priorité aux plus proches

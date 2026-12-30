@@ -14,11 +14,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HERBE_COMMUN, herbeFragment } from './materiau.js';
 import { CELL } from './placement.js';
-import { smooth, vnoise } from './nappes.js';
+import { OR_VIF, courTaverne, nappeJaune, smooth, vnoise } from './nappes.js';
 
 export const ESPECES = ['coquelicot', 'bleuet', 'marguerite', 'lupin', 'bouton_or'];
 // plantes par cellule de 2 m au cœur d'une nappe (premier anneau, qualité « Haut »)
-export const PLEIN = [22, 12, 16, 9, 15];
+export const PLEIN = [22, 12, 16, 9, 22];
 // hauteur des plantes modélisées (m, fleurs.py) : en jeu, chacune pousse jusqu'à dépasser l'herbe qui l'entoure
 export const HAUTEURS = [0.556, 0.493, 0.5, 0.765, 0.405];
 // part de PLEIN par anneau, selon la qualité (« Bas » : pas de plantes en relief, seulement les portraits)
@@ -71,6 +71,12 @@ export function communaute(x, z) {
 
 // densité (0 à 1) de l'espèce s en (x, z) absolus
 export function densite(s, x, z) {
+  if (courTaverne(x, z)) return 0;
+  // boutons d'or : leurs prés à eux, et les grands champs dorés (nappes.js)
+  if (s === 4) return Math.max(dansPre(4, x, z), nappeJaune(x, z) * 0.85);
+  return dansPre(s, x, z);
+}
+function dansPre(s, x, z) {
   const pre = abondance(x, z);
   if (pre <= 0) return 0;
   const w = communaute(x, z)[COMMUNAUTE[s]] * PART[s];
@@ -214,10 +220,11 @@ void main() {
   // taille : la tête dépasse l'herbe d'à côté (le lupin de beaucoup, le bouton d'or à peine) ; bord de nappe : plus
   // petites ; caméra au ras du pré : celles collées à l'objectif se font petites
   float herbeH = champ.g * 1.2;
-  float cible = herbeH * pick(s, vec4(1.1, 1.05, 1.08, 1.45), 0.98) * (0.9 + 0.3 * r2) + 0.1;
+  float cible = herbeH * pick(s, vec4(1.1, 1.05, 1.08, 1.45), 1.2) * (0.9 + 0.3 * r2) + 0.1;
   float hEsp = pick(s, vec4(${HAUTEURS.slice(0, 4).map((h) => h.toFixed(3)).join(', ')}), ${HAUTEURS[4].toFixed(3)});
   float ech = clamp(cible / hEsp, 0.8, 2.6);
   ech *= mix(0.6, 1.0, keep) * uGrand;
+  if (s > 3.5) ech *= 1.25; // boutons d'or : la tête se voit au-dessus de l'herbe
   ech *= mix(0.35, 1.0, smoothstep(0.6, 2.4, distance(cameraPosition, base.xyz + vec3(0.0, 0.3, 0.0))));
   float a = r3 * 6.2831853;
   float ca = cos(a);
@@ -280,6 +287,7 @@ function especesFragment() {
     f = f.replace(a, b);
   };
   remplace('varying float vT;', 'varying float vT;\nvarying vec2 vUv;\nuniform sampler2D uAtlas;\nuniform float uEnRelief;');
+  remplace('void main() {', `${OR_VIF}void main() {`);
   remplace(
     'vec3 N = normalize(vNormalW);',
     `vec4 tx = texture(uAtlas, vUv);
@@ -288,7 +296,12 @@ function especesFragment() {
   // pétale vu de dos : sa normale se retourne ; un peu tirée vers le ciel (les fleurs ne s'éteignent pas de profil)
   if (uEnRelief > 0.5) N = normalize((gl_FrontFacing ? N : -N) + vec3(0.0, 0.45, 0.0));`,
   );
-  remplace('vec3 alb = vAlbedo;', 'vec3 alb = tx.rgb * vAlbedo;');
+  remplace('vec3 alb = vAlbedo;', `vec3 alb = tx.rgb * vAlbedo;
+  // pétales jaunes : même jaune d'or que les champs lointains (fleursLoin.js) ; trop clairs, ils sortaient crème
+  float dor = smoothstep(0.5, 0.65, tx.r) * smoothstep(0.18, 0.34, min(tx.r, tx.g) - tx.b);
+  alb = mix(alb, vec3(0.93, 0.93, 0.0) * mix(0.75, 1.0, tx.g), dor);`);
+  remplace('col = applyFog(col, vViewDist, vWorldPos);', `if (dor > 0.0) col = mix(col, orVif(col), dor);
+  col = applyFog(col, vViewDist, vWorldPos);`);
   return f;
 }
 

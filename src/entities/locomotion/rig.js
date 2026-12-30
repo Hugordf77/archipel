@@ -61,10 +61,10 @@ export function applyJoints(body, bones, j, liftCur = 0, footPivot = false) {
   bones[B.FORE_R].rotation.set(j.foreR, 0, 0);
   bones[B.HAND_R].rotation.set(j.wristRX, 0, j.wristRZ);
   // (ecart : jambes ouvertes, chute libre ; chutePose.js)
-  bones[B.THIGH_L].rotation.set(j.thighL, 0, -j.hipsZ - (j.ecart || 0));
+  bones[B.THIGH_L].rotation.set(j.thighL, 0, -j.hipsZ - (j.ecart || 0) - (j.ecartL || 0));
   bones[B.SHIN_L].rotation.set(j.shinL, 0, 0);
   bones[B.FOOT_L].rotation.set(j.footL, 0, 0);
-  bones[B.THIGH_R].rotation.set(j.thighR, 0, -j.hipsZ + (j.ecart || 0));
+  bones[B.THIGH_R].rotation.set(j.thighR, 0, -j.hipsZ + (j.ecart || 0) + (j.ecartR || 0));
   bones[B.SHIN_R].rotation.set(j.shinR, 0, 0);
   bones[B.FOOT_R].rotation.set(j.footR, 0, 0);
 }

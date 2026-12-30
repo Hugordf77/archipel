@@ -84,17 +84,17 @@ const smooth01 = (x) => x * x * (3 - 2 * x);
 export const LOCO_FAMILY = {
   IDLE: 'sol', WALK: 'sol', RUN: 'sol', SPRINT: 'sol', ROLL_RECOVER: 'sol', LAND: 'land',
   TURN: 'turn', SKID: 'skid', PIVOT: 'pivot', ROLL: 'roll', BONK: 'bonk', JUMP: 'air', FALL: 'air', SLIDE: 'slide',
-  TRIP: 'trip', FALLEN: 'fallen', GETUP: 'getup', CLIMB: 'climb', CLIMB_TOP: 'perch',
+  TRIP: 'trip', FALLEN: 'fallen', GETUP: 'getup', PRIS: 'pris', CLIMB: 'climb', CLIMB_TOP: 'perch',
   // bâtiments : contre le mur, suspendu au bord du toit, hissage
   WALL_CLIMB: 'mur', LEDGE: 'bord', MANTLE: 'hisse',
   // épée et esquives (combatPose.js)
-  SLASH: 'coup', LEAP: 'saut', SLAM: 'impact', GUARD: 'garde', DODGE: 'esquive', FLIP: 'salto',
+  SLASH: 'coup', LEAP: 'saut', SLAM: 'impact', GUARD: 'garde', TOUCHE: 'garde', DODGE: 'esquive', FLIP: 'salto', PASSE: 'passe', APPUI: 'appui', EXPLOIT: 'exploit',
 };
 // familles où les mains tiennent une prise (tronc, sommet, mur, bord de toit)
 export const GRIMPE_FAMILIES = new Set(['climb', 'perch', 'mur', 'bord', 'hisse']);
-export const COMBAT_FAMILIES = new Set(['coup', 'saut', 'impact', 'garde', 'esquive', 'salto']);
+export const COMBAT_FAMILIES = new Set(['coup', 'saut', 'impact', 'garde', 'esquive', 'salto', 'passe', 'appui', 'exploit']);
 // demi-vie (s) de la transition vers chaque famille
-export const FAMILY_HALFLIFE = { roll: 0.06, pivot: 0.07, land: 0.07, skid: 0.08, air: 0.1, bonk: 0.09, turn: 0.08, slide: 0.12, sol: 0.12, trip: 0.07, fallen: 0.06, getup: 0.1, climb: 0.08, perch: 0.14, mur: 0.09, bord: 0.11, hisse: 0.08, coup: 0.028, saut: 0.035, impact: 0.015, garde: 0.07, esquive: 0.03, salto: 0.035 };
+export const FAMILY_HALFLIFE = { roll: 0.06, pivot: 0.07, land: 0.07, skid: 0.08, air: 0.1, bonk: 0.09, turn: 0.08, slide: 0.12, sol: 0.12, trip: 0.07, pris: 0.05, fallen: 0.06, getup: 0.1, climb: 0.08, perch: 0.14, mur: 0.09, bord: 0.11, hisse: 0.08, coup: 0.028, saut: 0.035, impact: 0.015, garde: 0.07, esquive: 0.03, salto: 0.035, passe: 0.04, appui: 0.035, exploit: 0.035 };
 
 // Marche : amplitudes des membres, penchée, rebond (course et sprint : course.js)
 const G = { lean: 0.07, thigh: 0.5, shin: 0.75, foot: 0.18, arm: 0.5, fore: 0.3, bounce: 0.035, torso: 0.09, hips: 0.03 };
@@ -109,7 +109,8 @@ const FOULEE = ['bodyY', 'sy', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'f
  * X : extras { spin (rotation de roulade), lift (pivot de roulade), expr (expression) }.
  */
 export function locomotionPose(p, T, X) {
-  X.spin = 0;
+  X.spin = X.spinY = X.spinZ = 0;
+  X.ordre = 'XYZ';
   X.lift = 0;
   X.expr = null;
   X.blend = 0;
@@ -151,6 +152,9 @@ export function locomotionPose(p, T, X) {
       break;
     case 'trip':
       tripPose(p, T, X);
+      break;
+    case 'pris':
+      prisPose(p, T, X);
       break;
     case 'fallen':
       fallenPose(p, T, X);
@@ -644,6 +648,29 @@ function bonkPose(p, T, X) {
   T.armLZ = -1.0;
   T.armRZ = 1.0;
   T.foreL = T.foreR = -0.4;
+  X.expr = 'surpris';
+}
+
+// pendu par les chevilles : les jambes tenues, le reste du corps au bout, bras arrachés par l'élan (combat/fracas.js)
+function prisPose(p, T, X) {
+  const t = p.t;
+  const vent = Math.sin(t * 47) * 0.08;
+  X.lift = 0.62;
+  T.thighL = 0.06 + vent;
+  T.thighR = -0.06 + vent;
+  T.shinL = 0.12;
+  T.shinR = 0.22;
+  T.footL = T.footR = 0.5;
+  T.torsoX = -0.16 + 0.16 * Math.sin(t * 11);
+  T.torsoZ = 0.12 * Math.sin(t * 9 + 1);
+  T.armLX = -2.6 + 0.4 * Math.sin(t * 13);
+  T.armRX = -2.6 + 0.4 * Math.sin(t * 12 + 2);
+  T.armLZ = -0.5 + 0.3 * Math.sin(t * 15 + 1);
+  T.armRZ = 0.5 + 0.3 * Math.sin(t * 14);
+  T.foreL = -0.45 + 0.35 * Math.sin(t * 17);
+  T.foreR = -0.45 + 0.35 * Math.sin(t * 16 + 2);
+  T.headX = -0.3 + 0.3 * Math.sin(t * 10 + 0.5);
+  T.headZ = 0.25 * Math.sin(t * 12);
   X.expr = 'surpris';
 }
 

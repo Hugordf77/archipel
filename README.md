@@ -27,6 +27,7 @@ Catalogue des modèles 3D : `npm run catalogue` (ouvre http://localhost:5173/cat
 | Sauter | Espace (maintenu : plus haut) | ✕ quand rien n'est à portée |
 | Roulade | C | ◯ |
 | Épée (répéter pour enchaîner ; en l'air : saut vertical) | V | □ (sauf cible de récolte visée : l'outil) |
+| Exploit contre le buffle (point doré) | B | △ |
 | Garde | X maintenu | L2 maintenu, à pied |
 | Esquive de côté, en garde | Espace + gauche ou droite | ✕ + stick à gauche ou à droite |
 | Salto arrière, en garde | Espace + arrière | ✕ + stick vers l'arrière |
@@ -64,8 +65,8 @@ son élan et l'effort qu'il fait.
   vertical à deux mains. La lame fauche l'herbe là où elle passe. L'épée retourne dans le dos après 3 s
   sans attaque, ou dès le sprint.
 - **Garde et esquives** : en garde, le personnage garde son cap et se déplace dans toutes les directions
-  (2,4 m/s). Saut et côté : bond de 2,2 m en 0,4 s. Saut et arrière : salto de 2,5 m en 0,65 s. Les deux
-  ont une courte fenêtre d'invincibilité (`player.invincible`), prête pour de futurs ennemis.
+  (2,4 m/s). Saut et côté : 2,4 m en 0,56 s. Saut et arrière : 2,5 m en 0,8 s. Six figures de kung-fu, à tour de
+  rôle, finies dans une posture (`figures.js`). Courte fenêtre d'invincibilité (`player.invincible`).
 - **Saut et chute** : saut d'environ 1 m, plus court si on relâche tôt. Le saut est encore accordé
   juste après avoir quitté un rebord, et un appui juste avant l'atterrissage est retenu. Au sprint, on
   fait un saut long. Les rebords de plus de 35 cm font tomber pour de vrai ; les petites marches (40 cm)
@@ -91,6 +92,7 @@ son élan et l'effort qu'il fait.
     « Réactif » ;
   - `motor.js` : physique pure, déterministe, au pas fixe de 1/120 s ;
   - `pose.js` : poses pures ;
+  - `figures.js` : les six acrobaties de l'esquive et leurs postures d'arrivée (pur) ;
   - `combatPose.js` : poses clés de l'épée et des esquives, appuis des pieds (pur) ;
   - `arcLame.js` : arc de la lame entre deux images, cibles touchées (pur) ;
   - `rig.js` : os, cinématique inverse des bras et des jambes ;

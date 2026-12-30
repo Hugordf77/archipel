@@ -20,7 +20,7 @@ export const CARREAU = 64;
 export const TAILLE = PAS * CARREAU;
 // bornes des décalages (m) : un pinceau ne peut pas creuser ni monter sans fin
 export const DECALAGE_MIN = -300;
-export const DECALAGE_MAX = 600;
+export const DECALAGE_MAX = 1000; // 600 jusqu'au 23/12/2026 : le Toit du fleuve monte plus haut
 
 export const cleDe = (ti, tj) => `${ti},${tj}`;
 

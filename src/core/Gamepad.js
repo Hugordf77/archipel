@@ -480,7 +480,8 @@ export class GamepadInput {
         this.hapticJump();
       }
     }
-    // □ : coup d'épée ; conserve l'outil contextuel si une cible de récolte est visée.
+    // □ : coup d'épée ; conserve l'outil contextuel si une cible de récolte est visée, sauf en garde ou face à un ennemi verrouillé :
+    // là, un arbre à portée ne doit jamais couper un enchaînement.
     // En chute libre, le bouton rappelle l'aigle.
     if (this.pressed(BTN.SQUARE)) {
       if (placing) g.decor.storePlacement();
@@ -488,7 +489,7 @@ export class GamepadInput {
         key('KeyG');
         this.hapticFlap();
       }
-      else if (!aboard && !flying && g.gather?.target) {
+      else if (!aboard && !flying && g.gather?.target && !garde && !g.enDuel?.()) {
         g.gather.act();
         this.hapticTool();
       } else if (!aboard && !flying && !g.player?.swimming) {
@@ -513,9 +514,10 @@ export class GamepadInput {
         this.hapticRoll();
       }
     }
-    // △ : sac et atelier ; en vol : saut en chute libre !
+    // △ : sac et atelier ; en vol : saut en chute libre ; face à un ennemi verrouillé : technique (□ □ △ : la glissade…)
     if (this.pressed(BTN.TRIANGLE)) {
-      if (flying && g.airRide?.flightPhase !== 'freefall') {
+      if (g.enDuel?.()) key('KeyB');
+      else if (flying && g.airRide?.flightPhase !== 'freefall') {
         key('KeyF');
         this.hapticDive();
       } else {

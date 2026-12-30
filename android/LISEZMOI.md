@@ -12,13 +12,14 @@ Par GitHub Actions (`.github/workflows/apk.yml`), sans rien installer sur l'ordi
 2. `dist/` est copié dans `android/app/src/main/assets/www/` (non versionné) ;
 3. Gradle 8.10.2, plugin Android 8.7.3, JDK 17 : `gradle -p android assembleDebug` ;
 4. l'APK (`archipel-<version>.apk`) est joint à l'exécution (artefact) ; pour une étiquette `v*`, il est
-   publié en pré-version dans Releases avec `android/NOTES-VERSION.md`.
+   publié dans Releases avec `android/NOTES-VERSION.md` : version stable (`v0.6.0`), ou pré-version si le nom porte
+   un tiret (`v0.7.0-prototype`).
 
 Lancer une construction : onglet Actions → « APK Android » → « Run workflow ». Publier une version :
 
 ```bash
-git tag v0.1.0-prototype
-git push origin v0.1.0-prototype
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 ## Comment le jeu tourne dans l'APK

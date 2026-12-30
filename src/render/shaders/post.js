@@ -588,12 +588,32 @@ uniform float uHalo;
 // logarithmique) et saturation à luminance constante ; l'étalonnage complet vient à l'étape 3
 uniform float uContraste;
 uniform float uSaturation;
+// flou cinétique (25/12/2026) : uTourneVue passe du regard de cette image à celui d'avant ; uCinetique : tangentes du champ, force,
+// distance de l'enfant (lui et ce qui est devant restent nets)
+uniform mat3 uTourneVue;
+uniform vec4 uCinetique;
 varying vec2 vUv;
 
 ${ETALONNAGE}
 void main() {
   vec4 sc = texture2D(tScene, vUv + airRemue(vUv));
   vec3 col = sc.rgb;
+  if (uCinetique.z > 0.0 && zVue(vUv) > uCinetique.w) {
+    vec3 dA = uTourneVue * vec3((vUv * 2.0 - 1.0) * uCinetique.xy, -1.0);
+    vec2 pas = (dA.xy / max(-dA.z, 0.1) / uCinetique.xy * 0.5 + 0.5 - vUv) * uCinetique.z;
+    float lp = length(pas);
+    pas *= min(1.0, 0.018 / max(lp, 1e-5));
+    if (lp > 0.0008) {
+      float n = 1.0, h = hash12(gl_FragCoord.xy) - 0.5;
+      for (int i = 0; i < 9; i++) {
+        vec2 q = clamp(vUv + pas * ((float(i) + 0.5 + h) / 9.0 - 0.5), 0.001, 0.999);
+        if (zVue(q) < uCinetique.w) continue;
+        col += min(texture2D(tScene, q).rgb, vec3(8.0));
+        n += 1.0;
+      }
+      col /= n;
+    }
+  }
   // ombres de contact : sur la part ambiante (alpha du tampon couleur), à peine sur le soleil ; dans un creux, la
   // lumière rebondit sur la matière même : l'ombre garde sa couleur au lieu de virer au gris
   if (uOcclusion > 0.0) {

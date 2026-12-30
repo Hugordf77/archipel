@@ -1,3 +1,5 @@
+import { ESQUIVES } from '../locomotion/motor.js';
+import { blesserSol } from '../locomotion/blesse.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { LAYER_SHADOW, U } from '../../core/globals.js';
@@ -157,10 +159,11 @@ const BASE = {
   headX: 0, headY: 0, headZ: 0,
   armLX: 0, armLZ: -0.2, armRX: 0, armRZ: 0.2, foreL: -0.15, foreR: -0.15,
   wristLX: 0, wristLZ: 0, wristRX: 0, wristRZ: 0,
-  thighL: 0, thighR: 0, shinL: 0, shinR: 0, footL: 0, footR: 0, ecart: 0,
+  thighL: 0, thighR: 0, shinL: 0, shinR: 0, footL: 0, footR: 0, ecart: 0, ecartL: 0, ecartR: 0,
 };
 const _crown = new THREE.Vector3();
 const HAUT = new THREE.Vector3(0, 1, 0);
+const CHEVILLES = 0.16; // m : où une main se referme sur ses bottes
 // Jointures qui plient le tissu (materials.js, PLIS) : [os, son parent (−1 : pas de pli à son pivot), os
 // suivant le long du membre (axe), enfant dont la jointure plie aussi cet os (−1 : aucun)] ; taille (le bas
 // du buste), coudes, hanches, genoux. Pas l'épaule : sur le dôme de la manche bouffante, les plis se
@@ -321,6 +324,7 @@ export class Character {
     this.moving = false;
     this.startT = 1;
     this.breath = 0;
+    this.mal = this.malW = 0; // douleur voulue (gameplay/Vie.js) et montrée, 0 à 1 (locomotion/blesse.js)
     // bras vivants (ressorts secondaires) et main au sol (poids mélangé, côté, cible)
     this.armDyn = createArmDynamics();
     this.armOut = { armLX: 0, armLZ: 0, armRX: 0, armRZ: 0 };
@@ -1162,7 +1166,7 @@ export class Character {
     const X = this.lx;
     const perch = useLoco && LOCO_FAMILY[L.state] === 'perch';
     const projete = useLoco && L.state === 'TRIP' && L.projete;
-    const tourne = useLoco && (LOCO_FAMILY[L.state] === 'roll' || LOCO_FAMILY[L.state] === 'salto');
+    const tourne = useLoco && (LOCO_FAMILY[L.state] === 'roll' || ESQUIVES.has(L.state));
     const saute = useLoco && LOCO_FAMILY[L.state] === 'air' && L.saltoU > 0;
     if (projete) this.tourReste = 0;
     else if (saute !== this.enSalto) {
@@ -1190,6 +1194,8 @@ export class Character {
       this.perchSpin = false;
     } else if (tourne) {
       this.spinCur = X.spin;
+      this.spinY = X.spinY || 0;
+      this.spinZ = X.spinZ || 0;
       this.flipT = 0;
       this.perchSpin = false;
     } else if (perch || this.flipT > 0) {
@@ -1204,7 +1210,7 @@ export class Character {
       if (d < -Math.PI) d += Math.PI * 2;
       this.spinCur = Math.abs(d) < 0.01 ? 0 : d * Math.exp(-26 * dt);
     }
-    if (!projete && (this.spinY || this.spinZ)) {
+    if (!projete && !tourne && (this.spinY || this.spinZ)) {
       const rendre = (v) => {
         const d = Math.atan2(Math.sin(v), Math.cos(v));
         return Math.abs(d) < 0.01 ? 0 : d * Math.exp(-22 * dt);
@@ -1217,11 +1223,13 @@ export class Character {
     // la bascule (sans rotation, la hauteur du pivot ne déplace rien) ; ailleurs, il suit la pose
     if (this.perchSpin) this.liftCur = CLIMB.perchLift;
     // salto : pivot posé d'emblée (sans rotation, sa hauteur ne déplace rien)
-    else if ((useLoco && L.state === 'FLIP') || saute) this.liftCur = liftT;
+    else if ((useLoco && ESQUIVES.has(L.state)) || saute) this.liftCur = liftT;
     else if (this.tourReste) this.liftCur = Math.max(this.liftCur, liftT);
     else this.liftCur += (liftT - this.liftCur) * damp(30, dt);
     this.spin.position.y = this.liftCur;
-    this.spin.rotation.set(this.spinCur, this.spinY, this.spinZ);
+    if (tourne) this.ordre = X.ordre;
+    else if (!this.spinCur && !this.spinY && !this.spinZ) this.ordre = 'XYZ';
+    this.spin.rotation.set(this.spinCur, this.spinY, this.spinZ, this.ordre || 'XYZ');
 
     const bn = this.bones;
     // à pied, l'inclinaison pivote sous le pied intérieur (locomotion/rig.js) ; sur un tronc, aux pieds
@@ -1610,6 +1618,23 @@ export class Character {
 
   // Locomotion pilotée par le moteur : pose pure (locomotion/pose.js) + regard qui flâne,
   // essoufflement après un long sprint
+  // pendu par les chevilles au point A (absolu) ; q : attitude du corps dans le monde ; cap : celui du moteur, où il sera jeté
+  pendre(A, q, cap) {
+    const r = this.root;
+    const l = this.liftCur;
+    r.rotation.y = cap;
+    this.ordre = 'XYZ';
+    this.spin.rotation.order = 'XYZ';
+    this.spin.quaternion.setFromAxisAngle(HAUT, -cap).multiply(q);
+    this.spin.position.y = l;
+    // la chute qui suit repart de cette attitude
+    this.spinCur = this.spin.rotation.x;
+    this.spinY = this.spin.rotation.y;
+    this.spinZ = this.spin.rotation.z;
+    _crown.set(0, CHEVILLES - l, 0).applyQuaternion(q);
+    r.position.set(A.x - _crown.x, A.y - _crown.y - l, A.z - _crown.z);
+  }
+
   locoPose(T, L, dt, now) {
     const speed = Math.hypot(L.v, L.vLat);
     if (speed > 0.3 && !this.moving) {
@@ -1640,6 +1665,8 @@ export class Character {
     Object.assign(p, L);
     p.now = now;
     p.startT = this.startT;
+    this.malW += ((this.mal || 0) - this.malW) * damp((this.mal || 0) > this.malW ? 5 : 1.6, dt);
+    p.mal = this.malW < 0.005 ? 0 : this.malW;
     p.breath = this.breath;
     p.handW = this.handW;
     p.slideW = this.slideW;
@@ -1673,7 +1700,9 @@ export class Character {
       T.armLZ += dyn.armLZ;
       T.armRZ += dyn.armRZ;
     }
+    if (fam === 'sol' || fam === 'land') blesserSol(T, p);
     let expr = this.lx.expr;
+    if (p.mal > 0.35 && (!expr || expr === 'neutre' || expr === 'content')) expr = 'effortSouffle';
     // au repos (locomotion/repos.js) : appui, respiration, regard, petits gestes
     if (L.state === 'IDLE' && speed < 0.1) {
       this.idleTime += dt;

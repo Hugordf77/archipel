@@ -98,8 +98,11 @@ def cibles(lobes, g, densite, coquille):
     return sortie
 
 
-def pousse(tiges, vises, g, niveau, ampl, prefixe):
-    """Relie chaque point visé à la tige la mieux placée : courte, dans le fil, pas trop près d'une autre fourche."""
+def pousse(tiges, vises, g, niveau, ampl, prefixe, fut=7.2, leve=5.2):
+    """Relie chaque point visé à la tige la mieux placée : courte, dans le fil, pas trop près d'une autre fourche.
+
+    fut : hauteur sous laquelle le tronc ne porte presque rien ; leve : hauteur au-dessus de laquelle les bouts se redressent.
+    """
     P, T, B, I, K = [], [], [], [], []
 
     def ajoute(i, t, racine=0.):
@@ -128,7 +131,7 @@ def pousse(tiges, vises, g, niveau, ampl, prefixe):
         cosinus = (e * t).sum(1) / (L + 1e-9)
         cout = L * (1 + .9 * np.clip(.55 - cosinus, 0, None) ** 1.3) + .10 * b
         tronc = np.array([x.famille == 'tronc' for x in tiges])[ind]
-        cout += np.where(tronc, np.where(p[:, 2] < 7.2, 9, .7), 0)
+        cout += np.where(tronc, np.where(p[:, 2] < fut, 9, .7), 0)
         bout = np.array([len(x.p) for x in tiges])[ind]
         cout += np.where(k < np.minimum(7, bout * .3), .8, 0)
         if fourches:
@@ -139,7 +142,7 @@ def pousse(tiges, vises, g, niveau, ampl, prefixe):
             continue
         a, l = p[j], L[j]
         dep = unit(.75 * t[j] + .8 * unit(v - a) + .12 * g.normal(size=3))
-        arr = unit(.7 * dehors + .45 * unit(v - a) + np.array((0, 0, .35 if v[2] > 5.2 else -.12)) + .2 * g.normal(size=3))
+        arr = unit(.7 * dehors + .45 * unit(v - a) + np.array((0, 0, .35 if v[2] > leve else -.12)) + .2 * g.normal(size=3))
         s = np.linspace(0, 1, max(5, math.ceil(l * 1.15 / .05)))[:, None]
         q = ((2 * s ** 3 - 3 * s ** 2 + 1) * a + (s ** 3 - 2 * s ** 2 + s) * dep * l * 1.05 + (3 * s ** 2 - 2 * s ** 3) * v + (s ** 3 - s ** 2) * arr * l * .9)
         q = sinue(q, g, ampl * min(1, l), .42)

@@ -78,8 +78,7 @@ export function tousLesSentiers({ H, B, M, w, h }) {
 
 // Creux sans issue : hors sentier, on ne remonte pas plus raide que MONTEE_HORS. Toute case du massif d'où l'on ne
 // pourrait rejoindre ni un sentier ni le pied est comblée jusqu'à la pente permise. Rend le nombre de cases comblées
-export function ouvrirCreux(H, w, h, sentiers) {
-  const [x0, z0] = REGION;
+export function ouvrirCreux(H, w, h, sentiers, [x0, z0] = REGION) {
   const sauf = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!MASSIFS.some((m) => dansPolygone(m.contour, x0 + i * 4, z0 + j * 4) > 0)) sauf[j * w + i] = 1;
   for (const s of sentiers) for (const [x, z] of s.pts) sauf[Math.round((z - z0) / 4) * w + Math.round((x - x0) / 4)] = 1;

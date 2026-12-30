@@ -123,6 +123,7 @@ export function preparerFlore(P, pois = [], paths = []) {
   const emprises = [];
   for (const p of pois) if (p.r) emprises.push([p.x, p.z, p.r * (p.type === 'village' ? 0.92 : 1)]);
   for (const p of pois) for (const pt of p.parts) if (BLOQUANTS.has(pt.t)) emprises.push([pt.x, pt.z, pt.t === 'maison' ? 4.2 : pt.t === 'jetee' ? 2 : 4]);
+  for (const p of pois) for (const e of p.emprise || []) emprises.push(e); // château-cité : toute la ville
   // prés dégagés de l'île (desc.pres, archipel.js) : les pâturages des troupeaux
   for (const [x, z, r] of desc.pres || []) emprises.push([x, z, r]);
   // tables par zone de l'île et par micro-zone : [espèce, densité, bosquet]

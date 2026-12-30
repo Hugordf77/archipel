@@ -6,6 +6,7 @@ import { U } from '../../core/globals.js';
 import { NOISE, CURVE, TOON, MRT_OUT, STYLE } from '../../render/shaders/chunks.js';
 import { waterMaterial, planEau, WATER_PHYSICS } from './water.js';
 import { ruban } from './coursEau.js';
+import { OPTIQUE } from './optiqueEau.js';
 
 // ancienne rivière : encore celle des rigoles des rues, et de l'ancienne eau (settings.eau = 0)
 const riverVert = /* glsl */ `
@@ -138,14 +139,17 @@ export function buildLake(lake, plan) {
   return mesh;
 }
 
-// écume au pied des cascades : taches claires posées à plat (même rendu que le sillage)
+// écume au pied des cascades : nappes posées à plat, en dentelle (texture de l'eau) qui s'écarte de la chute et se défait vers
+// les bords (jusqu'au 23/12/2026 : des disques presque pleins, en gros carrés)
 const FOAM_VERT = /* glsl */ `
 ${CURVE}
 uniform float uTime;
 attribute float aSeed;
 varying vec2 vUv;
 varying float vSeed;
+varying vec2 vTaille;
 void main() {
+  vTaille = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
   float pulse = 1.0 + 0.15 * sin(uTime * 3.0 + aSeed * 6.0);
   vec4 wp = modelMatrix * instanceMatrix * vec4(position.x * pulse, 0.0, position.y * pulse, 1.0);
   vUv = position.xy + 0.5;
@@ -159,16 +163,26 @@ layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outNormal;
 uniform float uTime;
 uniform float uNight;
+uniform sampler2D uEcume;
 varying vec2 vUv;
 varying float vSeed;
-float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+varying vec2 vTaille;
 void main() {
   vec2 q = vUv - 0.5;
   float d = length(q) * 2.0;
-  float n = h21(floor((vUv + vec2(uTime * 0.05, vSeed)) * 10.0)) * 0.3;
-  float a = smoothstep(1.0, 0.45, d + n);
+  // deux lectures qui s'écartent du centre, fondues l'une dans l'autre
+  vec2 m = q * vTaille;
+  float f = fract(uTime * 0.35 + vSeed);
+  float g = fract(f + 0.5);
+  float w = abs(1.0 - 2.0 * f);
+  vec2 k = vec2(vSeed * 7.0, vSeed * 3.0);
+  float e1 = mix(texture(uEcume, m * (1.25 - 0.5 * f) / 2.1 + k).r, texture(uEcume, m * (1.25 - 0.5 * g) / 2.1 - k).r, w);
+  float e2 = texture(uEcume, m.yx / 0.8 + k + uTime * vec2(0.03, -0.02)).r;
+  float dent = mix(e1, e2, 0.42);
+  float part = smoothstep(1.0, 0.1, d) * 0.82;
+  float a = smoothstep(1.02 - part, 1.25 - part * 0.75, dent + 0.06) * smoothstep(1.0, 0.7, d);
   // rendu réaliste : couleur passée en HDR (STYLE, chunks.js)
-  outColor = vec4(sortieStyle(vec3(1.0, 0.99, 0.96) * mix(1.0, 0.7, uNight)), a * 0.8);
+  outColor = vec4(sortieStyle(vec3(1.0, 0.99, 0.96) * mix(1.0, 0.7, uNight)), a * 0.78);
   outNormal = vec4(0.0);
 }
 `;
@@ -181,7 +195,7 @@ export function buildFallFoam(falls) {
   const seeds = new Float32Array(falls.length * 3);
   for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
   geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
-  const mat = new THREE.ShaderMaterial({ name: 'ecume-cascade', glslVersion: THREE.GLSL3, uniforms: { ...U }, vertexShader: FOAM_VERT, fragmentShader: FOAM_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.ShaderMaterial({ name: 'ecume-cascade', glslVersion: THREE.GLSL3, uniforms: { ...U, uEcume: OPTIQUE.uEcume }, vertexShader: FOAM_VERT, fragmentShader: FOAM_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const mesh = new THREE.InstancedMesh(geo, mat, falls.length * 3);
   const m = new THREE.Matrix4();
   falls.forEach((f, i) => {

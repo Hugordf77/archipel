@@ -5,6 +5,7 @@ import { computeHorizonDip } from '../world/env/sky.js';
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 
+const _vers = new THREE.Vector3();
 const wrapAngle = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 // écart d'azimut caméra / personnage sur un tronc (rad) : trois quarts, jamais derrière le tronc
 const CLIMB_MIN = 0.45;
@@ -73,6 +74,17 @@ export class CameraRig {
     this.sceneRoulis = 0;
     this.chuteVy = 0; // chute libre pilotée : vitesse verticale à suivre sans retard, à redire à chaque image
     this.sceneV = [0, 0, 0]; // vitesses de l'angle, de la hauteur et de la distance (ressort)
+    // duel : adversaire dans le cadre { x, y, z, d, tourne }, à redire à chaque image (Game.majBuffle) ; la caméra descend, se
+    // rapproche et lève les yeux vers lui, et le garde à l'image quand on ne la tourne pas soi-même
+    this.duel = null;
+    this.duelK = 0;
+    this.cineK = 0; // plan serré, bas et penché d'un grand coup (duel.cine, 0 à 1)
+    this.duelV = new THREE.Vector3();
+    this.libreT = 9; // s depuis le dernier geste de caméra du joueur
+    // la caméra joue les coups (gameplay/cameraCoups.js) : écarts { lacet, haut, recul, roulis, champ } ajoutés au duel, à redire à chaque
+    // image ; `cur` et `forward` n'en savent rien : le stick garde son repère
+    this.jeu = null;
+    this.coupAmp = 0; // coup de champ d'un choc (degrés)
     this.menaceK = 0;
     this.menacePart = 1;
     this.envolK = 0;
@@ -96,6 +108,7 @@ export class CameraRig {
   // distance maximale de la visée à la caméra, le long du rayon (yaw, pitch), avant de sortir de la salle
   // s (marges : 0,22 m des murs, 0,12 m du plafond)
   distSalle(s, yaw, pitch) {
+    if (s.distance) return s.distance(yaw, pitch); // taverne : elle connaît ses murs (world/env/taverne.js)
     const S = s.S;
     const cp = Math.cos(pitch);
     const f = this.focus;
@@ -137,6 +150,11 @@ export class CameraRig {
 
   shake(amount) {
     this.shakeAmp = Math.max(this.shakeAmp, amount);
+  }
+
+  // le champ s'ouvre d'un coup et se referme : le choc pousse l'image ; négatif, il se resserre : l'image plonge
+  coup(degres) {
+    if (Math.abs(degres) > Math.abs(this.coupAmp)) this.coupAmp = degres;
   }
 
   // sol qui gronde (pas du golem) : plus lent et plus long qu'un choc ; amount en mètres
@@ -186,6 +204,7 @@ export class CameraRig {
   }
 
   rotate(dYaw, dPitch) {
+    if (Math.abs(dYaw) + Math.abs(dPitch) > 1e-4) this.libreT = 0;
     this.yaw += dYaw;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, this.limits.minPitch, this.limits.maxPitch);
   }
@@ -221,6 +240,27 @@ export class CameraRig {
       this._leadTarget.z += this.followVelocity.z * lead;
     }
     const S = this.mode === 'follow' ? this.scene : null;
+    const D = this.mode === 'follow' && !S && !this.salle && !this.climbTheta ? this.duel : null;
+    this.duel = null;
+    this.duelK += ((D ? 1 : 0) - this.duelK) * damp(D ? 2.6 : 1.4, dt);
+    this.libreT += dt;
+    this.cineK += ((D?.cine || 0) - this.cineK) * damp(D?.cine > this.cineK ? 7 : 4, dt);
+    const cine = this.cineK;
+    if (D) {
+      // il reste dans le tiers central de l'image ; de tout près, on ne tourne presque plus
+      const e = wrapAngle(Math.atan2(this.focus.x - D.x, this.focus.z - D.z) - this.yaw);
+      // verrouillé (D.ferme, gameplay/Verrou.js) : la caméra reste derrière le joueur, face à l'ennemi ; un geste de caméra la
+      // libère un instant
+      const f = D.ferme || 0;
+      const trop = Math.sign(e) * Math.max(0, Math.abs(e) - (0.4 - 0.33 * f));
+      if (D.tourne && this.libreT > 0.8 - 0.3 * f) {
+        const pas = trop * damp((2.6 + 7.4 * f) * Math.min(1, D.d / (2.5 - 0.9 * f)), dt);
+        this.yaw += THREE.MathUtils.clamp(pas, -5 * dt, 5 * dt); // il lui saute par-dessus la tête : on pivote sans tournis
+      }
+      // le regard glisse vers lui
+      const l = Math.min(1.5 + 1.2 * cine, D.d * (0.3 + 0.12 * cine)) / Math.max(D.d, 0.5);
+      this.duelV.lerp(_vers.set((D.x - this.focus.x) * l, 0.75 + 0.35 * cine, (D.z - this.focus.z) * l), damp(5, dt));
+    }
     this.sceneK += ((S ? 1 : 0) - this.sceneK) * damp(S ? 12 : 3, dt);
     if (S) {
       // la visée avance avec le joueur (aucun retard à pleine vitesse) et rejoint le point voulu
@@ -241,9 +281,12 @@ export class CameraRig {
       this.sceneV.fill(0);
       this.focus.y += this.chuteVy * dt;
       this.focus.lerp(this._leadTarget, k);
-      this.cur.yaw = lerpAngle(this.cur.yaw, this.yaw, damp(rate * 1.2, dt));
-      this.cur.pitch += (this.pitch - this.cur.pitch) * damp(rate, dt);
-      this.cur.distance += (this.distance - this.cur.distance) * damp(rate, dt);
+      this.cur.yaw = lerpAngle(this.cur.yaw, this.yaw, damp(rate * (1.2 + 0.9 * (D?.ferme || 0)), dt));
+      // en duel : jamais le nez dans l'herbe ni la vue plongeante, et assez près pour qu'il domine l'image
+      const pitch = D ? Math.min(0.27 - 0.1 * cine, Math.max(0.15 - 0.02 * cine, this.pitch)) : this.pitch;
+      const dist = D ? Math.min(this.distance, 6.9 - 1.2 * cine + Math.max(0, D.d - 5) * 0.25) : this.distance;
+      this.cur.pitch += (pitch - this.cur.pitch) * damp(D ? 3 : rate, dt);
+      this.cur.distance += (dist - this.cur.distance) * damp(D ? 2.6 : rate, dt);
     }
     this.chuteVy = 0;
     this.sceneRoulis += ((S ? S.roulis : 0) - this.sceneRoulis) * damp(5, dt);
@@ -276,7 +319,8 @@ export class CameraRig {
     this.salleK += ((this.salle ? 1 : 0) - this.salleK) * damp(this.salle ? 6 : 3, dt);
     if (!this.salle && this.salleK < 0.003) this._salle = null;
     const sk = this._salle ? this.salleK : 0;
-    if (sk) pitch += (Math.min(pitch, 0.32) - pitch) * sk;
+    // (une salle peut donner elle-même son angle : structure d'essai du bar, essais/bar/vue.js)
+    if (sk) pitch += ((this._salle.angle?.(yaw, pitch) ?? Math.min(pitch, 0.32)) - pitch) * sk;
     // part du regard vers le haut (0 à l'horizon, 1 tout en bas) : la caméra se rapproche
     const up = low ? Math.min(1, (0.12 - pitch) / 0.72) : 0;
     const speedZoom = this.mode === 'follow' && !this.followWater ? Math.min(1.8, this.followSpeed * 0.12) : 0;
@@ -305,15 +349,27 @@ export class CameraRig {
       pitch += (this.cur.pitch - pitch) * this.sceneK;
       distance += (this.cur.distance - distance) * this.sceneK;
     }
+    const J = this.mode === 'follow' && !S && !this.salle ? this.jeu : null;
+    this.jeu = null;
+    const vue = yaw + (J ? J.lacet * nk : 0);
+    if (J) {
+      pitch += J.haut * nk;
+      distance *= 1 + J.recul * nk;
+    }
     const cp = Math.cos(pitch);
     // la cible est en coordonnées absolues ; la caméra vit en coordonnées locales
     const fx = this.focus.x - ORIGIN.x;
     const fz = this.focus.z - ORIGIN.z;
     this.camera.position.set(
-      fx + Math.sin(yaw) * cp * distance,
+      fx + Math.sin(vue) * cp * distance,
       this.focus.y + Math.sin(pitch) * distance,
-      fz + Math.cos(yaw) * cp * distance,
+      fz + Math.cos(vue) * cp * distance,
     );
+    // couchée dans l'herbe, jamais dessous
+    if (J && this.groundFn) {
+      const gy = this.groundFn(this.focus.x + Math.sin(vue) * cp * distance, this.focus.z + Math.cos(vue) * cp * distance) + 0.35;
+      if (this.camera.position.y < gy) this.camera.position.y = gy;
+    }
     if (S?.sol) {
       const gy = S.sol(this.focus.x + Math.sin(yaw) * cp * distance, this.focus.z + Math.cos(yaw) * cp * distance) + 0.45;
       if (this.camera.position.y < gy) this.camera.position.y = gy;
@@ -366,13 +422,20 @@ export class CameraRig {
     }
     if (this.fovBase === null) this.fovBase = this.camera.fov;
     this.fovCur += ((S ? S.champ : this.fovKick) - this.fovCur) * damp(S ? 9 : 4, dt);
-    const fov = this.fovBase + this.fovCur;
-    if (Math.abs(this.camera.fov - fov) > 0.01) {
+    this.coupAmp *= Math.exp(-7 * dt);
+    const fov = this.fovBase + this.fovCur + this.coupAmp + this.duelK * 5 - cine * 5 + (J ? J.champ : 0);
+    // Plan proche : à 0,1 m, la profondeur n'avait plus que 0,9 m de précision à 1,2 km et les murs, bannières et arêtes du
+    // château se mélangeaient (« tordu », 23/12/2026). Repoussé à 0,5 m quand la caméra est à 5 m ou plus (cinq fois plus fin),
+    // ramené à 0,1 m de près (visage, passages étroits) ; par pas de 5 cm
+    const near = Math.round(Math.min(0.5, Math.max(0.1, this.camera.position.distanceTo(this.focus) * 0.1)) * 20) / 20;
+    if (Math.abs(this.camera.fov - fov) > 0.01 || near !== this.camera.near) {
+      this.camera.near = near;
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
-    this.camera.lookAt(fx + this.lookOffset.x, this.focus.y + (this.lookOffset.y + climbLook + up * distance * 0.12) * nk + (S?.leve || 0) * this.sceneK + this.menaceK * 3.5, fz + this.lookOffset.z);
-    const roulis = this.tilt + this.ventRoulis + this.sceneRoulis;
+    const vk = this.duelK * nk;
+    this.camera.lookAt(fx + this.lookOffset.x + this.duelV.x * vk, this.focus.y + (this.lookOffset.y + climbLook + up * distance * 0.12) * nk + (J ? J.vise * nk : 0) + (S?.leve || 0) * this.sceneK + this.menaceK * 3.5 + this.duelV.y * vk, fz + this.lookOffset.z + this.duelV.z * vk);
+    const roulis = this.tilt + this.ventRoulis + this.sceneRoulis + cine * 0.035 + (J ? J.roulis * nk : 0);
     if (roulis) this.camera.rotation.z += roulis;
     this.camera.updateMatrixWorld();
 

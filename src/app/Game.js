@@ -11,6 +11,7 @@ import { rebondSol, paletteHerbe } from '../world/islands/biomes.js';
 import { HerbeLoin } from '../render/herbe/herbeLoin.js';
 import { IlesCelestes } from '../world/ciel/IlesCelestes.js';
 import { IlesPosees } from '../world/ciel/IlesPosees.js';
+import { Capitale } from '../world/ciel/capitale/Capitale.js';
 import { POI_LABELS } from '../world/islands/gen/pois.js';
 import { mulberry32 } from '../core/random.js';
 import { Sailing } from '../entities/Sailing.js';
@@ -18,7 +19,7 @@ import { AirRide } from '../entities/AirRide.js';
 import { BOATS } from '../models/boats/bateaux.js';
 import { reveal } from '../world/fog.js';
 import { worldLimit } from '../world/archipel.js';
-import { DEPART, GOLEM, MOBILIER, PORT, RONDE_GOLEM, VILLE } from '../world/depart.js';
+import { BUFFLE_CAMP, DEPART, GOLEM, MOBILIER, PORT, RONDE_GOLEM, VILLE } from '../world/depart.js';
 import { PlaceDepart } from '../world/PlaceDepart.js';
 import { CameraRig } from './CameraRig.js';
 import { Input } from '../core/Input.js';
@@ -29,17 +30,26 @@ import { Player } from '../entities/Player.js';
 import { Owl } from '../entities/Owl.js';
 import { Cheval } from '../entities/cheval/Cheval.js';
 import { Golem } from '../entities/golem/Golem.js';
+import { Buffle } from '../entities/buffle/Buffle.js';
+import { CameraCoups } from '../gameplay/cameraCoups.js';
+import { A_TERRE } from '../entities/combat/adversaire.js';
+import { cameraDuel, majDuel, rythmeDuel } from '../gameplay/duel.js';
+import { Portrait } from '../gameplay/portrait.js';
+import { EffetsBuffle } from '../gameplay/effetsBuffle.js';
 import { affronte } from '../audio/musique.js';
+import { CITE } from '../world/cite/plan.js';
 import { REVERS } from '../entities/golem/revers.js';
 import { VoixEnfant } from '../gameplay/VoixEnfant.js';
 import { Chenes } from '../world/chenes/Chenes.js';
+import { BUISSON } from '../world/chenes/buissons.js';
 import { Sapins } from '../world/sapins/Sapins.js';
 import { SousBois } from '../world/sapins/SousBois.js';
 import { AirBois, boisAutour } from '../world/sapins/airBois.js';
 import { Aiguilles } from '../world/sapins/Aiguilles.js';
 import { chuteVue } from '../world/sapins/chute.js';
+import { Blocs } from '../world/massif/Blocs.js';
 import { COUCHE } from '../world/edition/terrain.js';
-import { CHENES, SAPINS } from '../world/arbres.js';
+import { BUISSONS, CHENES, SAPINS } from '../world/arbres.js';
 import { Interactions } from '../gameplay/Interactions.js';
 import { Collectibles, KINDS } from '../gameplay/collectibles.js';
 import { Inventory } from '../gameplay/Inventory.js';
@@ -53,6 +63,7 @@ import { Decor, CATALOG, nearbyStations } from '../gameplay/decor.js';
 import { Poses } from '../gameplay/poses.js';
 import { Vie } from '../gameplay/Vie.js';
 import { Combat } from '../gameplay/Combat.js';
+import { Verrou } from '../gameplay/Verrou.js';
 import { Creation, TOUCHE_MODE } from '../gameplay/creation/Creation.js';
 import { Chemins } from '../world/chemins/Chemins.js';
 import { Balises } from '../world/chemins/Balises.js';
@@ -72,6 +83,7 @@ import { seasonOf, seasonSnow } from '../world/env/season.js';
 import { Particules } from '../world/env/particules.js';
 import { PetiteFaune } from '../entities/fauna/PetiteFaune.js';
 import { Chateau } from '../world/env/chateau.js';
+import { Taverne } from '../world/env/taverne.js';
 import { Lointain } from '../world/env/lointain.js';
 import { VUE } from '../world/env/portee.js';
 import { Falaises } from '../world/relief/falaises.js';
@@ -115,7 +127,8 @@ export class Game {
     this.rig.distance = this.rig.cur.distance = this.defaultCam.dist;
     this.rig.pitch = this.rig.cur.pitch = this.defaultCam.pitch;
     // plancher de la caméra : relief, plus la saillie des corniches de falaise (décor seulement)
-    this.rig.groundFn = (x, z) => groundAt(x, z).y + (this.falaises?.surelevation(x, z) || 0);
+    // relief, et murs du château-cité : la caméra passe au-dessus ou se rapproche au lieu d'entrer dans une maison
+    this.rig.groundFn = (x, z) => Math.max(groundAt(x, z).y + (this.falaises?.surelevation(x, z) || 0), this.chateau?.batisse.dessus(x, z) ?? -Infinity, this.capitale?.dessus(x, z) ?? -Infinity, this.taverne?.dessus(x, z) ?? -Infinity);
 
     // --- sauvegarde ---
     const brut = await loadSave();
@@ -146,6 +159,7 @@ export class Game {
     this.pipeline.onSlow = () => this.islands.herbe.stepDown();
     this.pipeline.onFast = () => this.islands.herbe.stepUp();
     this.pipeline.avantScene = (r, camera) => {
+      if (this.taverne?.clos) return; // dans la salle, porte fermée : pas d'herbe en vue
       this.islands.herbe.cuire(r, camera);
       this.herbeLoin.cuire(r, camera);
     };
@@ -158,6 +172,8 @@ export class Game {
     this.ciel = new IlesCelestes({ root: this.world.root, mats: this.islands.mats });
     // îles du ciel posées en mode Création (src/world/ciel.json), lues avant la mise en place du joueur
     this.cielPose = new IlesPosees({ root: this.world.root, ciel: this.ciel });
+    // capitale céleste : grande île-cité au nord du Plateau venté, où l'on se pose et marche
+    this.capitale = new Capitale({ root: this.world.root, joueur: this.state.player });
 
     // --- personnages ---
     this.character = new Character(this.state.avatar);
@@ -170,7 +186,7 @@ export class Game {
     this.recenter(p.x, p.z);
     setGroundRef(Number.isFinite(p.y) ? p.y + 1 : 0);
     this.player.place(p.x, p.z, Math.PI);
-    this.player.onStep = (surface, speed, pan) => this.audio?.step(surface, speed, pan);
+    this.player.onStep = (surface, speed, pan) => { if (!this.taverne?.surPlanches()) this.audio?.step(surface, speed, pan); };
     this.rig.target.copy(this.player.pos);
     this.rig.focus.copy(this.player.pos);
 
@@ -220,6 +236,11 @@ export class Game {
     this.cheval = new Cheval({ root: this.world.root });
     // golem de pierre (scripts/modeles/golem/blender) : gardien à l'entrée de la ville (installerVille)
     this.golem = new Golem({ root: this.world.root });
+    // guerrier buffle (scripts/modeles/buffle/blender) : premier ennemi, dans son camp (installerVille)
+    this.buffle = new Buffle({ root: this.world.root });
+    this.cameraCoups = new CameraCoups(); // la caméra joue les coups
+    this.portrait = new Portrait(this); // gros plan au ralenti sur un coup puissant
+    this.effetsBuffle = new EffetsBuffle(this); // traînée de la hache, herbe fauchée, poussière, onde
     // vieux chênes (scripts/modeles/chene/blender), seuls arbres de la carte (world/arbres.js)
     this.chenes = new Chenes({ root: this.world.root, arbres: CHENES });
     this.chenes.semerZone(COUCHE); // terres nouvelles de l'Atelier du monde
@@ -227,7 +248,11 @@ export class Game {
     this.sapins = new Sapins({ root: this.world.root, arbres: SAPINS });
     this.sousBois = new SousBois({ root: this.world.root, pousseurs: this.islands.herbe?.shared?.uPushers });
     this.airBois = new AirBois(); // brume, rayons et sons du bois
-    this.chenes.compagnons = [this.sapins, this.sousBois, this.airBois];
+    // buissons au pied des chênes et en fourrés : feuilles du même fichier
+    this.buissons = new Chenes({ root: this.world.root, arbres: BUISSONS, espece: BUISSON });
+    this.chenes.heritiers = [this.buissons, { installer: (gltf) => this.capitale.installerArbres(gltf) }];
+    this.blocs = new Blocs({ root: this.world.root }); // éboulis et rochers autour de la Grande Chaîne
+    this.chenes.compagnons = [this.sapins, this.sousBois, this.airBois, this.buissons, this.blocs];
     this.fade = h('div', { class: 'paper-fade' });
     document.body.append(this.fade);
     // rouge des dégâts : bords de l'écran (blessure)
@@ -261,8 +286,10 @@ export class Game {
     // tornade noire à éclairs rouges (prototype, décor seul) : retirée le 20/12/2026 à la demande de l'utilisateur
     // (« enlève le tourbillon ») ; le module reste (world/env/tornade.js), il suffit de la recréer ici
     this.tornade = null;
-    // château du Sommet (MON-015) : repère central, dessiné en permanence au sommet du Sommet givré
+    // château-cité du Sommet (MON-015) : repère central, dessiné en permanence sur son éperon
     this.chateau = new Chateau(this.world.scene);
+    // taverne « Au Lys Couronné », au nord-est du départ : chargée à l'approche
+    this.taverne = new Taverne(this);
     // paysages lointains factices : trois anneaux de reliefs peints à 5,9 – 6,8 km, centrés sur la caméra
     this.lointain = new Lointain(this.world.scene);
     // parois des montagnes en roche stratifiée : matière et corniches (décor seulement ; world/relief/falaises.js)
@@ -278,6 +305,7 @@ export class Game {
     // sons, bouffées, vibrations et caméra de la locomotion
     this.locoFx = new LocoFeedback(this);
     // épée dans le monde : arc, traînée, herbe, cibles
+    this.verrou = new Verrou();
     this.combat = new Combat(this);
     this.voixEnfant = new VoixEnfant(this); // l'enfant parle face au golem, sous-titré
     this.overlayScene.add(this.combat.trainee.mesh);
@@ -439,6 +467,8 @@ export class Game {
     // chargé à part, comme le cheval : sans le fichier, le jeu tourne sans lui
     this.golem.poser(GOLEM).suivre(RONDE_GOLEM);
     this.golem.charger().catch((e) => console.warn('[golem]', e));
+    this.buffle.poser(BUFFLE_CAMP);
+    this.buffle.charger().then(() => this.combat.cibles.add(this.buffle.cible)).catch((e) => console.warn('[buffle]', e));
     this.chenes.pret = this.chenes.charger().catch((e) => console.warn('[chenes]', e));
     this.sapins.charger().catch((e) => console.warn('[sapins]', e));
     this.sousBois.charger().catch((e) => console.warn('[sous-bois]', e));
@@ -472,7 +502,7 @@ export class Game {
     const rawDt = this.clock.getDelta();
     // roulette d'armes ouverte : le monde ralentit (ui/rouletteArmes.js), la roulette garde le temps réel
     this.roulette?.update(Math.min(0.05, rawDt));
-    const dt = Math.min(0.05, rawDt) * (this.titre?.actif ? 1 : this.roulette?.ralenti ?? 1);
+    const dt = Math.min(0.05, rawDt) * (this.titre?.actif ? 1 : this.roulette?.ralenti ?? 1) * (this.taverne?.rythme(rawDt) ?? 1) * rythmeDuel(this, rawDt);
     const st = this.state;
     this.fps = this.fps ? this.fps * 0.95 + (1 / Math.max(rawDt, 1e-3)) * 0.05 : 60;
     // jeu en pause (inventaire plein écran) : le monde n'est plus mis à jour ni redessiné,
@@ -493,6 +523,9 @@ export class Game {
     }
     this.pipeline.adapt(rawDt * 1000);
 
+    // machine lente : au-delà de 0,05 s par image, le monde ralentit. Contre le buffle, le combat garde sa vraie vitesse
+    if (rawDt > 0.05 && !titre && this.effetsBuffle?.duel()) this.pasCombat((Math.min(rawDt, 0.1) - 0.05) * (dt / 0.05));
+
     // joueur (mi-clos après 23 h)
     const hour = this.world.dayCycle.hour;
     this.character.sleepy = hour >= 23 || hour < 5;
@@ -502,7 +535,11 @@ export class Game {
     // mode Création : vol libre à la place de la locomotion (ni gravité, ni dégâts, ni endurance)
     if (this.creation?.actif) this.creation.voler(dt);
     else if (this.airRide.riding) this.airRide.update(dt, this.input);
-    else this.player.update(dt, intent);
+    else {
+      this.taverne?.avant(dt);
+      this.player.update(dt, intent);
+    }
+    this.taverne?.apres(dt);
     this.airRide.preparer(dt);
     this.consumeLocoEvents();
     if (!titre) this.combat.update(dt);
@@ -536,8 +573,12 @@ export class Game {
         this.locoFx.golem(e);
       }
     }
+    if (!titre) this.majBuffle(dt);
+    this.portrait.update(dt);
     this.chenes?.update(this.player.pos, dt, this.camera);
+    this.buissons?.update(this.player.pos, dt, this.camera);
     this.sapins?.update(this.player.pos, dt, this.camera);
+    this.blocs?.update(this.player.pos, this.camera);
     this.sousBois?.update(this.player.pos, this.camera);
     this.bois = boisAutour(this.player.pos.x, this.player.pos.z);
     this.pipeline.bois += (this.bois - this.pipeline.bois) * Math.min(1, dt * 1.5); // l'œil s'habitue
@@ -562,8 +603,11 @@ export class Game {
     const P = this.player.pos;
     if (Math.hypot(P.x - ORIGIN.x, P.z - ORIGIN.z) > 2000) this.recenter(P.x, P.z);
     // dans la salle d'un bâtiment visitable (poses du mode Création) : caméra d'intérieur
-    this.rig.salle = this.rig.mode === 'follow' && !this.creation?.actif && !this.sailing.aboard && !this.airRide.riding ? this.poses?.salleA(P.x, P.y, P.z) || null : null;
+    this.rig.salle = this.rig.mode === 'follow' && !this.creation?.actif && !this.sailing.aboard && !this.airRide.riding ? this.taverne?.camera(dt) || this.poses?.salleA(P.x, P.y, P.z) || null : null;
+    cameraDuel(this, rawDt);
     this.rig.update(dt);
+    this.portrait.cadrer(this.camera);
+    if (this.buffle?.charge) this.verrou.marquer(this.buffle, this.camera, this.ui.root);
     const f = this.rig.focus;
     const lf = this._lf.set(f.x - ORIGIN.x, f.y, f.z - ORIGIN.z);
     // ombres : centrées sur la cible, à sa hauteur (sur le Plateau venté, à 60 m, un centre à y = 1 laissait le sol hors du volume d'ombre).
@@ -599,6 +643,7 @@ export class Game {
     this.creation?.update(dt);
     this.updateClickMarker(dt);
     this.updateHooks?.forEach((fn) => fn(dt));
+    this.taverne?.update(dt);
 
     // invite d'interaction et étiquettes du monde
     if (!titre) this.updatePrompt();
@@ -622,11 +667,14 @@ export class Game {
     this.aiguilles.update(this.pipeline, this.bois > 0);
     this.petiteFaune?.avantRendu(this.pipeline, this.camera);
     this.tornade?.update(dt, this.camera);
-    this.chateau?.update(this.islands);
+    this.chateau?.update(this.camera, this.pipeline.shadowCenter, this.renderer);
+    this.capitale?.update(this.camera, this.renderer, this.player.pos, dt);
     this.lointain?.update(this.camera, this.pipeline.settings.lointain);
     this.falaises?.update(this.camera, this.pipeline.settings.falaises);
     this.chaleurVolcan?.update(dt, this.camera, this.renderer, this.pipeline.sceneRT?.depthTexture);
-    this.pipeline.render(this.world.scene, this.camera, this.overlayScene);
+    const dessiner = () => this.pipeline.render(this.world.scene, this.camera, this.overlayScene);
+    if (this.taverne) this.taverne.dessiner(dessiner);
+    else dessiner();
 
     // sauvegarde différée (au titre, la position de la partie reste celle d'avant)
     if (titre) return;
@@ -700,7 +748,7 @@ export class Game {
     }
     if (!it) {
       // un animal tout près : on peut le caresser
-      const an = this.islands.fauna?.nearest(this.player.pos.x, this.player.pos.z, 2.2);
+      const an = this.buffle?.enCombat ? null : this.islands.fauna?.nearest(this.player.pos.x, this.player.pos.z, 2.2);
       if (an) {
         this.nearAnimal = an;
         const p = projectCurved(this._v2.set(an.x, an.y + an.def.scale * 1.1, an.z), this.camera, window.innerWidth, window.innerHeight, this._v);
@@ -805,6 +853,11 @@ export class Game {
     }
     if (code === 'KeyV') {
       if (this.peutCombattre()) this.player.attaquer();
+      return true;
+    }
+    // B : technique, face à un ennemi verrouillé (après des coups : une suite)
+    if (code === 'KeyB' && this.enDuel()) {
+      this.player.technique();
       return true;
     }
     // Tab maintenu : roulette d'armes (relâcher prend l'arme visée)
@@ -941,6 +994,11 @@ export class Game {
       || this.sailing.aboard || this.airRide.riding || this.decor?.placing || this.gather?.fishing || this.creation?.actif || this.mirror);
   }
 
+  // face à un ennemi verrouillé, épée permise
+  enDuel() {
+    return !!this.verrou?.pris && this.peutCombattre();
+  }
+
   // Intention de déplacement de l'image : direction (relative à la caméra), allure,
   // appuis de saut et de roulade (clavier ou manette)
   buildIntent() {
@@ -963,6 +1021,7 @@ export class Game {
     I.jumpHeld = k.has('Space') || this.pad.jumpHeld;
     I.armed = !blocked && this.peutCombattre();
     I.guard = I.armed && (k.has('KeyX') || !!this.pad.guard);
+    this.verrou.dire(I);
     input.taps.clear();
     return I;
   }
@@ -987,6 +1046,8 @@ export class Game {
       const alt = P.y - groundAt(P.x, P.z).y;
       if (alt < 10) add(P.x, P.z, 3.5, 1 - alt / 10);
     } else if (!this.sailing.aboard) add(P.x, P.z, 1.0, 1);
+    // le buffle couche l'herbe sous lui, sous son fer, et tout autour quand il rugit
+    this.effetsBuffle?.coucher(add);
     // écran-titre : le pré se couche aussi entre l'enfant assis et la caméra, qui le cachait
     this.titre?.coucher(add);
     const near = (this._nearAnimals ||= []);
@@ -1014,11 +1075,25 @@ export class Game {
     this.character.rougir(force);
   }
 
+  // guerrier buffle : ses coups, ses bruits, et sa place parmi les cibles de l'épée
+  pasCombat(dt) {
+    this.pad.poll(0);
+    this.player.update(dt, this.buildIntent());
+    this.consumeLocoEvents();
+    this.combat.update(dt);
+    this.majBuffle(dt);
+  }
+
+  // (gameplay/duel.js, partagé avec l'arène d'essai)
+  majBuffle(dt) {
+    majDuel(this, dt);
+  }
+
   // Le joueur peut-il recevoir un coup ? À pied, en aventure, aucun panneau ouvert, et pas déjà à terre
   touchable() {
     const P = this.player;
     if (!this.vie?.active || this.vie.ko || this.ui?.panelOpen || P.locked || P.swimming) return false;
-    return (P.mode === 'free' || P.mode === 'goto' || P.mode === 'seated') && !['TRIP', 'FALLEN', 'GETUP'].includes(P.motor.state);
+    return (P.mode === 'free' || P.mode === 'goto' || P.mode === 'seated') && !A_TERRE.has(P.motor.state);
   }
 
   // Événements de locomotion de l'image (sons, poussière, vibrations, caméra)
@@ -1027,6 +1102,7 @@ export class Game {
     if (!ev.length) return;
     for (const e of ev) {
       this.onLocoEvent?.(e);
+      this.taverne?.evenement(e);
       this.vie?.evenement(e);
     }
     ev.length = 0;
@@ -1603,9 +1679,15 @@ export class Game {
       distance: g ? Math.hypot(p.x - g.x, p.z - g.z) : Infinity,
       arme: !!this.golemArme,
     });
+    const arme = !!this.golemArme;
     this.golemArme = false;
     this.audio.update(dt, {
-      golem: this.faceGolem,
+      golem: this.faceGolem || !!this.buffle?.enCombat, // la même musique de combat
+      arme,
+      heure: this.world.dayCycle.canon,
+      chateau: Math.hypot(p.x - CITE.x, p.z - CITE.z),
+      ville: Math.hypot(p.x - VILLE.x, p.z - VILLE.z),
+      zone: this.zone?.id || null,
       vol,
       mer,
       coast: this.cote,
@@ -1816,8 +1898,10 @@ export class Game {
         passer();
         game.rig.update(0);
         game.world.update(0, game.camera);
+        game.taverne?.update(0);
         game.pipeline.forceShadow = true;
-        const url = game.pipeline.capture(game.world.scene, game.camera, game.overlayScene);
+        const vue = () => game.pipeline.capture(game.world.scene, game.camera, game.overlayScene);
+        const url = game.taverne ? game.taverne.dessiner(vue) : vue();
         await fetch(`/__capture?name=${encodeURIComponent(name)}`, { method: 'POST', body: url });
         return 'ok';
       },

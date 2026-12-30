@@ -17,7 +17,7 @@ import { COUCHE } from '../../edition/terrain.js';
 import { toucheBoite } from '../../edition/couche.js';
 import { decalage } from '../../edition/formes.js';
 import { solEaux, natureEaux } from '../../edition/eaux.js';
-import { masqueEdition, masqueEaux, appliquerCouche, appliquerEaux, eauxDuPlan, relever, amplitudeFinale } from './edition.js';
+import { poserSocles, masqueEdition, masqueEaux, appliquerCouche, appliquerEaux, eauxDuPlan, relever, amplitudeFinale } from './edition.js';
 import { MER, contexteMer, hauteurMer, seuilsMer } from './mer.js';
 import { SECTION, CELL } from './forme.js';
 import { cropPlan } from './sections.js';
@@ -47,8 +47,11 @@ export function buildPlan(desc, couche = COUCHE) {
   const M = masqueEdition(T.n, T.s, T.ext, T.water, avantCouche.stamps);
   const Me = masqueEaux(M, T.water, T.n, T.s);
   let seuils = null;
-  if (couche && toucheBoite(couche, desc.x - T.ext, desc.z - T.ext, desc.x + T.ext, desc.z + T.ext)) {
-    seuils = computeZonesForme(T, desc).seuils;
+  const socles = (avantCouche.stamps || []).filter((st) => st.socle);
+  const touchee = couche && toucheBoite(couche, desc.x - T.ext, desc.z - T.ext, desc.x + T.ext, desc.z + T.ext);
+  if (touchee || socles.length) seuils = computeZonesForme(T, desc).seuils;
+  for (const H of socles.length ? [Hbase, T.H] : []) poserSocles(H, socles, T.n, T.s, T.ext);
+  if (touchee) {
     appliquerCouche(T.H, Hbase, M, couche, desc, T.n, T.s, T.ext);
   }
   // lacs et cours d'eau de la couche : les zones lisent le relief avec eux ; le relief final les reçoit en dernier

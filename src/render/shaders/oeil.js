@@ -26,6 +26,9 @@ vec2 bordsOeil(float u, float cote) {
 // peint_oeil) d'après la planche ; le regard, la cornée et l'astre les animent
 vec3 affOeil(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 // pour oeilFin (shaders/peau.js) : place sur la cornée, paupière au-dessus (1 : dégagé), bord humide du bas
+// flamme au fond de l'iris (combat, yeuxVolume.js flamber) : force (0 à 1), temps ; sa lueur s'ajoute à l'image (materials.js)
+uniform vec2 uFlamme;
+vec3 gFlamme = vec3(0.0);
 vec2 gCornee = vec2(0.0);
 float gPaupiere = 1.0;
 float gLarme = 0.0;
@@ -91,6 +94,15 @@ vec3 peindreOeil(inout vec3 N) {
   // filet de larmes : une ligne claire posée au ras de la paupière du bas, plus fine vers les coins
   float hL = (q.y - bord.y - 0.0011) / 0.0007;
   gLarme = exp(-hL * hL) * smoothstep(1.0, 0.6, abs(u)) * smoothstep(0.004, 0.012, bord.x - bord.y) * (1.0 - smoothstep(0.0009, 0.0022, fwidth(q.y)));
+  if (uFlamme.x > 0.002) {
+    // des langues montent du bas de l'iris et lèchent la pupille, qui reste noire
+    float tF = uFlamme.y;
+    float lF = vnoise(vec2(p.x * 2.6 + cote * 7.0, p.y * 1.5 - tF * 1.9)) * 0.62 + vnoise(vec2(p.x * 5.6 - 3.0, p.y * 3.1 - tF * 3.3)) * 0.38;
+    float langue = smoothstep(0.42, 0.86, lF + 0.30 * h);
+    float dansIris = iris * smoothstep(1.0, 0.72, max(r, rp)) * smoothstep(1.0 - aa, 1.12 + aa, rf);
+    vec3 teinteF = mix(vec3(0.95, 0.26, 0.03), vec3(1.0, 0.74, 0.28), langue * langue);
+    gFlamme = teinteF * (0.16 + 0.84 * langue) * dansIris * gPaupiere * uFlamme.x * 0.85;
+  }
   c = affOeil(c);
   // éclats : posés sur la cornée, du même côté aux deux yeux, ils glissent un peu avec le point de vue et descendent
   // avec la paupière : un grand rond blanc, un voile rosé de l'autre côté, deux étincelles en bas

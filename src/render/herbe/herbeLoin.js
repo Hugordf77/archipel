@@ -19,7 +19,7 @@ export const COTE = 16; // m, côté d'une cellule
 export const PORTEE = 290; // m, plus aucune touffe au-delà
 export const RELAIS = 140; // m, touffes simples (3 brins) au-delà
 // touffes par cellule : près (jusqu'à 90 m), loin (à partir de 140 m) ; par qualité
-export const TOUFFES = { low: [110, 34], medium: [230, 70], high: [300, 95] };
+export const TOUFFES = { low: [110, 34], medium: [230, 95], high: [300, 130] };
 const MAX = 300;
 const BRINS = [5, 3];
 // cellules rangées par nombre de touffes utiles (voir PALIERS, placement.js) : part des touffes du niveau
@@ -180,6 +180,11 @@ void main() {
   pre = hueRot(pre, (r2 - 0.55) * 0.22) * (0.88 + 0.3 * r1);
   pre = mix(pre, vec3(0.56, 0.54, 0.4) * (0.75 + 0.3 * r1), step(0.95 - 0.06 * plq.z, r2) * 0.4);
   pre = mix(pre * mix(0.88, 1.08, touffe), vec3(0.5, 0.53, 0.39) * 0.95, rase * 0.4);
+  // masses d'herbe : mêmes teintes que le sol dessous, touffes plus hautes sur les bosses
+  vec3 masses = herbeMasses(wA);
+  float relais = smoothstep(35.0, 85.0, d) * uStyle;
+  pre = mix(pre, herbeMassesTeinte(pre, masses), relais);
+  haut *= mix(1.0, mix(0.65, 1.45, smoothstep(0.25, 0.75, masses.x * 0.42 + masses.y * 0.58)), relais);
   #endif
   #ifdef CUISSON
   float omb[5];

@@ -1,0 +1,590 @@
+{
+ "joueur": {
+  "coup-1": {
+   "acoup": 175.5,
+   "os": "avant-bras G",
+   "quand": 0.23,
+   "nervosite": 4.57,
+   "glisse": 0.13,
+   "pesanteur": null,
+   "haut": 0,
+   "lame": 48.27,
+   "jour": 8.8
+  },
+  "quatre-coups": {
+   "acoup": 175.5,
+   "os": "avant-bras G",
+   "quand": 0.23,
+   "nervosite": 3.82,
+   "glisse": 0.21,
+   "pesanteur": null,
+   "haut": 0,
+   "lame": 48.27,
+   "jour": 8.8
+  },
+  "coup-en-course": {
+   "acoup": 175.5,
+   "os": "avant-bras G",
+   "quand": 1.03,
+   "nervosite": 3.87,
+   "glisse": 0.14,
+   "pesanteur": null,
+   "haut": 0,
+   "lame": 47.77,
+   "jour": 8.59
+  },
+  "saut-vertical": {
+   "acoup": 52.45,
+   "os": "cuisse G",
+   "quand": 0.92,
+   "nervosite": 1.47,
+   "glisse": 0.35,
+   "pesanteur": 30.91,
+   "haut": 1.1,
+   "lame": 45.08,
+   "jour": 4.04
+  },
+  "garde-de-cote": {
+   "acoup": 16.18,
+   "os": "cuisse G",
+   "quand": 0.27,
+   "nervosite": 1.29,
+   "glisse": 0.49,
+   "pesanteur": null,
+   "haut": 0,
+   "lame": 2.66,
+   "jour": 23.62
+  },
+  "garde-en-arriere": {
+   "acoup": 24.67,
+   "os": "tibia G",
+   "quand": 1.32,
+   "nervosite": 1.09,
+   "glisse": 1,
+   "pesanteur": null,
+   "haut": 0,
+   "lame": 2.76,
+   "jour": 23.13
+  },
+  "balayage": {
+   "acoup": 80.62,
+   "os": "bras G",
+   "quand": 0.37,
+   "nervosite": 2.22,
+   "glisse": 0.6,
+   "pesanteur": null,
+   "haut": 0.05,
+   "lame": 52.75,
+   "jour": 9.53
+  },
+  "ouragan": {
+   "acoup": 132.59,
+   "os": "avant-bras G",
+   "quand": 0.37,
+   "nervosite": 2.84,
+   "glisse": 0.27,
+   "pesanteur": 21.99,
+   "haut": 0.44,
+   "lame": 63.29,
+   "jour": 6.39
+  },
+  "nuage": {
+   "acoup": 70.3,
+   "os": "cuisse D",
+   "quand": 0.95,
+   "nervosite": 2.75,
+   "glisse": 0.31,
+   "pesanteur": 24.56,
+   "haut": 0.82,
+   "lame": 61.86,
+   "jour": 15.7
+  },
+  "flicflac": {
+   "acoup": 55.1,
+   "os": "bras G",
+   "quand": 0.43,
+   "nervosite": 2.02,
+   "glisse": 0.58,
+   "pesanteur": 5.99,
+   "haut": 0.2,
+   "lame": 49.05,
+   "jour": 23.4
+  },
+  "croissant": {
+   "acoup": 57.79,
+   "os": "bras D",
+   "quand": 0.4,
+   "nervosite": 2.14,
+   "glisse": 0.28,
+   "pesanteur": 24.56,
+   "haut": 0.82,
+   "lame": 46.75,
+   "jour": 6.57
+  },
+  "esquives-liees": {
+   "acoup": 88.73,
+   "os": "cuisse G",
+   "quand": 0.98,
+   "nervosite": 3.31,
+   "glisse": 0.91,
+   "pesanteur": 21.89,
+   "haut": 0.42,
+   "lame": 52.66,
+   "jour": 9.53
+  },
+  "esquive-puis-coup": {
+   "acoup": 175.5,
+   "os": "avant-bras G",
+   "quand": 1.1,
+   "nervosite": 3.99,
+   "glisse": 1.33,
+   "pesanteur": 20.99,
+   "haut": 0.42,
+   "lame": 48.09,
+   "jour": 17.94
+  }
+ },
+ "buffle": {
+  "fauche": {
+   "acoup": 22.62,
+   "os": "tibia_D",
+   "quand": 0.83,
+   "nervosite": 0.62,
+   "elan": 0.66,
+   "lame": 61.44,
+   "ecart": 2.93
+  },
+  "revers": {
+   "acoup": 14.71,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.44,
+   "elan": 0.46,
+   "lame": 39.16,
+   "ecart": 2.14
+  },
+  "fend": {
+   "acoup": 93.46,
+   "os": "bras_G",
+   "quand": 0.88,
+   "nervosite": 1.01,
+   "elan": 0.88,
+   "lame": 65.24,
+   "ecart": 6.75
+  },
+  "arrache": {
+   "acoup": 33.55,
+   "os": "avantbras_G",
+   "quand": 1.07,
+   "nervosite": 0.84,
+   "elan": 0.46,
+   "lame": 35.44,
+   "ecart": 7.72
+  },
+  "moulinet": {
+   "acoup": 19.89,
+   "os": "tibia_G",
+   "quand": 0.88,
+   "nervosite": 0.77,
+   "elan": 1.21,
+   "lame": 48.54,
+   "ecart": 9.65
+  },
+  "manche": {
+   "acoup": 48.37,
+   "os": "avantbras_D",
+   "quand": 0.42,
+   "nervosite": 0.52,
+   "elan": 0.46,
+   "lame": 31.34,
+   "ecart": 1.66
+  },
+  "epaule": {
+   "acoup": 49.49,
+   "os": "tibia_D",
+   "quand": 0.68,
+   "nervosite": 0.71,
+   "elan": 0.46,
+   "lame": 27.09,
+   "ecart": 1.7
+  },
+  "cornes": {
+   "acoup": 16.07,
+   "os": "tete",
+   "quand": 0.73,
+   "nervosite": 0.38,
+   "elan": 0.58,
+   "lame": 10.44,
+   "ecart": 1.91
+  },
+  "volte": {
+   "acoup": 14.66,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.41,
+   "elan": 0.5,
+   "lame": 39,
+   "ecart": 2.07
+  },
+  "volteD": {
+   "acoup": 14.86,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.37,
+   "elan": 0.5,
+   "lame": 32.76,
+   "ecart": 2.17
+  },
+  "bond": {
+   "acoup": 86.08,
+   "os": "avantbras_G",
+   "quand": 0.72,
+   "nervosite": 1.27,
+   "elan": 0.97,
+   "lame": 69.33,
+   "ecart": 6.17
+  },
+  "salto": {
+   "acoup": 198.17,
+   "os": "bras_G",
+   "quand": 1.1,
+   "nervosite": 1.52,
+   "elan": 1.1,
+   "lame": 64.71,
+   "ecart": 5.89
+  },
+  "vrillon": {
+   "acoup": 229.26,
+   "os": "bras_G",
+   "quand": 1.07,
+   "nervosite": 1.89,
+   "elan": 1.17,
+   "lame": 62.02,
+   "ecart": 5.84
+  },
+  "papillon": {
+   "acoup": 30.01,
+   "os": "tibia_D",
+   "quand": 0.92,
+   "nervosite": 0.74,
+   "elan": 0.9,
+   "lame": 62.34,
+   "ecart": 11.39
+  },
+  "double": {
+   "acoup": 157.21,
+   "os": "bras_G",
+   "quand": 1.37,
+   "nervosite": 1.61,
+   "elan": 1.37,
+   "lame": 64.26,
+   "ecart": 7.5
+  },
+  "sillon": {
+   "acoup": 20.68,
+   "os": "tibia_D",
+   "quand": 0.93,
+   "nervosite": 0.68,
+   "elan": 0.82,
+   "lame": 50.78,
+   "ecart": 10.59
+  },
+  "rase": {
+   "acoup": 25.27,
+   "os": "tibia_G",
+   "quand": 0.8,
+   "nervosite": 1.08,
+   "elan": 1.07,
+   "lame": 46.97,
+   "ecart": 10.58
+  },
+  "seisme": {
+   "acoup": 232.04,
+   "os": "avantbras_G",
+   "quand": 0.98,
+   "nervosite": 1.34,
+   "elan": 0.92,
+   "lame": 41.35,
+   "ecart": 8.26
+  },
+  "empoigne": {
+   "acoup": 20.41,
+   "os": "cuisse_D",
+   "quand": 1.05,
+   "nervosite": 0.51,
+   "elan": 0.95,
+   "lame": 23.59,
+   "ecart": 3.13
+  },
+  "estoc": {
+   "acoup": 46.8,
+   "os": "tibia_D",
+   "quand": 0.72,
+   "nervosite": 1.38,
+   "elan": 0.46,
+   "lame": 31.68,
+   "ecart": 2.51
+  },
+  "moulin": {
+   "acoup": 25.19,
+   "os": "avantbras_D",
+   "quand": 0.88,
+   "nervosite": 0.72,
+   "elan": 0.51,
+   "lame": 71.56,
+   "ecart": 1.61
+  },
+  "taille": {
+   "acoup": 15.05,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.59,
+   "elan": 0.46,
+   "lame": 52.95,
+   "ecart": 2.76
+  },
+  "sabot": {
+   "acoup": 25.51,
+   "os": "tibia_D",
+   "quand": 0.47,
+   "nervosite": 0.94,
+   "elan": 0.46,
+   "lame": 23.35,
+   "ecart": 1.5
+  },
+  "ruade": {
+   "acoup": 86.83,
+   "os": "tibia_G",
+   "quand": 0.7,
+   "nervosite": 1.59,
+   "elan": 0.48,
+   "lame": 6.14,
+   "ecart": 1.77
+  },
+  "couronne": {
+   "acoup": 16.31,
+   "os": "avantbras_D",
+   "quand": 0.32,
+   "nervosite": 0.5,
+   "elan": 0.46,
+   "lame": 28.17,
+   "ecart": 3.08
+  },
+  "perche": {
+   "acoup": 65.76,
+   "os": "bras_D",
+   "quand": 1.2,
+   "nervosite": 1.99,
+   "elan": 0.69,
+   "lame": 45.3,
+   "ecart": 2.06
+  },
+  "tornade": {
+   "acoup": 37.09,
+   "os": "cuisse_D",
+   "quand": 0.83,
+   "nervosite": 1.21,
+   "elan": 0.62,
+   "lame": 31.01,
+   "ecart": 2.88
+  },
+  "voltige": {
+   "acoup": 62.42,
+   "os": "tibia_D",
+   "quand": 0.87,
+   "nervosite": 1.53,
+   "elan": null,
+   "lame": 42.22,
+   "ecart": null
+  },
+  "lamefeu": {
+   "acoup": 34.1,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.77,
+   "elan": 0.64,
+   "lame": 61.02,
+   "ecart": 1.89
+  },
+  "lamefeuR": {
+   "acoup": 30.25,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.85,
+   "elan": 0.46,
+   "lame": 48.78,
+   "ecart": 2.31
+  },
+  "lamefeuV": {
+   "acoup": 277.81,
+   "os": "bras_G",
+   "quand": 0.8,
+   "nervosite": 1.85,
+   "elan": 0.81,
+   "lame": 66.93,
+   "ecart": 3.63
+  },
+  "lance": {
+   "acoup": 30.29,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.82,
+   "elan": 0.72,
+   "lame": 55.79,
+   "ecart": 2.32
+  },
+  "faille": {
+   "acoup": 154.02,
+   "os": "bras_G",
+   "quand": 0.98,
+   "nervosite": 1.66,
+   "elan": 1.01,
+   "lame": 67.44,
+   "ecart": 4.41
+  },
+  "roc": {
+   "acoup": 36.89,
+   "os": "cuisse_D",
+   "quand": 1.1,
+   "nervosite": 1.43,
+   "elan": 1.02,
+   "lame": 31.53,
+   "ecart": 2.33
+  },
+  "gratte": {
+   "acoup": 23,
+   "os": "tibia_D",
+   "quand": 0.47,
+   "nervosite": 0.85,
+   "elan": null,
+   "lame": 3.03,
+   "ecart": null
+  },
+  "derape": {
+   "acoup": 17.78,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.48,
+   "elan": null,
+   "lame": 47.36,
+   "ecart": null
+  },
+  "recharge": {
+   "acoup": 27.91,
+   "os": "tibia_D",
+   "quand": 0.43,
+   "nervosite": 0.92,
+   "elan": null,
+   "lame": 3.13,
+   "ecart": null
+  },
+  "recul": {
+   "acoup": 19.68,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.62,
+   "elan": null,
+   "lame": 3.88,
+   "ecart": null
+  },
+  "rebours": {
+   "acoup": 18.48,
+   "os": "cuisse_G",
+   "quand": 0.43,
+   "nervosite": 1.42,
+   "elan": null,
+   "lame": 33.7,
+   "ecart": null
+  },
+  "roue": {
+   "acoup": 17.66,
+   "os": "tibia_D",
+   "quand": 0.05,
+   "nervosite": 0.99,
+   "elan": null,
+   "lame": 38.86,
+   "ecart": null
+  },
+  "ecart": {
+   "acoup": 29.92,
+   "os": "avantbras_D",
+   "quand": 0.07,
+   "nervosite": 1.25,
+   "elan": null,
+   "lame": 76.6,
+   "ecart": null
+  },
+  "cri": {
+   "acoup": 14.06,
+   "os": "tibia_D",
+   "quand": 0.1,
+   "nervosite": 0.38,
+   "elan": null,
+   "lame": 32.33,
+   "ecart": null
+  },
+  "rage": {
+   "acoup": 17.85,
+   "os": "tibia_D",
+   "quand": 0.1,
+   "nervosite": 0.19,
+   "elan": null,
+   "lame": 23.12,
+   "ecart": null
+  },
+  "chancelle": {
+   "acoup": 38.55,
+   "os": "tibia_D",
+   "quand": 0.35,
+   "nervosite": 0.28,
+   "elan": null,
+   "lame": 6.65,
+   "ecart": null
+  },
+  "flechitG": {
+   "acoup": 26.09,
+   "os": "tibia_G",
+   "quand": 0.57,
+   "nervosite": 1,
+   "elan": null,
+   "lame": 3.57,
+   "ecart": null
+  },
+  "flechitD": {
+   "acoup": 26.26,
+   "os": "tibia_G",
+   "quand": 0.57,
+   "nervosite": 0.87,
+   "elan": null,
+   "lame": 5.68,
+   "ecart": null
+  },
+  "flechit": {
+   "acoup": 19.02,
+   "os": "tibia_D",
+   "quand": 0.4,
+   "nervosite": 0.59,
+   "elan": null,
+   "lame": 7.81,
+   "ecart": null
+  },
+  "rompu": {
+   "acoup": 29.66,
+   "os": "tibia_G",
+   "quand": 0.67,
+   "nervosite": 0.32,
+   "elan": null,
+   "lame": 11.22,
+   "ecart": null
+  },
+  "essouffle": {
+   "acoup": 14.95,
+   "os": "tibia_D",
+   "quand": 0.1,
+   "nervosite": 0.1,
+   "elan": null,
+   "lame": 3.38,
+   "ecart": null
+  }
+ }
+}

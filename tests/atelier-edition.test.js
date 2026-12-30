@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   creerCouche, lireCouche, versJSON, formaterCouche, coupDePinceau, poserCarreaux, copierCarreaux, valeur, empreinte,
-  versBase64, depuisBase64, boiteDiff, extraireDiff, appliquerDiff, CARREAU, PAS,
+  versBase64, depuisBase64, boiteDiff, extraireDiff, appliquerDiff, CARREAU, DECALAGE_MAX, PAS,
 } from '../src/world/edition/couche.js';
 import { buildPlan } from '../src/world/islands/gen/plan.js';
 import { retoucher } from '../src/world/islands/gen/edition.js';
@@ -82,7 +82,7 @@ describe('couche d’édition', () => {
     expect(valeur(c, 0, 0)).toBe(0);
     // bornes
     for (let q = 0; q < 200; q++) coupDePinceau(c, { x: 100, z: 100, rayon: 8, force: 10 });
-    expect(valeur(c, 100, 100)).toBe(600);
+    expect(valeur(c, 100, 100)).toBe(DECALAGE_MAX);
   });
 
   it('historique : l’état d’avant un geste rend la couche d’origine, au bit près', () => {

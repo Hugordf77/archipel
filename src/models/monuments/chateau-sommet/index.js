@@ -177,6 +177,7 @@ function donjon(b) {
 export function chateauFondations(p) {
   const b = new Builder();
   const o = { rand: mulberry32(1515) };
+  if (p.v === 2) return { solid: b, obstacles: [], decks: [] }; // en jeu depuis le 23/12/2026 : tout vient de world/cite/
   if (p.v !== 1) {
     enceinte(b, o);
     donjon(b);

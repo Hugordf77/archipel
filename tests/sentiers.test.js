@@ -40,7 +40,7 @@ describe('moteur de sentiers', () => {
 describe('sentiers du jeu', () => {
   it('distance et massifs', () => {
     const s = SENTIERS.find((q) => q.id === 'grande-chaine');
-    const k = 3 * 250;
+    const k = 3 * 150;
     const g = sentierPres(s.pts[k], s.pts[k + 1]);
     expect(g.d).toBeLessThan(0.01);
     expect(g.y).toBeCloseTo(s.pts[k + 2], 1);

@@ -435,7 +435,7 @@ export class Carte3D {
     g.cielPose?.update(dt);
     g.world.update(dt, cam);
     g.chenes?.update({ x: pose.vise.x, z: pose.vise.z }, dt, cam);
-    g.chateau?.update(g.islands);
+    g.chateau?.update(cam, g.pipeline.shadowCenter, g.renderer);
     g.lointain?.update(cam, 0);
     g.falaises?.update(cam, g.pipeline.settings.falaises);
     g.chaleurVolcan?.update(dt, cam, g.renderer, g.pipeline.sceneRT?.depthTexture);

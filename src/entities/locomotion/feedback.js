@@ -4,6 +4,7 @@
 import { ORIGIN } from '../../core/globals.js';
 import { bodyBank } from './pose.js';
 import { BASE_TUNING } from './tuning.js';
+import { chocEpee } from '../combat/choc.js';
 import { freezeMotor } from './motor.js';
 
 // seuils rapportés aux allures réglées (valeurs d'origine à 5,4 m/s de course)
@@ -146,6 +147,221 @@ export class LocoFeedback {
         const r = 2.6 + Math.random() * 0.8;
         this.dust(e.x + Math.cos(a) * r, e.y + 0.4, e.z + Math.sin(a) * r, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 0.9 + Math.random() * 0.8, size: 0.5 + Math.random() * 0.5, grow: 1.6, life: 1.1 + Math.random() * 0.6, drag: 1.8 });
       }
+    }
+  }
+
+  // guerrier buffle (entities/buffle) : pas, cri, coups ; e : { type, x, y, z, … }
+  buffle(e) {
+    const g = this.game;
+    const p = g.player.pos;
+    const d = Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z);
+    const k = Math.max(0, 1 - d / 55);
+    if (!k) return;
+    const c = g.rig.camera;
+    const dx = e.x - ORIGIN.x - c.position.x;
+    const dz = e.z - ORIGIN.z - c.position.z;
+    const m = c.matrixWorld.elements;
+    const pan = ((dx * m[0] + dz * m[2]) / (Math.hypot(dx, dz) + 4)) * 0.8;
+    const pres = Math.max(0, 1 - d / 16) ** 2;
+    const large = Math.max(0, 1 - d / 26) ** 1.5; // ce qui passe par le sol porte plus loin
+    const tremble = this.shakeOn;
+    const bas = e.coup ? g.buffle.y : e.y; // coup d'épée reçu : e est la plaie, la poussière sort de ses pieds
+    const poussiere = (n, v, taille) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+        this.dust(e.x + Math.cos(a) * 0.3, bas + 0.08, e.z + Math.sin(a) * 0.3, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 0.4 + Math.random() * 0.5, size: taille, grow: 0.5, life: 0.5 + Math.random() * 0.3, drag: 2.5 });
+      }
+    };
+    // le sol encaisse : l'image saute, gronde et s'ouvre ; force 0 à 1
+    const choc = (force) => {
+      if (tremble) {
+        g.rig.shake?.(0.42 * large * force);
+        g.rig.gronder?.(0.2 * large * force);
+        g.rig.bob?.(0.5 * large * force);
+        g.rig.coup?.(7 * large * force);
+      }
+      this.rumble(large * force, 0.8 * large * force, 420);
+    };
+    switch (e.type) {
+      case 'pas': {
+        const f = Math.min(1, 0.35 + (e.v || 0) * 0.09);
+        // en combat, chaque pas se sent dans le sol
+        const m = g.buffle?.enCombat ? 1.5 : 1;
+        g.audio?.bufflePas(Math.min(1, k * f * m), pan);
+        if (tremble) {
+          g.rig.bob?.(0.1 * pres * f * m);
+          if (e.v > 4) g.rig.gronder?.(0.05 * large);
+        }
+        if (e.v > 4) this.rumble(0.45 * large, 0.2 * large, 90);
+        if (d < 30) poussiere(e.v > 3 ? 9 : 4, 0.8 + 0.25 * (e.v || 0), 0.13 + 0.03 * (e.v || 0));
+        return;
+      }
+      case 'cri':
+      case 'rage':
+        g.audio?.buffleVoix(Math.min(1, k * 1.3), pan, 1);
+        if (e.type === 'rage') {
+          g.audio?.buffleImpact(k, pan, 0.8);
+          choc(0.8);
+          poussiere(24, 5, 0.4);
+        }
+        return;
+      case 'arme':
+        g.audio?.buffleVoix(k * (e.lourd ? 0.95 : 0.6), pan, e.lourd ? 0.42 : 0.16);
+        if (e.lourd && tremble) g.rig.gronder?.(0.03 * large);
+        return;
+      case 'charge':
+        g.audio?.buffleVoix(k, pan, 0.75);
+        if (tremble) g.rig.gronder?.(0.08 * large);
+        poussiere(18, 4, 0.36);
+        return;
+      // la prise ne se bloque pas : un son qu'aucun autre coup n'a
+      case 'signe':
+        g.audio?.buffleSigne(k, pan);
+        this.rumble(0, 0.45 * pres, 160);
+        return;
+      case 'feinte':
+      case 'essouffle':
+      // la hache laboure la terre
+      case 'racle':
+        g.audio?.buffleRacle(k, pan, e.v);
+        if (tremble && e.v > 6) g.rig.gronder?.(0.03 * pres);
+        return;
+      case 'recul':
+      case 'roue':
+      case 'rebours':
+      case 'voltige':
+      case 'ecart':
+        g.audio?.buffleVoix(k * (e.type === 'essouffle' ? 0.55 : 0.4), pan, e.type === 'essouffle' ? 0.5 : 0.12);
+        return;
+      case 'freine':
+        g.audio?.bufflePas(k, pan);
+        if (tremble) g.rig.gronder?.(0.07 * large);
+        if (d < 40) poussiere(18, 4, 0.36);
+        return;
+      // le coup d'épée glisse sur lui : il ne bronche pas, l'acier sonne
+      case 'tient':
+        g.audio?.toucheEpee?.(4);
+        this.rumble(0.15, 0.4, 70);
+        return;
+      // sa posture cède : tout s'arrête un instant, il tombe à genoux
+      case 'rompu':
+        g.audio?.golemTouche(0.9);
+        g.audio?.buffleVoix(k, pan, 0.6, true);
+        freezeMotor(g.player.motor, 0.12);
+        choc(0.6);
+        poussiere(18, 3, 0.3);
+        return;
+      case 'onde':
+        this.rumble(0.7 * large, 0.4 * large, 500);
+        if (tremble) g.rig.gronder?.(0.16 * large);
+        return;
+      case 'siffle':
+        g.audio?.buffleSiffle(k, pan, e.lourd ? 1 : 0.6);
+        return;
+      // esquivé au dernier instant : le fer passe, le cœur cogne
+      case 'traverse':
+        g.audio?.buffleSiffle(Math.min(1, k * 1.2), pan, 1);
+        g.audio?.coeur?.(1);
+        this.rumble(0.2, 0.5, 90);
+        if (tremble) g.rig.coup?.(5 * large);
+        return;
+      // ce qu'il envoie au loin
+      case 'lance':
+      case 'retour':
+        g.audio?.buffleSiffle(k, pan, 1);
+        return;
+      case 'tir':
+        if (e.forme === 'roc') {
+          g.audio?.buffleImpact(k, pan, 0.6);
+          choc(0.45);
+        } else if (e.forme !== 'faille') g.audio?.buffleSiffle(k, pan, 1);
+        return;
+      case 'jaillit': {
+        const t = performance.now();
+        if (t - (this.jailliT || 0) < 95) return;
+        this.jailliT = t;
+        g.audio?.buffleImpact(k, pan, 0.34);
+        choc(0.28);
+        return;
+      }
+      case 'eclate':
+        g.audio?.buffleImpact(k, pan, 0.9);
+        choc(0.8);
+        poussiere(22, 5, 0.4);
+        return;
+      // la hampe claque dans sa paume ; le fer se plante
+      case 'rattrape':
+        g.audio?.bufflePas(Math.min(1, k * 1.3), pan);
+        g.audio?.buffleImpact(k, pan, 0.28);
+        if (tremble) g.rig.coup?.(3 * large);
+        return;
+      case 'plante':
+        g.audio?.buffleImpact(k, pan, 0.55);
+        choc(0.4);
+        poussiere(14, 3, 0.3);
+        return;
+      // la hache est passée à côté : on en sent le vent et le poids
+      case 'frole':
+        if (tremble) {
+          g.rig.shake?.((e.lourd ? 0.16 : 0.09) * pres * 2);
+          g.rig.coup?.(e.lourd ? 3 : 2);
+        }
+        this.rumble(0.35, 0.5, 130);
+        return;
+      // il retombe d'un salto : trois mètres de muscles
+      case 'atterrit':
+        g.audio?.bufflePas(Math.min(1, k * 1.5), pan);
+        if (e.geste === 'rebours' || e.geste === 'roue' || e.geste === 'voltige') g.audio?.buffleImpact(k, pan, 0.45);
+        choc(e.geste === 'rebours' || e.geste === 'roue' || e.geste === 'voltige' ? 0.55 : 0.3);
+        poussiere(20, 4.5, 0.36);
+        return;
+      case 'sol':
+      case 'mur':
+        g.audio?.buffleImpact(k, pan, 1);
+        choc(1);
+        poussiere(26, 5, 0.42);
+        return;
+      case 'touche':
+        // l'arrêt, la secousse et le bruit disent la force du coup
+        g.audio?.golemTouche(e.lourd ? 1 : 0.7);
+        g.audio?.buffleImpact(1, 0, e.lourd ? 0.75 : 0.4);
+        if (e.ecrase) g.audio?.toucheEpee?.(4);
+        this.crier(e.lourd ? 5 : 3, 0.04);
+        freezeMotor(g.player.motor, e.lourd ? 0.14 : 0.08);
+        this.shake(e.lourd ? 0.8 : 0.45);
+        if (tremble) {
+          g.rig.gronder?.(e.lourd ? 0.14 : 0.06);
+          g.rig.coup?.(e.lourd ? 9 : 5);
+        }
+        this.rumble(1, e.lourd ? 1 : 0.7, e.lourd ? 450 : 240);
+        poussiere(e.lourd ? 16 : 9, e.lourd ? 3.6 : 2.2, 0.3);
+        return;
+      case 'pare':
+        g.audio?.toucheEpee?.(4);
+        g.audio?.buffleImpact(1, 0, 0.35);
+        freezeMotor(g.player.motor, 0.08);
+        this.shake(0.4);
+        if (tremble) g.rig.coup?.(4);
+        this.rumble(1, 0.7, 220);
+        poussiere(8, 2, 0.2);
+        return;
+      case 'chancelle':
+      case 'blesse':
+        g.audio?.buffleVoix(k * 0.7, pan, e.type === 'blesse' ? 0.2 : 0.45);
+        return;
+      // ébranlé : le coup s'enfonce, il recule en grognant
+      case 'flechit':
+        g.audio?.golemTouche?.(0.55);
+        g.audio?.buffleVoix(k * 0.9, pan, 0.38, true);
+        freezeMotor(g.player.motor, 0.09);
+        this.shake(0.22);
+        this.rumble(0.9, 0.5, 160);
+        poussiere(9, 2, 0.24);
+        return;
+      case 'mort':
+        g.audio?.buffleVoix(k, pan, 1, true);
+        return;
+      default:
     }
   }
 
@@ -359,9 +575,55 @@ export class LocoFeedback {
         return;
       }
       case 'dodge':
-        audio?.esquive(false);
-        this.rumble(0.08, 0.22, 50);
-        for (let i = 0; i < 3; i++) this.dust(e.x, e.y + 0.04, e.z, { size: 0.13, vx: -fz * e.side * (1 + i * 0.5), vz: fx * e.side * (1 + i * 0.5), vy: 0.3, life: 0.45 });
+        audio?.esquive(true);
+        if (e.salto) this.crier(3, 0.04);
+        this.rumble(e.salto ? 0.22 : 0.1, e.salto ? 0.4 : 0.25, e.salto ? 110 : 60);
+        this.ring(e, e.salto ? 8 : 5, e.salto ? 1.6 : 1.2, e.salto ? 0.17 : 0.13);
+        for (let i = 0; i < (e.salto ? 10 : 5); i++) this.dust(e.x, e.y + 0.04, e.z, { size: 0.13, vx: -fz * e.side * (1 + i * 0.5), vz: fx * e.side * (1 + i * 0.5), vy: 0.3, life: 0.45 });
+        return;
+      // la jambe fauche le sol : la poussière part en cercle, devant le pied
+      case 'balaye': {
+        const a = g.player.loco.heading + e.side * (Math.PI / 2 + e.u * Math.PI * 2);
+        for (let i = 0; i < 2; i++) this.dust(e.x + Math.sin(a) * 0.5, e.y + 0.04, e.z + Math.cos(a) * 0.5, { size: 0.13, vx: Math.sin(a) * 1.6 + Math.cos(a) * e.side * 1.4, vz: Math.cos(a) * 1.6 - Math.sin(a) * e.side * 1.4, vy: 0.3 + Math.random() * 0.4, life: 0.5 });
+        return;
+      }
+      // glissade entre ses jambes : le sol racle, la terre et l'herbe giclent derrière lui
+      case 'passe':
+        audio?.esquive(true);
+        audio?.slideStart?.();
+        this.crier(2, 0.02);
+        this.rumble(0.16, 0.3, 320);
+        this.ring(e, 6, 1.4, 0.15);
+        return;
+      case 'glisse': {
+        const sx = Math.sin(e.cap);
+        const sz = Math.cos(e.cap);
+        const k = 1 - e.u;
+        for (let i = 0; i < 3; i++) {
+          const c = (Math.random() - 0.5) * 2;
+          this.dust(e.x - sx * 0.15 + sz * c * 0.2, e.y + 0.05, e.z - sz * 0.15 - sx * c * 0.2, { size: 0.12 + 0.08 * k, vx: sx * 1.2 * k + sz * c * 1.8, vz: sz * 1.2 * k - sx * c * 1.8, vy: 0.5 + Math.random() * 0.9 * k, life: 0.55 });
+        }
+        return;
+      }
+      // un pied en plein poitrail : il s'y repousse
+      case 'elan':
+        audio?.esquive(true);
+        this.crier(3, 0.04);
+        return;
+      case 'appui':
+        g.buffle?.bousculer?.(fx, fz, 0.75);
+        audio?.toucheEpee?.(2, true);
+        freezeMotor(g.player.motor, 0.045);
+        this.shake(0.12);
+        if (this.shakeOn) g.rig?.bob?.(0.08, 0);
+        this.rumble(0.5, 0.5, 90);
+        for (let i = 0; i < 6; i++) this.dust(e.x + fx * 0.35, e.y + 0.75, e.z + fz * 0.35, { size: 0.1, vx: (Math.random() - 0.5) * 2.6, vz: (Math.random() - 0.5) * 2.6, vy: Math.random() * 1.2, life: 0.4 });
+        return;
+      // une main prend le sol en pleine figure
+      case 'mainSol':
+        audio?.land(2, g.player.loco.surface);
+        this.rumble(0.12, 0.2, 45);
+        for (let i = 0; i < 4; i++) this.dust(e.x, e.y + 0.03, e.z, { size: 0.12, vx: (Math.random() - 0.5) * 2.4, vz: (Math.random() - 0.5) * 2.4, vy: 0.35, life: 0.45 });
         return;
       case 'flip':
         audio?.esquive(true);
@@ -373,19 +635,26 @@ export class LocoFeedback {
         this.rumble(0.06, 0.16, 60);
         return;
       case 'dodgeLand':
-        audio?.land(e.salto ? 5 : 2.5, g.player.loco.surface);
-        this.rumble(e.salto ? 0.3 : 0.15, e.salto ? 0.25 : 0.12, e.salto ? 80 : 45);
-        this.ring(e, e.salto ? 7 : 4, e.salto ? 1.3 : 0.9, e.salto ? 0.17 : 0.13, g.player.loco.surface === 'shallow');
+        audio?.land(e.salto ? 5 : 3.6, g.player.loco.surface);
+        this.rumble(e.salto ? 0.3 : 0.22, e.salto ? 0.25 : 0.18, e.salto ? 80 : 60);
+        this.ring(e, e.salto ? 7 : 6, e.salto ? 1.3 : 1.15, e.salto ? 0.17 : 0.15, g.player.loco.surface === 'shallow');
         return;
       default:
     }
   }
 
   // un coup d'épée porte (point de contact [x, y, z] absolu) : choc, étincelles claires, petite secousse
-  touche(p, coup) {
-    this.game.audio?.toucheEpee?.(coup);
-    this.rumble(coup >= 4 ? 0.7 : 0.45, 0.4, coup >= 4 ? 110 : 80);
-    this.shake(coup >= 4 ? 0.08 : 0.05);
+  touche(p, coup, reponse = null) {
+    const C = chocEpee(coup, reponse);
+    this.game.audio?.toucheEpee?.(coup, reponse !== 'tient' && !!reponse);
+    this.rumble(0.3 + 5 * C.gel, 0.3 + 2 * C.gel, 60 + 900 * C.gel);
+    this.shake(C.secousse);
+    if (this.shakeOn) {
+      const rig = this.game.rig;
+      rig?.coup?.(-C.champ); // l'image plonge vers l'ennemi
+      rig?.bob?.(C.pousse, coup === 5 ? 0 : coup % 2 ? 1 : -1); // et part avec la lame
+    }
+    if (reponse) return; // l'ennemi montre lui-même sa plaie (gameplay/effetsBuffle.js)
     for (let i = 0; i < 6; i++) {
       const a = Math.random() * Math.PI * 2;
       this.foam(p[0], p[1], p[2], { vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, vy: 1 + Math.random(), grav: 6, size: 0.05, life: 0.3, grow: 0.03, drag: 3 });

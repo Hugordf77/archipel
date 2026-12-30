@@ -43,8 +43,10 @@ describe('sapins : places', () => {
       expect(eauSous(COUCHE.eaux, a.x, a.z, 6)).toBeFalsy();
       expect(sentierPres(a.x, a.z)?.d ?? 99).toBeGreaterThan(5);
       expect(a.sc * HAUTEUR).toBeLessThan(21);
-      for (const c of SAPINS.slice(i + 1)) expect(Math.hypot(a.x - c.x, a.z - c.z)).toBeGreaterThan(3.4);
-      for (const c of CHENES) expect(Math.hypot(a.x - c.x, a.z - c.z)).toBeGreaterThan(8);
+      // un seul contrôle par arbre : ils sont des milliers depuis les forêts du massif
+      const pres = (l, de) => { let m = Infinity; for (let k = de; k < l.length; k++) m = Math.min(m, Math.hypot(a.x - l[k].x, a.z - l[k].z)); return m; };
+      expect(pres(SAPINS, i + 1)).toBeGreaterThan(3.4);
+      expect(pres(CHENES, 0)).toBeGreaterThan(8);
     });
   });
 });

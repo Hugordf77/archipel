@@ -10,8 +10,12 @@
 //   main : [azimut, élévation, portée] depuis l'épaule de l'épée (azimut 0 = devant, +90 = côté épée ; portée 1 =
 //     bras tendu) ; lame : [azimut, élévation] de la pointe ; libre : comme main, pour l'autre bras
 // Character.js pose les os du tronc, puis amène les mains, la lame et les pieds (rig.js, cinématique inverse).
+import { blesserGarde, CHOC_DUREE } from './blesse.js';
 import { BASE_TUNING } from './tuning.js';
+import { coupN } from './motor.js';
 import { BODY_Y_K } from '../../models/personnage/gabarit.js';
+import { TENUE, figureDe, pente, rebond, regard, tenueA, tourA, volCote } from './figures.js';
+import { tourToupie } from './exploits.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth01 = (t) => t * t * (3 - 2 * t);
@@ -141,6 +145,36 @@ const GESTES = [
       { t: e + f + r, ...BAS },
     ],
   },
+  {
+    // 6. remontée : tassé derrière lui, il se déplie des chevilles à la pointe ; la lame part du sol et finit au ciel
+    axe: [-0.85, -0.5, 0],
+    pied: 1,
+    cles: (e, f, r) => [
+      { t: 0, bassin: [0.36, 0.28, 0], buste: [0.78, 0.36, 0], corps: [0.05, 0], main: [104, -40, 1], lame: [148, -28], libre: [-20, -40, 1] },
+      { t: e, bassin: [0.5, 0.3, 0.03], buste: [0.98, 0.42, -0.1], corps: [0.1, 0], main: [98, -62, 1], lame: [140, -44], libre: [-10, -30, 0.95] },
+      { t: e + f * 0.3, main: [54, -46, 1], lame: [70, -44] },
+      { t: e + f * 0.62, bassin: [-0.05, 0.1, 0], buste: [0.05, 0, 0], main: [10, 8, 1], lame: [8, 12], libre: [-90, -30, 0.9] },
+      { t: e + f, bassin: [-0.32, -0.02, -0.03], buste: [-0.5, -0.3, 0.1], corps: [-0.08, 0], main: [-22, 66, 1], lame: [-30, 78], libre: [-136, -36, 1] },
+      { t: e + f + 0.09, bassin: [-0.36, -0.025, -0.03], buste: [-0.62, -0.34, 0.1], corps: [-0.09, 0], main: [-30, 76, 1], lame: [-42, 112], libre: [-144, -30, 1] },
+      { t: e + f + 0.15, main: [-29, 74, 0.99], lame: [-41, 108] },
+      { t: e + f + r * 0.66, main: [4, 4, 0.85], lame: [-16, 48] },
+      { t: e + f + r, ...BAS },
+    ],
+  },
+  {
+    // 7. estoc : la garde se ferme à la hanche, puis tout le corps s'allonge derrière la pointe, l'autre bras tendu à l'opposé
+    axe: [1, 0, 0],
+    pied: 1,
+    cles: (e, f, r) => [
+      { t: 0, bassin: [0.4, 0.14, 0], buste: [0.7, 0.14, 0], corps: [0.05, 0], main: [96, -30, 0.62], lame: [20, 8], libre: [-14, 4, 0.95] },
+      { t: e, bassin: [0.55, 0.2, 0], buste: [0.95, 0.2, 0], corps: [0.1, 0], main: [112, -26, 0.56], lame: [6, 5], libre: [-6, 10, 1] },
+      { t: e + f * 0.4, main: [60, -14, 0.72], lame: [2, 3] },
+      { t: e + f, bassin: [-0.35, 0.2, 0], buste: [-0.75, 0.24, 0], corps: [0.16, 0], main: [6, 2, 1], lame: [0, 1], libre: [-158, 12, 1] },
+      { t: e + f + 0.09, bassin: [-0.38, 0.21, 0], buste: [-0.8, 0.26, 0], corps: [0.17, 0], main: [4, 1, 1], lame: [0, 0], libre: [-164, 14, 1] },
+      { t: e + f + 0.15, bassin: [-0.36, 0.2, 0], buste: [-0.76, 0.25, 0], main: [5, 0, 0.99], lame: [1, 0] },
+      { t: e + f + r, ...BAS },
+    ],
+  },
 ];
 
 // Saut vertical : levé (t depuis l'appel), abattu (temps avant le sol), puis impact et retour (t depuis l'impact).
@@ -170,11 +204,17 @@ const slamPiste = (T) => creer([
 // Garde : de trois quarts, genoux fléchis, lame vers l'avant, main libre devant
 export const GARDE = { bassin: [0.26, 0.055, 0], buste: [0.36, 0.1, 0], corps: [0.03, 0], main: [16, -34, 0.78], lame: [-8, 30], libre: [-30, -30, 0.66] };
 
+// rang de la fiche d'un coup : 1 à 4, puis les bottes 6 et 7
+const gesteDe = (coup) => (coup > 5 ? Math.min(coup - 2, GESTES.length - 1) : clamp((coup || 1) - 1, 0, 3));
+
 const caches = new WeakMap();
 function pistesDe(T) {
   let c = caches.get(T);
   if (!c) {
-    c = { coups: GESTES.map((g, i) => creer(g.cles(T.coups[i].elan, T.coups[i].frappe, T.coups[i].retour))), slam: slamPiste(T) };
+    c = { coups: GESTES.map((g, i) => {
+      const C = coupN(T, i < 4 ? i + 1 : i + 2);
+      return creer(g.cles(C.elan, C.frappe, C.retour));
+    }), slam: slamPiste(T) };
     caches.set(T, c);
   }
   return c;
@@ -235,7 +275,7 @@ export function combatPose(p, T, X, famille) {
   X.combat = true;
   X.expr = 'determine';
   if (famille === 'coup') {
-    const n = clamp((p.coup || 1) - 1, 0, 3);
+    const n = gesteDe(p.coup);
     lirePistes(pistesDe(R).coups[n], t);
     poser(T, A);
     A.axe = GESTES[n].axe;
@@ -269,64 +309,139 @@ export function combatPose(p, T, X, famille) {
     // le corps penche un peu vers où il va
     V.corps[0] += clamp((p.v || 0) * 0.035, -0.07, 0.09);
     V.corps[1] -= clamp((p.vLat || 0) * 0.03, -0.08, 0.08);
-    poser(T, A);
-    X.expr = 'concentre';
+    // la posture d'arrivée de sa dernière figure se tient, puis fond dans la garde ; dès qu'il marche, elle s'efface
+    if (p.mal > 0 || p.chocT < CHOC_DUREE) blesserGarde(V, p, T);
+    const F = postureDe(p);
+    const k = F ? tenueA(p.recu) * (1 - marche) : 0;
+    if (k > 0) {
+      const s = p.recuCote || 1;
+      lireFigure(F, s, 1 + p.recu / 0.1, k);
+      encaisser(p.recu, s, !p.recuCote, k);
+      poser(T, A);
+      jambesFigure(T, s, k);
+    } else poser(T, A);
+    X.expr = p.chocT < 0.7 ? 'effort' : p.mal > 0.45 ? 'effortSouffle' : 'concentre';
   } else if (famille === 'esquive') {
-    // bond de côté : poussée, corps ramassé qui penche, réception souple sur la jambe extérieure
-    const s = p.cote || 1;
-    const D = R.esquiveTemps;
-    const pousse = 1 - smooth(0, 0.09, t);
-    const vol = smooth(0.03, 0.1, t) * (1 - smooth(0.24, 0.33, t));
-    const recu = smooth(0.25, 0.33, t) * (1 - smooth(0.34, D + 0.02, t) * 0.5);
-    copier(GARDE);
-    V.bassin[1] = 0.055 + 0.07 * pousse * smooth(0, 0.03, t) + 0.015 * vol + 0.12 * recu;
-    V.bassin[2] = s * (0.1 * vol - 0.06 * recu);
-    V.buste[2] = s * (0.1 * vol - 0.12 * recu);
-    V.buste[1] = 0.12 + 0.1 * recu;
-    V.corps[1] = -s * (0.17 * smooth(0, 0.08, t) * (1 - smooth(0.16, 0.32, t))) + s * 0.07 * recu;
-    V.main[1] += 10 * vol - 8 * recu;
-    V.libre[0] -= 45 * vol + 20 * recu;
-    V.libre[1] += 22 * vol;
-    V.libre[2] = 0.66 + 0.25 * vol;
-    poser(T, A);
+    figurer(p, T, X, A, t, figureDe('DODGE', p.figure), p.cote || 1, volCote(R, p.figure));
   } else if (famille === 'salto') {
-    const [t0, t1] = R.saltoVol;
-    // genoux, impulsion bras levés, groupé, déplié, accroupi
-    const appel = smooth(0, 0.06, t) * (1 - smooth(0.07, 0.13, t));
-    const detente = smooth(0.06, 0.12, t) * (1 - smooth(0.14, 0.24, t));
-    const groupe = smooth(0.13, 0.25, t) * (1 - smooth(t1 - 0.12, t1 - 0.01, t));
-    const recu = smooth(t1 - 0.05, t1 + 0.02, t);
-    copier(GARDE);
-    V.bassin[0] *= 1 - groupe;
-    V.bassin[1] = 0.055 * (1 - groupe) + 0.12 * appel - 0.02 * detente + 0.17 * recu;
-    V.buste[0] = 0.36 * (1 - groupe);
-    V.buste[1] = 0.1 + 0.18 * appel - 0.28 * detente + 0.35 * groupe + 0.22 * recu;
-    V.corps[0] = 0.04 * appel - 0.1 * detente + 0.08 * recu;
-    // la lame s'écarte du corps et le suit dans son tour
-    V.main[0] += 44 * groupe + 14 * detente;
-    V.main[1] += 46 * detente - 4 * groupe - 8 * recu;
-    V.lame[0] += 78 * groupe + 20 * detente;
-    V.lame[1] += 24 * detente - 34 * groupe - 8 * recu;
-    V.libre[0] += 34 * groupe - 20 * recu;
-    V.libre[1] += 60 * detente - 22 * groupe;
-    V.libre[2] = 0.66 + 0.25 * detente + 0.1 * groupe;
-    poser(T, A);
-    // menton rentré en boule, regard devant à la réception
-    T.headX += 0.28 * groupe;
-    T.neckX += 0.14 * groupe;
-    const lg = groupe;
-    T.thighL = T.thighR = -0.35 * (1 - lg) - 1.95 * lg;
-    T.shinL = T.shinR = 0.6 * (1 - lg) + 2.1 * lg;
-    T.thighR += 0.12 * lg;
-    T.footL = T.footR = 0.35 * lg;
-    // tour complet en arrière : lancé, rapide groupé, freiné avant les pieds
-    const u = clamp((t - (t0 + 0.005)) / (t1 - t0 - 0.02), 0, 1);
-    X.spin = -TAU * (0.25 * u + 0.75 * smooth01(u));
-    if (u >= 1) X.spin = 0;
-    X.lift = 0.62;
-    X.expr = 'effort';
+    figurer(p, T, X, A, t, figureDe('FLIP', p.figure), 1, R.saltoVol);
+  } else if (famille === 'exploit') {
+    const F = figureDe('EXPLOIT', p.figure);
+    figurer(p, T, X, A, t, F, 1, F.vol);
+  } else if (famille === 'passe' || famille === 'appui') {
+    const etat = famille === 'passe' ? 'PASSE' : 'APPUI';
+    figurer(p, T, X, A, t, figureDe(etat, 0), 1, etat === 'APPUI' ? [R.appuiChoc, p.duree || 1] : volDe(p, R));
   }
 }
+
+// ---------------------------------------------------------------------------
+// Acrobaties (figures.js) : chaque fiche devient une suite de pistes, une par côté
+const CANAUX_FIGURE = { bassin: ['b', 3], buste: ['t', 3], corps: ['c', 2], main: ['m', 3], lame: ['l', 2], libre: ['f', 3], A: ['A', 3], B: ['B', 3], tete: ['h', 2], pointe: ['p', 2] };
+const MEMBRES = new Set(['main', 'lame', 'libre', 'A', 'B', 'pointe']); // ils traînent derrière le corps
+const wrap360 = (a) => a - 360 * Math.round(a / 360);
+const VF = { A: [0, 0, 0], B: [0, 0, 0], tete: [0, 0], pointe: [0, 0] };
+const jeux = new WeakMap();
+function pistesFigure(F, s) {
+  let j = jeux.get(F);
+  if (!j) jeux.set(F, (j = {}));
+  if (j[s]) return j[s];
+  // premier temps : la garde, telle quelle ; les lacets et les roulis suivent le côté
+  const debut = { t: -1, bassin: GARDE.bassin, buste: GARDE.buste, corps: GARDE.corps, main: GARDE.main, lame: GARDE.lame, libre: GARDE.libre, A: [-0.35, 0.6, 0], B: [-0.35, 0.6, 0], tete: [0, 0], pointe: [0, 0] };
+  const cles = F.cles.map((c) => {
+    const k = { t: c.u };
+    for (const [canal, [nom]] of Object.entries(CANAUX_FIGURE)) if (c[nom] !== undefined) k[canal] = nom === 'p' && !c.p.length ? [c.p, c.p] : [...c[nom]];
+    if (s < 0) {
+      for (const canal of ['bassin', 'buste']) if (k[canal]) k[canal] = [-k[canal][0], k[canal][1], -k[canal][2]];
+      if (k.corps) k.corps[1] *= -1;
+      if (k.tete) k.tete[1] *= -1;
+      if (c.g) for (const [nom, v] of Object.entries(c.g)) k[{ m: 'main', l: 'lame', f: 'libre' }[nom]] = v;
+    }
+    return k;
+  });
+  const P = {};
+  for (const [canal, [, n]] of Object.entries(CANAUX_FIGURE)) P[canal] = piste([debut, ...cles], canal, n);
+  return (j[s] = P);
+}
+
+// u : temps de la figure (−1 appel, 0 envol, 1 pieds au sol, puis 0,1 s par unité) ; k : part gardée face à la garde
+function lireFigure(F, s, u, k = 1) {
+  const P = pistesFigure(F, s);
+  for (const c in CANAUX_FIGURE) {
+    const V1 = V[c] || VF[c];
+    lire(P[c], MEMBRES.has(c) && u > 0 && u < 1 ? Math.max(0, u - F.retard) : u, V1);
+    const g = GARDE[c];
+    if (k < 1 && g) for (let i = 0; i < V1.length; i++) V1[i] = g[i] + (i === 0 && (c === 'lame' || c === 'main' || c === 'libre') ? wrap360(V1[i] - g[i]) : V1[i] - g[i]) * k;
+  }
+}
+
+function jambesFigure(T, s, k = 1) {
+  const a = s > 0 ? 'R' : 'L';
+  const b = s > 0 ? 'L' : 'R';
+  for (const [c, W, q] of [[a, VF.A, 0], [b, VF.B, 1]]) {
+    T['thigh' + c] += (W[0] - T['thigh' + c]) * k;
+    T['shin' + c] += (W[1] - T['shin' + c]) * k;
+    T['ecart' + c] = W[2] * k;
+    T['foot' + c] = VF.pointe[q] * k;
+  }
+  T.headX += VF.tete[0] * 0.65 * k;
+  T.neckX += VF.tete[0] * 0.35 * k;
+  T.headY += VF.tete[1] * 0.65 * k;
+  T.neckY += VF.tete[1] * 0.35 * k;
+}
+
+// l'élan qui reste à la réception balance le buste et les bras. x : s depuis les pieds au sol ; dos : il arrivait d'un salto arrière
+function encaisser(x, s, dos, k = 1) {
+  const r = rebond(x) * k;
+  if (dos) {
+    V.corps[0] -= 0.1 * r;
+    V.buste[1] -= 0.12 * r;
+  } else {
+    V.corps[1] -= s * 0.1 * r;
+    V.buste[0] += s * 0.16 * r;
+  }
+  V.libre[1] += 16 * r;
+  V.lame[1] += 9 * r;
+}
+
+// une figure, de l'appel à la réception. s : côté ; vol [quitte, retrouve le sol]
+function figurer(p, T, X, A, t, F, s, [t0, t1]) {
+  const u = t < t0 ? t / t0 - 1 : t < t1 ? (t - t0) / (t1 - t0) : 1 + (t - t1) / 0.1;
+  const dos = F.tours[0] !== 0;
+  lireFigure(F, s, u);
+  if (t > t1) encaisser(t - t1, s, dos);
+  poser(T, A);
+  jambesFigure(T, s);
+  // la rotation se ferme juste avant que les pieds touchent
+  const vol = clamp((t - t0) / ((t1 - t0) * (F.fini || 1) - 0.015), 0, 1);
+  const tour = vol >= 1 ? 0 : tourA(F, vol);
+  X.spin = F.tours[0] * TAU * tour + (F.couche ? F.couche * Math.sin(Math.PI * Math.pow(vol, 0.92)) ** 0.85 : 0);
+  if (F.tours[1]) {
+    let v = tour;
+    if (F.vrille) v = vol >= F.vrille[1] ? 0 : smooth01(clamp((vol - F.vrille[0]) / (F.vrille[1] - F.vrille[0]), 0, 1));
+    X.spinY = s * F.tours[1] * TAU * v;
+    const y = v > 0 ? s * regard(v) : 0;
+    T.headY += y * 0.65;
+    T.neckY += y * 0.35;
+  }
+  // salto de côté : de profil en l'air, de face aux deux bouts ; les yeux quittent l'ennemi le moins possible
+  if (F.profil) {
+    X.spinY = s * F.profil * pente(0, 0.24, vol) * (1 - pente(0.56, 0.9, vol));
+    const y = -clamp(X.spinY, -1.1, 1.1) * (0.5 + 0.5 * Math.cos(X.spin));
+    T.headY += y * 0.65;
+    T.neckY += y * 0.35;
+  }
+  if (F.toupie) X.spinY = t < t1 ? tourToupie(t) : 0;
+  X.spinZ = s * F.tours[2] * TAU * tour;
+  X.ordre = F.ordre || 'XYZ';
+  X.lift = 0.62;
+  X.expr = 'effort';
+}
+
+/** La dernière figure finie, tant que sa posture se tient (GUARD) ; null sinon. */
+export const postureDe = (p) => (p.recu < TENUE[1] ? figureDe(p.recuEtat || (p.recuCote ? 'DODGE' : 'FLIP'), p.figure) : null);
+
+/** Entre quand et quand les pieds quittent le sol, dans une figure ; null ailleurs. */
+export const volDe = (p, T) => (p.state === 'FLIP' ? T.saltoVol : p.state === 'DODGE' ? volCote(T, p.figure) : p.state === 'PASSE' ? [0.05 * (p.duree || 0.7), 0.9 * (p.duree || 0.7)] : p.state === 'APPUI' ? [0.05, p.duree || 1] : p.state === 'EXPLOIT' ? [0.02, figureDe('EXPLOIT', p.figure).vol[1]] : null);
 
 // ---------------------------------------------------------------------------
 // Appuis : chaque pied est posé dans le monde et n'en bouge plus jusqu'à son pas suivant (aucun glissement) ; en
@@ -336,11 +451,13 @@ export const PIED = {
   ecart: 0.105, // demi-écart au repos
   garde: { 1: [0.13, -0.15, 0.55], [-1]: [-0.11, 0.13, -0.08], portee: 0.27 }, // x, z, ouverture de la pointe
   portee: 0.4, // m : au-delà, le pied posé se relève et rejoint
+  cherche: 0.075, // s avant la fin d'un bond : les jambes se tendent vers le sol
 };
-const pied = () => ({ x: 0, z: 0, yaw: 0, sol: false, u: 1, dur: 0.2, fx: 0, fy: 0, fz: 0, fyaw: 0, lx: 0, ly: 0, lz: 0, lyaw: 0, haut: 0.07, cible: [0, 0, 0] });
+const pied = () => ({ x: 0, z: 0, yaw: 0, sol: false, u: 1, dur: 0.2, fx: 0, fy: 0, fz: 0, fyaw: 0, lx: 0, ly: 0, lz: 0, lyaw: 0, haut: 0.07, cible: [0, 0, 0], leve: false, part: 1 });
 export const creerAppuis = () => ({ 1: pied(), [-1]: pied(), poids: 0, actif: false, geste: -1, etat: null, repos: 0 });
 
-const COMBAT = new Set(['SLASH', 'SLAM', 'LEAP', 'GUARD', 'DODGE', 'FLIP']);
+const COMBAT = new Set(['SLASH', 'SLAM', 'LEAP', 'GUARD', 'DODGE', 'FLIP', 'PASSE', 'APPUI', 'EXPLOIT']);
+const FIGURE = new Set(['DODGE', 'FLIP', 'PASSE', 'APPUI', 'EXPLOIT']);
 
 // où va chaque pied : [x, z, ouverture] visé (repère du personnage, au bout du geste)
 function decoller(f, cible, dur, haut, suit = null) {
@@ -364,7 +481,10 @@ function decoller(f, cible, dur, haut, suit = null) {
 export function pasAppuis(A, p, R, dt, mesure, sol = () => 0) {
   const T = p.tuning || BASE_TUNING;
   const combat = COMBAT.has(p.state) && !p.swim;
-  const air = p.state === 'LEAP' ? !!p.leapOn : p.state === 'FLIP' ? p.t > T.saltoVol[0] + 0.01 && p.t < T.saltoVol[1] - 0.015 : false;
+  const bond = volDe(p, T);
+  // fin de vol : les jambes vont chercher le sol avant de le toucher (0 à 1)
+  const cherche = bond && p.t > bond[0] + 0.05 ? smooth01(clamp((p.t - bond[1] + 0.012) / (PIED.cherche * (figureDe(p.state, p.figure).ras ? 0.6 : 1)) + 1, 0, 1)) : 0;
+  const air = p.state === 'LEAP' ? !!p.leapOn : !!bond && p.t > bond[0] && cherche <= 0;
   const v = Math.hypot(p.v || 0, p.vLat || 0);
   // retour au repos, épée en main : les pieds reviennent sous le corps à petits pas, puis l'animation reprend
   const repos = !combat && A.actif && p.state === 'IDLE' && v < 0.15 && A.repos < 0.8;
@@ -388,25 +508,26 @@ export function pasAppuis(A, p, R, dt, mesure, sol = () => 0) {
     A.actif = true;
     A.geste = -1;
     // à la réception d'un saut, les pieds sont déjà à leur place
-    if (p.state === 'SLAM' || (p.state === 'FLIP' && p.t > 0.3)) {
+    if (p.state === 'SLAM' || (bond && p.t > (p.state === 'FLIP' ? 0.3 : 0.2))) {
       const rest = p.state === 'FLIP' ? -(p.reste || 0) : 0;
       for (const k of [1, -1]) {
         const f = A[k];
-        const g = p.state === 'SLAM' ? [k * 0.14, k > 0 ? -0.13 : 0.12, k * 0.2] : [k * 0.125, k > 0 ? -0.05 : 0.07, k * 0.2];
-        f.lx = g[0];
+        const g = p.state === 'SLAM' ? [k * 0.14, k > 0 ? -0.13 : 0.12, k * 0.2] : arrivee(p, k, BUT[k], f);
+        f.lx = g[0] + (p.state === 'DODGE' ? (p.cote || 0) * (p.reste || 0) : 0);
         f.lz = g[1] + rest;
         f.ly = 0;
         f.lyaw = g[2];
-        f.sol = true;
+        f.sol = !f.leve;
         f.x = R.x + c * f.lx + s * f.lz;
         f.z = R.z - s * f.lx + c * f.lz;
         f.yaw = R.cap + f.lyaw;
       }
-      A.poids = Math.max(A.poids, 0.5);
+      if (!bond) A.poids = Math.max(A.poids, 0.86);
     }
   }
-  const taux = tient ? (p.state === 'SLAM' || p.state === 'FLIP' ? 40 : 26) : air ? 30 : 14;
-  A.poids += ((tient ? 1 : 0) - A.poids) * (1 - Math.exp(-taux * dt));
+  const taux = tient ? (p.state === 'SLAM' || p.state === 'FLIP' || (bond && p.t > 0.2) ? 62 : 26) : air ? (p.state !== 'LEAP' && figureDe(p.state, p.figure).ras ? 34 : 17) : 14;
+  if (cherche > 0) A.poids = p.t < bond[1] ? Math.max(A.poids, 0.94 * cherche) : 1;
+  else A.poids += ((tient ? 1 : 0) - A.poids) * (1 - Math.exp(-taux * dt));
   if (!tient) {
     A.repos = 0;
     if (A.poids < 0.01 || air) {
@@ -431,7 +552,23 @@ export function pasAppuis(A, p, R, dt, mesure, sol = () => 0) {
       f.ly = sol(f.x, f.z) - hop;
     }
     if (nouveau) f.fait = 0;
-    if (!tient) continue;
+    if (!tient) {
+      f.leve = false;
+      f.part = 1;
+      continue;
+    }
+    // jambe gardée en l'air (le coq d'or) : la pose la tient ; elle redescend dès qu'il bouge ou que la posture fond
+    if (f.leve && ((p.state === 'GUARD' && (p.recu > TENUE[0] || v > 0.6)) || !(p.state === 'GUARD' || FIGURE.has(p.state)))) {
+      mesure(k, M);
+      f.leve = false;
+      f.lx = M[0];
+      f.ly = Math.max(0, M[1]);
+      f.lz = M[2];
+      const G = PIED.garde[k];
+      decoller(f, but(k, G[0], G[1], G[2]), 0.17, 0.02);
+    }
+    f.part += ((f.leve ? 0 : 1) - f.part) * (1 - Math.exp(-(f.leve ? 60 : 22) * dt));
+    if (f.leve) continue;
     plan(A, f, k, p, T, repos, v);
     if (!f.sol) {
       f.u = Math.min(1, f.u + dt / f.dur);
@@ -439,7 +576,7 @@ export function pasAppuis(A, p, R, dt, mesure, sol = () => 0) {
       // le pied se pose là où le corps va arriver ; pendant le bond de côté, il reste près du corps et ne va
       // chercher le sol qu'à la fin
       const trajet = f.suit === p.state ? p.reste || 0 : 0;
-      f.lx = f.fx + (f.cible[0] - f.fx) * e + (p.state === 'DODGE' ? (p.cote || 0) * trajet * smooth(0.5, 1, f.u) : 0);
+      f.lx = f.fx + (f.cible[0] - f.fx) * e;
       f.lz = f.fz + (f.cible[1] - f.fz) * e + (p.state === 'SLASH' ? trajet * e : 0);
       f.lyaw = f.fyaw + wrap(f.cible[2] - f.fyaw) * e;
       const wx = R.x + c * f.lx + s * f.lz;
@@ -465,8 +602,8 @@ const BUT = { 1: [0, 0, 0], [-1]: [0, 0, 0] };
 function plan(A, f, k, p, T, repos, v) {
   const t = p.t || 0;
   if (p.state === 'SLASH') {
-    const n = clamp((p.coup || 1) - 1, 0, 3);
-    const C = T.coups[n];
+    const n = gesteDe(p.coup);
+    const C = coupN(T, p.coup || 1);
     const ample = n === 3 ? 1.25 : 1;
     if (k === GESTES[n].pied) {
       // le pied qui avance : levé pendant l'élan, posé en pleine frappe
@@ -486,23 +623,8 @@ function plan(A, f, k, p, T, repos, v) {
     }
     return;
   }
-  if (p.state === 'DODGE') {
-    const s = p.cote || 1;
-    const fin = T.esquiveVol[1];
-    const G = PIED.garde[k];
-    if (k === s) {
-      // jambe extérieure : va chercher le sol devant, reçoit le poids
-      if (!f.fait && t >= 0.015) {
-        f.fait = 1;
-        decoller(f, but(k, s * 0.19, G[1] * 0.6, G[2]), fin - t, 0.05, 'DODGE');
-      }
-    } else if (!f.fait && t >= T.esquiveVol[0]) {
-      // jambe d'appel : pousse jusqu'au bout, puis rejoint
-      f.fait = 1;
-      decoller(f, but(k, G[0] * 1.05, G[1], G[2]), T.esquiveTemps - 0.02 - t, 0.06, 'DODGE');
-    }
-    return;
-  }
+  // en l'air, puis reçu sur ses deux pieds : rien à déplacer
+  if (FIGURE.has(p.state) && p.state !== 'FLIP') return;
   if (p.state === 'GUARD') {
     const G = PIED.garde[k];
     if (v > 0.25) {
@@ -520,12 +642,27 @@ function plan(A, f, k, p, T, repos, v) {
       return;
     }
     f.phase = 0;
+    if (p.recu < TENUE[0]) return; // il tient sa posture
     station(A, f, k, G, 0.16);
     return;
   }
   if (repos) station(A, f, k, REPOS[k], 0.17);
 }
 const REPOS = { 1: [PIED.ecart, 0.029, 0], [-1]: [-PIED.ecart, 0.029, 0] };
+
+// où chaque pied arrive au bout d'une figure : la posture de sa fiche (A : le côté où il va)
+function arrivee(p, k, out, f) {
+  const F = figureDe(p.state, p.figure);
+  const s = p.cote || 1;
+  const nom = k === s ? 'A' : 'B';
+  const g = F.pieds[nom];
+  out[0] = s * g[0];
+  out[1] = g[1];
+  out[2] = s * g[2];
+  f.leve = F.leve === nom;
+  f.part = f.leve ? 0 : 1;
+  return out;
+}
 
 // immobile : un pied loin de sa place y va d'un pas, l'autre attend son tour
 function station(A, f, k, G, dur) {

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { U } from '../../core/globals.js';
 import { HERBE_COMMUN, herbeFragment } from './materiau.js';
 import { fleur } from './fleurs.js';
-import { LOIN_XZ, LOIN_Y, NIVEAUX_LOIN } from './nappes.js';
+import { LOIN_XZ, LOIN_Y, NIVEAUX_LOIN, OR_VIF } from './nappes.js';
 
 const loinVert = /* glsl */ `
 ${HERBE_COMMUN}
@@ -23,15 +23,19 @@ void main() {
   vec2 debut = uPlage.y > 0.0 ? uPlage.xy : vec2(0.5, 0.92) * max(uRings.y, uRings.z);
   float k = smoothstep(debut.x, debut.y, d) * (1.0 - smoothstep(uPlage.z, uPlage.w, d));
   if (k < 0.02) return;
-  float r = aPlace.w;
+  float r = abs(aPlace.w);
+  bool jaune = aPlace.w < 0.0; // bouton d'or (nappes.js, nappeJaune)
   // rayon : au moins 1 à 2 pixels, sans que les fleurs d'un niveau se recouvrent
   float R = clamp(distance(cameraPosition, base.xyz) * 0.0026, 0.19, uPas * 0.62) * (0.7 + 0.6 * r) * k;
+  if (jaune) R *= 1.12;
   float a = r * 40.0;
   float ca = cos(a);
   float sa = sin(a);
   vec3 p = vec3(position.x * ca - position.z * sa, position.y * 1.5, position.x * sa + position.z * ca);
   vec3 wp = base.xyz + p * R + vec3(0.0, 0.22 + R * 0.25, 0.0);
   vAlbedo = mix(vec3(0.95, 0.91, 0.78), mix(vec3(0.95, 0.945, 0.91), vec3(0.95, 0.89, 0.90), smoothstep(0.8, 1.0, r)), aInfo.y);
+  // jaune sans bleu du tout : au soleil, l'étalonnage tire vers le crème le moindre jaune clair (voir aussi fragmentLoin)
+  if (jaune) vAlbedo = mix(vec3(0.95, 0.55, 0.0), mix(vec3(0.90, 0.90, 0.0), vec3(0.95, 0.98, 0.0), r), aInfo.y);
   vT = 0.0;
   vNormalW = normalize(vec3(p.x * 0.35, 1.0, p.z * 0.35));
   vShadow = shadow1(base.xyz + vec3(0.0, 0.4, 0.0));
@@ -42,6 +46,18 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }
 `.replace('attribute vec4 aPlace;', 'attribute vec4 aPlace;\nattribute vec2 aInfo;');
+
+// boutons d'or : pétales vernis, ni reflet du ciel ni perte de couleur en plein soleil (« les fleurs jaunes manquent de
+// vivacité », 23/12/2026)
+function fragmentLoin() {
+  const f = herbeFragment(false);
+  const cle = 'col = applyFog(col, vViewDist, vWorldPos);';
+  if (f.split(cle).length !== 2 || !f.includes('matSpec = 0.35;')) throw new Error('fleursLoin.js : herbeFragment a changé');
+  return f.replace('void main() {', `${OR_VIF}void main() {`).replace('matSpec = 0.35;', 'matSpec = vAlbedo.b < 0.02 ? 0.0 : 0.35;').replace(cle, `if (vAlbedo.b < 0.02) {
+    col = orVif(col);
+  }
+  ${cle}`);
+}
 
 export class FleursLoin {
   // herbe : HerbeSystem (uniformes du joueur et des anneaux, masque des chemins) ; id : identifiant du terrain (pas de contour)
@@ -65,7 +81,7 @@ export class FleursLoin {
       glslVersion: THREE.GLSL3,
       uniforms: { ...U, ...herbe.shared, uId: { value: id }, uPlage: { value: new THREE.Vector4(...plage) }, uPas: { value: pas } },
       vertexShader: loinVert,
-      fragmentShader: herbeFragment(false),
+      fragmentShader: fragmentLoin(),
       side: THREE.DoubleSide,
     }));
     this.blocs = new Set();

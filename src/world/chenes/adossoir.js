@@ -3,7 +3,9 @@
 //
 // Le tronc s'évase en grosses racines qui descendent en pente : on s'assied devant l'une d'elles, le dos incliné contre
 // elle. Côtés mesurés sur le tronc de public/modeles/chene.glb, à l'échelle 1 : [azimut autour du tronc (rad, 0 : +z),
-// rayon de l'écorce aux HAUTEURS]. Les racines les plus larges seulement.
+// rayon de l'écorce aux HAUTEURS]. Les racines les plus larges seulement. Les cinq autres sculptures : pieds.js.
+import { FORMES } from './formes.js';
+
 export const HAUTEURS = [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1, 1.3];
 export const COTES = [
   [5.31, [1.95, 1.93, 1.89, 1.77, 1.64, 1.38, 1.23, 1]],
@@ -13,6 +15,8 @@ export const COTES = [
   [0.46, [2, 1.98, 1.94, 1.84, 1.7, 1.5, 1.33, 1.13]],
   [6.21, [1.98, 1.98, 1.98, 1.86, 1.6, 1.39, 1.24, 1.01]],
 ];
+// côtés de la sculpture de cet arbre
+export const cotesDe = (a) => FORMES[a.forme || 0]?.cotes || COTES;
 export const PORTEE = 80; // m : plus loin, ce n'est plus « là où tu t'es arrêté »
 const PENTE = 0.3; // m : dénivelé accepté entre l'assise et les pieds
 
@@ -64,7 +68,7 @@ export function placeDevant(a, [az, profil], { dos = 0.27, jambes = 0.32, sol = 
 export function choisirPlace(arbres, M, options) {
   for (const arbre of arbres) {
     let mieux = null;
-    for (const cote of COTES) {
+    for (const cote of cotesDe(arbre)) {
       const p = placeDevant(arbre, cote, { ...options, sol: M.sol });
       p.y = M.sol(p.x, p.z);
       const d = options?.jambes ?? 0.32;

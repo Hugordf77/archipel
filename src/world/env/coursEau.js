@@ -140,7 +140,7 @@ float ecumeCourant(vec2 p, float t, float pixel, float turb, float chute, float 
   // seuils : l'eau blanchit par endroits, se calme dans la vasque d'après ; plus serrés dans les petits cours
   float marche = bruitE(vec2(s.y * 5.0 / (4.0 + vCours.w), 3.0 + s.x * 0.35), 9.0, pixel);
   turb *= mix(0.3 + 0.35 * turb, 1.25, smoothstep(0.42, 0.66, marche));
-  float q = turb * smoothstep(0.5, 1.0, tr * 0.6 + ta * 0.4 + turb * 0.26) * 0.92;
+  float q = turb * smoothstep(0.5, 1.05, tr * 0.6 + ta * 0.4 + turb * 0.2) * 0.68;
   q = max(q, chute * (0.55 + 0.6 * tr));
   // autour des pierres et des rives, seulement là où l'eau court
   return max(q, smoothstep(0.14, 0.0, contact) * smoothstep(0.004, 0.05, vCours.z) * 0.5);

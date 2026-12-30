@@ -191,10 +191,11 @@ export class YeuxVolume {
       uRegard: { value: new THREE.Vector4(0, 0, 1, 1) }, // x, y, taille de l'iris, sa hauteur relative
       uCadreVisage: { value: new THREE.Vector3(CADRE_VISAGE.x, CADRE_VISAGE.y0, CADRE_VISAGE.y1) },
     };
+    this.flamme = 0; // flamme voulue au fond des yeux (0 à 1)
     this.group = new THREE.Group();
     this.group.name = 'yeux';
     const oeil = toonMaterial({ color: '#ffffff', id: ID.head, rim: 0, pigment: 0, outline: 0, character: true, rough: 0.35, oeil: true });
-    Object.assign(oeil.uniforms, this.uniforms);
+    Object.assign(oeil.uniforms, this.uniforms, { uFlamme: { value: (this.feu = new THREE.Vector2()) } });
     this.globes = new THREE.Mesh(this.geometrieGlobes(), oeil);
     const bord = toonMaterial({ vertexColors: true, id: ID.head, rim: 0.4, pigment: 0, outline: 0, character: true, chair: true, side: THREE.DoubleSide });
     this.bords = new THREE.Mesh(this.geometrieBords(), bord);
@@ -405,6 +406,11 @@ export class YeuxVolume {
     b.setIndex(bords);
   }
 
+  // flamme au fond des yeux (combat) : elle monte vite, retombe lentement ; à redire quand elle change
+  flamber(force) {
+    this.flamme = Math.min(1, Math.max(0, force));
+  }
+
   cligner() {
     if (this.cligne >= 1) this.cligne = 0;
   }
@@ -422,6 +428,9 @@ export class YeuxVolume {
   // oeil : geste voulu (champs de BASE), ou case EYE de l'expression ; tourne : la tête qui tourne (rad/s), les yeux la devancent
   update(dt, oeil, tourne = 0) {
     const but = typeof oeil === 'object' ? oeil : GESTES[oeil] || BASE;
+    this.feu.x += (this.flamme - this.feu.x) * (1 - Math.exp(-dt * (this.flamme > this.feu.x ? 6 : 1.4)));
+    if (this.feu.x < 0.002 && !this.flamme) this.feu.set(0, 0);
+    else this.feu.y += dt;
     const q = this.geste;
     const k = 1 - Math.exp(-dt * 20);
     // ligne des paupières : choisie avant de se fermer, pas en pleine fermeture

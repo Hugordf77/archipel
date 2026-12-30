@@ -26,7 +26,7 @@ export async function banc({ fps = 60, sol = () => SOL, obstacles = [], cap = 0 
     const [x, z] = o.dir || [0, 0];
     move.set(Math.cos(cap) * x + Math.sin(cap) * z, 0, -Math.sin(cap) * x + Math.cos(cap) * z);
     if (o.att) p.attaquer();
-    p.update(dt, { move, jump: !!o.saut, jumpHeld: !!o.saut, roll: !!o.roule, guard: !!o.garde, sprint: !!o.sprint, armed: o.armed });
+    p.update(dt, { move, jump: !!o.saut, jumpHeld: !!o.saut, roll: !!o.roule, guard: !!o.garde, sprint: !!o.sprint, armed: o.armed, menace: o.menace });
     b.t += dt;
     b.events.push(...p.events.map((e) => ({ ...e, t: b.t })));
     p.events.length = 0;

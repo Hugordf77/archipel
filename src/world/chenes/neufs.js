@@ -4,6 +4,7 @@ import { makeNoise, fbm } from '../../core/noise.js';
 import { mulberry32 } from '../../core/random.js';
 import { contexteMer, coteTerre, hauteurMer, hauteurMerPinceau, zoneMer } from '../islands/gen/mer.js';
 import { SECTION, snowLine } from '../islands/gen/forme.js';
+import { formeDe, repartir } from './silhouette.js';
 
 const MAILLE = 32; // m entre deux places possibles
 // part des places plantées au cœur d'un bosquet, par biome (déserts, laves : rien ou presque)
@@ -35,8 +36,8 @@ export function chenesDeSection(couche, i, j) {
       const y = h(0, 0);
       if (y < 1.8 || y > Math.min(120, snowLine(z, biome))) continue;
       if (Math.hypot(h(4, 0) - h(-4, 0), h(0, 4) - h(0, -4)) / 8 > 0.42) continue;
-      out.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot, sc });
+      out.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot, sc, forme: formeDe(x, z) });
     }
   }
-  return out;
+  return repartir(out);
 }

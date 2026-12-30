@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { groundAt, obstacleAt, waterDepth, pushOut, troncsProches, mursProches, toitDevant, setGroundRef } from '../world/navigation.js';
 import { U, ORIGIN } from '../core/globals.js';
 import { waterSurfaceAt } from '../world/env/water.js';
-import { resteCap, createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur, projeterMotor } from './locomotion/motor.js';
+import { resteCap, createMotor, stepMotor, resetMotor, interpolate, climbable, arriveIntent, setProfile, COUPS, ESQUIVES, H, bordMur, attraperMotor, projeterMotor, toucherMotor } from './locomotion/motor.js';
 import { strideLength, advanceGaitPhase, phaseRelance } from './locomotion/pose.js';
 import { fouleeVirage } from './locomotion/virage.js';
 import { NAGE } from '../models/personnage/gabarit.js';
@@ -132,6 +132,13 @@ export class Player {
     return (this.mode === 'free' || this.mode === 'goto') && this.motor.invincible;
   }
 
+  // Bouton de technique (△, B) : seulement face à un ennemi verrouillé ; ce qu'il donne dépend des coups d'avant (motor.js, « Suites »)
+  technique() {
+    if (this.locked || (this.mode !== 'free' && this.mode !== 'goto')) return false;
+    this._technique = true;
+    return true;
+  }
+
   // Appui d'attaque : lu par le moteur à la prochaine image, qui choisit le coup (et garde l'appui au besoin)
   attaquer() {
     if (this.locked || (this.mode !== 'free' && this.mode !== 'goto')) return false;
@@ -141,6 +148,30 @@ export class Player {
 
   // Un coup l'envoie en l'air vers (dirX, dirZ) : v au sol, vy vers le haut (m/s). Faux s'il ne peut pas être touché
   projeter(dirX, dirZ, v, vy, alea = Math.random()) {
+    if (!this.atteignable()) return false;
+    projeterMotor(this.motor, dirX, dirZ, v, vy, alea);
+    // déjà en l'air pour ce qui lit l'instantané dans la même image (vie)
+    this.loco.grounded = false;
+    this.loco.state = 'TRIP';
+    return true;
+  }
+
+  // Un coup le blesse sans le jeter à terre : il recule vers (dirX, dirZ), plié ; force de 0 à 1. Faux s'il ne peut pas être touché
+  toucher(dirX, dirZ, force) {
+    if (!this.atteignable()) return false;
+    toucherMotor(this.motor, dirX, dirZ, force);
+    return true;
+  }
+
+  // Attrapé par un ennemi, qui le place à chaque image (gameplay/moments.js). Faux s'il ne peut pas l'être
+  attraper() {
+    if (!this.atteignable()) return false;
+    attraperMotor(this.motor);
+    return true;
+  }
+
+  // peut-il recevoir un coup ? Oui : le moteur est prêt à le jouer
+  atteignable() {
     if (this.invincible || this.locked || this.swimming) return false;
     if (this.mode === 'seated') this.stand();
     if (this.mode === 'goto') {
@@ -154,10 +185,6 @@ export class Player {
       this._resync = false;
       this._lastDist = m.dist;
     }
-    projeterMotor(m, dirX, dirZ, v, vy, alea);
-    // déjà en l'air pour ce qui lit l'instantané dans la même image (vie)
-    this.loco.grounded = false;
-    this.loco.state = 'TRIP';
     return true;
   }
 
@@ -397,7 +424,7 @@ export class Player {
     const move = intent?.move;
     const hasMove = !!move && move.lengthSq() > 0.0025 && !this.locked;
     // sur un tronc, le clic pour aller est ignoré
-    if (this.mode === 'goto' && (hasMove || intent?.jump || intent?.roll || intent?.guard || this._attaque || m.trunk || m.mur)) {
+    if (this.mode === 'goto' && (hasMove || intent?.jump || intent?.roll || intent?.guard || this._attaque || this._technique || m.trunk || m.mur)) {
       this.mode = 'free';
       this.target = null;
     }
@@ -438,9 +465,14 @@ export class Player {
     I.stick = !this.locked && intent?.stick ? intent.stick : null;
     I.carry = !!intent?.carry;
     I.attack = this._attaque;
-    this._attaque = false;
+    I.technique = !!this._technique;
+    this._attaque = this._technique = false;
     I.armed = !this.locked && intent?.armed !== false;
     I.guard = I.armed && !!intent?.guard;
+    I.vise = this.locked ? undefined : intent?.vise;
+    I.viseCoup = !!intent?.viseCoup;
+    I.proie = this.locked ? null : intent?.proie || null;
+    I.menace = intent?.menace || 0;
 
     // eau : on nage dès qu'elle monte à la poitrine ; en l'air, seulement en l'atteignant
     const g = groundAt(m.x, m.z, m.y);
@@ -637,13 +669,23 @@ export class Player {
     L.leapOn = m.leapOn;
     L.hop = this._hop || 0;
     L.cote = m.cote;
+    L.figure = m.figure;
+    L.course = m.state === 'EXPLOIT' && m.figure === 0 ? m.X : null; // la hampe sous ses pieds
+    L.recu = m.recu;
+    L.chocT = m.chocT < 9 ? Math.max(0, m.chocT - tard) : 9;
+    L.chocAv = m.chocAv;
+    L.chocLat = m.chocLat;
+    L.chocF = m.chocF;
+    L.recuCote = m.recuCote;
+    L.recuEtat = m.recuEtat;
+    L.duree = m.duree;
     // ce qu'il reste à parcourir depuis la position rendue
     L.reste = combat ? Math.max(0, m.prevu - m.fait) + Math.hypot(m.x - this.pos.x, m.z - this.pos.z) : 0;
     L.gel = m.gel > 1e-9;
     L.invincible = m.invincible;
     L.tuning = m.T;
     // l'épée reste en main pendant l'enchaînement et la garde, puis retourne dans le dos
-    if (combat ? m.state !== 'DODGE' && m.state !== 'FLIP' : m.state === 'GUARD') this.epeeT = m.T.epeeDelai;
+    if (combat ? m.state !== 'DODGE' && m.state !== 'FLIP' : m.state === 'GUARD' || m.state === 'TOUCHE' || m.state === 'PRIS') this.epeeT = m.T.epeeDelai;
     else if (m.state === 'SPRINT' || climbing || swim) this.epeeT = 0;
     else if (!combat) this.epeeT = Math.max(0, this.epeeT - dt);
     L.epee = this.epeeT > 0;

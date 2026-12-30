@@ -1,23 +1,30 @@
 // Îles célestes : îles flottantes marchables (relief, maillage, arbres, sol à la hauteur du joueur).
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { ARCHIPEL } from '../src/world/archipel.js';
-import { cielAt, cielContext, dessusAt, buildCielMesh, placeCiel, ruisseauDe, STRIDE } from '../src/world/ciel/relief.js';
+import { setIlesPosees, cielAt, cielContext, dessusAt, buildCielMesh, placeCiel, ruisseauDe, STRIDE } from '../src/world/ciel/relief.js';
 import { groundAt, waterDepth, setGroundRef, addObstacle, removeObstacle, obstacleAt } from '../src/world/navigation.js';
 import { KINDS } from '../src/world/islands/gen/kinds.js';
-import { ZONE_BY_ID } from '../src/world/archipel.js';
+import CIEL_FICHIER from '../src/world/ciel.json';
+
+// îles d'exemple (les cinq d'origine) : la mécanique (formule du relief, sol, arbres) sert encore à celles qu'on pose en mode Création
+const ILES = [
+  { id: 'ciel-grand-jardin', x: 768, z: -2376, r: 108, alt: 118, cascade: 2.4, arbres: [['arbre_cerisier', 1.2], ['arbre_pompon', 1], ['pin', 0.4]], seed: 214608618 },
+  { id: 'ciel-pinede', x: 440, z: -2496, r: 84, alt: 152, cascade: 0.6, arbres: [['pin', 2], ['sapin_neige', 0.5]], seed: 27794190 },
+  { id: 'ciel-belvedere', x: 640, z: -2640, r: 60, alt: 196, cascade: null, arbres: [['arbre_pompon', 0.9], ['erable', 0.5]], seed: 2951204749 },
+  { id: 'ciel-ilot-vert', x: 544, z: -2248, r: 48, alt: 92, cascade: null, arbres: [['saule', 0.8], ['arbre_pompon', 0.6]], seed: 1785806023 },
+  { id: 'ciel-cime', x: 960, z: -2600, r: 52, alt: 228, cascade: 4.1, arbres: [['erable', 1], ['arbre_cerisier', 0.6]], seed: 2772341849 },
+];
+beforeAll(() => setIlesPosees(ILES));
+afterAll(() => setIlesPosees([]));
 
 describe('îles célestes', () => {
-  it('flottent au-dessus de la mer, au nord, dans la zone des Îles célestes, sans se toucher', () => {
-    const Z = ZONE_BY_ID.get('iles-celestes');
-    for (const c of ARCHIPEL.ciel) {
-      expect(c.alt).toBeGreaterThan(80);
-      expect(Math.hypot((c.x - Z.x) / Z.rx, (c.z - Z.z) / Z.rz), c.id).toBeLessThan(1.2);
-      for (const d of ARCHIPEL.ciel) if (d !== c) expect(Math.hypot(c.x - d.x, c.z - d.z), `${c.id} / ${d.id}`).toBeGreaterThan(c.r + d.r);
-    }
+  it('d’origine sont retirées du jeu (23/12/2026) : l’archipel sculpté les remplace', () => {
+    expect(ARCHIPEL.ciel.length).toBe(0);
+    expect(CIEL_FICHIER.iles.length).toBe(0);
   });
 
   it('ont un dessus vallonné au-dessus d’un dessous de roche qui pend dans le vide', () => {
-    for (const c of ARCHIPEL.ciel) {
+    for (const c of ILES) {
       const s = cielAt(c.x, c.z);
       expect(s.ile).toBe(c);
       expect(Math.abs(s.top - c.alt - 3)).toBeLessThan(6);
@@ -31,7 +38,7 @@ describe('îles célestes', () => {
   });
 
   it('donnent un maillage fermé et sain (dessus tourné vers le ciel)', () => {
-    const c = ARCHIPEL.ciel[0];
+    const c = ILES[0];
     const m = buildCielMesh(c);
     for (const v of m.positions) expect(Number.isFinite(v)).toBe(true);
     for (const i of m.index) expect(i).toBeLessThan(m.positions.length / 3);
@@ -41,7 +48,7 @@ describe('îles célestes', () => {
   });
 
   it('portent arbres et décor sur le dessus, loin du bord et du ruisseau, toujours les mêmes', () => {
-    for (const c of ARCHIPEL.ciel) {
+    for (const c of ILES) {
       const a = placeCiel(c);
       const b = placeCiel(c);
       expect(a.items).toEqual(b.items);
@@ -55,11 +62,11 @@ describe('îles célestes', () => {
         if (r) expect(r.near(a.items[k + 1], a.items[k + 3])).toBeGreaterThan(2.9);
       }
     }
-    expect(ARCHIPEL.ciel.filter((c) => ruisseauDe(c)).length).toBeGreaterThanOrEqual(2);
+    expect(ILES.filter((c) => ruisseauDe(c)).length).toBeGreaterThanOrEqual(2);
   });
 
   it('se marchent dessus, mais pas d’en dessous : le sol dépend de la hauteur du joueur', () => {
-    const c = ARCHIPEL.ciel[0];
+    const c = ILES[0];
     const top = cielAt(c.x, c.z).top;
     setGroundRef(top + 1);
     expect(groundAt(c.x, c.z).y).toBeCloseTo(top, 5);

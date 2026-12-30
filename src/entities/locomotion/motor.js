@@ -27,6 +27,9 @@
 // Épée et esquives (réglages : fin de tuning.js ; poses : combatPose.js) : SLASH (coups au sol, m.coup 1 à 4,
 // m.coupId change à chaque départ), LEAP puis SLAM (saut vertical), GUARD (garde : cap gardé, on se déplace
 // dans toutes les directions), DODGE (côté : m.cote, + vers le x local +) et FLIP (salto arrière).
+// I.vise (rad) : cap vers l'ennemi verrouillé ; I.viseCoup : il est assez près pour que les coups partent vers lui.
+// I.proie : lui { x, z, cap, d, libre (on peut passer dessous ou prendre appui sur lui) }, pour les bottes ; null sans prise.
+// I.technique : appui du bouton de technique ; ce qu'il donne dépend des coups frappés juste avant (« Suites »).
 // I.attack : appui d'attaque ; I.guard : garde tenue ; I.armed === false : coups refusés (porter, décor…).
 // Les bonds d'esquive suivent le terrain : m.y reste au sol, m.hop est la hauteur au-dessus (rendu : y + hop) ;
 // un sol qui se dérobe rend le corps à la chute, hauteur et vitesse gardées. m.invincible : fenêtre d'esquive.
@@ -34,6 +37,8 @@
 import { tuningFor, SURFACES } from './tuning.js';
 import { trunkFrame, trunkClosest, trunkSAtY, trunkLength } from './trunk.js';
 import { saltoZero, finSalto, pasSalto } from './salto.js';
+import { COTE, DOS, figureDe, volCote } from './figures.js';
+import { EXPLOITS, placeExploit } from './exploits.js';
 
 export const H = 1 / 120;
 const TAU = Math.PI * 2;
@@ -51,7 +56,7 @@ const ON_THE_SPOT = new Set(['TURN', 'PIVOT']);
 const HAND_STATES = new Set(['SPRINT']);
 // esquives, coups : états où un geste engagé mène le corps
 export const COUPS = new Set(['SLASH', 'LEAP', 'SLAM']);
-export const ESQUIVES = new Set(['DODGE', 'FLIP']);
+export const ESQUIVES = new Set(['DODGE', 'FLIP', 'PASSE', 'APPUI', 'EXPLOIT']);
 // un coup au sol peut partir de là (LAND et SLASH : sous conditions, voir canSlash)
 const SLASH_FROM = new Set(['IDLE', 'WALK', 'RUN', 'SPRINT', 'GUARD', 'TURN', 'PIVOT', 'SKID', 'ROLL_RECOVER']);
 const GUARD_FROM = new Set(['IDLE', 'WALK', 'RUN', 'SPRINT', 'TURN', 'ROLL_RECOVER']);
@@ -116,7 +121,9 @@ export function createMotor(profile = 'realiste') {
     mur: null, murU: 0, murY: 0, murK: 0, murT: 0, murSens: 1, bordT: 0, murExit: null, murExitT: 0,
     // épée et esquives (voir l'en-tête) : coup en cours, numéro de départ, appui gardé, reste de suite,
     // élan de course gardé, trajet prévu et parcouru du geste, temps avant l'impact du saut vertical
-    coup: 0, coupId: 0, attBuf: 0, comboT: 0, elanV: 0, prevu: 0, fait: 0, tti: 0, leapOn: false, sursaut: false, gardeSaut: false, y0: 0,
+    coup: 0, coupId: 0, pas: 0, attBuf: 0, techBuf: 0, techApres: false, plonge: false, comboT: 0, elanV: 0, prevu: 0, fait: 0, tti: 0, leapOn: false, sursaut: false, gardeSaut: false, y0: 0,
+    figure: 0, figCote: COTE.length - 1, figDos: DOS.length - 1, recu: 9, recuCote: 0, recuEtat: 'FLIP', chocT: 9, chocAv: 0, chocLat: 0, chocF: 0, duree: 0, cap0: 0, passeT: 9, // recu : s depuis la dernière réception ; esquives : la figure en cours, la dernière de côté, la dernière en arrière
+    X: null, ordres: [], // exploit en cours (exploits.js) : sa trajectoire, et ce qu'il annonce à gameplay/moments.js
     cote: 0, hop: 0, pHop: 0, hopV: 0, invincible: false, gel: 0, gelActif: true,
     // salto avant dans le vide (salto.js) : en vol, permis, tour (0 → 1, puis au-delà), vitesse et vitesse visée (1/s),
     // jambes prêtes au sol (0 → 1), temps prévu avant le sol, temps avant la prochaine prévision
@@ -163,7 +170,8 @@ export function resetMotor(m, x, y, z, heading = m.heading) {
   m.murExit = null;
   m.trunkExitT = m.noGrabT = m.murExitT = 0;
   m.noGrabAir = false;
-  m.coup = m.attBuf = m.comboT = m.elanV = m.prevu = m.fait = m.tti = m.cote = 0;
+  m.techApres = m.plonge = false;
+  m.coup = m.attBuf = m.techBuf = m.comboT = m.elanV = m.prevu = m.fait = m.tti = m.cote = 0;
   m.hop = m.pHop = m.hopV = m.gel = 0;
   m.leapOn = m.sursaut = m.gardeSaut = m.invincible = false;
   finSalto(m);
@@ -238,6 +246,12 @@ export function stepMotor(m, I, env, dt) {
   const T = m.T;
   if (I.jump) m.jumpBuf = T.jumpBuffer;
   if (I.roll) m.rollBuf = T.rollBuffer;
+  // technique appuyée après un coup encore en attente : elle passera après lui (carré, carré, triangle, même tapés vite)
+  if (I.technique && I.proie) {
+    // en pleine esquive, elle attend qu'il retombe
+    m.techBuf = ESQUIVES.has(m.state) ? T.techTampon : T.coupTampon;
+    m.techApres = m.attBuf > 0;
+  }
   if (I.attack) m.attBuf = T.coupTampon;
   m.acc += Math.min(Math.max(dt, 0), 0.1);
   // marge d'arrondi : 4 pas pour une image à 30 Hz, jamais 3 puis 5
@@ -279,6 +293,7 @@ function substep(m, I, env, h) {
   const vx0 = fx * m.v + fz * m.vLat;
   const vz0 = fz * m.v - fx * m.vLat;
   const from = m.state;
+  if (m.recu < 9) m.recu += h;
   stateStep(m, I, env, h);
   if (m.trunkExit) exitStep(m, env, h);
   if (m.murExit) sortieMurStep(m, env, h);
@@ -301,7 +316,10 @@ function stateStep(m, I, env, h) {
   // pendant un coup, les appuis attendent le moment où ils peuvent servir
   if (m.jumpBuf > 0 && !(m.state === 'SLASH' && !slashFree(m))) m.jumpBuf -= h;
   if (m.rollBuf > 0 && !(m.state === 'SLASH' && !slashFree(m))) m.rollBuf -= h;
-  if (m.attBuf > 0 && !((m.state === 'SLASH' || m.state === 'SLAM') && !slashOpen(m))) m.attBuf -= h;
+  if (m.attBuf > 0 && !((m.state === 'SLASH' || m.state === 'SLAM') && !slashOpen(m)) && !(I.proie && ESQUIVES.has(m.state) && !botteOuverte(m))) m.attBuf -= h;
+  if (m.techBuf > 0 && !(m.state === 'SLASH' && (m.techApres || !slashFree(m)))) m.techBuf -= h;
+  if (m.passeT < 9) m.passeT += h;
+  if (m.chocT < 9) m.chocT += h;
   if (m.comboT > 0) m.comboT -= h;
   m.invincible = false;
   if (m.coyote > 0) m.coyote -= h;
@@ -332,13 +350,16 @@ function stateStep(m, I, env, h) {
   }
   if (m.state === 'SWIM') setState(m, 'IDLE');
 
+  if (m.state === 'PRIS') m.jumpBuf = m.rollBuf = m.attBuf = m.techBuf = 0; // aucun bouton ne le libère
   // garde : prise et quittée au sol, hors d'un geste
   if (I.guard && m.grounded && GUARD_FROM.has(m.state)) setState(m, 'GUARD');
   else if (!I.guard && m.state === 'GUARD') setLoco(m, has);
   // épée, puis appuis mémorisés : saut (contre un tronc, il accroche directement ; en garde, il esquive), roulade
-  if (m.attBuf > 0 && I.armed !== false && tryAttack(m, I)) {
+  if (m.techBuf > 0 && !m.techApres && I.armed !== false && tryTechnique(m, I)) {
+    // la technique est partie
+  } else if (m.attBuf > 0 && I.armed !== false && tryAttack(m, I)) {
     // le coup est parti
-  } else if (m.jumpBuf > 0 && I.guard && m.grounded && tryDodge(m, I, has)) {
+  } else if (m.jumpBuf > 0 && I.guard && m.grounded && (tryDodge(m, I, has) || tryAppui(m, I, has))) {
     // l'esquive est partie
   } else if (m.jumpBuf > 0 && (m.grounded || m.coyote > 0) && canJump(m)) {
     if (!(m.grounded && (tryGrab(m, I, env, true) || tryMur(m, I, env, true)))) startJump(m);
@@ -397,6 +418,22 @@ function stateStep(m, I, env, h) {
       break;
     case 'FLIP':
       flipStep(m, I, env, h, has);
+      break;
+    case 'PASSE':
+      passeStep(m, I, env, h, has);
+      break;
+    case 'EXPLOIT':
+      exploitStep(m, I, env, h, has);
+      break;
+    case 'APPUI':
+      appuiStep(m, I, env, h, has);
+      break;
+    case 'PRIS':
+      m.invincible = true;
+      if (m.t > 4) setState(m, 'FALL'); // oublié en l'air : il retombe
+      break;
+    case 'TOUCHE':
+      toucheStep(m, I, env, h, has);
       break;
     case 'TRIP':
       tripStep(m, env, h);
@@ -919,7 +956,7 @@ function turnStep(m, I, env, h, has, target) {
 }
 
 function canJump(m) {
-  if (m.state === 'BONK' || m.state === 'JUMP' || m.state === 'TRIP' || m.state === 'FALLEN' || m.state === 'GETUP') return false;
+  if (m.state === 'BONK' || m.state === 'TOUCHE' || m.state === 'PRIS' || m.state === 'JUMP' || m.state === 'TRIP' || m.state === 'FALLEN' || m.state === 'GETUP') return false;
   if (m.state === 'LAND' && m.landHeavy) return false;
   if (m.state === 'FALL') return m.coyote > 0;
   // un geste engagé ne se coupe pas, sauf le retour d'un coup
@@ -969,6 +1006,7 @@ function airStep(m, I, env, h, surf, has, dTheta) {
 // Roulade
 function tryRoll(m, I, has, dTheta) {
   const T = m.T;
+  if (tryPasse(m, I, has)) return;
   switch (m.state) {
     case 'ROLL':
       if (m.t >= T.rollWindow[0]) startRoll(m, I, has, dTheta, 'chain');
@@ -989,6 +1027,9 @@ function tryRoll(m, I, has, dTheta) {
     case 'SLAM':
     case 'DODGE':
     case 'FLIP':
+    case 'PASSE':
+    case 'APPUI':
+    case 'EXPLOIT':
       return;
     case 'SLASH':
       // la roulade coupe le retour d'un coup, jamais sa frappe
@@ -1117,6 +1158,55 @@ export function projeterMotor(m, dirX, dirZ, v, vy, alea = 0) {
   emit(m, 'projete', { v });
 }
 
+// Coup reçu qui le laisse debout : il recule dans le sens (dirX, dirZ), le corps plié (blesse.js) ; force de 0 à 1. En l'air, rien ne
+// le retient : c'est projeterMotor
+export function toucherMotor(m, dirX, dirZ, force) {
+  const T = m.T;
+  const s = Math.sin(m.heading);
+  const c = Math.cos(m.heading);
+  const v = T.toucheRecul[0] + (T.toucheRecul[1] - T.toucheRecul[0]) * force;
+  m.chocAv = dirX * s + dirZ * c;
+  m.chocLat = dirX * c - dirZ * s;
+  m.chocF = 0.55 + 0.45 * force;
+  m.chocT = 0;
+  m.v = m.chocAv * v;
+  m.vLat = m.chocLat * v;
+  m.omega = m.hop = m.pHop = m.hopV = 0;
+  m.jumpBuf = m.rollBuf = m.attBuf = m.techBuf = m.comboT = 0;
+  m.leapOn = m.sursaut = m.gardeSaut = m.handDown = false;
+  m.recu = 9; // plus de posture d'arrivée : le coup l'a défaite
+  m.prev = m.state;
+  m.state = 'TOUCHE';
+  m.t = 0;
+  m.invincible = true;
+  emit(m, 'touche', { force });
+}
+
+// Attrapé : le corps n'est plus à lui, celui qui le tient le place (gameplay/moments.js) et le rend par projeterMotor
+export function attraperMotor(m) {
+  clearClimb(m);
+  m.v = m.vLat = m.vy = m.omega = m.hop = m.pHop = m.hopV = 0;
+  m.jumpBuf = m.rollBuf = m.attBuf = m.techBuf = m.comboT = 0;
+  m.leapOn = m.sursaut = m.gardeSaut = m.handDown = false;
+  m.recu = 9;
+  setState(m, 'PRIS');
+  m.invincible = true;
+}
+
+function toucheStep(m, I, env, h, has) {
+  const T = m.T;
+  m.invincible = true;
+  viser(m, I, h, T.gardeVise * 0.5);
+  const k = Math.exp(-T.toucheFrein * h);
+  m.v *= k;
+  m.vLat *= k;
+  const lat = m.vLat;
+  const r = move(m, env, h, T.radius);
+  if (!r.hit) m.vLat = lat;
+  vertical(m, env, h);
+  if (m.state === 'TOUCHE' && m.t >= T.toucheTemps - 1e-9) endMove(m, I, has);
+}
+
 function tripStep(m, env, h) {
   const T = m.T;
   m.v = Math.max(0, m.v - (m.projete ? T.projDrag : T.tripDrag) * h);
@@ -1209,7 +1299,11 @@ function swimStep(m, I, env, h, has, dTheta) {
 // ---------------------------------------------------------------------------
 // Épée : coups au sol enchaînés, saut vertical
 // coup au sol n (1 à 4) : durées de tuning.js
-export const coupDe = (m) => m.T.coups[m.coup - 1];
+export const coupN = (T, n) => (n > 5 ? T.bottes[n - 6] : T.coups[n - 1]);
+export const coupDe = (m) => coupN(m.T, m.coup);
+// ce que pèse un coup, de 1 à 5 : la remontée comme l'ample, l'estoc comme l'inverse
+export const poidsDe = (n) => (n === 6 ? 4 : n === 7 ? 3 : n);
+const suivant = (n, T) => (n > 5 ? 2 : (n % T.coups.length) + 1);
 // retour d'un coup : frappe finie, une esquive, une roulade ou un saut peuvent le couper
 function slashFree(m) {
   const C = coupDe(m);
@@ -1236,9 +1330,14 @@ function tryAttack(m, I) {
     if (I.guard && m.jumpBuf > 0 && !backOrSide(m, I) && (SLASH_FROM.has(s) || (s === 'LAND' && !m.landHeavy))) return startLeap(m, true);
     if (s === 'SLASH' || s === 'SLAM') {
       if (!slashOpen(m)) return false;
-      return startSlash(m, I, s === 'SLASH' ? (m.coup % T.coups.length) + 1 : 1);
+      return startSlash(m, I, s === 'SLASH' ? suivant(m.coup, T) : 1);
     }
-    if (SLASH_FROM.has(s) || (s === 'LAND' && !m.landHeavy)) return startSlash(m, I, m.comboT > 0 ? (m.coup % T.coups.length) + 1 : 1);
+    if (ESQUIVES.has(s)) {
+      if (!I.proie || !botteOuverte(m)) return false;
+      if (s === 'APPUI') return plonger(m, I);
+      return I.proie.d < T.botteLoin && startSlash(m, I, s === 'PASSE' ? 6 : 7);
+    }
+    if (SLASH_FROM.has(s) || (s === 'LAND' && !m.landHeavy)) return startSlash(m, I, m.comboT > 0 ? suivant(m.coup, T) : 1);
     return false;
   }
   if (s === 'JUMP' || s === 'FALL') return startLeap(m, m.gardeSaut && s === 'JUMP' && m.t <= T.sautFenetre);
@@ -1259,13 +1358,16 @@ function startSlash(m, I, n) {
   m.coup = n;
   m.coupId++;
   m.attBuf = 0;
+  m.techApres = false;
   m.comboT = 0;
   m.fait = 0;
-  m.prevu = T.coups[n - 1].pas + m.elanV / T.coupElanFrein;
+  // une botte va chercher l'ennemi où il est
+  m.pas = n > 5 && I.proie ? clamp(I.proie.d - T.botteAllonge, ...T.bottePas) : coupN(T, n).pas;
+  m.prevu = m.pas + m.elanV / T.coupElanFrein;
   m.prev = m.state;
   m.state = 'SLASH';
   m.t = 0;
-  emit(m, 'slash', { coup: n });
+  emit(m, 'slash', { coup: poidsDe(n), botte: n > 5 ? n : 0 });
   return true;
 }
 
@@ -1273,14 +1375,18 @@ function slashStep(m, I, env, h, has, dTheta) {
   const T = m.T;
   const C = coupDe(m);
   // saut juste après l'attaque, en garde : les deux comptent ensemble
-  if (I.guard && m.jumpBuf > 0 && m.t <= T.sautFenetre && m.t <= C.elan && !backOrSide(m, I)) {
+  if (I.guard && m.jumpBuf > 0 && m.t <= T.sautFenetre && !backOrSide(m, I)) {
     startLeap(m, true);
     leapStep(m, I, env, h, has, dTheta);
     return;
   }
-  if (m.t <= C.elan && has && !I.guard) m.heading = wrapAngle(m.heading + clamp(dTheta, -T.coupVisee * h, T.coupVisee * h));
-  if (m.t >= C.elan && m.t - h < C.elan) emit(m, 'swing', { coup: m.coup });
-  const step = C.pas * (slashAdvance(m.t, C, T) - slashAdvance(m.t - h, C, T));
+  if (m.t <= C.elan) {
+    // ennemi verrouillé à portée : le coup part vers lui, sauf si le stick demande nettement ailleurs
+    if (I.viseCoup && I.vise !== undefined && (!has || Math.abs(wrapAngle(I.vise - m.heading - dTheta)) < T.coupVerrou)) viser(m, I, h, T.coupVisee);
+    else if (has && !I.guard) m.heading = wrapAngle(m.heading + clamp(dTheta, -T.coupVisee * h, T.coupVisee * h));
+  }
+  if (m.t >= C.elan && m.t - h < C.elan) emit(m, 'swing', { coup: poidsDe(m.coup) });
+  const step = m.pas * (slashAdvance(m.t, C, T) - slashAdvance(m.t - h, C, T));
   const k = Math.exp(-T.coupElanFrein * h);
   m.v = step / h + (m.elanV * (1 - k)) / (T.coupElanFrein * h);
   m.elanV *= k;
@@ -1333,6 +1439,7 @@ function startLeap(m, full) {
   m.coyote = 0;
   m.carry = false;
   m.leapOn = !ground;
+  m.plonge = false;
   m.sursaut = true;
   m.tti = 1;
   if (full) {
@@ -1364,7 +1471,14 @@ function leapStep(m, I, env, h, has, dTheta) {
     m.vy = leapUp(T) * T.sautMontee;
     emit(m, 'leapOff');
   }
-  if (has && !I.guard && m.t < T.sautMontee) m.heading = wrapAngle(m.heading + clamp(dTheta, -4 * h, 4 * h));
+  if (I.viseCoup && I.vise !== undefined && m.t < T.sautMontee) viser(m, I, h, 6);
+  else if (has && !I.guard && m.t < T.sautMontee) m.heading = wrapAngle(m.heading + clamp(dTheta, -4 * h, 4 * h));
+  // la lame retombe d'un appui sur lui : il revient sur sa proie au lieu de tomber à côté
+  if (m.plonge && I.proie?.libre && m.vy <= 0) {
+    const reste = Math.max(0.08, leapTime(m, env.ground(m.x, m.z)));
+    const v = clamp((I.proie.d - T.plongeAllonge) / reste, -T.appuiRecul, T.plongeVitesse);
+    m.v += clamp(v - m.v, -T.plongeElan * h, T.plongeElan * h);
+  }
   if (m.v > T.sautVitesse) m.v = Math.max(T.sautVitesse, m.v - 14 * h);
   move(m, env, h, T.radius);
   // trapèzes : la hauteur ne dépend pas du pas
@@ -1407,6 +1521,7 @@ function guardStep(m, I, env, h, surf, has) {
     return;
   }
   m.omega = 0;
+  viser(m, I, h, T.gardeVise);
   const V = has ? T.gardeVitesse * Math.min(1, 0.3 + 0.7 * I.mag) * surf.speed : 0;
   const dv = V * Math.cos(m.inputAngle) - m.v;
   const dl = V * Math.sin(m.inputAngle) - m.vLat;
@@ -1421,26 +1536,46 @@ function guardStep(m, I, env, h, surf, has) {
   vertical(m, env, h);
 }
 
+// Verrouillé sur un ennemi (I.vise : cap vers lui, gameplay/Verrou.js) : le corps lui fait face, d'autant plus vite qu'il en est loin
+function viser(m, I, h, vite) {
+  if (I.vise === undefined || I.vise === null) return;
+  const e = wrapAngle(I.vise - m.heading);
+  m.heading = wrapAngle(m.heading + clamp(e * (1 - Math.exp(-16 * h)), -vite * h, vite * h));
+}
+
 // Saut en garde : de côté, esquive ; vers l'arrière, salto ; sinon, saut ordinaire
 function tryDodge(m, I, has) {
   const s = m.state;
-  if (!(s === 'GUARD' || GUARD_FROM.has(s) || (s === 'LAND' && !m.landHeavy) || (s === 'SLASH' && slashFree(m)))) return false;
+  if (!(s === 'GUARD' || GUARD_FROM.has(s) || (s === 'LAND' && !m.landHeavy) || (s === 'SLASH' && slashFree(m)) || (s === 'TOUCHE' && m.t >= m.T.toucheLibre))) return false;
   if (!has || !backOrSide(m, I)) return false;
-  const T = m.T;
   const back = Math.abs(m.inputAngle) > (3 * Math.PI) / 4;
-  m.cote = back ? 0 : Math.sign(m.inputAngle);
+  // de côté, sous un gros coup : le salto que ce coup appelle (I.menace : 1 large, 2 tombant ; buffle/gestes.js, menaceDe)
+  esquiver(m, back, back ? 0 : Math.sign(m.inputAngle), !back && I.menace ? COTE.length - 1 + I.menace : -1);
+  return true;
+}
+function esquiver(m, back, cote, figure = -1) {
+  const T = m.T;
+  m.cote = cote;
+  // jamais deux fois la même : chaque direction déroule les siennes (figures.js)
+  if (back) m.figure = m.figDos = (m.figDos + 1) % DOS.length;
+  else if (figure >= COTE.length) m.figure = figure;
+  else m.figure = m.figCote = figure < 0 ? (m.figCote + 1) % COTE.length : figure;
+  const saut = !back && m.figure >= COTE.length;
+  // l'élan : ce qu'il courait déjà par là, et ce qui reste de la figure d'avant
+  const par = back ? -m.v : m.cote * m.vLat;
+  const elan = 1 + T.esquiveElan * clamp(par / 6, 0, 1) + (m.recu < T.esquiveSuite ? T.esquiveLiee : 0);
+  m.recu = 9;
   m.jumpBuf = m.attBuf = m.comboT = 0;
   m.coup = 0;
   m.coupId++;
   m.v = m.vLat = m.omega = 0;
   m.carry = false;
   m.fait = 0;
-  m.prevu = back ? T.saltoDistance : T.esquiveDistance;
+  m.prevu = (back ? T.saltoDistance : saut ? T.esquiveSalto.distance : T.esquiveDistance) * elan;
   m.prev = m.state;
   m.state = back ? 'FLIP' : 'DODGE';
   m.t = 0;
-  emit(m, back ? 'flip' : 'dodge', { side: m.cote });
-  return true;
+  emit(m, back ? 'flip' : 'dodge', { side: m.cote, salto: saut });
 }
 
 // Part du trajet (0 à 1) d'une esquive de durée total, au temps t : rien avant depart, puis un élan bref et une
@@ -1460,12 +1595,21 @@ export function hopAt(t, vol, height) {
 }
 
 // bond au-dessus du terrain ; rend false quand le sol se dérobe (le corps part en chute, hauteur gardée)
-function hopStep(m, env, h, vol, height) {
+function hopStep(m, env, h, vol, height, hop = hopAt(m.t, vol, height)) {
   const T = m.T;
-  const hop = hopAt(m.t, vol, height);
   m.hopV = (hop - m.hop) / h;
   m.hop = hop;
-  if (m.t >= vol[1] && m.t - h < vol[1]) emit(m, 'dodgeLand', { salto: m.state === 'FLIP', side: m.cote });
+  if (m.t >= vol[1] && m.t - h < vol[1]) {
+    emit(m, 'dodgeLand', { salto: m.state === 'FLIP' || m.state === 'APPUI' || (m.state === 'EXPLOIT' && m.figure === 0) || (m.state === 'DODGE' && m.figure >= COTE.length), side: m.cote, ras: m.state === 'PASSE' });
+    m.recu = 0;
+    m.recuCote = m.cote;
+    m.recuEtat = m.state;
+  }
+  const mi = (vol[0] + vol[1]) / 2;
+  const F = figureDe(m.state, m.figure);
+  if (m.t >= mi && m.t - h < mi && F.main_sol) emit(m, 'mainSol');
+  // au ras du sol, la jambe soulève la poussière tout du long
+  if (F.ras && m.t < vol[1] && Math.floor(m.t / 0.045) !== Math.floor((m.t - h) / 0.045)) emit(m, 'balaye', { side: m.cote, u: (m.t - vol[0]) / (vol[1] - vol[0]) });
   const gy = env.ground(m.x, m.z);
   if (gy >= m.y - T.snapDown) {
     m.y = gy;
@@ -1481,30 +1625,52 @@ function hopStep(m, env, h, vol, height) {
   return false;
 }
 
+// Passé le sommet, direction toujours tenue : la figure ne meurt pas sur place, sa vitesse descend jusqu'à celle de la garde et
+// s'y raccorde. Rend la vitesse plancher (m/s), 0 si la direction est lâchée.
+function suite(m, I, has, vol, vers) {
+  if (!has || m.t < (vol[0] + vol[1]) / 2) return 0;
+  const T = m.T;
+  return Math.max(0, Math.cos(m.inputAngle - vers)) * T.gardeVitesse * Math.min(1, 0.3 + 0.7 * I.mag);
+}
+
 function dodgeStep(m, I, env, h, has) {
   const T = m.T;
-  const step = T.esquiveDistance * (dodgeAdvance(m.t, T.esquiveTemps, T.esquiveDepart) - dodgeAdvance(m.t - h, T.esquiveTemps, T.esquiveDepart));
+  viser(m, I, h, T.esquiveVise); // il tourne autour de l'ennemi sans le quitter des yeux
+  const F = figureDe('DODGE', m.figure);
+  const S = F.saut ? T.esquiveSalto : null;
+  const duree = S ? S.temps : T.esquiveTemps;
+  const depart = S ? S.depart : T.esquiveDepart;
+  const inv = S ? S.inv : T.esquiveInv;
+  const vol = volCote(T, m.figure);
+  const pas = m.prevu * (dodgeAdvance(m.t, duree, depart) - dodgeAdvance(m.t - h, duree, depart));
+  const step = Math.max(pas, suite(m, I, has, vol, (m.cote * Math.PI) / 2) * h);
   m.v = 0;
   m.vLat = (m.cote * step) / h;
-  m.invincible = m.t >= T.esquiveInv[0] && m.t <= T.esquiveInv[1];
+  m.invincible = m.t >= inv[0] && m.t <= inv[1];
   const lat = m.vLat;
   const r = advance(m, env, h, step);
   if (!r.hit) m.vLat = lat;
-  if (!hopStep(m, env, h, T.esquiveVol, T.esquiveHauteur)) {
+  if (!hopStep(m, env, h, vol, F.haut)) {
     setState(m, 'FALL');
     return;
   }
-  if (m.t >= T.esquiveTemps - 1e-9) endMove(m, I, has);
+  if (m.t >= duree - 1e-9) {
+    const garde = has ? m.vLat : 0;
+    endMove(m, I, has);
+    m.vLat = garde;
+  }
 }
 
 function flipStep(m, I, env, h, has) {
   const T = m.T;
-  const step = T.saltoDistance * (dodgeAdvance(m.t, T.saltoTemps, T.saltoDepart) - dodgeAdvance(m.t - h, T.saltoTemps, T.saltoDepart));
+  viser(m, I, h, T.esquiveVise);
+  const pas = m.prevu * (dodgeAdvance(m.t, T.saltoTemps, T.saltoDepart) - dodgeAdvance(m.t - h, T.saltoTemps, T.saltoDepart));
+  const step = Math.max(pas, m.grounded ? suite(m, I, has, T.saltoVol, Math.PI) * h : 0);
   m.vLat = 0;
   m.v = -step / h;
   m.invincible = m.t >= T.saltoInv[0] && m.t <= T.saltoInv[1];
   advance(m, env, h, step);
-  if (m.grounded) hopStep(m, env, h, T.saltoVol, T.saltoHauteur);
+  if (m.grounded) hopStep(m, env, h, T.saltoVol, figureDe('FLIP', m.figure).haut);
   else {
     // le sol s'est dérobé : le tour se finit en l'air
     vertical(m, env, h);
@@ -1512,9 +1678,212 @@ function flipStep(m, I, env, h, has) {
   }
   if (m.t < T.saltoTemps - 1e-9) return;
   if (m.grounded) {
-    m.v = 0;
+    const garde = has && I.guard ? m.v : 0;
     endMove(m, I, has);
+    m.v = garde;
   } else setState(m, 'FALL');
+}
+
+// ---------------------------------------------------------------------------
+// Bottes : ce que l'ennemi verrouillé permet, avec les mêmes boutons. Roulade vers lui : glissade entre ses jambes ; saut en garde vers
+// lui : appui sur son poitrail ; attaque pendant une figure : le coup qui en naît, dès qu'elle le permet.
+const partDe = (m) => m.t / m.duree;
+function botteOuverte(m) {
+  const T = m.T;
+  if (m.state === 'EXPLOIT') return false; // il va au bout
+  if (m.state === 'PASSE') return partDe(m) >= T.passeOuvre;
+  if (m.state === 'APPUI') return m.t >= T.appuiChoc + T.appuiPlonge;
+  return m.t >= (m.state === 'FLIP' ? T.saltoVol : volCote(T, m.figure))[1] + 0.02;
+}
+// un geste de combat ou de course peut-il laisser place à une botte ?
+const botteDe = (m) => m.state === 'GUARD' || GUARD_FROM.has(m.state) || (m.state === 'LAND' && !m.landHeavy) || (m.state === 'SLASH' && slashFree(m));
+const versLui = (I, has) => has && Math.abs(wrapAngle(Math.atan2(I.dirX, I.dirZ) - I.vise)) < 0.75;
+
+function debutBotte(m, etat, prevu, duree) {
+  m.jumpBuf = m.rollBuf = m.attBuf = m.techBuf = m.comboT = 0;
+  m.plonge = false;
+  m.coup = 0;
+  m.coupId++;
+  m.v = m.vLat = m.omega = 0;
+  m.carry = false;
+  m.fait = m.figure = 0;
+  m.cote = 1;
+  m.recu = 9;
+  m.prevu = prevu;
+  m.duree = duree;
+  m.prev = m.state;
+  m.state = etat;
+  m.t = 0;
+}
+
+const tryPasse = (m, I, has) => versLui(I, has) && botteDe(m) && passer(m, I);
+function passer(m, I) {
+  const T = m.T;
+  const p = I.proie;
+  if (!p?.libre || !m.grounded || m.passeT < T.passeRepos || p.d < T.passePres || p.d > T.passeLoin) return false;
+  // ses jambes s'ouvrent devant et derrière lui, pas de côté
+  if (Math.abs(Math.sin(I.vise - p.cap)) > Math.sin(T.passeAxe)) return false;
+  const long = p.d + T.passeAu;
+  debutBotte(m, 'PASSE', long, clamp(long / T.passeVitesse, ...T.passeTemps));
+  m.cap0 = I.vise;
+  m.passeT = 0;
+  emit(m, 'passe');
+  return true;
+}
+// trajet fait : lancé, puis le sol le freine
+const glisse = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), 1.35);
+
+function passeStep(m, I, env, h, has) {
+  const T = m.T;
+  const p = I.proie;
+  const u = partDe(m);
+  // la ligne suit ses jambes tant qu'il est devant
+  if (p && p.d > 0.8 && u < 0.45) m.cap0 += clamp(wrapAngle(I.vise - m.cap0), -3 * h, 3 * h);
+  // passé dessous, il se retourne vers lui en glissant encore
+  const [a, b] = T.passePivot;
+  m.heading = wrapAngle(m.cap0 + m.cote * Math.PI * smooth01(clamp((u - a) / (b - a), 0, 1)));
+  const step = m.prevu * (glisse(u) - glisse((m.t - h) / m.duree));
+  const e = m.cap0 - m.heading;
+  const lat = (step / h) * Math.sin(e);
+  m.v = (step / h) * Math.cos(e);
+  m.vLat = lat;
+  m.invincible = m.t > 0.03 && u < T.passeInv;
+  if (!advance(m, env, h, step).hit) m.vLat = lat;
+  if (u < 0.9 && Math.floor(m.t / 0.03) !== Math.floor((m.t - h) / 0.03)) emit(m, 'glisse', { cap: m.cap0, u });
+  if (!hopStep(m, env, h, [0.05 * m.duree, 0.9 * m.duree], 0)) {
+    setState(m, 'FALL');
+    return;
+  }
+  if (m.t >= m.duree - 1e-9) endMove(m, I, has);
+}
+
+const tryAppui = (m, I, has) => versLui(I, has) && botteDe(m) && appuyer(m, I);
+function appuyer(m, I) {
+  const T = m.T;
+  const p = I.proie;
+  if (!p?.libre || !m.grounded || p.d < T.appuiPres || p.d > T.appuiLoin) return false;
+  // collé à lui, il recule d'un rien pour lever le pied
+  debutBotte(m, 'APPUI', p.d - T.appuiCorps, T.appuiChoc + volAppui(T));
+  emit(m, 'elan');
+  return true;
+}
+// s de l'appui au sol
+export const volAppui = (T) => (T.appuiMonte + Math.sqrt(T.appuiMonte * T.appuiMonte + 2 * T.appuiPoids * T.appuiHaut)) / T.appuiPoids;
+export function hautAppui(t, T) {
+  const s = t - T.appuiChoc;
+  if (s < 0) return T.appuiHaut * smooth01(clamp((t - 0.06) / (T.appuiChoc - 0.06), 0, 1));
+  return Math.max(0, T.appuiHaut + T.appuiMonte * s - (T.appuiPoids * s * s) / 2);
+}
+
+function appuiStep(m, I, env, h, has) {
+  const T = m.T;
+  viser(m, I, h, T.coupVisee);
+  const avant = m.t - h < T.appuiChoc;
+  m.invincible = m.t >= T.appuiInv[0] && m.t <= T.appuiInv[1];
+  if (avant && m.t >= T.appuiChoc) {
+    // il s'est dérobé : rien sous le pied, simple saut
+    if (!I.proie || I.proie.d > T.appuiCorps + 0.7) {
+      m.hopV = 2.5;
+      quitterSol(m, 'FALL');
+      return;
+    }
+    emit(m, 'appui');
+    m.fait = 0;
+    m.prevu = T.appuiRecul * volAppui(T);
+  }
+  let step;
+  if (m.t < T.appuiChoc) step = m.prevu * (smooth01(clamp(m.t / T.appuiChoc, 0, 1)) - smooth01(clamp((m.t - h) / T.appuiChoc, 0, 1)));
+  else step = m.t < m.duree ? -T.appuiRecul * h : 0;
+  m.v = step / h;
+  m.vLat = 0;
+  advance(m, env, h, step);
+  if (!hopStep(m, env, h, [0.05, m.duree], 0, hautAppui(m.t, T))) return setState(m, 'FALL');
+  if (m.plonge && botteOuverte(m) && m.t < m.duree - 0.15) return void plonger(m, I);
+  if (m.t >= m.duree + 0.04) endMove(m, I, has);
+}
+
+// Exploits (exploits.js) : le corps suit sa trajectoire, rien ne l'atteint, aucun bouton ne le coupe
+export function exploit(m, n, X) {
+  debutBotte(m, 'EXPLOIT', 0, EXPLOITS[n].duree);
+  m.figure = n;
+  m.X = X;
+  X.xs = m.x;
+  X.zs = m.z;
+  X.fait = 0;
+  m.ordres.push(EXPLOITS[n].nom);
+  return true;
+}
+const _E = { x: 0, z: 0, h: 0, cap: 0 };
+function exploitStep(m, I, env, h, has) {
+  const n = m.figure;
+  const E = placeExploit(n, m.t, m.X, _E);
+  m.invincible = true;
+  for (const L = EXPLOITS[n].ordres; m.X.fait < L.length && m.t >= L[m.X.fait][0]; ) {
+    const o = L[m.X.fait++][1];
+    m.ordres.push(o);
+    if (o === 'epaule') emit(m, 'appui');
+  }
+  m.heading = wrapAngle(m.heading + clamp(wrapAngle(E.cap - m.heading), -14 * h, 14 * h));
+  const dx = E.x - m.x;
+  const dz = E.z - m.z;
+  const l = Math.hypot(dx, dz);
+  const v = Math.min(l / h, 11);
+  const e = l > 1e-5 ? Math.atan2(dx, dz) - m.heading : 0;
+  m.v = v * Math.cos(e);
+  m.vLat = v * Math.sin(e);
+  advance(m, env, h, v * h);
+  const vol = figureDe('EXPLOIT', n).vol;
+  if (!hopStep(m, env, h, [0.02, vol[1]], 0, E.h)) return setState(m, 'FALL');
+  if (m.t < m.duree - 1e-9) return;
+  m.v = 0;
+  endMove(m, I, has);
+}
+
+// Suites : les coups tapés avant la technique choisissent ce qu'elle donne. Aucun : l'estoc qui comble l'écart ; un : le balayage qui
+// tourne autour de lui ; deux : la glissade entre ses jambes ; trois ou quatre : l'appui sur son torse, et la lame retombe d'elle-même.
+// Ce que l'instant interdit (de côté, il charge…) devient le balayage. Un coup tapé dans la foulée attend son tour.
+function tryTechnique(m, I) {
+  const p = I.proie;
+  if (!p || !m.grounded || !botteDe(m)) return false;
+  // sa hache passe à portée de main, ou reste plantée devant lui
+  if (p.hache) return exploit(m, 1, p.hache);
+  if (p.pont) return exploit(m, 0, p.pont);
+  const rang = m.state === 'SLASH' || m.comboT > 0 ? (m.coup > 5 ? 1 : m.coup) : 0;
+  const suite = m.attBuf;
+  if (!rang) startSlash(m, I, 7);
+  else if (rang === 2 && passer(m, I));
+  else if (rang > 2 && appuyer(m, I)) m.plonge = true;
+  else {
+    const a = m.inputAngle; // le stick choisit le côté ; sinon, il alterne
+    esquiver(m, false, I.mag > 0.05 && Math.abs(Math.sin(a)) > 0.5 ? Math.sign(a) : -m.cote || 1, 1);
+  }
+  m.techBuf = 0;
+  m.attBuf = suite;
+  return true;
+}
+// le bond devient un vrai vol, hauteur et vitesse gardées
+function quitterSol(m, etat) {
+  m.grounded = false;
+  m.y += m.hop;
+  m.py += m.pHop;
+  m.vy = m.hopV;
+  m.hop = m.pHop = m.hopV = 0;
+  m.airTime = m.coyote = 0;
+  setState(m, etat);
+}
+// du haut de son tour, il abat la lame à deux mains (LEAP, puis SLAM)
+function plonger(m, I) {
+  m.attBuf = m.jumpBuf = m.comboT = 0;
+  m.coupId++;
+  m.leapOn = m.sursaut = true;
+  m.tti = 1;
+  quitterSol(m, 'LEAP');
+  m.vy = Math.min(m.vy, 0);
+  m.v = -m.T.appuiRecul;
+  m.plonge = true;
+  m.t = 0.14; // les bras sont déjà en route
+  emit(m, 'leap', { full: false });
+  return true;
 }
 
 // ---------------------------------------------------------------------------

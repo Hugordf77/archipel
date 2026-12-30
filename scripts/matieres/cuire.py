@@ -17,6 +17,7 @@ for nom in noms:
     sp = importlib.util.spec_from_file_location(nom, f"{ICI}/catalogue/{nom}.py")
     mod = importlib.util.module_from_spec(sp)
     sp.loader.exec_module(mod)
+    noeuds.PX = getattr(mod, "PX", 1024)  # une matière peut demander une image plus fine (à cuire seule : l'aperçu suit la dernière)
     print("CUIT", nom, f"{time.time() - t:.1f}s", noeuds.cuit(dos, nom, mod), f"{time.time() - t:.1f}s", flush=True)
     faits.append((nom, mod.TUILE))
 noeuds.apercu(dos, faits, f"{dos}/apercu-{'-'.join(noms)}.png")

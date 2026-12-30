@@ -78,7 +78,7 @@
    "prochain": "Validation en jeu par Hugo ; garder le style cartoon, juste plus crédible."
   },
   "chenes": {
-   "prochain": "Tous les chênes se ressemblent : sculpter une deuxième silhouette et les grouper en bosquets."
+   "prochain": "Six sculptures en place le 23/12/2026 (chêne d'origine et cinq tirages choisis) : garnir de feuilles les rares rameaux nus de « coudé » et « étagé », puis sculpter un vieux tronc couché."
   },
   "sapins": {
    "prochain": "Ajouter les modèles prévus (élancé, jeune, de crête) pour casser la répétition."
@@ -156,10 +156,10 @@
    "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
   },
   "fleur-lupin": {
-   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+   "prochain": "Taches violettes sans forme sur les pentes de la gorge : leur donner de vraies fleurs lointaines, comme aux boutons d'or."
   },
   "fleur-bouton_or": {
-   "prochain": "Pétales délavés au soleil : leur donner matière, transparence et relief."
+   "prochain": "Champs dorés faits, de près et jusqu'à 750 m : donner aux pétales proches de la transparence et du relief."
   },
   "herbe": {
    "prochain": "Sol « camouflage » entre les touffes vu de près : raccorder la couleur du sol aux brins.",
@@ -172,7 +172,10 @@
    }
   },
   "chateau": {
-   "prochain": "Étape 7 de docs/chateau/PLAN.md : cuire textures et relief, brancher une version lointaine (chateau_loin.glb n'est chargé par rien)."
+   "prochain": "Lisible de loin depuis le 23/12/2026 (ombre propre à la cité, baies, assises) : le parcourir en jeu (pont, deux escaliers, donjon), vérifier les chutes d'eau et la fluidité, puis habiller les rues (étals, puits, arbres)."
+  },
+  "buffle": {
+   "prochain": "Validation en jeu par Hugo du combat, des exploits (course sur la hache, renvoi, coup final), de la prise au sol, des yeux en feu, des coups à distance et du feu ; poser au sol les flammes du roc qui éclate en l'air ; puis la fourrure vue de près."
   },
   "golem": {
    "prochain": "Rendus de présentation, puis validation en jeu par Hugo."
@@ -263,22 +266,37 @@
     "source": "src/models/bateaux/dirigeable/FICHE.md"
    }
   },
-  "iles-ciel": {
-   "prochain": "Donner à la roche suspendue la matière et le relief des falaises.",
+  "capitale-celeste": {
+   "prochain": "De près, la pierre de taille du palais se répète trop (écailles) : varier les blocs, puis habiter les terrasses (bancs, étals, habitants).",
    "preuves": {
-    "forme": "simple",
-    "source": "src/world/ciel/IlesCelestes.js"
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": true,
+    "loin": true,
+    "source": "src/world/ciel/capitale/Capitale.js, scripts/modeles/ile-ciel/blender"
+   }
+  },
+  "archipel-celeste": {
+   "prochain": "Donner aux arbres et aux cités du décor, encore en couleurs unies, les matières de la capitale ; allumer plus de fenêtres la nuit.",
+   "preuves": {
+    "forme": "sculpte",
+    "matiere": true,
+    "relief": false,
+    "loin": true,
+    "source": "src/world/ciel/capitale/Archipel.js, scripts/modeles/ile-ciel/blender/exporter_iles.py"
    }
   },
   "cascades-ciel": {
-   "prochain": "Reprendre l'eau des rivières refaites (écume, transparence, soleil).",
+   "prochain": "Bassin et remous au pied des petites chutes de la ville ; arc-en-ciel dans la brume au soleil ; bruit de l'eau en approchant.",
    "preuves": {
     "forme": "detail",
-    "source": "src/world/ciel/cascade.js"
+    "matiere": true,
+    "loin": true,
+    "source": "src/world/ciel/capitale/chutes.js, scripts/modeles/ile-ciel/blender/eaux.py"
    }
   },
   "joueur": {
-   "prochain": "Validation en jeu par Hugo du visage de près (peau, lèvres, yeux) et du sifflet entre deux doigts (G)."
+   "prochain": "Validation en jeu par Hugo du visage de près (peau, lèvres, yeux), du sifflet entre deux doigts (G) et des six esquives de kung-fu polies (garde + saut + direction)."
   },
   "armes": {
    "prochain": "Refaire la hache au niveau de l'épée et du bouclier : elle n'a aucune texture."
@@ -335,6 +353,24 @@
     "loin": true,
     "source": "src/world/ponts/bois.js"
    }
+  },
+  "buissons": {
+   "prochain": "Sculpter sous Blender un vrai buisson fleuri ou à baies : aujourd'hui un feuillage calculé, avec les feuilles du chêne.",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "loin": true,
+    "source": "src/world/chenes/buissons.js"
+   }
+  },
+  "blocs-chaine": {
+   "prochain": "Mousses et éboulis au pied des plus gros blocs, pour les ancrer dans le sol.",
+   "preuves": {
+    "matiere": true,
+    "relief": true,
+    "loin": true,
+    "source": "src/world/massif/Blocs.js, captures/massif-f-gorge.png"
+   }
   }
  },
  "paysage": [
@@ -359,10 +395,10 @@
     "forme": "sculpte",
     "matiere": true,
     "relief": true,
-    "loin": false
+    "loin": true
    },
-   "source": "LIVRAISONS.md, Montagnes du fleuve ; restes du 21/12",
-   "prochain": "Pics lointains un peu mous : leur donner une silhouette nette et de la matière au loin."
+   "source": "LIVRAISONS.md, Grande Chaîne ; captures/massif-f-village.png",
+   "prochain": "Paroi trop claire et beige en gros plan au soleil : retrouver la roche grise et ses strates de près."
   },
   {
    "id": "paysage-sentiers",
@@ -376,6 +412,19 @@
    },
    "source": "LIVRAISONS.md, Montagnes du fleuve et sentiers",
    "prochain": "Validation en jeu par Hugo."
+  },
+  {
+   "id": "paysage-plages",
+   "nom": "Sable des plages",
+   "code": "src/render/shaders/sable.js",
+   "preuves": {
+    "forme": "detail",
+    "matiere": true,
+    "relief": true,
+    "loin": true
+   },
+   "source": "LIVRAISONS.md, Prairies, plages et écume",
+   "prochain": "Rochers, herbes de dune et bois flotté sculptés pour habiller la plage ; traces de pas du joueur."
   }
  ]
 }

@@ -10,6 +10,7 @@
 // (blocs chanfreinés des styles en relief à moins de LOD[0] m, détail à dessus plats jusqu'à LOD[1] m,
 // fond uni et bordure plate jusqu'à LOD[2] m, rien au-delà).
 // En dev, chaque changement est écrit par le serveur (POST /__chemins, vite.config.js).
+import { dansVille, toucheVille } from '../cite/plan.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../../render/shaders/materials.js';
 import { groundAt } from '../navigation.js';
@@ -46,8 +47,9 @@ export class Chemins {
     this.t = 0;
     const isl = game.islands;
     if (isl?.herbe) {
-      isl.herbe.masque = (x, z) => this.couvre(x, z);
-      isl.herbe.zone = (x0, z0, x1, z1) => this.zoneOccupee(x0, z0, x1, z1);
+      // ni herbe ni fleurs non plus sur les pavés du château-cité
+      isl.herbe.masque = (x, z) => dansVille(x, z) || this.couvre(x, z);
+      isl.herbe.zone = (x0, z0, x1, z1) => toucheVille(x0, z0, x1, z1) || this.zoneOccupee(x0, z0, x1, z1);
       isl.aplatDe = (e) => this.aplatPour(e);
     }
   }

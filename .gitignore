@@ -25,6 +25,9 @@ android/signature.p12
 
 # références visuelles (captures d'autres jeux) : à regarder, pas à versionner
 docs/direction/references/
+docs/taverne/reference.webp
+docs/taverne/reference-exterieur.webp
+docs/taverne/comparaison.jpg
 
 # Coque macOS (macos/LISEZMOI.md) : appli et image disque construites
 macos/sortie/

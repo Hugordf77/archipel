@@ -9,6 +9,8 @@ export const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+// cour de la taverne (world/env/taverne.js), monde : elle a son jardin, aucune fleur des prés n'y pousse
+export const courTaverne = (x, z) => x > 50 && x < 94 && z > -860 && z < -800;
 export function vnoise(x, y) {
   const i = Math.floor(x);
   const j = Math.floor(y);
@@ -18,8 +20,29 @@ export function vnoise(x, y) {
 }
 // même calcul que fleursNappe (shaders/chunks.js) ; marge : abaisse le seuil (cellules gardées par prudence)
 export function nappe(x, z, marge = 0) {
+  if (courTaverne(x, z)) return 0;
   const a = vnoise(x / 105 + 31.3, z / 105 + 31.3) * 0.72 + vnoise(x / 31 - 12.7, z / 31 - 12.7) * 0.2 + vnoise(x / 4.3 + 6.1, z / 4.3 + 6.1) * 0.08;
   return smooth(0.63 - marge, 0.67 - marge, a);
+}
+// jaune d'or vif (GLSL), commun aux boutons d'or proches (especes.js) et lointains (fleursLoin.js) : au soleil, moins de
+// lumière et plus de couleur (trop clair, l'étalonnage le tire vers le saumon) ; à l'ombre des nuages ou à contre-jour, plus
+// chaud et plus clair (le bleu du ciel le tirait vers l'olive)
+export const OR_VIF = /* glsl */ `
+vec3 orVif(vec3 c) {
+  float l = dot(c, vec3(0.3, 0.6, 0.1));
+  float soleil = smoothstep(0.25, 0.9, l);
+  c = max(mix(vec3(l), c, 1.9), vec3(0.0)) * mix(1.25, 0.63, soleil);
+  return c * mix(vec3(1.22, 1.0, 1.0), vec3(1.0), soleil);
+}
+`;
+// champs de boutons d'or (23/12/2026, demande de l'utilisateur : « de loin, plus fleuri, avec des fleurs jaunes, un truc
+// vraiment vivant ») : longues coulées dorées de 40 à 150 m au bord effrangé, jamais dans les nappes blanches. Même calcul que
+// fleursJaunes (shaders/chunks.js). De près, les boutons d'or modélisés (especes.js) ; au loin, fleursLoin.js
+export function nappeJaune(x, z, marge = 0) {
+  if (courTaverne(x, z)) return 0;
+  const a = vnoise(x / 118 - 17.9, z / 118 - 17.9) * 0.6 + vnoise(x / 29 + 8.3, z / 29 + 8.3) * 0.26 + vnoise(x / 5.3 - 2.2, z / 5.3 - 2.2) * 0.14;
+  const j = smooth(0.545 - marge, 0.635 - marge, a);
+  return j > 0 ? j * (1 - nappe(x, z, 0.04 - marge)) : 0;
 }
 // cellules d'une tuile (n × n, origine absolue ox, oz) touchées par une nappe ; null s'il n'y en a aucune
 export function cellulesFleuries(ox, oz, n) {
@@ -90,7 +113,7 @@ export function semerLoin(plan, mesh, x0, z0, eaux = []) {
   for (let j = 0; j < n - 1; j++) {
     for (let i = 0; i < n - 1; i++) {
       const k = j * n + i;
-      if (pre[k] + pre[k + 1] + pre[k + n] + pre[k + n + 1] > 0.5 && nappe(x0 - ext + (i + 0.5) * s, z0 - ext + (j + 0.5) * s, 0.07) > 0) maille[k] = 1;
+      if (pre[k] + pre[k + 1] + pre[k + n] + pre[k + n + 1] > 0.5 && (nappe(x0 - ext + (i + 0.5) * s, z0 - ext + (j + 0.5) * s, 0.07) > 0 || nappeJaune(x0 - ext + (i + 0.5) * s, z0 - ext + (j + 0.5) * s, 0.07) > 0)) maille[k] = 1;
     }
   }
   const out = [];
@@ -113,7 +136,9 @@ export function semerLoin(plan, mesh, x0, z0, eaux = []) {
         const cj = Math.floor(fj);
         const k = cj * n + ci;
         if (ci < 0 || cj < 0 || ci >= n - 1 || cj >= n - 1 || !maille[k]) continue;
-        if (nappe(x + x0, z + z0) < 0.15 + 0.7 * ((h * 91.3) % 1)) continue;
+        const seuil = 0.15 + 0.7 * ((h * 91.3) % 1);
+        const blanche = nappe(x + x0, z + z0) >= seuil;
+        if (!blanche && nappeJaune(x + x0, z + z0) < seuil) continue;
         const herbe = (pre[k] * (1 - fi + ci) + pre[k + 1] * (fi - ci)) * (1 - fj + cj) + (pre[k + n] * (1 - fi + ci) + pre[k + n + 1] * (fi - ci)) * (fj - cj);
         if (herbe < 0.5 || mouillee(k, x, z)) continue;
         // hauteur sur les triangles du maillage (diagonale b–d, comme gridIndex)
@@ -129,7 +154,7 @@ export function semerLoin(plan, mesh, x0, z0, eaux = []) {
         const cle = bz * 64 + bx;
         let l = blocs.get(cle);
         if (!l) blocs.set(cle, (l = []));
-        l.push(Math.round((x / LOIN_XZ) * 32767), Math.round((y / LOIN_Y) * 32767), Math.round((z / LOIN_XZ) * 32767), Math.round(((h * 53.9) % 1) * 32767));
+        l.push(Math.round((x / LOIN_XZ) * 32767), Math.round((y / LOIN_Y) * 32767), Math.round((z / LOIN_XZ) * 32767), Math.round((0.01 + 0.99 * ((h * 53.9) % 1)) * 32767) * (blanche ? 1 : -1)); // tirage négatif : fleur jaune
       }
     }
     for (const l of blocs.values()) out.push({ niveau, data: Int16Array.from(l) });

@@ -1,4 +1,4 @@
-// Musique du jeu : six morceaux de Scott Buckley (CC-BY 4.0, public/audio/CREDITS.md), un choix par moment du jeu.
+// Musique du jeu : dix-huit morceaux libres (auteurs et licences : public/audio/CREDITS.md), un choix par moment du jeu.
 //   - lecture en flux (balise audio) : rien n'attend le téléchargement, et 30 minutes de musique ne remplissent pas la mémoire ;
 //   - fondu enchaîné d'un moment à l'autre ; un morceau quitté reprend où il en était ;
 //   - en fin de morceau, le suivant (ou le même) entre pendant que celui-ci s'éteint.
@@ -12,13 +12,34 @@ export const PISTES = {
   'beautiful-oblivion': { titre: 'Beautiful Oblivion', gain: 1.05 },
   'bring-me-the-sky': { titre: 'Bring Me The Sky', gain: 1 },
   pathfinder: { titre: 'Pathfinder', gain: 1 },
+  'a-kind-of-hope': { titre: 'A Kind Of Hope', gain: 1.12 },
+  undertow: { titre: 'Undertow', gain: 1.06 },
+  'the-great-sea': { titre: 'The Great Sea', gain: 1.02 },
+  'this-too-shall-pass': { titre: 'This Too Shall Pass', gain: 1.06 },
+  'a-dragons-lullaby': { titre: "A Dragon's Lullaby", gain: 1.06 },
+  snowfall: { titre: 'Snowfall', gain: 1.05 },
+  'memories-of-stone': { titre: 'Memories Of Stone', gain: 1.07 },
+  'within-our-nature': { titre: 'Within Our Nature', gain: 1.04 },
+  echoes: { titre: 'Echoes', gain: 1.16 },
+  'mort-d-ase': { titre: 'La mort d’Åse', auteur: 'Edvard Grieg', gain: 1.35 },
+  'at-rest': { titre: 'At Rest', auteur: 'Kevin MacLeod', gain: 1.35 },
+  'past-tense': { titre: 'Past Tense', auteur: 'Savfk', gain: 1.36 },
 };
 
 // pistes jouées à tour de rôle ; patience : s avant de changer pour ce moment ; fondu : s
+// une : une seule piste, jusqu'au bout, puis le moment est passé ; la fois d'après, la piste suivante
 export const MOMENTS = {
+  titre: { pistes: ['a-kind-of-hope'], patience: 0, fondu: 2 },
   jour: { pistes: ['amberlight', 'reawakening'], patience: 4, fondu: 5 },
-  nuit: { pistes: ['adrift-among-infinite-stars'], patience: 4, fondu: 6 },
+  solitude: { pistes: ['within-our-nature', 'past-tense'], patience: 8, fondu: 7 }, // de jour, loin de la ville
+  nuit: { pistes: ['undertow', 'adrift-among-infinite-stars'], patience: 4, fondu: 6 },
+  chateau: { pistes: ['this-too-shall-pass'], patience: 2, fondu: 6 },
+  chateauNuit: { pistes: ['a-dragons-lullaby'], patience: 2, fondu: 6 },
+  foret: { pistes: ['snowfall'], patience: 3, fondu: 6 }, // sous les sapins
+  ruines: { pistes: ['memories-of-stone'], patience: 4, fondu: 6 },
   mer: { pistes: ['beautiful-oblivion'], patience: 3, fondu: 5 },
+  merSoir: { pistes: ['the-great-sea'], patience: 3, fondu: 6 }, // du crépuscule à l'aube
+  apres: { pistes: ['echoes', 'mort-d-ase', 'at-rest'], patience: 0, fondu: 6, une: true }, // le golem laissé derrière soi
   vol: { pistes: ['bring-me-the-sky'], patience: 1, fondu: 3 },
   golem: { pistes: ['pathfinder'], patience: 0, fondu: 1.5 },
 };
@@ -35,11 +56,32 @@ export function affronte(deja, { distance = Infinity, arme = false } = {}) {
   return distance < AFFRONTE.entre || (arme && distance < AFFRONTE.sort);
 }
 
-export function choisirMoment({ golem = false, vol = false, mer = false, night = 0 } = {}, actuel = null) {
+// lieux et heures : seuils d'entrée et de sortie, écartés pour ne pas hésiter sur une frontière
+export const LIEUX = {
+  chateau: { entre: 330, sort: 430 }, // m, du centre du château-cité (ses remparts vont à 185 m)
+  solitude: { entre: 450, sort: 350 }, // m, de la ville
+  foret: { entre: 0.45, sort: 0.15 }, // part de sapins autour de l'oreille
+  soir: { entre: 17.8, sort: 6.8 }, // heure du ciel : soleil couché à 19,5, levé à 6,5
+};
+const RUINES = ['ruines-gelees', 'royaume-des-ruines'];
+
+const estSoir = (heure) => heure >= LIEUX.soir.entre || heure < LIEUX.soir.sort;
+
+// chateau, ville : distances (m) ; bois : 0 à 1 ; zone : identifiant de la zone nommée ; heure : heure du ciel ;
+// apres : le golem vient d'être laissé derrière soi (tenu par MusiqueJeu)
+export function choisirMoment({ golem = false, vol = false, mer = false, night = 0, heure = 12, chateau = Infinity, ville = 0, bois = 0, zone = null, apres = false } = {}, actuel = null) {
   if (golem) return 'golem';
   if (vol) return 'vol';
-  if (mer) return 'mer';
-  return night > (actuel === 'nuit' ? NUIT.leve : NUIT.tombe) ? 'nuit' : 'jour';
+  if (mer) return estSoir(heure) ? 'merSoir' : 'mer';
+  const deNuit = actuel === 'nuit' || actuel === 'chateauNuit';
+  const nuit = night > (deNuit ? NUIT.leve : NUIT.tombe);
+  const auChateau = actuel === 'chateau' || actuel === 'chateauNuit';
+  if (chateau < (auChateau ? LIEUX.chateau.sort : LIEUX.chateau.entre)) return nuit ? 'chateauNuit' : 'chateau';
+  if (apres) return 'apres';
+  if (bois > (actuel === 'foret' ? LIEUX.foret.sort : LIEUX.foret.entre)) return 'foret';
+  if (RUINES.includes(zone)) return 'ruines';
+  if (nuit) return 'nuit';
+  return ville > (actuel === 'solitude' ? LIEUX.solitude.sort : LIEUX.solitude.entre) ? 'solitude' : 'jour';
 }
 
 const baliseAudio = (src) => {
@@ -65,6 +107,9 @@ export class MusiqueJeu {
     this.places = {}; // piste → s où la reprendre
     this.absentes = new Set(); // fichiers illisibles
     this.bloquee = false; // le navigateur attend un geste
+    this.combat = false; // le golem a armé un coup depuis qu'on l'affronte
+    this.apres = false; // affrontement quitté : son morceau reste à entendre
+    this.siTitreMuet = null; // appelé si le morceau du titre est illisible
   }
 
   // aucun morceau lisible : le moteur passe à sa boîte à musique de secours
@@ -74,7 +119,14 @@ export class MusiqueJeu {
 
   // à chaque image ; info : voir choisirMoment ; entree : s de fondu du tout premier morceau
   update(dt, info, entree = 2) {
-    const m = choisirMoment(info, this.moment);
+    if (info.golem) {
+      this.combat ||= !!info.arme;
+      this.apres = false;
+    } else if (this.combat) {
+      this.combat = false;
+      this.apres = true;
+    }
+    const m = choisirMoment({ ...info, apres: this.apres }, this.moment);
     if (!this.moment) {
       this.aller(m, entree);
       return;
@@ -91,9 +143,39 @@ export class MusiqueJeu {
   }
 
   aller(moment, fondu = MOMENTS[moment].fondu) {
+    if (MOMENTS[this.moment]?.une) this.passer(this.moment);
+    // un autre temps fort a pris la place de ce morceau : il ne reviendra pas après coup
+    if (moment !== 'apres') this.apres = false;
     this.moment = moment;
     this.envie = null;
     this.jouer(this.piste(), fondu);
+  }
+
+  // la prochaine fois, ce moment jouera sa piste suivante
+  passer(moment) {
+    this.rang[moment] = (this.rang[moment] || 0) + 1;
+  }
+
+  // écran-titre : son morceau joue seul (sans update), puis se tait ; muet : que faire s'il est illisible
+  jouerTitre(muet) {
+    this.siTitreMuet = muet;
+    this.aller('titre');
+  }
+
+  // s'éteint en `fondu` s ; le prochain update choisit le moment comme au tout début
+  taire(fondu = 2.5) {
+    this.lacher(this.suivante);
+    this.suivante = null;
+    const v = this.voix;
+    this.voix = null;
+    this.moment = null;
+    this.envie = null;
+    this.siTitreMuet = null;
+    if (!v) return;
+    delete this.places[v.id];
+    v.finit = true;
+    this.mener(v, 0, fondu);
+    setTimeout(() => this.lacher(v), fondu * 1500);
   }
 
   // piste du moment, sans les fichiers illisibles ; à défaut, n'importe quelle autre
@@ -115,7 +197,7 @@ export class MusiqueJeu {
     const source = ctx.createMediaElementSource(el);
     source.connect(gain);
     gain.connect(this.sortie);
-    const v = { id, el, gain, source, fondu, finit: false };
+    const v = { id, el, gain, source, fondu, finit: false, une: !!MOMENTS[this.moment]?.une };
     if (this.places[id]) el.currentTime = this.places[id];
     el.ontimeupdate = () => {
       if (Number.isFinite(el.duration) && el.duration - el.currentTime < CROISE) this.enchainer(v);
@@ -146,7 +228,7 @@ export class MusiqueJeu {
     this.voix = v;
     this.mener(v, PISTES[v.id].gain, v.fondu);
     if (!ancienne) return;
-    if (ancienne.finit) delete this.places[ancienne.id];
+    if (ancienne.finit || ancienne.une) delete this.places[ancienne.id];
     else this.places[ancienne.id] = ancienne.el.currentTime;
     this.mener(ancienne, 0, v.fondu);
     setTimeout(() => this.lacher(ancienne), v.fondu * 1500);
@@ -165,7 +247,12 @@ export class MusiqueJeu {
     delete this.places[v.id];
     // un autre moment est déjà en train d'entrer : il suffit
     if (this.suivante) return;
-    if (MOMENTS[this.moment].pistes.includes(v.id)) this.rang[this.moment] = (this.rang[this.moment] || 0) + 1;
+    // morceau unique entendu jusqu'au bout : le lieu et l'heure reprennent la main au prochain update
+    if (MOMENTS[this.moment].une && this.apres) {
+      this.apres = false;
+      return;
+    }
+    if (MOMENTS[this.moment].pistes.includes(v.id)) this.passer(this.moment);
     this.jouer(this.piste(), CROISE);
   }
 
@@ -177,6 +264,12 @@ export class MusiqueJeu {
     const etaitAttendue = v === this.suivante || !this.voix;
     if (v === this.suivante) this.suivante = null;
     this.lacher(v);
+    if (this.moment === 'titre') {
+      const muet = this.siTitreMuet;
+      this.taire(0.1);
+      muet?.();
+      return;
+    }
     if (etaitAttendue) this.jouer(this.piste(), v.fondu);
   }
 

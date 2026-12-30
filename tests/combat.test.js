@@ -1,12 +1,15 @@
 // Épée, garde et esquives : durées, distances, enchaînement, appuis gardés, murs, rebords, invincibilité, même
 // résultat à 30, 60 et 120 images par seconde (moteur pur, puis vrai Player et vrai Character) ; lame hors du corps,
 // pieds sans glisse, arc de la lame et cibles touchées.
+import { CHOC_EPEE, chocEpee } from '../src/entities/combat/choc.js';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createMotor, stepMotor, freezeMotor, setProfile } from '../src/entities/locomotion/motor.js';
 import { BASE_TUNING as T } from '../src/entities/locomotion/tuning.js';
+import { COTE, DOS, SAUTS, inertieA, tourA } from '../src/entities/locomotion/figures.js';
 import { arcLame, ciblesTouchees } from '../src/entities/locomotion/arcLame.js';
 import { LAME } from '../src/entities/character/epeeEnMain.js';
+import { B } from '../src/models/personnage/index.js';
 import { banc, jourLame, avantPied, X0, Z0, SOL } from './helpers/combat.js';
 
 const FPS = [30, 60, 120];
@@ -39,7 +42,7 @@ const temps = (r, s) => r.etats.filter((e) => e.s === s).length * (r.etats[1].t 
 
 describe('coups au sol', () => {
   it('chaque coup a ses durées et son pas, atteints à 30, 60 et 120 images par seconde', () => {
-    expect(T.coups.map((c) => [c.elan, c.frappe, c.retour, c.pas]).slice(0, 2)).toEqual([[0.12, 0.1, 0.25, 0.5], [0.1, 0.12, 0.28, 0.5]]);
+    expect(T.coups.map((c) => [c.elan, c.frappe, c.retour, c.pas]).slice(0, 2)).toEqual([[0.09, 0.085, 0.22, 0.5], [0.08, 0.095, 0.24, 0.5]]);
     for (const fps of FPS) {
       const r = moteur(1, { fps, appuis: [[0, ATT]] });
       expect(r.types).toEqual(['slash1', 'swing1']);
@@ -48,8 +51,8 @@ describe('coups au sol', () => {
       expect(r.m.state).toBe('IDLE');
     }
     const r = moteur(1, { fps: 120, appuis: [[0, ATT]] });
-    expect(temps(r, 'SLASH')).toBeCloseTo(0.47, 1);
-    expect(r.journal[1].t).toBeCloseTo(0.12, 1);
+    expect(temps(r, 'SLASH')).toBeCloseTo(0.395, 1);
+    expect(r.journal[1].t).toBeCloseTo(0.09, 1);
   });
 
   it('appuis répétés : diagonal, latéral, diagonal inverse, latéral ample, puis on recommence', () => {
@@ -133,6 +136,81 @@ describe('saut vertical', () => {
 });
 
 describe('garde et esquives', () => {
+  it('six figures, jamais deux fois la même : trois de côté, trois en arrière, aux mêmes temps d’invincibilité', () => {
+    const suite = (dir, etat) => {
+      const vues = [];
+      const m = createMotor();
+      let avant = '';
+      for (let i = 0; i < 60 * 8; i++) {
+        stepMotor(m, { ...REPOS, guard: true, ...(i % 90 === 30 ? { jump: true, mag: 1, ...dir } : {}) }, plat, 1 / 60);
+        if (m.state === etat && avant !== etat) vues.push(m.figure);
+        avant = m.state;
+      }
+      return vues;
+    };
+    expect(suite({ dirX: 1 }, 'DODGE')).toEqual([0, 1, 2, 0, 1]);
+    expect(suite({ dirZ: -1 }, 'FLIP')).toEqual([0, 1, 2, 0, 1]);
+  });
+
+  it('de côté, un gros coup appelle un salto : large, par-dessus ; tombant, le grand arc ; et le tour des autres figures ne bouge pas', () => {
+    const jouer = (menace, dir = { dirX: 1 }) => {
+      const m = createMotor();
+      let etat = '';
+      let haut = 0;
+      let inv = 0;
+      let figure = -1;
+      for (let i = 0; i < 80; i++) {
+        stepMotor(m, { ...REPOS, guard: true, menace, ...(i === 20 ? { jump: true, mag: 1, ...dir } : {}) }, plat, 1 / 60);
+        if (m.state === 'DODGE' || m.state === 'FLIP') {
+          etat = m.state;
+          figure = m.figure;
+          haut = Math.max(haut, m.hop);
+          inv += m.invincible ? 1 / 60 : 0;
+        }
+      }
+      return { m, etat, haut, inv, figure };
+    };
+    for (const n of [1, 2]) {
+      const r = jouer(n);
+      expect([r.etat, r.figure, r.m.figCote]).toEqual(['DODGE', COTE.length + n - 1, COTE.length - 1]);
+      expect(r.haut).toBeGreaterThan(0.4);
+      const S = T.esquiveSalto;
+      expect(r.inv).toBeLessThan(0.48);
+      expect(S.inv[1]).toBeLessThan(S.vol[1]); // protégé en l'air, pas à la réception
+      expect((8 * r.haut) / (S.vol[1] - S.vol[0]) ** 2, 'pesanteur').toBeLessThan(18);
+      expect(jouer(n, { dirZ: -1 }).etat).toBe('FLIP');
+    }
+    expect(jouer(0).figure).toBe(0);
+  });
+
+  it('l’inertie : groupé il tourne plus vite qu’ouvert, et chaque figure finit son tour exactement', () => {
+    for (const F of [...COTE, ...DOS, ...SAUTS]) {
+      expect(tourA(F, 0)).toBe(0);
+      expect(tourA(F, 1)).toBeCloseTo(1, 9);
+      // élan constant : vitesse × inertie ne change pas du vol
+      const L = [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => ((tourA(F, u + 0.02) - tourA(F, u - 0.02)) / 0.04) * inertieA(F, u));
+      expect(Math.max(...L) / Math.min(...L), F.nom).toBeLessThan(1.06);
+    }
+    const vite = (F, u) => (tourA(F, u + 0.02) - tourA(F, u - 0.02)) / 0.04;
+    expect(vite(DOS[0], 0.5) / vite(DOS[0], 0.05)).toBeGreaterThan(2);
+  });
+
+  it('l’élan : lancée en marchant ou enchaînée elle porte plus loin, et direction tenue elle ne s’arrête pas net', () => {
+    for (const fps of FPS) {
+      const saut = (t) => [t, { jump: true, dirX: 1, mag: 1 }];
+      const arret = moteur(1.2, { fps, tenu: { guard: true }, appuis: [saut(0.2)] }).m.x;
+      const d = moteur(0.2 + 0.56 + 0.1, { fps, tenu: { guard: true }, appuis: [saut(0.2), saut(0.8)] });
+      const deux = moteur(1.7, { fps, tenu: { guard: true }, appuis: [saut(0.2), saut(0.8)] }).m.x;
+      expect(d.types.filter((e) => e === 'dodge')).toHaveLength(2);
+      expect(deux - arret).toBeGreaterThan(arret * 1.1);
+      expect(deux - arret).toBeLessThan(arret * 1.5);
+      const tenue = moteur(1.3, { fps, tenu: { guard: true, dirX: 1, mag: 1 }, appuis: [[0.2, { jump: true }]] });
+      const v = tenue.etats.map((e, i, l) => (i ? (e.x - l[i - 1].x) * fps : 0));
+      const apres = v.filter((_, i) => tenue.etats[i].t > 0.62 && tenue.etats[i].t < 1.1);
+      expect(Math.min(...apres), `${fps} im/s`).toBeGreaterThan(T.gardeVitesse * 0.8);
+    }
+  });
+
   it('la garde tient le cap : on se déplace de côté et en arrière sans tourner', () => {
     for (const [dirX, dirZ] of [[1, 0], [-1, 0], [0, -1]]) {
       const r = moteur(1, { tenu: { guard: true, dirX, dirZ, mag: 1 } });
@@ -144,24 +222,48 @@ describe('garde et esquives', () => {
   });
 
   // l'appui et la direction arrivent ensemble, à l'arrêt : le trajet mesuré est celui du geste
-  it('esquive de côté : 2,2 m en 0,40 s, cap gardé ; salto : 2,5 m en 0,65 s, 1,2 m de haut', () => {
+  it('esquive de côté : 2,4 m en 0,56 s, d’un bond rasant de 0,2 m, cap gardé ; salto : 2,5 m en 0,8 s, 0,65 m de haut', () => {
     for (const fps of FPS) {
       for (const c of [1, -1]) {
         const r = moteur(1.5, { fps, tenu: { guard: true }, appuis: [[0.2, { jump: true, dirX: c, mag: 1 }]] });
         expect(r.types).toEqual(['dodge', 'dodgeLand']);
-        expect(r.m.x * c).toBeCloseTo(2.2, 2);
+        expect(r.m.x * c).toBeCloseTo(2.4, 2);
         expect(r.m.heading).toBeCloseTo(0, 6);
-        expect(Math.abs(temps(r, 'DODGE') - 0.4)).toBeLessThan(1.01 / fps);
-        expect(r.haut).toBeLessThan(0.25);
+        expect(Math.abs(temps(r, 'DODGE') - 0.56)).toBeLessThan(1.01 / fps);
+        expect(r.haut).toBeGreaterThan(0.17);
+        expect(r.haut).toBeLessThan(0.21);
       }
       const s = moteur(1.5, { fps, tenu: { guard: true }, appuis: [[0.2, { jump: true, dirZ: -1, mag: 1 }]] });
       expect(s.types).toEqual(['flip', 'dodgeLand']);
       expect(s.m.z).toBeCloseTo(-2.5, 2);
       expect(s.m.heading).toBeCloseTo(0, 6);
-      expect(Math.abs(temps(s, 'FLIP') - 0.65)).toBeLessThan(1.01 / fps);
-      expect(s.haut).toBeGreaterThan(1.12);
-      expect(s.haut).toBeLessThan(1.21);
+      expect(Math.abs(temps(s, 'FLIP') - 0.8)).toBeLessThan(1.01 / fps);
+      expect(s.haut).toBeGreaterThan(0.6);
+      expect(s.haut).toBeLessThan(0.67);
     }
+  });
+
+  it('ennemi verrouillé : en garde il lui fait face, l’esquive tourne autour de lui, les coups partent vers lui', () => {
+    for (const fps of FPS) {
+      const m = createMotor();
+      const E = { x: 2, z: 2 };
+      const joue = (I, s) => {
+        for (let i = 0; i < s * fps; i++) stepMotor(m, { ...REPOS, ...I, jump: !!I.jump && !i, attack: !!I.attack && !i, vise: Math.atan2(E.x - m.x, E.z - m.z), viseCoup: true }, plat, 1 / fps);
+        return Math.abs(Math.atan2(Math.sin(Math.atan2(E.x - m.x, E.z - m.z) - m.heading), Math.cos(Math.atan2(E.x - m.x, E.z - m.z) - m.heading)));
+      };
+      expect(joue({ guard: true }, 0.5), 'garde').toBeLessThan(0.03);
+      const d = Math.hypot(E.x - m.x, E.z - m.z);
+      // le stick à droite de l'image, la caméra derrière lui
+      expect(joue({ guard: true, jump: true, mag: 1, dirX: Math.cos(m.heading), dirZ: -Math.sin(m.heading) }, 0.56), 'esquive').toBeLessThan(0.35);
+      expect(m.figure).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(Math.hypot(E.x - m.x, E.z - m.z) - d)).toBeLessThan(0.9);
+      expect(joue({ guard: true }, 0.5)).toBeLessThan(0.03);
+      E.x = -3;
+      expect(joue({ attack: true }, 0.2), 'coup').toBeLessThan(0.75);
+    }
+    // sans ennemi, rien ne change
+    const libre = moteur(0.5, { tenu: { guard: true } });
+    expect(libre.m.heading).toBe(0);
   });
 
   it('hors garde, saut et roulade ne changent pas', () => {
@@ -183,8 +285,8 @@ describe('garde et esquives', () => {
     const env = { ...plat, ground: (x) => (x > 1 ? -6 : 0) };
     const r = moteur(2.5, { fps: 120, env, tenu: { guard: true }, appuis: [[0.2, { jump: true, dirX: 1, mag: 1 }]] });
     expect(r.m.y).toBeCloseTo(-6, 3);
-    // (6 m plus bas, la chute fait 16 cm par pas)
-    for (let i = 1; i < r.etats.length; i++) expect(Math.abs(r.etats[i].y + r.etats[i].hop - r.etats[i - 1].y - r.etats[i - 1].hop)).toBeLessThan(0.17);
+    // (6 m plus bas, la chute fait 17 cm par pas)
+    for (let i = 1; i < r.etats.length; i++) expect(Math.abs(r.etats[i].y + r.etats[i].hop - r.etats[i - 1].y - r.etats[i - 1].hop)).toBeLessThan(0.18);
   });
 });
 
@@ -309,6 +411,46 @@ describe('vrai joueur : murs, pentes, refus', () => {
     expect([...vus]).toEqual(['DODGE']);
     expect(b.p.invincible).toBe(false);
   });
+});
+
+describe('acrobaties : les six figures sur le vrai personnage', () => {
+  for (const [cle, dirs, liste] of [['figCote', [1, -1], COTE], ['figDos', [0], DOS], ['menace', [1, -1], SAUTS]]) {
+    liste.forEach((F, n) => {
+      it(`${F.nom} : ni la lame ni le corps ne se traversent, rien ne racle, il finit dans sa posture`, async () => {
+        for (const d of dirs) {
+          const b = await banc();
+          if (cle !== 'menace') b.p.motor[cle] = n - 1;
+          const v = new THREE.Vector3();
+          let tete = 9;
+          let corps = 9;
+          let bas = 9;
+          let pieds = 9;
+          let posture = null;
+          b.jouer(1.7, {
+            tenu: { garde: 1 },
+            appuis: [[0.3, { saut: 1, dir: d ? [d, 0] : [0, -1], menace: cle === 'menace' ? n + 1 : 0 }]],
+            chaque: () => {
+              const L = b.p.loco;
+              const j = jourLame(b.c);
+              tete = Math.min(tete, j.tete);
+              corps = Math.min(corps, j.tronc, j.jambes, j.bras);
+              bas = Math.min(bas, b.c.bones[B.HEAD].localToWorld(v.set(0, 0.2, 0)).y - SOL - 0.17);
+              for (const k of [1, -1]) pieds = Math.min(pieds, avantPied(b.c, k).y - SOL);
+              if (L.state === 'GUARD' && L.recu > 0.3 && L.recu < 0.4 && posture === null) posture = [1, -1].map((k) => avantPied(b.c, k).y - SOL);
+            },
+          });
+          expect(b.p.motor.figure).toBe(cle === 'menace' ? COTE.length + n : n);
+          expect(tete, 'lame et tête').toBeGreaterThan(0.02);
+          expect(corps, 'lame et corps').toBeGreaterThan(0.05);
+          expect(bas, 'tête et sol').toBeGreaterThan(0.02);
+          expect(pieds, 'pieds et sol').toBeGreaterThan(-0.09);
+          // le coq d'or tient une jambe en l'air, les autres postures ont les deux pieds au sol
+          expect(Math.max(...posture) > 0.15).toBe(!!F.leve);
+          expect(Math.min(...posture)).toBeLessThan(0.01);
+        }
+      });
+    });
+  }
 });
 
 describe('vrai personnage : épée, corps, pieds', () => {
@@ -440,6 +582,12 @@ describe('arc de la lame et cibles', () => {
       b.jouer(1, { appuis: [[0, { att: 1 }]], chaque: () => { combat.update(b.dt); if (b.p.loco.state === 'SLASH') t = b.t; } });
       return t;
     };
-    expect((await fin(true)) - (await fin(false))).toBeCloseTo(T.gelImpact, 2);
+    expect((await fin(true)) - (await fin(false))).toBeCloseTo(CHOC_EPEE[0].gel, 2);
+  });
+
+  it('quatre coups, quatre forces : chacun pèse plus que le précédent, le dernier les écrase', () => {
+    for (const cle of ['gel', 'secousse', 'pousse']) for (let i = 1; i < 5; i++) expect(CHOC_EPEE[i][cle], cle).toBeGreaterThan(CHOC_EPEE[i - 1][cle]);
+    expect(CHOC_EPEE[3].secousse).toBeGreaterThan(CHOC_EPEE[2].secousse * 1.8);
+    expect(chocEpee(4, 'tient').gel).toBeLessThan(CHOC_EPEE[0].gel); // la lame qui glisse ne pèse pas
   });
 });

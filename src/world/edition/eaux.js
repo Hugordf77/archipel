@@ -233,6 +233,8 @@ export function solEaux(eaux, x, z, h, { pres = false, digue = 0, marge = 0, par
     const p = prets.get(q) || preparer(q);
     const { b } = p;
     if (x <= b[0] || x >= b[2] || z <= b[1] || z >= b[3] || !mesurer(q, p, x, z, pres)) continue;
+    // eau perchée dans la roche (lac suspendu, grande chute) : la paroi tient l'eau ; ni digue ni vallon au-delà de la rive
+    if (q.roche && S.e > 0) S.w *= 1 - doux(5, 16, S.e);
     if (S.e < 0) lit = Math.min(lit, S.lit);
     else if (S.e < marge) lit = Math.min(lit, S.lvl - 0.4);
     else {
@@ -242,7 +244,7 @@ export function solEaux(eaux, x, z, h, { pres = false, digue = 0, marge = 0, par
       // cours naturel : pas de digue en mer, son embouchure reste un chenal
       // et là où ce plan est sous la mer (fond de l'île voisine), rien à retenir : la terre est dans un autre plan
       const t2 = q.l0 ? doux(-3, -0.5, h) : doux(-9, -4, h);
-      if (digue !== Infinity && t2 > 0 && !(q.l0 && S.lvl < 0.1)) {
+      if (digue !== Infinity && t2 > 0 && !(q.l0 && S.lvl < 0.1) && !(q.roche && S.e > BERGE + 2)) {
         const d = S.lvl + berge(S.e, S.f) - 3 * (1 - doux(0.05, 0.5, S.lvl)) - digue;
         bas = Math.max(bas, t2 < 1 ? h + (d - h) * t2 : d);
       }

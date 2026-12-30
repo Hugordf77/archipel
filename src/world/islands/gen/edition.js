@@ -51,8 +51,9 @@ export function masqueEdition(n, s, ext, water, stamps) {
   const M = new Uint8Array(N);
   for (let k = 0; k < N; k++) M[k] = de[k] <= EAU_PLEIN ? 0 : de[k] === EAU_PLEIN + 1 ? 128 : 255;
   for (const st of stamps || []) {
-    const reach = st.r + st.fall + LIEU_MARGE;
-    const loin = reach + LIEU_FONDU;
+    // socle : plate-forme portée par le relief dessiné autour d'elle (pois.js, pose à altitude fixe)
+    const reach = st.socle ? st.r : st.r + st.fall + LIEU_MARGE;
+    const loin = st.socle ? reach + 0.01 : reach + LIEU_FONDU;
     const i0 = Math.max(0, Math.floor((st.x - loin + ext) / s));
     const i1 = Math.min(n - 1, Math.ceil((st.x + loin + ext) / s));
     const j0 = Math.max(0, Math.floor((st.z - loin + ext) / s));
@@ -69,6 +70,17 @@ export function masqueEdition(n, s, ext, water, stamps) {
     }
   }
   return M;
+}
+
+// plates-formes à altitude fixe : elles entrent dans le relief d'origine, la couche ne les touche pas (masque nul)
+export function poserSocles(H, socles, n, s, ext) {
+  for (const st of socles) {
+    for (let j = Math.max(0, Math.floor((st.z - st.r + ext) / s)); j <= Math.min(n - 1, Math.ceil((st.z + st.r + ext) / s)); j++) {
+      for (let i = Math.max(0, Math.floor((st.x - st.r + ext) / s)); i <= Math.min(n - 1, Math.ceil((st.x + st.r + ext) / s)); i++) {
+        if (Math.hypot(-ext + i * s - st.x, -ext + j * s - st.z) <= st.r) H[j * n + i] = st.y;
+      }
+    }
+  }
 }
 
 // relief d'une case avec la couche : relief d'origine + décalage pondéré par le masque (une seule formule, plan

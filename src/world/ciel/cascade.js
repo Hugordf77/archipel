@@ -47,7 +47,7 @@ void main() {
   vec3 eau = vec3(0.68, 0.87, 0.93);
   vec3 blanc = vec3(0.97, 0.99, 1.0);
   vec3 col = mix(eau, blanc, clamp(vT * 1.3 + 0.15 + (f2 - 0.5) * 0.5, 0.0, 1.0));
-  col *= mix(1.0, 0.55, uNight);
+  col *= mix(vec3(1.0), vec3(0.13, 0.2, 0.34), uNight); // la nuit, bleutée : elle ne luit pas
   outColor = vec4(sortieStyle(col), clamp(a, 0.0, 0.95));
   outNormal = vec4(0.0);
 }
@@ -91,7 +91,7 @@ void main() {
   vec2 q = vUv - 0.5;
   float n = vnoise(vUv * 3.0 + vSeed * 17.0);
   float a = smoothstep(1.0, 0.15, length(q) * 2.0 + (n - 0.5) * 0.5) * vA * uOpac;
-  outColor = vec4(sortieStyle(vec3(0.96, 0.98, 1.0) * mix(1.0, 0.6, uNight)), a);
+  outColor = vec4(sortieStyle(vec3(0.96, 0.98, 1.0) * mix(vec3(1.0), vec3(0.16, 0.24, 0.4), uNight)), a);
   outNormal = vec4(0.0);
 }
 `;

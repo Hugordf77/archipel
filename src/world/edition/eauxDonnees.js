@@ -11,6 +11,7 @@
 //   plein   même largeur dès l'amont (il sort d'un lac) ; sinon il naît étroit et s'élargit
 //   l0      largeur (m) à la source : cours naturel (scripts/monde/rivieres.mjs), aux rives inégales, qui s'élargit avec ce
 //           qu'il reçoit et s'évase à l'embouchure ; absent : largeur régulière
+//   roche   lac ou cours perché dans la roche : ni digue en pente ni vallon autour, la falaise reste franche
 //   gues    [[x, z]] : là où un sentier traverse, l'eau n'arrive qu'aux genoux (cours naturel seulement)
 //   pts     de l'amont à l'aval, y : niveau de l'eau, jamais montant ; sous 0 à l'embouchure (la mer le recouvre)
 // Un objet n'est jamais modifié : on le remplace (eaux.js garde ses calculs par objet).
@@ -54,7 +55,7 @@ export function creerEau(e) {
     return nombres({
       id: String(e.id), t: 'lac', x: arrondi(e.x, 10), z: arrondi(e.z, 10), y: arrondi(Math.max(NIVEAU_MIN, e.y ?? 0), 100), r,
       a: arrondi(borner(e.a ?? 1, [1, Math.min(ALLONGE_LAC[1], Math.max(1, LONG_LAC_MAX / r))]), 100),
-      rot: arrondi((((e.rot || 0) % tour) + tour) % tour, 1000), p: arrondi(borner(e.p ?? 6, PROFONDEUR), 100), graine: (e.graine ?? 1) >>> 0,
+      rot: arrondi((((e.rot || 0) % tour) + tour) % tour, 1000), p: arrondi(borner(e.p ?? 6, PROFONDEUR), 100), graine: (e.graine ?? 1) >>> 0, ...(e.roche ? { roche: true } : {}),
     }, ['x', 'z', 'y', 'r', 'a', 'rot', 'p']);
   }
   if (e.t !== 'cours') throw new Error(`eau inconnue : ${e.t}`);
@@ -66,7 +67,7 @@ export function creerEau(e) {
     bas = Math.min(bas, arrondi(q[2], 100));
     return [arrondi(q[0], 10), arrondi(q[1], 10), bas];
   });
-  return nombres({ id: String(e.id), t: 'cours', l, p: arrondi(borner(e.p ?? profondeurDe(l), PROFONDEUR), 100), plein: !!e.plein, ...(e.l0 ? { l0: arrondi(borner(e.l0, [1, l]), 10), ...(e.gues?.length ? { gues: e.gues.map(([x, z]) => [arrondi(x, 1), arrondi(z, 1)]) } : {}) } : {}), pts }, ['l', 'p']);
+  return nombres({ id: String(e.id), t: 'cours', l, p: arrondi(borner(e.p ?? profondeurDe(l), PROFONDEUR), 100), plein: !!e.plein, ...(e.roche ? { roche: true } : {}), ...(e.l0 ? { l0: arrondi(borner(e.l0, [1, l]), 10), ...(e.gues?.length ? { gues: e.gues.map(([x, z]) => [arrondi(x, 1), arrondi(z, 1)]) } : {}) } : {}), pts }, ['l', 'p']);
 }
 
 // boîte absolue du sol qu'une eau peut changer (berges et talus compris)

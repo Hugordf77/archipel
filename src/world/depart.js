@@ -28,6 +28,9 @@ export const RONDE_GOLEM = {
   haltes: [{ part: 0, duree: 9 }, { part: 0.5, duree: 12 }],
 };
 
+// guerrier buffle (entities/buffle/Buffle.js), premier ennemi : son camp, dans la plaine ; rayon de sa garde (m)
+export const BUFFLE_CAMP = { x: 70, z: -650, rot: 2.6, rayon: 9 };
+
 // port du joueur, sur la plage sud de la Grande Île : ponton (STR-002, le long de z), mouillage du bateau.
 // Les zones des bateaux (BOATS.zone) et le rappel de tempête se mesurent d'ici
 export const PORT = {

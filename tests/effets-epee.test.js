@@ -115,7 +115,7 @@ describe('point de contact', () => {
       expect(combat.effets.particules.haut).toBeGreaterThan(10);
       lieux.push(c);
     }
-    for (const c of lieux) expect(Math.hypot(c.x - lieux[2].x, c.y - lieux[2].y)).toBeLessThan(0.25);
+    for (const c of lieux) expect(Math.hypot(c.x - lieux[2].x, c.y - lieux[2].y)).toBeLessThan(0.3); // la lame fait 0,37 m par image à 60 images/s
   });
 
   it('dans le vide : aucun contact, seulement l’air ; loin du mur non plus', async () => {

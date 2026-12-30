@@ -1,7 +1,9 @@
 // Épée en main et appuis : après la pose des os (applyJoints), amène les mains, la lame et les pieds là où les
 // poses clés de combatPose.js les veulent, tire et range l'épée, et lisse chaque changement de geste (l'écart
 // avec l'image précédente s'efface par un ressort critique, sans jamais figer la cible).
+import { piedCourse, tenueCourse } from '../locomotion/exploits.js';
 import * as THREE from 'three';
+import { Coude } from '../combat/membre.js';
 import { B } from '../../models/personnage/index.js';
 import { LOCO_FAMILY, GRIMPE_FAMILIES, FAMILY_HALFLIFE, COMBAT_FAMILIES } from '../locomotion/pose.js';
 import { creerAppuis, pasAppuis, direction } from '../locomotion/combatPose.js';
@@ -60,6 +62,8 @@ export class EpeeEnMain {
     this.prec = BRAS.map(quat);
     this.ecart = BRAS.map(quat);
     this.precOk = false;
+    this.coudes = { [1]: new Coude(), [-1]: new Coude() };
+    this.dt = 0;
     // épée dans le repère du corps : dernière image, écart à effacer
     this.p = v3();
     this.q = quat();
@@ -136,6 +140,8 @@ export class EpeeEnMain {
     }
     const fam = LOCO_FAMILY[L.state] || 'sol';
     const combat = COMBAT_FAMILIES.has(fam);
+    this.dt = dt;
+    if (!combat) for (const k of [1, -1]) this.coudes[k].oublier();
     if (L.swim || GRIMPE_FAMILIES.has(fam)) this.ranger();
     else if (L.epee || (combat && fam !== 'esquive' && fam !== 'salto')) {
       this.rangeT = -1;
@@ -187,12 +193,36 @@ export class EpeeEnMain {
     this.epee(dt, cle);
   }
 
+  // cheville trop basse : relevée au ras du sol, la jambe suit
+  horsTerre(k, genou, hop) {
+    const m = this._bas || (this._bas = [0, 0, 0]);
+    this._mesure(k, m);
+    const manque = -hop - m[1];
+    if (manque <= 0) return;
+    const rig = this.rig;
+    const pied = rig.bones[PIEDS[k]].quaternion;
+    _q2.copy(pied);
+    _t.set(m[0], m[1] + ANKLE + manque - rig.spin.position.y, m[2]).applyQuaternion(_q.copy(rig.spin.quaternion).invert());
+    solveLeg(rig, k, _t, genou, 0, 0, 1);
+    pied.copy(_q2);
+  }
+
   // main du côté k vers son point (direction et portée depuis l'épaule)
   viser(k, dir, deux) {
     shoulderInBody(this.rig, k, _s);
     _t.fromArray(dir).multiplyScalar(ARM_LENGTH).add(_s);
     _p.copy(COUDE[k]).lerp(COUDE_HAUT[k], deux);
+    this.coude(k);
     solveArm(this.rig, k, _t, _p);
+  }
+
+  // côté où plie le coude (_p) pour une main en _t et une épaule en _s : il tourne autour du bras, sans sauter
+  coude(k) {
+    const m = this.coudes[k];
+    _y.subVectors(_t, _s).normalize();
+    m.suivre(_y, _p, this.dt, _x);
+    m.garder(_y, _x);
+    _p.copy(_x);
   }
 
   // orientation de l'épée (repère du corps) pour une lame _b et un axe de coup ; rend aussi _lead (sens des doigts)
@@ -308,6 +338,41 @@ export class EpeeEnMain {
     _m2.premultiply(_m.invert()).decompose(e.position, e.quaternion, _s);
   }
 
+  // il court sur la hampe de l'ennemi : chaque pied planté là où elle est, à cette image (locomotion/exploits.js)
+  surHampe(L, pos, cap) {
+    const rig = this.rig;
+    const w = tenueCourse(L.t);
+    const c = Math.cos(cap);
+    const s = Math.sin(cap);
+    let drop = 0;
+    this.appuis.actif = false;
+    this.appuis.poids = 0;
+    for (const k of [1, -1]) {
+      const f = piedCourse(L.t, k, L.course, this['h' + k] || (this['h' + k] = { x: 0, z: 0, h: 0, lx: 0, ly: 0, lz: 0, lyaw: 0, sol: false }));
+      const dx = f.x - pos.x;
+      const dz = f.z - pos.z;
+      f.lx = c * dx - s * dz + 0.035 * k; // l'un devant l'autre, comme sur une poutre
+      f.lz = s * dx + c * dz;
+      f.ly = f.h - (L.hop || 0);
+      f.lyaw = 0.1 * k;
+      f.talon = f.sol ? smoothstep(-f.lz, 0.05, 0.3) * 0.7 : 0.35;
+      const t = this['t' + k] || (this['t' + k] = v3());
+      ankleTarget(f, f.talon, t);
+      t.y -= rig.spin.position.y;
+      t.applyQuaternion(_q.copy(rig.spin.quaternion).invert());
+      hipInBody(rig, k, _s);
+      const max = LEG_LENGTH * 0.985;
+      const h = Math.min(Math.hypot(t.x - _s.x, t.z - _s.z), max * 0.98);
+      if (f.sol) drop = Math.max(drop, _s.y - t.y - Math.sqrt(max * max - h * h));
+    }
+    this.baisse = clamp(drop, 0, 0.3) * w;
+    rig.body.position.y -= this.baisse;
+    for (const k of [1, -1]) {
+      const f = this['h' + k];
+      solveLeg(rig, k, this['t' + k], k * 0.12, f.lyaw, f.talon, w);
+    }
+  }
+
   // --- pieds : posés dans le monde, jambes pliées en conséquence ---
   pieds(dt, L, pos, cap, fam) {
     const A = this.appuis;
@@ -320,6 +385,7 @@ export class EpeeEnMain {
     R.x = pos.x;
     R.z = pos.z;
     R.cap = cap;
+    if (L.state === 'EXPLOIT' && L.course && tenueCourse(L.t) > 0) return this.surHampe(L, pos, cap);
     pasAppuis(A, L, R, dt, this._mesure, L.sol);
     const w = A.poids;
     if (w <= 1e-3) return;
@@ -336,6 +402,8 @@ export class EpeeEnMain {
       ankleTarget(f, f.talon, t);
       // repère du corps : sous le pivot du tour (salto)
       t.y -= rig.spin.position.y;
+      // … et encore penché, au départ et à la fin d'un tour
+      t.applyQuaternion(_q.copy(rig.spin.quaternion).invert());
       // pente sous le pied
       f.pente = 0;
       if (f.sol && L.sol) {
@@ -348,8 +416,9 @@ export class EpeeEnMain {
       const max = LEG_LENGTH * 0.985;
       const h = Math.min(Math.hypot(t.x - _s.x, t.z - _s.z), max * 0.98);
       // (un pied en l'air ne tire le bassin qu'en arrivant au sol)
-      const tire = f.sol ? 1 : f.u * f.u * f.u;
-      drop = Math.max(drop, (_s.y - t.y - Math.sqrt(max * max - h * h)) * tire);
+      const tire = f.leve ? 0 : f.sol ? 1 : f.u * f.u * f.u;
+      // (avant de toucher : ce qu'il faudra au sol)
+      drop = Math.max(drop, (_s.y - t.y - (L.hop || 0) - Math.sqrt(max * max - h * h)) * tire);
     }
     // le bassin descend juste assez pour que les deux pieds tiennent leur place
     this.baisse += ((A.actif ? clamp(drop, 0, 0.22) : 0) - this.baisse) * damp(45, dt);
@@ -357,7 +426,10 @@ export class EpeeEnMain {
     const hips = rig.bones[B.HIPS].rotation.y;
     for (const k of [1, -1]) {
       const f = A[k];
-      solveLeg(rig, k, this['t' + k], f.lyaw * 0.55 + hips * 0.25 + k * 0.1, f.lyaw, f.talon + f.pente, w);
+      const genou = f.lyaw * 0.55 + hips * 0.25 + k * 0.1;
+      solveLeg(rig, k, this['t' + k], genou, f.lyaw, f.talon + f.pente, w * f.part);
+      // entre l'appui et la figure, une jambe ne passe pas sous terre : le genou plie
+      if (w < 0.999 && !f.leve && (fam === 'esquive' || fam === 'salto' || fam === 'passe' || fam === 'appui' || fam === 'exploit') && (L.hop || 0) < 0.12) this.horsTerre(k, genou, L.hop || 0);
     }
   }
 }

@@ -146,6 +146,7 @@ function prepare(plan) {
     }
     if (p.r > 0 && !NO_TRAMPLE.has(p.type)) trample.push(p.x, p.z, p.r);
     for (const f of p.fields || []) if (f.crop === 'ble') fields.push(f.x, f.z, Math.cos(f.rot), Math.sin(f.rot), f.w / 2, f.d / 2);
+    for (const [x, z, l, q] of p.nu || []) fields.push(x, z, 1, 0, l / 2, q / 2); // sol nu : maison, allée, tables (taverne)
     if (p.orchard) orchards.push(p.orchard.x, p.orchard.z, p.orchard.r, Math.cos(p.orchard.rot), Math.sin(p.orchard.rot));
   }
   const wind = plan.traits?.windAngle ?? 0;

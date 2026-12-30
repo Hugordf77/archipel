@@ -1,7 +1,8 @@
 # APK de l'Archipel (prototype) : construit le jeu web (vite build), l'emballe dans la coque Android
 # (android/, une WebView qui sert dist/ depuis l'APK) et produit un APK signé en mode débogage.
 #  - à la main (onglet Actions, « Run workflow ») : l'APK est joint à l'exécution (artefact) ;
-#  - à la pose d'une étiquette v* (ex. v0.1.0-prototype) : publié en pré-version dans Releases.
+#  - à la pose d'une étiquette v* : publié dans Releases, en version stable (ex. v0.6.0) ou en pré-version si le nom
+#    porte un tiret (ex. v0.7.0-prototype).
 # Voir android/LISEZMOI.md.
 name: APK Android
 
@@ -77,12 +78,13 @@ jobs:
           name: archipel-${{ steps.version.outputs.nom }}
           path: archipel-*.apk
 
-      - name: Pré-version GitHub (étiquette v*)
+      - name: Version GitHub (étiquette v*)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then genre=--prerelease; else genre=--latest; fi
           gh release create "$GITHUB_REF_NAME" archipel-*.apk \
-            --prerelease \
+            "$genre" \
             --title "Archipel ${{ steps.version.outputs.nom }}" \
             --notes-file android/NOTES-VERSION.md

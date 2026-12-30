@@ -26,20 +26,20 @@ const cell = (Q, x, z) => Math.round((z + Q.ext) / Q.s) * Q.n + Math.round((x + 
 describe('lieux posés sur le Plateau venté', () => {
   it('pose trois moulins-tours et la nef effondrée, dans la zone du plateau', () => {
     const ZPL = P.zones.indexOf('plateau-vente');
-    // (et, au sommet du Sommet givré, la pose du château MON-015 : physique seule, dessin permanent)
-    expect(P.pois.map((p) => p.type).sort()).toEqual(['chateau_fondations', 'moulin_tour', 'moulin_tour', 'moulin_tour', 'ruines_alternative']);
+    // (et, au sommet du Sommet givré, la pose du château MON-015 : ni dessin ni physique, tout vient de world/cite/)
+    expect(P.pois.map((p) => p.type).sort()).toEqual(['chateau_fondations', 'moulin_tour', 'moulin_tour', 'moulin_tour', 'ruines_alternative', 'taverne']);
     const chateau = P.pois.find((p) => p.type === 'chateau_fondations');
     expect(P.ZI[cell(P, chateau.x, chateau.z)]).toBe(P.zones.indexOf('sommet-givre'));
     expect(partModel(chateau.parts[0]).solid.parts).toHaveLength(0);
-    expect(partModel(chateau.parts[0]).obstacles.length).toBeGreaterThan(0);
-    for (const p of P.pois.filter((q) => q !== chateau)) {
+    expect(partModel(chateau.parts[0]).obstacles).toHaveLength(0);
+    for (const p of P.pois.filter((q) => q !== chateau && q.type !== 'taverne')) {
       expect(d.poses.some((q) => q.at[0] === p.x && q.at[1] === p.z), p.label).toBe(true);
       expect(P.ZI[cell(P, p.x, p.z)], p.label).toBe(ZPL);
       expect(p.parts).toHaveLength(1);
       // chaque élément sait se construire, avec ses obstacles
       expect(partModel(p.parts[0]).obstacles.length, p.label).toBeGreaterThan(0);
     }
-    expect(new Set(P.pois.map((p) => p.id)).size).toBe(5);
+    expect(new Set(P.pois.map((p) => p.id)).size).toBe(6);
   });
 
   it('aplanit le site de chaque lieu à sa hauteur, sans arbre dessus', () => {

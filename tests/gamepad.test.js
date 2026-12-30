@@ -177,6 +177,39 @@ describe('actions en jeu', () => {
     expect(keys).toEqual(['KeyV']);
   });
 
+  it('face à un ennemi verrouillé, □ est toujours l’épée, même près d’un arbre ; les bottes passent par les boutons de toujours', () => {
+    const { pad, frame, game, keys } = setup();
+    let outil = 0;
+    game.peutCombattre = () => true;
+    game.gather = { target: {}, act: () => outil++ };
+    let duel = true;
+    game.enDuel = () => duel;
+    // glissade : stick vers lui et ◯, puis □ en glissant
+    frame([BTN.CIRCLE], [0, 1]);
+    expect(pad.consume('roll')).toBe(true);
+    frame([BTN.SQUARE], [0, 1]);
+    // appui sur lui : L2, stick et ✕, puis □ en l'air
+    frame([BTN.L2], [0, 1]);
+    frame([BTN.L2, BTN.CROSS], [0, 1]);
+    expect(pad.consume('jump')).toBe(true);
+    frame([BTN.L2, BTN.SQUARE], [0, 1]);
+    expect(keys).toEqual(['KeyV', 'KeyV']);
+    expect(outil).toBe(0);
+    // △ : technique, pas le sac
+    let sac = 0;
+    game.openInventory = () => sac++;
+    frame([BTN.TRIANGLE]);
+    expect(keys.at(-1)).toBe('KeyB');
+    expect(sac).toBe(0);
+    // l'ennemi parti, l'outil revient
+    duel = false;
+    frame([]);
+    frame([BTN.SQUARE]);
+    expect(outil).toBe(1);
+    frame([BTN.TRIANGLE]);
+    expect(sac).toBe(1);
+  });
+
   it('court après un clic sur le stick gauche, jusqu’à ce qu’on le lâche', () => {
     const { pad, frame } = setup();
     frame([], [0, 1]);

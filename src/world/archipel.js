@@ -96,13 +96,22 @@ const ILES_PX = [
       { t: 'moulin_tour', at: [868, 292], rot: 3.68, r: 7.5, nom: 'Moulin du Large' },
       { t: 'ruines_alternative', at: [756, 312], rot: 3.39, r: 9.5, nom: 'Nef effondrée' },
       // château du Sommet (MON-015) au sommet du Sommet givré (pic à 238 m, monde −264, −1852) : la plate-forme
-      // aplanie arase le pic ; portail tourné vers le cœur de l'île. v: 1 : la pose ne porte que la physique ; le
+      // aplanie arase le pic. v: 2 : ni dessin ni physique, le tout vient du château-cité (world/cite/) ; le
       // château est dessiné en permanence (world/env/chateau.js, CHATEAU). Rayon porté de 46 à 76 m le 20/12/2026
       // pour le château de Blender (136 × 124 m avec l'escalier d'approche ; demande de l'utilisateur).
-      // haut : butte de 50 m pour que le château domine les pics voisins ; chute : raccord de 30 m (falaise sous
-      // les murs, 20/12/2026 : « qu'est-ce qu'il manque pour que le château soit imposant ») ; rampe : arête
-      // praticable (22°) devant le portail, seul accès à pied
-      { t: 'chateau_fondations', at: [-260, -688], rot: 1.21, r: 76, haut: 50, chute: 30, rampe: { pas: 8, descente: 3.2, r: 9 }, v: 1, nom: 'Château du Sommet' },
+      // emprise : disques où rien ne pousse, sous toute la ville [x, z, rayon].
+      // y : terre à 145,5 m, un demi-mètre sous les pavés, sur l'éperon du château-cité (23/12/2026, scripts/monde/eperon.mjs), dessiné dans terrain.json.
+      // Avant : { haut: 50, chute: 30, rampe: { pas: 8, descente: 3.2, r: 9 } } (butte, falaise et arête d'accès) ; à
+      // remettre avec le relief d'avant (ANNULER=1 scripts/monde/poser-eperon.mjs)
+      { t: 'chateau_fondations', at: [-260, -688], rot: 1.21, r: 76, y: 145.5, chute: 0, v: 2, emprise: [[-330, -672, 124], [-200, -672, 124]], nom: 'Château du Sommet' },
+      // taverne (25/12/2026, demande de l'utilisateur : « implémente la v1 de tout le bar dans le vrai jeu ») : cour plate au nord-est du
+      // départ, monde (72, −832). Le dessin et la physique viennent de world/env/taverne.js ; ici le terrain, le nom et le sol sans herbe.
+      // nu : rectangles [dx, dz, largeur, profondeur] depuis le milieu de la cour (maison, perron, allée, tables, puits)
+      { t: 'taverne', at: [76, 332], r: 40, y: 21.9, raccord: true, chute: 14, nom: 'Au Lys Couronné', nu: [
+        [-0.3, -10.9, 27.8, 21.5], [-0.85, -2, 24.3, 8], [0.4, 11.75, 5.4, 35.5],
+        [-4.7, 3.5, 4.2, 4.2], [-4.8, 5.8, 4.2, 4.2], [-10.7, 3.4, 4.2, 4.2], [5.3, 4.15, 4.2, 4.2], [5.85, 6.6, 4.2, 4.2], [11.75, 3.7, 4.2, 4.2],
+        [-7.6, 5.6, 3.4, 3.4],
+      ] },
     ],
     // montée de la corniche du Vent (terrassement vers le rebord du plateau) retirée avec la butte le 20/12/2026 :
     // sans plateau elle faisait une levée de 66 m dans la prairie (tracé d'origine : production/fiches/
@@ -264,13 +273,9 @@ const ILES_PX = [
 // Îles célestes : îles flottantes au-dessus de la mer, au nord de la Grande Île (gen ciel.js).
 // at : [x, y, rayon] en pixels ; alt : hauteur du dessus (m) ; arbres [espèce, densité pour 100 m²] ;
 // cascade : angle (rad) du bord d'où l'eau tombe dans le vide, sinon aucune.
-const CIEL_PX = [
-  { id: 'ciel-grand-jardin', name: 'Le Grand Jardin du ciel', at: [962, 96, 27], alt: 118, cascade: 2.4, arbres: [['arbre_cerisier', 1.2], ['arbre_pompon', 1.0], ['pin', 0.4]] },
-  { id: 'ciel-pinede', name: 'La Pinède suspendue', at: [880, 66, 21], alt: 152, cascade: 0.6, arbres: [['pin', 2.0], ['sapin_neige', 0.5]] },
-  { id: 'ciel-belvedere', name: 'Le Belvédère des nuées', at: [930, 30, 15], alt: 196, arbres: [['arbre_pompon', 0.9], ['erable', 0.5]] },
-  { id: 'ciel-ilot-vert', name: 'L’Îlot des vents', at: [906, 128, 12], alt: 92, arbres: [['saule', 0.8], ['arbre_pompon', 0.6]] },
-  { id: 'ciel-cime', name: 'La Cime céleste', at: [1010, 40, 13], alt: 228, cascade: 4.1, arbres: [['erable', 1.0], ['arbre_cerisier', 0.6]] },
-];
+// Les cinq d'origine ont été retirées le 23/12/2026 (demande de l'utilisateur : « les anciennes îles supprime ») au profit de
+// l'archipel sculpté (ciel/capitale/) ; copie : docs/atelier-monde/sauvegardes/2026-12-23-avant-archipel-celeste/.
+const CIEL_PX = [];
 
 // ---------------------------------------------------------------------------
 // Conversion en mètres
@@ -396,7 +401,8 @@ export const ARCHIPEL = {
   bounds: { minX: -3000, maxX: 3200, minZ: -3400, maxZ: 1200 },
   // limite du monde, en mètres au-delà de l'emprise : brume du large dès 100 m avant le bord, courant
   // qui ramène à partir du bord, demi-tour à 250 m au-delà
-  limit: { mist: 0, turn: 250 },
+  // nordEst : couloir de ciel ouvert (r m de part et d'autre) de la côte nord à la capitale céleste (ciel/capitale/sol.js), au-delà de l'emprise
+  limit: { mist: 0, turn: 250, nordEst: { x0: 1900, z0: -3100, x1: 2248, z1: -5568, r: 1000 } },
   islands: ILES_PX.map(ileM),
   // îles flottantes (rayon, hauteur du dessus en m ; graine tirée de l'identifiant)
   ciel: CIEL_PX.map((c) => {
@@ -416,11 +422,13 @@ const smooth = (a, b, x) => {
 // mist 0 → 1 de 100 m avant le bord à 250 m au-delà (brume du large), pull 0 → 1 du bord à 250 m
 // (courant qui ramène vers le centre), turn au-delà (demi-tour), et la direction du centre (ux, uz).
 export function worldLimit(x, z) {
-  const { mist, turn } = ARCHIPEL.limit;
+  const { mist, turn, nordEst: N } = ARCHIPEL.limit;
   const B = ARCHIPEL.bounds;
   const cx = (B.minX + B.maxX) / 2;
   const cz = (B.minZ + B.maxZ) / 2;
-  const d = Math.max(Math.abs(x - cx) - (B.maxX - B.minX) / 2, Math.abs(z - cz) - (B.maxZ - B.minZ) / 2);
+  const [nx, nz] = [N.x1 - N.x0, N.z1 - N.z0];
+  const t = Math.min(1, Math.max(0, ((x - N.x0) * nx + (z - N.z0) * nz) / (nx * nx + nz * nz)));
+  const d = Math.min(Math.max(Math.abs(x - cx) - (B.maxX - B.minX) / 2, Math.abs(z - cz) - (B.maxZ - B.minZ) / 2), Math.hypot(x - N.x0 - nx * t, z - N.z0 - nz * t) - N.r);
   const len = Math.hypot(x - cx, z - cz);
   const inv = len > 1e-6 ? 1 / len : 0;
   return {

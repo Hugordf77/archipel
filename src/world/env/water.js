@@ -123,7 +123,10 @@ uniform vec4 uDepthBounds;
 float terrainH(vec2 p) {
   float h = -16.0;
   vec2 uv = (p - uDepthBounds.xy) / uDepthBounds.zw;
-  if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) h = max(h, texture(uDepthTex, uv).r);
+  // fondu vers le large au bord de la fenêtre : vue d'en haut, elle dessinait une ligne droite sur la mer (23/12/2026)
+  vec2 b = min(uv, 1.0 - uv);
+  float bord = min(b.x, b.y);
+  if (bord > 0.0) h = mix(h, max(h, texture(uDepthTex, uv).r), smoothstep(0.0, 0.14, bord));
   return h;
 }
 `;
@@ -397,7 +400,7 @@ void main() {
       float va = depth + 0.05 * sin(t * 0.7 + bruit * 9.0);
       float front = fract(va * 0.75 + t * 0.13 + bruit * 1.4);
       float rive = smoothstep(2.0, 0.25, va);
-      q = max(q, (smoothstep(0.0, 0.05, front) * exp(-front * 3.2) * rive * 1.05 + smoothstep(0.32, 0.03, va) * 0.95) * uFoamAmt);
+      q = max(q, (smoothstep(0.0, 0.05, front) * exp(-front * 3.2) * rive * 0.95 + smoothstep(0.2, 0.02, va) * 0.74) * uFoamAmt);
     }
 #ifdef RIVIERE
     // pas de vagues de plage sur les berges, mais l'eau blanche du courant
@@ -412,10 +415,16 @@ void main() {
       float ew;
       phases(p, t, 0.0, ea, eb, ew);
       float dent = mix(texture(uEcume, ea / 2.6).r, texture(uEcume, eb / 2.6).r, ew);
+      // dentelle plus fine par-dessus : des filets, plus de grosses plaques (23/12/2026)
+      float menu = smoothstep(0.02, 0.006, pixel);
+      if (menu > 0.0) dent = mix(dent, mix(texture(uEcume, ea.yx / 0.93 + 0.21).r, texture(uEcume, eb.yx / 0.93 + 0.21).r, ew), 0.62 * menu);
 #else
       float d1 = texture(uEcume, fp / 2.6 + vec2(0.012, -0.009) * t).r;
       float d2 = texture(uEcume, fp.yx / 4.3 - vec2(0.008, 0.011) * t + 0.37).r;
       float dent = mix(d1, d2, 0.42);
+      // bord de plage : bulles plus fines
+      float menu = smoothstep(1.4, 0.3, depth) * smoothstep(0.02, 0.006, pixel);
+      if (menu > 0.0) dent = mix(dent, texture(uEcume, fp / 0.87 + vec2(-0.02, 0.016) * t).r, 0.5 * menu);
 #endif
       foam = smoothstep(1.02 - q, 1.22 - q * 0.75, dent + 0.06) * min(1.0, 0.35 + q);
     }

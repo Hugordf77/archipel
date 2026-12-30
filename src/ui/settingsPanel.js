@@ -107,8 +107,9 @@ export function openSettingsPanel(game, tab = 'image') {
       ...rows,
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { game.toggleMute(); renderAll(); } }, game.audio?.muted ? 'Réactiver le son' : 'Couper le son (N)'),
         h('button', { class: 'btn small ghost', onclick: () => game.audio?.chime('end') }, 'Écouter le carillon')),
-      h('p', { class: 'muted' }, 'La musique change avec le moment : exploration, nuit, mer, vol, golem. Les vagues, le vent, les oiseaux, les grillons, la pluie et les effets restent générés en direct.'),
-      h('p', { class: 'muted' }, 'Musique : Scott Buckley (Amberlight, Reawakening, Adrift Among Infinite Stars, Beautiful Oblivion, Bring Me The Sky, Pathfinder), CC-BY 4.0, www.scottbuckley.com.au'), // crédit exigé par la licence
+      h('p', { class: 'muted' }, 'La musique change avec le lieu et l’heure : ville, longues marches, nuit, mer, crépuscule en mer, vol, golem, château, sapins, ruines. Les vagues, le vent, les oiseaux, les grillons, la pluie et les effets restent générés en direct.'),
+      h('p', { class: 'muted' }, 'Musique : Scott Buckley (Amberlight, Reawakening, Adrift Among Infinite Stars, Beautiful Oblivion, Bring Me The Sky, Pathfinder, A Kind Of Hope, Undertow, The Great Sea, This Too Shall Pass, A Dragon’s Lullaby, Snowfall, Memories Of Stone, Within Our Nature, Echoes), CC-BY 4.0, www.scottbuckley.com.au'), // crédits exigés par les licences
+      h('p', { class: 'muted' }, 'At Rest : Kevin MacLeod (incompetech.com), CC-BY 4.0, creativecommons.org/licenses/by/4.0. Past Tense : Savfk (www.youtube.com/@savfkmusic), CC-BY 4.0. La mort d’Åse : Edvard Grieg, enregistrement Musopen, domaine public.'),
       h('p', { class: 'muted' }, 'Voix de l’enfant : ', h('span', { lang: 'ja' }, 'VOICEVOX:白上虎太郎')), // crédit exigé par la licence de la voix
     ];
   };
@@ -171,7 +172,7 @@ export function openSettingsPanel(game, tab = 'image') {
     ['✕', 'interagir, parler, caresser, débarquer · sinon : sauter (maintenu : plus haut) · en garde : esquiver'],
     ['□', 'épée (à répéter pour enchaîner ; en l\'air : saut vertical) · sur une cible, l\'outil tenu : couper, miner, creuser, pêcher · en chute libre : rappeler l\'aigle'],
     ['◯', 'roulade (à relancer en rythme pour gagner de la vitesse) · se lever, annuler, fermer'],
-    ['△', 'sac et atelier · en vol : saut en chute libre'],
+    ['△', 'sac et atelier · face à un ennemi : technique (□ □ △ : glissade entre ses jambes) · en vol : saut en chute libre'],
     ['L1 / R1', 'objet précédent / suivant · à la voile : border / choquer'],
     ['L2', 'à pied, maintenu : garde (cap gardé, épée en main)'],
     ['R2', 'à pied : distance de la caméra (près, normale, loin)'],
@@ -270,6 +271,8 @@ export function openSettingsPanel(game, tab = 'image') {
           ['X · L2', 'maintenu : garde ; on garde son cap et on se déplace de côté, épée en main'],
           ['Garde + saut', 'vers la gauche ou la droite : esquive de côté ; vers l’arrière : salto arrière'],
           ['Garde + saut + épée', 'saut vertical : la lame s’abat à deux mains à l’atterrissage'],
+          ['Suites · V = □, B = △', 'face à un ennemi : △ estoc · □ △ balayage tournant · □ □ △ glissade entre ses jambes · □ □ □ △ appui sur son torse, la lame retombe ; puis □ enchaîne. Le sac reste sur △ hors combat'],
+          ['Face à un ennemi', 'esquive ou salto puis épée : estoc qui revient sur lui ; roulade vers lui, de près : glissade entre ses jambes, puis épée dans son dos ; garde + saut vers lui : appui sur son torse et salto, puis épée : la lame retombe'],
           ['Demi-tour', 'en pleine course : dérapage puis relance'],
           ['Attention', 'au sprint, un buisson, un rocher ou une souche percutés de face font trébucher'],
         ].flatMap(([k, what]) => [h('dt', {}, h('span', { class: 'key-badge' }, k)), h('dd', {}, what)])),

@@ -21,7 +21,7 @@ describe('réseau du monde', () => {
     for (const e of cours) {
       const { P } = traceCours(e);
       for (let k = 1; k < P.length; k++) expect(P[k][2], e.id).toBeLessThanOrEqual(P[k - 1][2] + 1e-6);
-      expect(e.l, e.id).toBeGreaterThanOrEqual(e.l0);
+      expect(e.l, e.id).toBeGreaterThanOrEqual(e.l0 ?? 1); // une chute n'a pas de source : même largeur partout
       const [x, z, y] = P[P.length - 1];
       const autres = COUCHE.eaux.filter((q) => q !== e);
       const bord = x - BORD[0] < 40 || z - BORD[1] < 40 || BORD[2] - x < 40 || BORD[3] - z < 40;

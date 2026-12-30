@@ -12,6 +12,7 @@ import { waterSurfaceAt } from '../../world/env/water.js';
 import { SPECIES } from '../../models/animaux/index.js';
 import { MAT } from '../../models/kit/materials.js';
 import { Betes } from './BetesModeles.js';
+import { creerCompagnon, suivre } from './compagnon.js';
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -143,18 +144,23 @@ export class IslandFauna {
     this.betes.debut();
     const night = U.uNight.value > 0.55;
     const P = player.pos;
+    // le cochon qui suit l'enfant : en tête de liste, il a toujours son modèle sculpté
+    const g = this.game;
+    if (!this.compagnon && !g.titre?.actif) this.animals.unshift((this.compagnon = creerCompagnon(SPECIES.cochon)));
+    if (this.compagnon) suivre(this.compagnon, dt, player, !g.airRide?.riding && !g.sailing?.aboard && player.motor.grounded, g.buffle?.enCombat && Math.hypot(g.buffle.x - P.x, g.buffle.z - P.z) < 30 ? g.buffle : null);
     for (const k of this.kinds.values()) {
       k.count = 0;
       if (k.low) k.low.count = 0;
     }
     for (const an of this.animals) {
+      if (an.suit && !an.place) continue;
       const dx = an.x - P.x;
       const dz = an.z - P.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
       if (dist > 200) continue;
       const full = dist < 80;
       // simplifié au loin : un pas de simulation sur quatre
-      if (full || ((this.t * 60) | 0) % 4 === 0) this.behave(an, full ? dt : dt * 4, dist, dx, dz, night);
+      if (!an.suit && (full || ((this.t * 60) | 0) % 4 === 0)) this.behave(an, full ? dt : dt * 4, dist, dx, dz, night);
       if (!this.betes.montrer(an, dt, dist, P)) this.draw(an, full, dist);
     }
     this.betes.fin();

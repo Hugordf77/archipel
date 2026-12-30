@@ -44,6 +44,26 @@ export const solCharge = (x, z) => !provider || provider(x, z) != null;
 // Pont (passage : true) : il ne compte que pour qui est à sa hauteur ; plus bas, on passe dessous. profil(t) donne alors sa
 // hauteur de bout en bout, surface la matière des pas
 const planchers = new Set();
+// Grand ensemble bâti (château-cité, cite/murs.js) : ses sols, et ses murs lus dans une carte au lieu d'obstacles ronds.
+// { sol(x, z, pieds), mur(x, z, rayon, pieds), pousser(pos, rayon, pieds) }
+let bati = null;
+// rang : 0 le château-cité, 1 la capitale céleste (ciel/capitale) ; ils ne se touchent pas : le premier qui répond l'emporte
+const batis = [];
+export function setBati(b, rang = 0) {
+  batis[rang] = b;
+  const l = batis.filter(Boolean);
+  if (l.length < 2) bati = l[0] ?? null;
+  else {
+    const premier = (nom) => (...a) => {
+      for (const x of l) {
+        const y = x[nom](...a);
+        if (y != null) return y;
+      }
+      return null;
+    };
+    bati = { sol: premier('sol'), mur: premier('mur'), pousser: (...a) => l.forEach((x) => x.pousser(...a)) };
+  }
+}
 // Pans de toit marchables (plancher marqué toit : true) : seulement pour qui donne la hauteur de ses pieds à
 // groundAt (le joueur) ; pour tous les autres appels (habitants, caméra, pose d'objets), ils n'existent pas
 const toits = new Set();
@@ -122,10 +142,12 @@ export function groundAt(x, z, pieds) {
 }
 function solAt(x, z, pieds) {
   const h = terrainY(x, z);
+  const b = bati ? bati.sol(x, z, pieds ?? groundRef) : null;
   if (planchers.size) {
-    const y = plancherY(x, z, h, pieds);
+    const y = plancherY(x, z, b === null ? h : Math.max(h, b), pieds);
     if (y !== null) return { y: Math.max(y, h), surface: _surface, deck: true };
   }
+  if (b !== null && b > h - 0.4) return { y: Math.max(b, h), surface: 'stone', deck: true };
   return { y: h, surface: h < 0.75 ? (h < -0.3 ? 'water' : 'sand') : 'grass', deck: false };
 }
 
@@ -299,6 +321,7 @@ export function canStand(x, z, fromY, dist) {
 
 // Repousse un cercle (joueur) hors des obstacles (sauf ignore : le tronc que le joueur vient de quitter)
 export function pushOut(pos, radius = 0.32, ignore = null, pieds = undefined) {
+  bati?.pousser(pos, radius, pieds ?? groundRef);
   near(pos.x, pos.z, (o) => {
     if (passe(o, ignore, pieds)) return false;
     const dx = pos.x - o.x;
@@ -317,7 +340,8 @@ export function pushOut(pos, radius = 0.32, ignore = null, pieds = undefined) {
 // Premier obstacle qui chevauche le cercle (x, z, radius), ou null (ignore : obstacle à ne pas compter)
 let found = null;
 export function obstacleAt(x, z, radius = 0.32, ignore = null, pieds = undefined) {
-  found = null;
+  found = bati?.mur(x, z, radius, pieds ?? groundRef) ?? null;
+  if (found) return found;
   near(x, z, (o) => {
     if (passe(o, ignore, pieds)) return false;
     const dx = x - o.x;
@@ -333,6 +357,7 @@ export function obstacleAt(x, z, radius = 0.32, ignore = null, pieds = undefined
 }
 
 export function blockedByObstacle(x, z, radius = 0.32) {
+  if (bati?.mur(x, z, radius, groundRef)) return true;
   return near(x, z, (o) => {
     if (o.bas !== undefined) return false;
     const dx = x - o.x;

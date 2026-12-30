@@ -146,8 +146,11 @@ vec3 herbePlaque(vec2 p) {
 // teinte (± 6 à 10°), valeur (± 8 %) et saturation un peu retenue (pas de vert fluo)
 vec3 herbeVarie(vec3 c, vec3 pl) {
   // réaliste : écarts plus francs, un pré n'est pas d'un seul vert
-  vec3 r = hueRot(c, pl.x * mix(0.105, 0.12, uStyle)) * (1.0 + mix(0.08, 0.17, uStyle) * pl.y);
-  return mix(vec3(dot(r, vec3(0.299, 0.587, 0.114))), r, 0.9);
+  // (23/12/2026, demande de l'utilisateur) réaliste : vert plus frais, et les étendues dorées restent des verts tendres
+  // (elles viraient au jaune moutarde une fois la brume levée)
+  float teinte = pl.x * (pl.x < 0.0 ? mix(1.0, 0.35, uStyle) : 1.0);
+  vec3 r = hueRot(c * mix(vec3(1.0), vec3(0.96, 1.04, 0.92), uStyle), teinte * mix(0.105, 0.12, uStyle)) * (1.0 + mix(0.08, 0.15, uStyle) * pl.y);
+  return mix(vec3(dot(r, vec3(0.299, 0.587, 0.114))), r, mix(0.9, 0.96, uStyle));
 }
 // sol nu (0 à 1) : passé 20° de pente, la terre se découvre par plaques irrégulières (bruit de 3 et
 // 9 m), entière vers 39° ; les brins s'y effacent (materiau.js) et le terrain y prend la terre
@@ -161,6 +164,16 @@ float solNu(vec2 p, float ny) {
 }
 // herbe rase (0 à 1) : plaques de 10 à 40 m où le pré est usé (brins courts et secs, terre claire qui se découvre) ;
 // même calcul pour les brins, les touffes lointaines et le sol (14 % des prés)
+// Masses d'herbe vues de loin (au-delà des brins) : x, touffes de 3 m ; y, houles de 9 m ; z, plages de paille de 40 m.
+// Les mêmes pour le sol (materials.js) et pour les touffes lointaines (herbe/herbeLoin.js)
+vec3 herbeMasses(vec2 p) {
+  return vec3(vnoise(p / 3.1 + 6.1), vnoise(p / 9.3 - 2.7), vnoise(p / 41.0 + 13.9));
+}
+vec3 herbeMassesTeinte(vec3 c, vec3 m) {
+  float h = m.x * 0.42 + m.y * 0.58;
+  c *= mix(vec3(0.76, 0.86, 0.78), vec3(1.14, 1.2, 1.05), smoothstep(0.24, 0.76, h));
+  return mix(c, c * vec3(1.13, 1.07, 0.82), smoothstep(0.52, 0.82, m.z * 0.8 + h * 0.2) * 0.45);
+}
 float herbeRase(vec2 p) {
   // (22/12/2026, cadence) arrêt dès que les bruits restants ne peuvent plus atteindre le seuil
   float n = vnoise(p / 37.0 + 13.9) * 0.55;
@@ -216,6 +229,12 @@ float fleursNappe(vec2 p) {
   float a = vnoise(p / 105.0 + 31.3) * 0.72 + vnoise(p / 31.0 - 12.7) * 0.2;
   if (a < 0.55) return 0.0;
   return smoothstep(0.63, 0.67, a + vnoise(p / 4.3 + 6.1) * 0.08);
+}
+// champs de boutons d'or (0 à 1) : même calcul que nappeJaune (render/herbe/nappes.js), sans l'exclusion des nappes blanches
+float fleursJaunes(vec2 p) {
+  float a = vnoise(p / 118.0 - 17.9) * 0.6 + vnoise(p / 29.0 + 8.3) * 0.26;
+  if (a < 0.4) return 0.0;
+  return smoothstep(0.545, 0.635, a + vnoise(p / 5.3 - 2.2) * 0.14);
 }
 // onde de vent (0 à 1) : rafales en plaques (environ 26 × 13 m, allongées en travers du vent) qui
 // filent à 5 m/s ; dans chaque rafale, des vagues serrées de 4 m qui la traversent à 7 m/s. Entre
@@ -634,7 +653,7 @@ vec3 lanternLight(vec3 albedo, vec3 wp, vec3 N) {
 }
 
 // wp : position du fragment (repère de la scène ; ORIGIN.y = 0, donc y est l'altitude)
-vec3 applyFog(vec3 col, float dist, vec3 wp) {
+vec3 airLointain(vec3 col, float dist, vec3 wp) {
   float f = smoothstep(uFogRange.x, uFogRange.y, dist);
   // réaliste (couleur déjà linéaire) : brume et horizon à la lumière du ciel en HDR (versHDR), le même gain
   // que le ciel peint : les lointains se fondent dans l'horizon visible
@@ -658,7 +677,7 @@ vec3 applyFog(vec3 col, float dist, vec3 wp) {
     f *= mix(1.0, 0.5, uAerial);
     float aer = 1.0 - exp(-max(dist - 60.0, 0.0) / 1400.0);
     float hf = exp(-max(wp.y, 0.0) / 30.0);
-    float haze = (1.0 - exp(-dist / 1100.0)) * hf * 0.3;
+    float haze = (1.0 - exp(-dist / 1100.0)) * hf * 0.12;
     f = max(f, max(aer * 0.16, haze) * uAerial);
     // PERSPECTIVE AÉRIENNE (23/11) : passé 70 m, le contraste et la saturation baissent et la couleur glisse
     // vers l'horizon du ciel (teinté par la brume chaude ou froide ci-dessus) ; l'air en altitude est plus
@@ -672,25 +691,39 @@ vec3 applyFog(vec3 col, float dist, vec3 wp) {
     air *= mix(1.0, 0.86, smoothstep(600.0, 2600.0, dist));
     fogCol = mix(fogCol, air, 0.7 * uAerial);
     float altF = exp(-max(wp.y, 0.0) / 150.0);
-    // réaliste : l'air se voit dès 35 m, d'un pâté de maisons à l'autre
-    float pa = (lin ? 1.0 - exp(-max(dist - 35.0, 0.0) / 520.0) : 1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.7, 1.0, altF) * uAerial;
+    // LOINTAIN VIF (23/12/2026, demande de l'utilisateur : « enlever un peu la brume, de la vivacité sur le lointain ») :
+    // l'air commence à 90 m et s'épaissit deux fois et demie moins vite (35 m et 520 m avant) ; prés, bois et roches gardent leur
+    // couleur, un peu plus franche et plus contrastée que de près, et seul le bout de la vue bleuit
+    float pa = (lin ? 1.0 - exp(-max(dist - 90.0, 0.0) / 1350.0) : 1.0 - exp(-max(dist - 70.0, 0.0) / 650.0)) * mix(0.7, 1.0, altF) * uAerial;
     float lA = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(lA), col, 1.0 - 0.3 * pa);
-    col = mix(col, air, pa * mix(0.68, 0.8, smoothstep(400.0, 2200.0, dist)));
+    if (lin) {
+      float vif = smoothstep(120.0, 700.0, dist);
+      col = max(mix(vec3(lA), col, 1.0 + 0.06 * vif), vec3(0.0));
+      col *= mix(1.0, clamp(0.76 + 0.5 * sqrt(max(lA, 0.0)), 0.8, 1.0), vif); // ombres du lointain plus profondes
+    } else col = mix(vec3(lA), col, 1.0 - 0.3 * pa);
+    col = mix(col, air, pa * (lin ? 0.72 : mix(0.68, 0.8, smoothstep(400.0, 2200.0, dist))));
     col = mix(col, fogCol, f * 0.92);
     // NAPPE AU SOL : bancs de brume claire couchés dans le pré à partir de 55 m, à la hauteur du sol du joueur et
     // dans les creux plus bas ; les objets en sortent par le haut. Des bancs, pas un voile : motif lent de 60 à 110 m
     float dessus = wp.y - uSolRef;
-    float nappe = exp(-max(dessus - 1.0, 0.0) / 9.0) * smoothstep(55.0, 300.0, dist) * mix(0.35, 1.0, smoothstep(-80.0, -12.0, dessus)) * (1.0 - 0.7 * smoothstep(700.0, 2200.0, dist));
+    float nappe = exp(-max(dessus - 1.0, 0.0) / 9.0) * smoothstep(120.0, 500.0, dist) * mix(0.35, 1.0, smoothstep(-80.0, -12.0, dessus)) * (1.0 - 0.7 * smoothstep(700.0, 2200.0, dist));
     if (nappe * uNappe.z > 0.01) {
       vec2 q = wp.xz + uNappe.xy;
       float banc = 0.5 + 0.27 * sin(q.x / 97.0 + 1.7 * sin(q.y / 61.0)) + 0.23 * sin(q.y / 73.0 + 1.9 * sin(q.x / 113.0));
-      col = mix(col, mix(horizon, fogCol, 0.5), nappe * mix(0.25, 1.0, banc) * 0.8 * uNappe.z * uAerial);
+      col = mix(col, mix(horizon, fogCol, 0.5), nappe * mix(0.1, 1.0, banc) * 0.3 * uNappe.z * uAerial);
     }
     // plafond : un relief lointain garde au moins un quart de sa propre couleur, sauf au bout de la vue où il doit
     // disparaître (montagnes et îles célestes devenaient transparentes)
     return mix(col, net, 0.26 * uAerial * smoothstep(500.0, 1500.0, dist) * (1.0 - smoothstep(0.7, 0.97, dist / uFogRange.y)));
   }
   return mix(col, fogCol, f * 0.92);
+}
+// voile de l'air ; le château du Sommet et sa montagne (uRepere) n'en gardent que 45 %, bord fondu
+uniform vec4 uRepere;
+vec3 applyFog(vec3 col, float dist, vec3 wp) {
+  vec3 voile = airLointain(col, dist, wp);
+  if (uRepere.w <= 0.0) return voile;
+  float clair = 1.0 - smoothstep(0.6, 1.0, distance(wp.xz, uRepere.xz) / uRepere.w);
+  return mix(voile, col, 0.55 * clair);
 }
 `;

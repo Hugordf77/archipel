@@ -20,6 +20,11 @@ export function setIlesPosees(list) {
   POSEES = list;
 }
 export const ilesPosees = () => POSEES;
+// Îles sculptées (ciel/capitale/sol.js) : leur sol est une carte, pas une formule. { essai(x, z, ref) } → { top, bottom, ile } ou null
+let SCULPTEES = [];
+export function setIlesSculptees(list) {
+  SCULPTEES = list;
+}
 
 // contexte de bruit d'une île, gardé par objet (une île posée réglée devient un nouvel objet) ; rmax : rayon
 // du contour le plus long (boîte de recherche de cielAt)
@@ -140,6 +145,10 @@ export function cielAt(x, z, ref = Infinity) {
   let best = null;
   for (const c of ARCHIPEL.ciel) best = essayer(c, x, z, ref, best);
   for (const c of POSEES) best = essayer(c, x, z, ref, best);
+  for (const c of SCULPTEES) {
+    const s = c.essai(x, z, ref);
+    if (s && (!best || s.top > best.top)) best = s;
+  }
   return best;
 }
 
