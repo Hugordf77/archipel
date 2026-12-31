@@ -18,17 +18,17 @@ adb shell dumpsys package com.google.android.webview | grep -m1 versionName
 adb install -r "$1" || exit 1
 adb logcat -c
 adb shell am start -W -n $APP/.MainActivity
-sleep 60; photo 1-demarrage; sleep 60; photo 2-titre
-juge "l'application tourne encore après 2 min" "$([ -n "$(appli)" ] && echo oui)"
+sleep 60; photo 1-demarrage; sleep 30; photo 2-titre
+juge "l'application tourne encore après 1 min 30" "$([ -n "$(appli)" ] && echo oui)"
 ecran > essai/2-titre.xml
 juge "aucun arrêt au démarrage" "$(grep -q "est arrêté" essai/2-titre.xml || echo oui)"
-# une vraie partie : une touche, puis « Nouvelle partie » (rendu sans puce graphique : très lent)
-adb shell input keyevent KEYCODE_ENTER; sleep 15; photo 2b-menu
-adb shell input keyevent KEYCODE_ENTER; sleep 150; photo 2c-partie
-ecran > essai/2c-partie.xml
-juge "la partie se charge sans arrêt" "$([ -n "$(appli)" ] && ! grep -q "est arrêté" essai/2c-partie.xml && echo oui)"
+# une vraie partie, ouverte par le port de débogage de la page (rendu sans puce graphique : très lent)
+adb forward tcp:9222 "localabstract:webview_devtools_remote_$(appli)"
+juge "une partie s'ouvre et dessine le monde, sans erreur" "$(node scripts/android/sonde.mjs 9222 >&2 && echo oui)"
+photo 2c-partie
+juge "l'application tourne encore après la partie" "$([ -n "$(appli)" ] && [ -n "$(moteur)" ] && echo oui)"
 adb shell dumpsys meminfo $APP | head -40 > essai/memoire.txt
-adb shell free -m
+grep -E 'TOTAL PSS' essai/memoire.txt
 
 avant=$(appli); m=$(moteur); echo "moteur : $m"
 adb shell "grep -E 'VmRSS|VmHWM' /proc/$m/status"
