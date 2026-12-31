@@ -113,10 +113,12 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           image='system-images;android-34;google_apis;x86_64'
           (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
           echo no | avdmanager create avd -n thor -k "$image" -d pixel_6 --force
           nohup emulator -avd thor -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 > emulateur.txt 2>&1 &
+          sleep 8; kill -0 $! || { cat emulateur.txt; exit 1; }
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           bash scripts/android/essai.sh "$(find apk -name '*.apk' | head -1)"
       - uses: actions/upload-artifact@v4

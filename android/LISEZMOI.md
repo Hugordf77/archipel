@@ -35,6 +35,20 @@ git push origin v0.6.0
 - Version de débogage : la page s'inspecte depuis `chrome://inspect` sur l'ordinateur (câble USB, débogage
   USB activé sur le téléphone).
 
+## Mémoire et arrêts du moteur
+
+La 0.6.0 se fermait d'un coup sur une AYN Thor (signalé le 31/12/2026). Android arrête le moteur de la WebView, un
+processus à part, quand la mémoire manque ; sans `onRenderProcessGone`, il ferme alors toute l'application.
+
+- `scripts/android/alleger.py` réduit les images de `dist/` avant l'emballage (1024 px au plus, piles de matières
+  divisées par deux) ; `public/` n'est jamais touché. En partie, au départ : 1 450 Mo → 783 Mo pour la puce graphique.
+- `src/core/appareil.js` : cran d'allègement. 1 sur Android (qualité « Bas » pour une partie neuve) ; 2 et 3 après un
+  arrêt (images à 512 puis 256 px, moins d'habitants). Essai sur l'ordinateur : `?leger=2` dans l'adresse.
+- `MainActivity.arreter` : message avec la cause, l'appareil et la mémoire, puis relance un cran plus bas. Une nouvelle
+  version repart du cran 1. Arrêt pendant que l'application est cachée : relance sans alléger.
+- Essai : « Run workflow » lance aussi `scripts/android/essai.sh` dans un Android virtuel (démarrage, moteur tué
+  exprès, relance) ; captures et journal dans l'artefact `essai-android`.
+
 ## Limites du prototype
 
 - Signature : clé fixe depuis le 31/12/2026 (secrets du dépôt `ARCHIPEL_SIGNATURE_P12` et `ARCHIPEL_SIGNATURE_MDP`, jamais
