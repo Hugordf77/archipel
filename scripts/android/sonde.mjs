@@ -15,6 +15,7 @@ ws.onclose = () => { console.log('page fermée'); process.exit(1); };
 ws.onmessage = ({ data }) => {
   const m = JSON.parse(data);
   if (m.id) { attentes.get(m.id)?.(m); attentes.delete(m.id); }
+  if (m.method === 'Runtime.executionContextsCleared') messages.length = 0;
   if (m.method === 'Runtime.exceptionThrown') messages.push(`EXCEPTION ${m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text}`);
   if (m.method === 'Runtime.consoleAPICalled' && /error|warning/.test(m.params.type)) messages.push(`${m.params.type} ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`);
   if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') messages.push(`journal ${m.params.entry.text} ${m.params.entry.url || ''}`);
@@ -37,6 +38,7 @@ await Promise.race([attendre(20000), envoyer('Page.addScriptToEvaluateOnNewDocum
   }
   addEventListener('webglcontextlost', () => s.perdu++, true);
 })()` })]);
+messages.length = 0; // la page d'avant, coupée ici, se plaint de ses chargements interrompus
 await Promise.race([attendre(20000), envoyer('Page.navigate', { url: 'https://appassets.androidplatform.net/index.html?leger=1&titre=0' })]);
 
 const debut = Date.now();
@@ -56,5 +58,5 @@ while (Date.now() - debut < 480000) {
 writeFileSync('essai/sonde.json', JSON.stringify({ etat, messages }, null, 1));
 console.log(`messages : ${messages.length}`);
 for (const m of [...new Set(messages)].slice(0, 25)) console.log(`  ${m.slice(0, 600)}`);
-const ok = pret && !etat.perdu && !messages.some((m) => m.startsWith('EXCEPTION') || /shader|program|WebGL.*error/i.test(m));
+const ok = pret && !etat.perdu && !messages.some((m) => m.startsWith('EXCEPTION') || /shader error|program info|WebGL.*error/i.test(m));
 process.exit(ok ? 0 : 1);

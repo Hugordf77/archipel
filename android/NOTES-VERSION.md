@@ -17,6 +17,6 @@ sauvegarde est perdue) : c'est la dernière fois, les versions suivantes s'insta
 toucher le sol pour y aller, glisser pour tourner la caméra ; le bouton Retour ouvre ou ferme le menu.
 
 **Limites connues**
-- Essayé dans un Android virtuel, pas encore confirmé sur un vrai appareil.
+- Essayé dans un Android virtuel (démarrage, partie, relance après un arrêt), pas encore confirmé sur un vrai appareil.
 - Fichier volumineux, premier chargement long. Pas de boutons tactiles pour sauter, esquiver ou frapper.
 - La voix du buffle est provisoire.

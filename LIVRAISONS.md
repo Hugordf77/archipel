@@ -1503,6 +1503,9 @@ Demande de Hugo (23/12/2026) : « les musiques orchestral style kingdom hearth l
 
 ## État courant (31/12/2026)
 
+- **Version 0.6.1, Android : arrêt brutal corrigé** (31/12/2026, signalé sur AYN Thor, avis de Hugo attendu) : images réduites dans l'APK (`scripts/android/alleger.py`, 1 450 Mo → 783 Mo pour la
+  puce graphique en partie), cran d'allègement (`src/core/appareil.js`, `?leger=1` à `3`), relance au lieu d'une fermeture (`MainActivity.arreter`). Essayée dans un Android virtuel
+  (`scripts/android/essai.sh`, `sonde.mjs`). Cause sur la Thor supposée (mémoire), sans journal de la console. Détail : `android/LISEZMOI.md`.
 - **Version stable 0.6.0, Android** (31/12/2026) : tout le travail en attente enregistré et publié sur `v3-archipel`, étiquette `v0.6.0`, APK construit par GitHub (`.github/workflows/apk.yml` :
   une étiquette sans tiret donne une version stable). Combat et locomotion : 243 tests sur 243. Suite complète : restent les échecs déjà connus (modèles 4, empreintes, herbe-champ, BAT-025,
   taverne (plantes), bar-structure, production-workflow). Images de référence de la taverne non publiées (droits inconnus). Clé de signature fixe créée après la 0.6.0 (secrets du dépôt) : elle sert

@@ -47,7 +47,8 @@ processus à part, quand la mémoire manque ; sans `onRenderProcessGone`, il fer
 - `MainActivity.arreter` : message avec la cause, l'appareil et la mémoire, puis relance un cran plus bas. Une nouvelle
   version repart du cran 1. Arrêt pendant que l'application est cachée : relance sans alléger.
 - Essai : « Run workflow » lance aussi `scripts/android/essai.sh` dans un Android virtuel (démarrage, moteur tué
-  exprès, relance) ; captures et journal dans l'artefact `essai-android`.
+  exprès, relance, puis une vraie partie ouverte et dessinée par `sonde.mjs`) ; captures et journal dans les artefacts
+  `essai-android-*`. Réussi le 31/12/2026 ; la fluidité, elle, ne se juge que sur un vrai appareil.
 
 ## Limites du prototype
 

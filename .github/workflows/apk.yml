@@ -104,7 +104,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    # trois imitations de la puce graphique : la première éteint l'Android virtuel dès que le monde se dessine
+    # trois imitations de la puce graphique : la première pour le démarrage et la relance (elle éteint l'Android virtuel
+    # dès que le monde se dessine), les deux autres pour une vraie partie
     strategy:
       fail-fast: false
       matrix:
@@ -126,6 +127,7 @@ jobs:
           Xvfb :9 -screen 0 1280x1024x24 +extension GLX > /dev/null 2>&1 & export DISPLAY=:9
           fenetre=-no-window; if [ "${{ matrix.puce }}" = host ]; then fenetre=; fi
           export PARTIE_SEULE=${{ matrix.puce != 'swiftshader_indirect' && '1' || '' }}
+          export SANS_PARTIE=${{ matrix.puce == 'swiftshader_indirect' && '1' || '' }}
           nohup emulator -avd thor $fenetre -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.puce }} -memory 6144 -cores 4 > emulateur.txt 2>&1 &
           sleep 8; kill -0 $! || { cat emulateur.txt; exit 1; }
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'

@@ -47,8 +47,10 @@ adb logcat -d > essai/journal.txt
 grep -E 'CONSOLE|FATAL|AndroidRuntime|lowmemory|Fatal signal' essai/journal.txt | tail -40
 fi
 
-# une vraie partie, ouverte par le port de débogage de la page. En dernier, et sur un écran de 640 × 360 : sans puce
-# graphique, l'Android virtuel lui-même s'éteint en plein écran (« bad color buffer handle », 31/12/2026)
+if [ -n "${SANS_PARTIE:-}" ]; then exit $rate; fi
+# une vraie partie, ouverte par le port de débogage de la page. Écran de 640 × 360 : sans puce graphique,
+# le plein écran est trop lent. L'imitation swiftshader_indirect éteint l'Android virtuel (« bad color buffer handle »,
+# 31/12/2026) : la partie s'essaie avec swangle_indirect et host (Mesa)
 adb shell am force-stop $APP; adb shell pm clear $APP > /dev/null
 adb shell wm size 360x640; adb shell wm density 160
 adb logcat -c; adb shell am start -W -n $APP/.MainActivity; sleep 6
