@@ -89,6 +89,7 @@ import { VUE } from '../world/env/portee.js';
 import { Falaises } from '../world/relief/falaises.js';
 import { Titre, titreAPasser } from './Titre.js';
 import { cacherChargement, imageFluide } from '../ui/chargement.js';
+import { APPAREIL, bornerImages, surveillerImage } from '../core/appareil.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -111,6 +112,9 @@ export class Game {
     // --- rendu ---
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    // Android : images bornées, et relance plus légère si la puce graphique lâche (core/appareil.js)
+    bornerImages(this.renderer);
+    surveillerImage(this.canvas, () => this.state && this.saveNow());
     // l'archipel fait 6 × 4 km : les repères (Sommet givré, volcan) se voient de l'autre bout
     this.camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, VUE.plan);
     this.world = new World();
@@ -1724,7 +1728,7 @@ export class Game {
   }
 
   applySettings() {
-    const s = this.state.settings;
+    const s = APPAREIL.force ? { ...this.state.settings, quality: 'low' } : this.state.settings;
     this.ui?.setHud(s.hud, s.minicarte);
     // profil de locomotion : élan réaliste ou réactif
     this.player?.setProfile(s.motion?.profile === 'reactif' ? 'reactif' : 'realiste');
@@ -1751,7 +1755,7 @@ export class Game {
     }
     this.world.dayCycle.override = s.timeMode === 'real' ? null : s.timeOverride;
     // foule des bourgs : densité réglable (Habitants.reglerDensite, au plus FOULE.affiches dessinés)
-    this.habitants?.reglerDensite(s.pnj ?? 1);
+    this.habitants?.reglerDensite((s.pnj ?? 1) * APPAREIL.habitants);
     // habillage des bourgs : réglage « Décor des bourgs », rien en qualité basse
     if (this.habillage) this.habillage.actif = s.habillage !== false && s.quality !== 'low';
     const t = new URLSearchParams(location.search).get('t');

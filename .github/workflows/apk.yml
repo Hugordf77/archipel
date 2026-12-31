@@ -37,6 +37,12 @@ jobs:
           # seul le jeu va dans l'APK : ni catalogue des modèles, ni tableau de bord
           rm -f dist/catalogue.html dist/dashboard.html
 
+      # images réduites : en pleine taille, elles débordent la mémoire et Android arrête le jeu
+      - name: Images allégées pour Android
+        run: |
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet 'pillow==11.3.0'
+          /tmp/py/bin/python scripts/android/alleger.py dist
+
       - name: Fichiers du jeu dans la coque Android
         run: |
           rm -rf android/app/src/main/assets/www
@@ -88,3 +94,35 @@ jobs:
             "$genre" \
             --title "Archipel ${{ steps.version.outputs.nom }}" \
             --notes-file android/NOTES-VERSION.md
+
+  # Essai du vrai APK dans un Android virtuel (à la main seulement) : le jeu démarre, survit à l'arrêt de son moteur et
+  # se relance. Captures et journal joints à l'exécution. Sans droit d'écriture ni secret.
+  essai:
+    needs: apk
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: apk
+      - name: Android virtuel
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd -n thor -k "$image" -d pixel_6 --force
+          nohup emulator -avd thor -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 > emulateur.txt 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          bash scripts/android/essai.sh "$(find apk -name '*.apk' | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-android
+          path: |
+            essai/
+            emulateur.txt

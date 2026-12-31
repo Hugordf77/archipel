@@ -1505,7 +1505,8 @@ Demande de Hugo (23/12/2026) : « les musiques orchestral style kingdom hearth l
 
 - **Version stable 0.6.0, Android** (31/12/2026) : tout le travail en attente enregistré et publié sur `v3-archipel`, étiquette `v0.6.0`, APK construit par GitHub (`.github/workflows/apk.yml` :
   une étiquette sans tiret donne une version stable). Combat et locomotion : 243 tests sur 243. Suite complète : restent les échecs déjà connus (modèles 4, empreintes, herbe-champ, BAT-025,
-  taverne (plantes), bar-structure, production-workflow). Images de référence de la taverne non publiées (droits inconnus). Reste : essai sur un vrai téléphone, clé de signature fixe.
+  taverne (plantes), bar-structure, production-workflow). Images de référence de la taverne non publiées (droits inconnus). Clé de signature fixe créée après la 0.6.0 (secrets du dépôt) : elle sert
+  à partir de la version suivante. Reste : essai sur un vrai téléphone.
 - **Combat : blessé debout, prise au sol, yeux en feu, course sur la hache** (31/12/2026, publié en 0.6.0, avis de Hugo attendu) : le joueur encaisse les coups moyens debout et reste marqué
   (`locomotion/blesse.js`) ; la prise du buffle le saisit par les chevilles et le fracasse au sol trois fois avant de le jeter (`entities/combat/fracas.js`, `gameplay/moments.js`) ; ses yeux
   brûlent, légers (`gameplay/effetsBuffle.js`, `render/feuCoup.js`) ; course sur la hache : pieds plantés sur le manche réel, caméra qui court avec lui, fer coincé 1,6 s, touche affichée.

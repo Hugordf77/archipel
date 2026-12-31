@@ -37,9 +37,9 @@ git push origin v0.6.0
 
 ## Limites du prototype
 
-- APK signé avec une clé de débogage créée à chaque construction : une nouvelle version peut exiger de
-  désinstaller l'ancienne. Pour des mises à jour sans perte : une clé de signature gardée dans les secrets
-  du dépôt (à faire).
+- Signature : clé fixe depuis le 31/12/2026 (secrets du dépôt `ARCHIPEL_SIGNATURE_P12` et `ARCHIPEL_SIGNATURE_MDP`, jamais
+  versionnés ; copies gardées hors du dépôt par le propriétaire). Les versions suivantes s'installent les unes sur les
+  autres sans perdre la sauvegarde. Jusqu'à la 0.6.0 comprise, clé jetable : il faut désinstaller une dernière fois.
 - Commandes tactiles réduites à celles du jeu (toucher pour aller, glisser pour la caméra).
 - Construit seulement sur GitHub (ni JDK ni SDK Android sur l'ordinateur de développement) : première version
   `v0.1.0-prototype` publiée le 22/11/2026 (https://github.com/Hugordf77/archipel/releases), pas encore

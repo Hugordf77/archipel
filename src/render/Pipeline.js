@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U, HEURE, LAYER_SHADOW, CHAR_ID, ORIGIN } from '../core/globals.js';
 import { Adaptation } from './adaptation.js';
+import { APPAREIL } from '../core/appareil.js';
 import { ordreOpaque } from './ordre.js';
 import { majMatrices } from './matrices.js';
 import { paperTexture } from './textures.js';
@@ -139,6 +140,7 @@ export const QUALITY = {
   medium: { occlusion: 8, faisceaux: 12, renvoi: 8, pixelRatio: 1.25, paintScale: 0.5, aniso: true, radius: 3, shadow: 2048, shadowEvery: 2, lumiere: LUMIERE_ON, ciel: CIEL_ON, label: 'Moyen' },
   high: { occlusion: 12, faisceaux: 18, renvoi: 12, pixelRatio: 1.6, paintScale: 0.55, aniso: true, radius: 3.5, kernelMul: 1.5, shadow: 2048, shadowEvery: 1, lumiere: LUMIERE_ON, ciel: CIEL_ON, label: 'Haut' },
 };
+for (const q of Object.values(QUALITY)) q.pixelRatio *= APPAREIL.pixels;
 
 // ---------------------------------------------------------------------------
 // Ombre portée du soleil / de la lune (carte de profondeur orthographique)

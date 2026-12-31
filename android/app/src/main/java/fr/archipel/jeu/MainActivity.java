@@ -1,14 +1,20 @@
 package fr.archipel.jeu;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -27,13 +33,24 @@ import java.util.Locale;
  * (https://appassets.androidplatform.net/), sans réseau : modules JavaScript, Worker de génération,
  * sons et polices s'y chargent comme sur le serveur de développement, et la sauvegarde (IndexedDB)
  * reste attachée à cette adresse d'une version à l'autre.
+ *
+ * Android arrête le moteur du jeu (un processus à part) quand la mémoire manque ou que la puce graphique
+ * échoue. Sans réponse de notre part, il ferme alors toute l'application : c'est le plantage de la 0.6.0.
+ * Ici le jeu s'arrête, dit pourquoi, et se relance avec un cran d'images plus léger (?leger=1 à 3,
+ * src/core/appareil.js). Le cran est gardé jusqu'à la version suivante.
  */
 public class MainActivity extends Activity {
 
     private static final String HOTE = "appassets.androidplatform.net";
     private static final String RACINE = "www";
 
-    private WebView web;
+    private static final int LEGER_MAX = 3;
+
+    private WebView web; // null : moteur arrêté, en attente d'une relance
+    private SharedPreferences reglages;
+    private boolean visible;
+    private boolean aRelancer; // arrêté pendant que l'application était cachée
+    private String derniereErreur = "";
 
     @Override
     protected void onCreate(Bundle etat) {
@@ -48,8 +65,33 @@ public class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
 
+        // une nouvelle version repart du cran normal : elle a peut-être réglé le problème
+        reglages = getSharedPreferences("archipel", MODE_PRIVATE);
+        long version = version();
+        if (reglages.getLong("version", 0) != version) {
+            reglages.edit().putLong("version", version).putInt("leger", 1).apply();
+        }
+        lancer();
+        pleinEcran();
+    }
+
+    @SuppressWarnings("deprecation")
+    private long version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return 0;
+        }
+    }
+
+    /** Crée la WebView et démarre le jeu, au cran d'images gardé dans les réglages. */
+    private void lancer() {
+        aRelancer = false;
+        derniereErreur = "";
         web = new WebView(this);
-        web.setBackgroundColor(0xFFCFE9EA);
+        web.setBackgroundColor(0xFF000000);
+        // le jeu à l'écran compte autant que l'application : Android l'arrête en dernier
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -74,16 +116,70 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView vue, WebResourceRequest requete) {
+                // le jeu annonce que l'image est perdue (src/core/appareil.js)
+                if (HOTE.equals(requete.getUrl().getHost()) && "/panne".equals(requete.getUrl().getPath())) {
+                    vue.post(() -> arreter(vue, "la puce graphique a rendu la main (image perdue)"));
+                    return true;
+                }
                 // le jeu ne quitte jamais ses propres fichiers
                 return !HOTE.equals(requete.getUrl().getHost());
             }
-        });
-        web.setWebChromeClient(new WebChromeClient());
-        setContentView(web);
-        pleinEcran();
 
-        if (etat != null) web.restoreState(etat);
-        else web.loadUrl("https://" + HOTE + "/index.html");
+            @Override
+            public boolean onRenderProcessGone(WebView vue, RenderProcessGoneDetail detail) {
+                arreter(vue, detail.didCrash() ? "le moteur du jeu a planté" : "la mémoire a manqué");
+                return true; // l'application reste ouverte
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    String t = m.message();
+                    derniereErreur = t.length() > 300 ? t.substring(0, 300) : t;
+                }
+                return false;
+            }
+        });
+        setContentView(web);
+        web.loadUrl("https://" + HOTE + "/index.html?leger=" + reglages.getInt("leger", 1));
+    }
+
+    /** Le moteur du jeu s'est arrêté : la WebView ne sert plus, on la retire et on propose de relancer. */
+    private void arreter(WebView vue, String cause) {
+        if (vue != web) return;
+        web = null;
+        if (vue.getParent() instanceof ViewGroup) ((ViewGroup) vue.getParent()).removeView(vue);
+        vue.destroy();
+        // caché, l'arrêt est normal (Android reprend la mémoire) : on repart au retour, sans rien alléger
+        if (!visible) {
+            aRelancer = true;
+            return;
+        }
+        int cran = reglages.getInt("leger", 1);
+        int suivant = Math.min(LEGER_MAX, cran + 1);
+        reglages.edit().putInt("leger", suivant).apply();
+
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(m);
+        String texte = "Cause : " + cause + ".\n\n"
+            + (suivant > cran ? "Le jeu va repartir avec des images plus légères." : "Le jeu est déjà au plus léger.")
+            + "\n\nPour le signaler, photographie ces lignes :\n"
+            + Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", version " + version() + ", cran " + cran
+            + "\nMémoire libre : " + (m.availMem >> 20) + " Mo sur " + (m.totalMem >> 20) + " Mo"
+            + "\nWebView : " + (WebView.getCurrentWebViewPackage() == null ? "?" : WebView.getCurrentWebViewPackage().versionName)
+            + (derniereErreur.isEmpty() ? "" : "\n" + derniereErreur);
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+            .setTitle("Le jeu s'est arrêté")
+            .setMessage(texte)
+            .setCancelable(false)
+            .setPositiveButton("Relancer", (d, b) -> {
+                lancer();
+                pleinEcran();
+            })
+            .setNegativeButton("Quitter", (d, b) -> finish())
+            .show();
     }
 
     /** Fichier du jeu demandé par la WebView, lu dans assets/www/ ; null : requête laissée à la WebView. */
@@ -156,6 +252,7 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (web == null) return;
         web.evaluateJavascript(
             "window.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));"
                 + "window.dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',key:'Escape'}));",
@@ -165,27 +262,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         // l'application passe en arrière-plan : le jeu enregistre la partie (comme à la fermeture d'un onglet)
-        web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'));", null);
-        web.onPause();
+        visible = false;
+        if (web != null) {
+            web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'));", null);
+            web.onPause();
+        }
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        visible = true;
+        if (aRelancer) lancer();
+        if (web != null) web.onResume();
         pleinEcran();
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle etat) {
-        super.onSaveInstanceState(etat);
-        web.saveState(etat);
-    }
-
-    @Override
     protected void onDestroy() {
-        web.destroy();
+        if (web != null) web.destroy();
+        web = null;
         super.onDestroy();
     }
 }

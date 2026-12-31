@@ -8,6 +8,7 @@ import { boundFog } from '../world/fog.js';
 import { DEPART, surAncienneIle } from '../world/depart.js';
 import { Inventory } from '../gameplay/Inventory.js';
 import { ITEMS } from '../data/items.js';
+import { APPAREIL } from './appareil.js';
 
 export const SAVE_VERSION = 2;
 
@@ -49,7 +50,7 @@ export function createDefaultState() {
     shells: 10,
     shellsEarned: 10,
     settings: {
-      quality: 'medium',
+      quality: APPAREIL.qualite,
       // style de rendu : 'realiste' (par défaut depuis le 05/12/2026) ou 'peint' (ancien style)
       // (Pipeline.settings.style) ; styleV : version du choix par défaut, voir migrate()
       style: 'realiste',
