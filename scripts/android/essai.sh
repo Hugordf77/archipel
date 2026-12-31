@@ -12,6 +12,8 @@ appli() { adb shell pidof $APP | tr -d '\r'; }
 
 adb root > /dev/null; sleep 3; adb wait-for-device
 adb shell settings put system user_rotation 1
+# sans l'aide d'Android sur le plein écran, qui se pose par-dessus le jeu et ses messages
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName
 adb install -r "$1" || exit 1
 adb logcat -c
@@ -20,14 +22,19 @@ sleep 60; photo 1-demarrage; sleep 60; photo 2-titre
 juge "l'application tourne encore après 2 min" "$([ -n "$(appli)" ] && echo oui)"
 ecran > essai/2-titre.xml
 juge "aucun arrêt au démarrage" "$(grep -q "est arrêté" essai/2-titre.xml || echo oui)"
+# une vraie partie : une touche, puis « Nouvelle partie » (rendu sans puce graphique : très lent)
+adb shell input keyevent KEYCODE_ENTER; sleep 15; photo 2b-menu
+adb shell input keyevent KEYCODE_ENTER; sleep 150; photo 2c-partie
+ecran > essai/2c-partie.xml
+juge "la partie se charge sans arrêt" "$([ -n "$(appli)" ] && ! grep -q "est arrêté" essai/2c-partie.xml && echo oui)"
 adb shell dumpsys meminfo $APP | head -40 > essai/memoire.txt
+adb shell free -m
 
 avant=$(appli); m=$(moteur); echo "moteur : $m"
-adb shell dumpsys meminfo "$m" >> essai/memoire.txt; grep -E 'TOTAL PSS|TOTAL:' essai/memoire.txt
+adb shell "grep -E 'VmRSS|VmHWM' /proc/$m/status"
 adb shell kill -9 "$m"; sleep 6; photo 3-arret; ecran > essai/3-arret.xml
 juge "moteur tué : l'application reste ouverte" "$([ -n "$avant" ] && [ "$(appli)" = "$avant" ] && echo oui)"
 juge "moteur tué : le message s'affiche" "$(grep -q "est arrêté" essai/3-arret.xml && echo oui)"
-adb shell input keyevent KEYCODE_TAB; adb shell input keyevent KEYCODE_TAB
 xy=$(python3 - <<'P'
 import re
 t = open('essai/3-arret.xml', encoding='utf-8', errors='ignore').read()
