@@ -22,11 +22,6 @@ sleep 60; photo 1-demarrage; sleep 30; photo 2-titre
 juge "l'application tourne encore après 1 min 30" "$([ -n "$(appli)" ] && echo oui)"
 ecran > essai/2-titre.xml
 juge "aucun arrêt au démarrage" "$(grep -q "est arrêté" essai/2-titre.xml || echo oui)"
-# une vraie partie, ouverte par le port de débogage de la page (rendu sans puce graphique : très lent)
-adb forward tcp:9222 "localabstract:webview_devtools_remote_$(appli)"
-juge "une partie s'ouvre et dessine le monde, sans erreur" "$(node scripts/android/sonde.mjs 9222 >&2 && echo oui)"
-photo 2c-partie
-juge "l'application tourne encore après la partie" "$([ -n "$(appli)" ] && [ -n "$(moteur)" ] && echo oui)"
 adb shell dumpsys meminfo $APP | head -40 > essai/memoire.txt
 grep -E 'TOTAL PSS' essai/memoire.txt
 
@@ -49,4 +44,18 @@ adb shell cat /data/data/$APP/shared_prefs/archipel.xml | tee essai/reglages.xml
 juge "cran d'images 2 gardé" "$(grep -q 'name="leger" value="2"' essai/reglages.xml && echo oui)"
 adb logcat -d > essai/journal.txt
 grep -E 'CONSOLE|FATAL|AndroidRuntime|lowmemory|Fatal signal' essai/journal.txt | tail -40
+
+# une vraie partie, ouverte par le port de débogage de la page. En dernier, et sur un écran de 640 × 360 : sans puce
+# graphique, l'Android virtuel lui-même s'éteint en plein écran (« bad color buffer handle », 31/12/2026)
+adb shell am force-stop $APP; adb shell pm clear $APP > /dev/null
+adb shell wm size 360x640; adb shell wm density 160
+adb logcat -c; adb shell am start -W -n $APP/.MainActivity; sleep 6
+adb forward tcp:9222 "localabstract:webview_devtools_remote_$(appli)"
+partie=$(timeout 560 node scripts/android/sonde.mjs 9222 >&2 && echo oui)
+free -m | head -2; sudo dmesg | grep -iE 'out of memory|killed process' | tail -3
+if ! timeout 20 adb shell true; then echo "SANS AVIS l'Android virtuel s'est éteint (défaut de l'essai, pas du jeu)"; exit 3; fi
+juge "une partie s'ouvre et dessine le monde, sans erreur" "$partie"
+photo 5-partie
+juge "l'application tourne encore après la partie" "$([ -n "$(appli)" ] && [ -n "$(moteur)" ] && echo oui)"
+adb logcat -d > essai/journal-partie.txt
 exit $rate

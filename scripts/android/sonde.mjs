@@ -11,6 +11,7 @@ await new Promise((ok, non) => { ws.onopen = ok; ws.onerror = non; });
 let n = 0;
 const attentes = new Map();
 const messages = [];
+ws.onclose = () => { console.log('page fermée'); process.exit(1); };
 ws.onmessage = ({ data }) => {
   const m = JSON.parse(data);
   if (m.id) { attentes.get(m.id)?.(m); attentes.delete(m.id); }
@@ -25,11 +26,9 @@ const lire = async (expression) => {
   return r?.result?.result?.value;
 };
 
-await envoyer('Page.enable');
-await envoyer('Runtime.enable');
-await envoyer('Log.enable');
+for (const d of ['Page', 'Runtime', 'Log']) await Promise.race([envoyer(`${d}.enable`), attendre(20000)]);
 // images dessinées, et images perdues, comptées dès le début de la page
-await envoyer('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+await Promise.race([attendre(20000), envoyer('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
   const s = window.__sonde = { images: 0, traces: 0, perdu: 0 };
   const tour = () => { s.images++; requestAnimationFrame(tour); }; requestAnimationFrame(tour);
   for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
@@ -37,8 +36,8 @@ await envoyer('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     WebGL2RenderingContext.prototype[f] = function (...a) { s.traces++; return o.apply(this, a); };
   }
   addEventListener('webglcontextlost', () => s.perdu++, true);
-})()` });
-await envoyer('Page.navigate', { url: 'https://appassets.androidplatform.net/index.html?leger=1&titre=0' });
+})()` })]);
+await Promise.race([attendre(20000), envoyer('Page.navigate', { url: 'https://appassets.androidplatform.net/index.html?leger=1&titre=0' })]);
 
 const debut = Date.now();
 let etat;
