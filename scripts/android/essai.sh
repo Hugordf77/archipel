@@ -17,6 +17,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName
 adb install -r "$1" || exit 1
 adb logcat -c
+if [ -z "${PARTIE_SEULE:-}" ]; then
 adb shell am start -W -n $APP/.MainActivity
 sleep 60; photo 1-demarrage; sleep 30; photo 2-titre
 juge "l'application tourne encore après 1 min 30" "$([ -n "$(appli)" ] && echo oui)"
@@ -44,6 +45,7 @@ adb shell cat /data/data/$APP/shared_prefs/archipel.xml | tee essai/reglages.xml
 juge "cran d'images 2 gardé" "$(grep -q 'name="leger" value="2"' essai/reglages.xml && echo oui)"
 adb logcat -d > essai/journal.txt
 grep -E 'CONSOLE|FATAL|AndroidRuntime|lowmemory|Fatal signal' essai/journal.txt | tail -40
+fi
 
 # une vraie partie, ouverte par le port de débogage de la page. En dernier, et sur un écran de 640 × 360 : sans puce
 # graphique, l'Android virtuel lui-même s'éteint en plein écran (« bad color buffer handle », 31/12/2026)
@@ -52,7 +54,7 @@ adb shell wm size 360x640; adb shell wm density 160
 adb logcat -c; adb shell am start -W -n $APP/.MainActivity; sleep 6
 adb forward tcp:9222 "localabstract:webview_devtools_remote_$(appli)"
 partie=$(timeout 560 node scripts/android/sonde.mjs 9222 >&2 && echo oui)
-free -m | head -2; sudo dmesg | grep -iE 'out of memory|killed process' | tail -3
+free -m | head -2; sudo dmesg | grep -iE 'out of memory|killed process|segfault|trap|general protection' | tail -3
 if ! timeout 20 adb shell true; then echo "SANS AVIS l'Android virtuel s'est éteint (défaut de l'essai, pas du jeu)"; exit 3; fi
 juge "une partie s'ouvre et dessine le monde, sans erreur" "$partie"
 photo 5-partie
